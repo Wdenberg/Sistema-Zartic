@@ -48,6 +48,10 @@ export interface UsersRepository {
   /** Revoga convites pendentes (não aceitos e não revogados). Retorna quantos foram revogados. */
   revokePendingInvitations(userId: string, at: Date): Promise<number>;
   insertInvitation(row: { userId: string; tokenHash: string; expiresAt: Date; createdBy: string; at: Date }): Promise<void>;
+  /** Apaga todos os convites do usuário. Retorna quantos ainda estavam pendentes (não aceitos e não revogados). */
+  deleteInvitations(userId: string): Promise<number>;
+  /** RF-09: apaga o usuário só se ainda for `member`/`invited`. `false` = mudou de status (ex.: aceitou agora). */
+  deleteInvited(organizationId: string, id: string): Promise<boolean>;
 }
 
 export interface UsersTxScope {
@@ -161,6 +165,22 @@ export class DrizzleUsersRepository implements UsersRepository {
       createdBy: row.createdBy,
       createdAt: row.at,
     });
+  }
+
+  async deleteInvitations(userId: string) {
+    const rows = await this.db
+      .delete(userInvitations)
+      .where(eq(userInvitations.userId, userId))
+      .returning({ acceptedAt: userInvitations.acceptedAt, revokedAt: userInvitations.revokedAt });
+    return rows.filter((r) => !r.acceptedAt && !r.revokedAt).length;
+  }
+
+  async deleteInvited(organizationId: string, id: string) {
+    const rows = await this.db
+      .delete(users)
+      .where(and(eq(users.organizationId, organizationId), eq(users.id, id), eq(users.status, 'invited'), eq(users.role, 'member')))
+      .returning({ id: users.id });
+    return rows.length === 1;
   }
 }
 

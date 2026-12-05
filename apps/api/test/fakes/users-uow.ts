@@ -96,6 +96,18 @@ class FakeUsersRepository implements UsersRepository {
   async insertInvitation(row: { userId: string; tokenHash: string; expiresAt: Date; createdBy: string; at: Date }) {
     this.state().invitations.push({ id: nextId(), ...row, acceptedAt: null, revokedAt: null });
   }
+  async deleteInvitations(userId: string) {
+    const state = this.state();
+    const mine = state.invitations.filter((i) => i.userId === userId);
+    state.invitations = state.invitations.filter((i) => i.userId !== userId);
+    return mine.filter((i) => !i.acceptedAt && !i.revokedAt).length;
+  }
+  async deleteInvited(organizationId: string, id: string) {
+    const u = this.state().users.get(id);
+    if (!u || u.organizationId !== organizationId || u.status !== 'invited' || u.role !== 'member') return false;
+    this.state().users.delete(id);
+    return true;
+  }
 }
 
 /** Unidade de trabalho em memória com rollback (estado e auditoria voltam se `run` lançar). */

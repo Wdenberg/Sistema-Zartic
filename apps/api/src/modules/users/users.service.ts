@@ -33,6 +33,7 @@ const OWNER_EMAIL = 'Este e-mail é do proprietário da conta e não pode ser co
 const OWNER_NOT_EDITABLE = 'O proprietário não pode ser alterado pelo menu de administração.';
 const SELF_NOT_EDITABLE = 'Você não pode alterar o seu próprio acesso. Peça a outro administrador.';
 const USER_NOT_FOUND = 'Usuário não encontrado.';
+const INVITATION_NOT_CANCELLABLE = 'Só é possível cancelar o convite de quem ainda não entrou. Para tirar o acesso, suspenda o usuário.';
 
 export function toUserDto(user: UserRecord): UserDto {
   return {
@@ -155,6 +156,36 @@ export class UsersService {
     const url = invitationUrl(this.config.publicAppUrl, invitation.token);
     await this.notify(user, url);
     return { invitation: { url, expiresAt: invitation.expiresAt.toISOString() } };
+  }
+
+  // ─────────────────────────── cancelar convite ────────────────────
+
+  /**
+   * RF-09: remove um usuário que ainda não aceitou o convite, com todos os convites dele.
+   * Ordem das checagens: 404 → 403 proprietário (RN-03) → 403 próprio usuário (RN-04) → 422 status ≠ invited.
+   */
+  async cancelInvitation(actor: UserPrincipal, userId: string): Promise<void> {
+    await this.uow.run(async ({ repo, audit }) => {
+      const target = await repo.findById(actor.organizationId, userId);
+      if (!target) throw Errors.notFound(USER_NOT_FOUND);
+      if (target.role === 'owner') throw Errors.forbidden(OWNER_NOT_EDITABLE);
+      if (target.id === actor.userId) throw Errors.forbidden(SELF_NOT_EDITABLE);
+      if (target.status !== 'invited') throw Errors.unprocessable(INVITATION_NOT_CANCELLABLE);
+
+      const pendingInvitations = await repo.deleteInvitations(target.id);
+      // A condição `status = 'invited'` no DELETE cobre o aceite simultâneo: se ele venceu, nada é apagado.
+      if (!(await repo.deleteInvited(actor.organizationId, target.id))) throw Errors.unprocessable(INVITATION_NOT_CANCELLABLE);
+
+      await audit(actor, {
+        action: 'user.invitation_cancelled',
+        entityType: 'user',
+        entityId: target.id,
+        before: { name: target.name, email: target.email, status: target.status, permissions: target.permissions },
+        after: { removed: true, pendingInvitations },
+      });
+    });
+    // Depois do commit (AGENTS §4.6). Um convidado não tem sessão, mas não deixa resíduo no cache.
+    await this.cache.del(CacheKeys.principal(userId));
   }
 
   // ───────────────────────────── alterar ───────────────────────────

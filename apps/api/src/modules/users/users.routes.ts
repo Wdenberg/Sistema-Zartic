@@ -1,4 +1,5 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 import { errorResponseSchema, stdErrors } from '../../shared/errors.js';
 import { can, requireUser } from '../access/guard.plugin.js';
 import {
@@ -66,6 +67,27 @@ export const usersRoutes: FastifyPluginAsyncZod<UsersRoutesOptions> = async (app
       },
     },
     async (request, reply) => reply.code(201).send(await users.resendInvitation(requireUser(request), request.params.id)),
+  );
+
+  app.delete(
+    '/:id',
+    {
+      config: { access: can('admin:edit') },
+      schema: {
+        tags,
+        summary: 'Cancelar convite',
+        description:
+          'Só para usuários `invited` (outro status → 422; para tirar o acesso de quem já entrou, suspenda). ' +
+          'Remove o usuário e todos os convites dele: o link enviado deixa de funcionar e o e-mail pode ser convidado de novo. ' +
+          'O proprietário e o próprio usuário não podem ser removidos (403). Sem corpo: envie sem `Content-Type`.',
+        params: userIdParamsSchema,
+        response: { 204: z.null().describe('Convite cancelado.'), 404: errorResponseSchema, 422: errorResponseSchema, ...stdErrors },
+      },
+    },
+    async (request, reply) => {
+      await users.cancelInvitation(requireUser(request), request.params.id);
+      return reply.code(204).send(null);
+    },
   );
 
   app.patch(

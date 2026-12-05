@@ -289,4 +289,68 @@ describe('UsersService', () => {
       expect((await rejection(service.list(admin, { limit: 10, cursor: encodeCursor(['so-um']) }))).statusCode).toBe(400);
     });
   });
+
+  // ─────────────────────────── cancelar convite (RF-09) ───────────────────────────
+
+  describe('cancelInvitation', () => {
+    it('remove o usuário invited e todos os convites dele, audita e limpa o cache depois do commit', async () => {
+      const out = await service.invite(admin, { name: 'Cancelável', email: 'cancela@empresa.invalid', permissions: viewerMatrix });
+      await service.resendInvitation(admin, out.user.id); // 1 revogado + 1 pendente
+      await cache.set(CacheKeys.principal(out.user.id), { stale: true }, 60);
+
+      await service.cancelInvitation(admin, out.user.id);
+
+      expect(uow.user(out.user.id)).toBeUndefined();
+      expect(uow.state.invitations.filter((i) => i.userId === out.user.id)).toEqual([]);
+      expect(await cache.get(CacheKeys.principal(out.user.id))).toBeUndefined();
+      const entry = uow.audit.find((a) => a.entry.action === 'user.invitation_cancelled')?.entry;
+      expect(entry).toMatchObject({
+        entityType: 'user',
+        entityId: out.user.id,
+        before: { name: 'Cancelável', email: 'cancela@empresa.invalid', status: 'invited' },
+        after: { removed: true, pendingInvitations: 1 },
+      });
+      // O e-mail fica livre para um novo convite.
+      await expect(service.invite(admin, { name: 'De novo', email: 'cancela@empresa.invalid', permissions: viewerMatrix })).resolves.toBeDefined();
+    });
+
+    it('422 para usuário que já entrou (active ou suspended), sem alterar nada', async () => {
+      for (const status of ['active', 'suspended'] as const) {
+        const u = uow.addUser({ email: `${status}@empresa.invalid`, status });
+        const err = await rejection(service.cancelInvitation(admin, u.id));
+        expect(err).toMatchObject({ statusCode: 422, code: 'UNPROCESSABLE' });
+        expect(uow.user(u.id)?.status).toBe(status);
+      }
+      expect(uow.audit).toHaveLength(0);
+    });
+
+    it('404 para inexistente ou de outra organização; 403 para o proprietário (mesmo convidado) e para si mesmo', async () => {
+      const otherOrg = uow.addUser({ email: 'b@empresa.invalid', status: 'invited', organizationId: ORG_B });
+      expect((await rejection(service.cancelInvitation(admin, otherOrg.id))).statusCode).toBe(404);
+      expect((await rejection(service.cancelInvitation(admin, '00000000-0000-4000-8000-0000000000ff'))).statusCode).toBe(404);
+
+      const owner = uow.addUser({ email: 'dona@empresa.invalid', role: 'owner', status: 'invited', permissions: fullPermissions });
+      expect((await rejection(service.cancelInvitation(admin, owner.id))).statusCode).toBe(403);
+      expect((await rejection(service.cancelInvitation(admin, adminId))).statusCode).toBe(403);
+
+      expect(uow.user(otherOrg.id)).toBeDefined();
+      expect(uow.user(owner.id)).toBeDefined();
+      expect(uow.audit).toHaveLength(0);
+    });
+
+    it('aceite simultâneo vence: se o status mudou antes do DELETE, responde 422 e desfaz a remoção dos convites', async () => {
+      const out = await service.invite(admin, { name: 'Corrida', email: 'corrida@empresa.invalid', permissions: viewerMatrix });
+      const real = uow.repo.deleteInvitations.bind(uow.repo);
+      uow.repo.deleteInvitations = async (userId) => {
+        const n = await real(userId);
+        uow.user(userId)!.status = 'active'; // o convidado aceitou entre a leitura e o DELETE
+        return n;
+      };
+      const err = await rejection(service.cancelInvitation(admin, out.user.id));
+      expect(err.statusCode).toBe(422);
+      expect(uow.user(out.user.id)).toBeDefined();
+      expect(uow.state.invitations.filter((i) => i.userId === out.user.id)).toHaveLength(1); // rollback
+      expect(uow.audit.map((a) => a.entry.action)).toEqual(['user.invited']);
+    });
+  });
 });

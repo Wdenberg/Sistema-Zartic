@@ -77,6 +77,7 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 ### 3.2 Administração
 | ID | Requisito | Status |
 |---|---|---|
+| RF-09 | O administrador DEVE poder cancelar o convite de um usuário `invited`: o usuário e os convites dele são removidos. Outros status → `422` | ✅ |
 | RF-10 | Listar usuários da organização com status, permissões, último acesso e revisão | ✅ |
 | RF-11 | Alterar nome, matriz de permissões e status (`active` ↔ `suspended`) com controle de revisão | ✅ |
 | RF-12 | Suspender um usuário DEVE revogar todas as sessões dele imediatamente | ✅ |
@@ -216,7 +217,7 @@ Tabela `audit_log`, append-only, gravada **na mesma transação** da mudança. C
 | `organization.created` | Criação da organização pelo CLI `owner:create` |
 | `auth.refresh_reuse_detected` | RN-08 |
 | `auth.password_changed` | RF-08 |
-| `user.invited` · `user.invitation_resent` · `user.invitation_accepted` | Convites |
+| `user.invited` · `user.invitation_resent` · `user.invitation_accepted` · `user.invitation_cancelled` | Convites (RF-05–07, RF-09) |
 | `user.updated` · `user.suspended` · `user.reactivated` | RF-11/12 |
 | `service_account.created` · `service_account.revoked` | RF-14 |
 | `auvo.credentials_configured` | RF-30 (sem valores) |
@@ -359,6 +360,7 @@ Em desenvolvimento HTTP os cookies perdem o prefixo (`zartic_at`, `zartic_rt`, `
 | `POST /api/admin/users/invitations` | `admin:edit` | `{ name (1–120), email, permissions: PermissionMatrix }` | 201 `{ user, invitation: { url, expiresAt } }` |
 | `POST /api/admin/users/{id}/invitations` | `admin:edit` | — | 201 `{ invitation: { url, expiresAt } }` (só `invited`) |
 | `PATCH /api/admin/users/{id}` | `admin:edit` | `{ revision, name?, permissions?, status?: "active"\|"suspended" }` | 200 `User` |
+| `DELETE /api/admin/users/{id}` | `admin:edit` | — (sem corpo) | 204 (RF-09: cancela o convite; só `invited`) |
 | `GET /api/admin/audit` | `admin:view` | `?action&entityType&entityId&actorId&from&to&limit&cursor` | `{ items: AuditEntry[], nextCursor }` |
 | `GET /api/admin/service-accounts` | `admin:view` | — | `{ items: ServiceAccount[] }` (sem chave) |
 | `POST /api/admin/service-accounts` | `admin:edit` | `{ name, scopes: Scope[], expiresAt? }` | 201 `{ serviceAccount, key }` (chave exibida uma vez) |
@@ -377,6 +379,11 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
   - Mudança de permissões ou status incrementa `permission_version` (RN-07). Tokens antigos recebem `401 TOKEN_EXPIRED` e o refresh emite um novo token.
 - Suspensão: grava, invalida `principal:v1:{userId}` e revoga todas as famílias de refresh **depois do commit** (RF-12). A requisição seguinte do usuário recebe `401 SESSION_REVOKED`. Reativar não restaura sessões: o usuário entra de novo.
 - Auditoria: `user.updated` (nome e/ou só os módulos de permissão alterados), `user.suspended`, `user.reactivated` (antes/depois de `status`). Uma chamada que muda dados e status grava os dois eventos.
+- Cancelar convite (RF-09, `DELETE /api/admin/users/{id}`):
+  - Ordem das checagens: `404` (inexistente ou de outra organização) → `403` proprietário (RN-03, mesmo ainda `invited`) → `403` próprio usuário (RN-04) → `422 UNPROCESSABLE` se o status não for `invited` (para tirar o acesso de quem já entrou, suspenda).
+  - Remove o usuário e **todos** os convites dele na mesma transação; o link enviado deixa de funcionar e o e-mail fica livre para um novo convite.
+  - Se o convidado aceitar no mesmo instante, quem chegar primeiro vence: o aceite já gravado → `422`, sem remover nada.
+  - Auditoria `user.invitation_cancelled`: `before` com nome, e-mail, status e permissões; `after` com `{ removed: true, pendingInvitations }`. As entradas antigas da trilha com o id do usuário são mantidas.
 - E-mail (v1): porta `Mailer` com `LogMailer`, que registra só o destinatário e nunca a URL. O link volta na resposta e o administrador o envia manualmente.
 
 `ServiceAccount` = `{ id, name, keyPrefix, scopes, status: "active"|"revoked", expiresAt, lastUsedAt, revokedAt, createdBy, createdAt, updatedAt }`. Nunca contém a chave nem o hash dela.

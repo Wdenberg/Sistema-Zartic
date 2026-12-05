@@ -23,14 +23,18 @@ describe('administração de usuários e convites (integração)', () => {
 
   const tokenOf = (url: string) => url.split('#token=')[1] ?? '';
 
+  // Cada aceite vem de um IP próprio: o rate limit de /api/auth (10/min por IP) não interfere nos cenários.
+  let ipSeq = 0;
+  const nextIp = () => `10.1.${Math.floor(++ipSeq / 250)}.${(ipSeq % 250) + 1}`;
+
   async function accept(token: string): Promise<Browser> {
-    const res = await ctx.app.inject({ method: 'POST', url: '/api/auth/invitations/accept', headers: { origin: ORIGIN }, payload: { token, password: PASSWORD } });
+    const res = await ctx.app.inject({ method: 'POST', url: '/api/auth/invitations/accept', remoteAddress: nextIp(), headers: { origin: ORIGIN }, payload: { token, password: PASSWORD } });
     expect(res.statusCode).toBe(200);
     const body = json<{ user: { id: string }; csrfToken: string }>(res);
     return { jar: storeCookies({}, res), csrf: body.csrfToken, userId: body.user.id };
   }
 
-  const send = (b: Browser | null, method: 'GET' | 'POST' | 'PATCH', url: string, payload?: unknown) =>
+  const send = (b: Browser | null, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: unknown) =>
     ctx.app.inject({
       method,
       url,
@@ -156,6 +160,73 @@ describe('administração de usuários e convites (integração)', () => {
     });
   });
 
+  describe('DELETE /api/admin/users/{id} (RF-09: cancelar convite)', () => {
+    it('204: remove o convidado e os convites; o link para de funcionar e o e-mail pode ser convidado de novo', async () => {
+      const created = await invite(owner, 'cancelar@empresa.invalid');
+      const res = await send(owner, 'DELETE', `/api/admin/users/${created.user.id}`);
+      expect(res.statusCode).toBe(204);
+      expect(res.body).toBe('');
+
+      expect(await ctx.db.db.select().from(users).where(eq(users.id, created.user.id))).toEqual([]);
+      expect(await ctx.db.db.select().from(userInvitations).where(eq(userInvitations.userId, created.user.id))).toEqual([]);
+      const stale = await ctx.app.inject({
+        method: 'POST',
+        url: '/api/auth/invitations/accept',
+        remoteAddress: nextIp(),
+        headers: { origin: ORIGIN },
+        payload: { token: tokenOf(created.invitation.url), password: PASSWORD },
+      });
+      expect(stale.statusCode).toBe(400);
+
+      const audit = await ctx.db.db.select().from(auditLog).where(eq(auditLog.entityId, created.user.id));
+      expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(['user.invited', 'user.invitation_cancelled']));
+      expect(audit.find((a) => a.action === 'user.invitation_cancelled')).toMatchObject({ actorId: owner.userId, after: { removed: true, pendingInvitations: 1 } });
+      expect(JSON.stringify(audit)).not.toContain(tokenOf(created.invitation.url));
+
+      await invite(owner, 'cancelar@empresa.invalid');
+    });
+
+    it('422 para quem já entrou; 403 para o proprietário; 404 para inexistente; 400 para id inválido', async () => {
+      const created = await invite(owner, 'ja-entrou@empresa.invalid');
+      const member = await accept(tokenOf(created.invitation.url));
+      const res = await send(owner, 'DELETE', `/api/admin/users/${member.userId}`);
+      expect(res.statusCode).toBe(422);
+      expect(json<ErrorBody>(res).error.code).toBe('UNPROCESSABLE');
+      expect((await send(owner, 'DELETE', `/api/admin/users/${owner.userId}`)).statusCode).toBe(403);
+      expect((await send(owner, 'DELETE', '/api/admin/users/00000000-0000-4000-8000-0000000000ff')).statusCode).toBe(404);
+      expect((await send(owner, 'DELETE', '/api/admin/users/nao-uuid')).statusCode).toBe(400);
+    });
+
+    it('401 sem sessão; 403 sem admin:edit; 404 para convidado de outra organização', async () => {
+      const created = await invite(owner, 'protegido@empresa.invalid');
+      expect((await send(null, 'DELETE', `/api/admin/users/${created.user.id}`)).statusCode).toBe(401);
+
+      const reader = await accept(tokenOf((await invite(owner, 'leitor-del@empresa.invalid', adminViewer)).invitation.url));
+      expect((await send(reader, 'DELETE', `/api/admin/users/${created.user.id}`)).statusCode).toBe(403);
+
+      const ownerB = await accept((await seedOwner(ctx, 'dona-b-del@empresa.invalid')).token);
+      expect((await send(ownerB, 'DELETE', `/api/admin/users/${created.user.id}`)).statusCode).toBe(404);
+      expect(await ctx.db.db.select({ id: users.id }).from(users).where(eq(users.id, created.user.id))).toHaveLength(1);
+    });
+
+    it('Content-Type JSON com corpo vazio → 400 VALIDATION_ERROR no envelope, em PT-BR (o front não deve enviar)', async () => {
+      const created = await invite(owner, 'corpo-vazio@empresa.invalid');
+      for (const [method, url] of [
+        ['DELETE', `/api/admin/users/${created.user.id}`],
+        ['POST', `/api/admin/users/${created.user.id}/invitations`],
+      ] as const) {
+        const res = await ctx.app.inject({ method, url, cookies: owner.jar, headers: { origin: ORIGIN, 'x-csrf-token': owner.csrf, 'content-type': 'application/json' }, payload: '' });
+        expect(res.statusCode, `${method} ${url}`).toBe(400);
+        expect(json<ErrorBody & { error: { details: { reason: string } } }>(res).error).toMatchObject({
+          code: 'VALIDATION_ERROR',
+          message: 'O corpo da requisição está vazio. Envie um JSON válido ou não envie o cabeçalho Content-Type.',
+          details: { reason: 'empty_json_body' },
+        });
+      }
+      expect(await ctx.db.db.select({ id: users.id }).from(users).where(eq(users.id, created.user.id))).toHaveLength(1);
+    });
+  });
+
   describe('PATCH /api/admin/users/{id}', () => {
     it('200: altera permissões, incrementa revisão e permission_version', async () => {
       const created = await invite(owner, 'editar@empresa.invalid');
@@ -257,9 +328,13 @@ describe('administração de usuários e convites (integração)', () => {
         pages += 1;
       } while (cursor && pages < 50);
 
-      const total = await ctx.db.db.select({ id: users.id }).from(users);
+      const [me] = await ctx.db.db.select({ org: users.organizationId }).from(users).where(eq(users.id, owner.userId));
+      const total = await ctx.db.db.select({ id: users.id }).from(users).where(eq(users.organizationId, me?.org ?? ''));
       expect(new Set(names).size).toBe(total.length);
-      expect(names).toEqual([...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
+      // Compara a tupla (nome, id) — não a string "nome|id", em que um nome prefixo de outro inverteria a ordem.
+      const key = (s: string) => [s.slice(0, s.lastIndexOf('|')), s.slice(s.lastIndexOf('|') + 1)] as const;
+      const cmp = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+      expect(names).toEqual([...names].sort((a, b) => cmp(key(a)[0], key(b)[0]) || cmp(key(a)[1], key(b)[1])));
 
       const invited = json<{ items: UserBody[] }>(await send(owner, 'GET', '/api/admin/users?status=invited&limit=100'));
       expect(invited.items.length).toBeGreaterThan(0);
@@ -303,6 +378,7 @@ describe('administração de usuários e convites (integração)', () => {
     const doc = json<{ paths: Record<string, Record<string, { description?: string; security?: unknown[] }>> }>(await ctx.app.inject({ method: 'GET', url: '/docs/json' }));
     expect(Object.keys(doc.paths)).toEqual(expect.arrayContaining(['/api/admin/users', '/api/admin/users/invitations', '/api/admin/users/{id}/invitations', '/api/admin/users/{id}']));
     expect(doc.paths['/api/admin/users/{id}']?.patch?.description).toContain('`admin:edit`');
+    expect(doc.paths['/api/admin/users/{id}']?.delete?.description).toContain('`admin:edit`');
     expect(doc.paths['/api/admin/users']?.get?.security).toEqual([{ cookieAuth: [] }]);
   });
 });
