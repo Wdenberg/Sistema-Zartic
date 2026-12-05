@@ -12,7 +12,17 @@
 #   (portas publicadas em dev: POSTGRES_PORT, REDIS_PORT, S3_PORT — ver docker-compose.override.yml)
 name: zartic360
 
+# Logs em disco com rotação por TAMANHO (até 5 × 20 MB por container). A retenção de 30 dias do RNF-14
+# (por idade) é garantida no B11: coletor com retenção ou logrotate no servidor.
+x-logging: &logging
+  logging:
+    driver: local
+    options:
+      max-size: 20m
+      max-file: "5"
+
 x-hardening: &hardening
+  <<: *logging
   restart: unless-stopped
   security_opt: ["no-new-privileges:true"]
 
@@ -66,6 +76,7 @@ services:
 
   # Tarefa única: cria o bucket privado com versionamento (RNF-09) e encerra. Idempotente.
   seaweedfs-init:
+    <<: *logging
     image: amazon/aws-cli:2.43.2
     depends_on:
       seaweedfs:
