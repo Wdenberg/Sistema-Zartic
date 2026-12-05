@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
 import { refreshTokens, serviceAccounts, userInvitations, users, type UserRole, type UserStatus } from '../../infra/db/schema/index.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
@@ -61,8 +61,14 @@ export interface AuthRepository {
   findUserByEmail(email: string): Promise<AuthUserRecord | null>;
   findUserById(id: string): Promise<AuthUserRecord | null>;
   registerLoginSuccess(userId: string, at: Date, rehashedPassword?: string): Promise<void>;
-  /** Incrementa o contador; retorna o novo valor. */
-  registerLoginFailure(userId: string, lockUntil: Date | null): Promise<number>;
+  /**
+   * Reserva, numa única instrução atômica, uma tentativa de senha (RNF-04): incrementa o contador e,
+   * se ele atingir `maxFailures`, já grava o bloqueio. Retorna o número da tentativa, ou `null` se a
+   * conta está bloqueada (nada é alterado). Requisições simultâneas não conseguem passar do limite.
+   */
+  reserveLoginAttempt(userId: string, now: Date, maxFailures: number, lockUntil: Date): Promise<number | null>;
+  /** Zera contador e bloqueio sem registrar acesso (senha certa de usuário não ativo). */
+  clearLoginFailures(userId: string): Promise<void>;
   insertRefreshToken(row: NewRefreshToken): Promise<void>;
   findRefreshTokenByHash(hash: string): Promise<RefreshTokenRecord | null>;
   /** Marca como rotacionado apenas se ainda estiver ativo. `false` = outra requisição já rotacionou. */
@@ -133,13 +139,21 @@ export class DrizzleAuthRepository implements AuthRepository {
       .where(eq(users.id, userId));
   }
 
-  async registerLoginFailure(userId: string, lockUntil: Date | null) {
+  async reserveLoginAttempt(userId: string, now: Date, maxFailures: number, lockUntil: Date) {
+    // No SET, `failed_login_count` é o valor anterior; o RETURNING devolve o novo.
     const [row] = await this.db
       .update(users)
-      .set({ failedLoginCount: sql`${users.failedLoginCount} + 1`, ...(lockUntil ? { lockedUntil: lockUntil } : {}) })
-      .where(eq(users.id, userId))
+      .set({
+        failedLoginCount: sql`${users.failedLoginCount} + 1`,
+        lockedUntil: sql`case when ${users.failedLoginCount} + 1 >= ${maxFailures} then ${lockUntil.toISOString()}::timestamptz else ${users.lockedUntil} end`,
+      })
+      .where(and(eq(users.id, userId), or(isNull(users.lockedUntil), lte(users.lockedUntil, now))))
       .returning({ count: users.failedLoginCount });
-    return row?.count ?? 0;
+    return row ? row.count : null;
+  }
+
+  async clearLoginFailures(userId: string) {
+    await this.db.update(users).set({ failedLoginCount: 0, lockedUntil: null }).where(eq(users.id, userId));
   }
 
   async insertRefreshToken(row: NewRefreshToken) {

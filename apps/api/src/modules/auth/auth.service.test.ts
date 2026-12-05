@@ -100,6 +100,28 @@ describe('AuthService', () => {
       await expectAppError(service.login(EMAIL, PASSWORD, client), 'FORBIDDEN', 403);
     });
 
+    it('a tentativa é reservada antes de conferir a senha: na 5ª, a senha certa ainda entra e zera o contador', async () => {
+      for (let i = 0; i < 4; i++) await expectAppError(service.login(EMAIL, 'errada-000000', client), 'UNAUTHENTICATED');
+      expect(uow.state.users.get(USER)?.failedLoginCount).toBe(4);
+      await expect(service.login(EMAIL, PASSWORD, client)).resolves.toBeDefined();
+      expect(uow.state.users.get(USER)).toMatchObject({ failedLoginCount: 0, lockedUntil: null });
+    });
+
+    it('senha certa de usuário suspenso não conta como falha', async () => {
+      await expectAppError(service.login(EMAIL, 'errada-000000', client), 'UNAUTHENTICATED');
+      uow.state.users.get(USER)!.status = 'suspended';
+      await expectAppError(service.login(EMAIL, PASSWORD, client), 'FORBIDDEN', 403);
+      expect(uow.state.users.get(USER)).toMatchObject({ failedLoginCount: 0, lockedUntil: null });
+    });
+
+    it('bloqueio expirado: a próxima falha volta a bloquear (o contador só zera com a senha certa)', async () => {
+      for (let i = 0; i < 5; i++) await expectAppError(service.login(EMAIL, 'errada-000000', client), 'UNAUTHENTICATED');
+      clock.advanceSeconds(15 * 60 + 1);
+      await expectAppError(service.login(EMAIL, 'errada-000000', client), 'UNAUTHENTICATED');
+      expect(uow.audit.at(-1)?.entry.action).toBe('auth.account_locked');
+      await expectAppError(service.login(EMAIL, PASSWORD, client), 'RATE_LIMITED', 429);
+    });
+
     it('refaz o hash quando os parâmetros do argon2 mudaram', async () => {
       hasher.rehashNeeded = true;
       uow.state.users.get(USER)!.passwordHash = await hasher.hash(PASSWORD);

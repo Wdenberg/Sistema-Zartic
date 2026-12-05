@@ -87,25 +87,29 @@ export class AuthService {
       throw Errors.unauthenticated(INVALID_CREDENTIALS);
     }
 
-    if (user.lockedUntil && user.lockedUntil > now) {
+    // RNF-04: a tentativa é reservada ANTES de conferir a senha, numa instrução atômica. Assim, N requisições
+    // simultâneas não conseguem testar mais que `maxFailedLogins` senhas antes do bloqueio valer.
+    const lockUntil = new Date(now.getTime() + this.policy.lockoutSeconds * 1000);
+    const attempt = await this.uow.repo.reserveLoginAttempt(user.id, now, this.policy.maxFailedLogins, lockUntil);
+    if (attempt === null) {
       throw Errors.rateLimited('Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.');
     }
 
     const valid = await this.hasher.verify(user.passwordHash, password);
     if (!valid) {
-      await this.uow.run(async (s) => {
-        const willLock = user.failedLoginCount + 1 >= this.policy.maxFailedLogins;
-        const lockUntil = willLock ? new Date(now.getTime() + this.policy.lockoutSeconds * 1000) : null;
-        const count = await s.repo.registerLoginFailure(user.id, lockUntil);
-        await s.audit(
+      const locked = attempt >= this.policy.maxFailedLogins;
+      await this.uow.run((s) =>
+        s.audit(
           { kind: 'anonymous', userId: user.id, organizationId: user.organizationId, name: user.email },
-          { action: willLock ? 'auth.account_locked' : 'auth.login_failed', entityType: 'user', entityId: user.id, after: { failedLoginCount: count } },
-        );
-      });
+          { action: locked ? 'auth.account_locked' : 'auth.login_failed', entityType: 'user', entityId: user.id, after: { failedLoginCount: attempt } },
+        ),
+      );
       throw Errors.unauthenticated(INVALID_CREDENTIALS);
     }
 
     if (user.status !== 'active') {
+      // Senha certa: a tentativa reservada não conta como falha.
+      await this.uow.repo.clearLoginFailures(user.id);
       throw Errors.forbidden('Seu acesso não está ativo. Fale com o administrador Zartic.');
     }
 

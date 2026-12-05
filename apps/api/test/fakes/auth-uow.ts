@@ -42,12 +42,18 @@ class FakeAuthRepository implements AuthRepository {
     u.lastLoginAt = at;
     if (rehashedPassword) u.passwordHash = rehashedPassword;
   }
-  async registerLoginFailure(userId: string, lockUntil: Date | null) {
+  async reserveLoginAttempt(userId: string, now: Date, maxFailures: number, lockUntil: Date) {
     const u = this.state().users.get(userId);
-    if (!u) return 0;
+    if (!u || (u.lockedUntil && u.lockedUntil > now)) return null;
     u.failedLoginCount += 1;
-    if (lockUntil) u.lockedUntil = lockUntil;
+    if (u.failedLoginCount >= maxFailures) u.lockedUntil = lockUntil;
     return u.failedLoginCount;
+  }
+  async clearLoginFailures(userId: string) {
+    const u = this.state().users.get(userId);
+    if (!u) return;
+    u.failedLoginCount = 0;
+    u.lockedUntil = null;
   }
   async insertRefreshToken(row: NewRefreshToken) {
     this.state().tokens.set(row.id, {
