@@ -16,7 +16,7 @@ Como preparar a máquina, rodar o projeto, configurar o ambiente e entregar muda
 
 Opcionais: cliente `psql`, extensão ESLint e Vitest no editor.
 
-Portas usadas localmente: **3333** (API), **5432** (PostgreSQL), **6379** (Redis), **8333** (S3 do SeaweedFS), **3000** (front).
+Portas usadas localmente: **3333** (API), **5432** (PostgreSQL), **6379** (Redis), **8333** (S3 do SeaweedFS), **3000** (front). As portas do Compose são configuráveis no `.env` da raiz (`POSTGRES_PORT`, `REDIS_PORT`, `S3_PORT`, `API_PORT`), caso outro projeto já as use.
 
 ---
 
@@ -87,7 +87,8 @@ Verificação:
 **Docker Compose:**
 - O `docker-compose.yml` é a base segura para produção (PostgreSQL, Redis e SeaweedFS sem porta publicada).
 - O `docker-compose.override.yml`, carregado automaticamente em desenvolvimento, publica as portas só em `127.0.0.1`.
-- Usuário, senha, credenciais S3 e bucket vêm do `.env` da **raiz** (modelo em `.env.example`: `POSTGRES_*`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`), com padrões de desenvolvimento. As credenciais e o bucket S3 precisam ser os mesmos do `apps/api/.env`.
+- Usuário, senha, credenciais S3, bucket e portas vêm do `.env` da **raiz** (modelo em `.env.example`: `POSTGRES_*`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `*_PORT`), com padrões de desenvolvimento. As credenciais e o bucket S3 precisam ser os mesmos do `apps/api/.env`.
+- **Porta ocupada** por outro projeto: mude `POSTGRES_PORT`, `REDIS_PORT` ou `S3_PORT` no `.env` da raiz e ajuste `DATABASE_URL`, `REDIS_URL` ou `S3_ENDPOINT` no `apps/api/.env` para a mesma porta.
 
 **S3 local (SeaweedFS, ADR-014):**
 - Servidor único (`weed server -s3`) com o gateway S3 em `http://localhost:8333`, e só essa porta é publicada.
@@ -260,4 +261,5 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 | `INTEGRATION_VAULT_KEY: precisa ser base64 de exatamente 32 bytes` | Chave gerada com tamanho errado | `openssl rand -base64 32` |
 | `ECONNREFUSED 5432` | PostgreSQL não subiu | `docker compose ps` / `docker compose logs postgres` |
 | `/health/ready` → 503 `storage` | SeaweedFS fora do ar, bucket inexistente ou credenciais diferentes entre o `.env` da raiz e o `apps/api/.env` | `docker compose up -d seaweedfs seaweedfs-init`; confira `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY`/`S3_BUCKET` nos dois arquivos |
+| `Bind for 127.0.0.1:5432 failed: port is already allocated` | Outro projeto usa a porta | Mude `POSTGRES_PORT` (ou `REDIS_PORT`/`S3_PORT`) no `.env` da raiz e a URL correspondente no `apps/api/.env` |
 | `400 VALIDATION_ERROR` com `details.reason = "empty_json_body"` | `Content-Type: application/json` enviado sem corpo | Não envie `Content-Type` em requisições sem corpo (ou envie `{}`) |

@@ -1,16 +1,17 @@
 # Somente DESENVOLVIMENTO (carregado automaticamente por `docker compose`).
 # Publica as portas apenas em 127.0.0.1 para a API rodando no host (`pnpm --filter @zartic360/api dev`).
+# As portas do host são configuráveis no `.env` da raiz (ver `.env.example`) para não colidir com outros projetos.
 # Em produção use `docker compose -f docker-compose.yml ...` para NÃO carregar este arquivo.
 services:
   postgres:
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
   redis:
-    ports: ["127.0.0.1:6379:6379"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
   seaweedfs:
     # Só o gateway S3. Master (9333), volume (8080) e filer (8888) ficam na rede interna do Compose.
-    ports: ["127.0.0.1:8333:8333"]
+    ports: ["127.0.0.1:${S3_PORT:-8333}:8333"]
   api:
-    ports: ["127.0.0.1:3333:3333"]
+    ports: ["127.0.0.1:${API_PORT:-3333}:3333"]
     environment:
       # Dentro da rede Docker o SeaweedFS responde pelo nome do serviço.
       S3_ENDPOINT: http://seaweedfs:8333

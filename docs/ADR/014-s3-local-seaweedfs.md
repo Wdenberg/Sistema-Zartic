@@ -51,7 +51,7 @@ O `docker compose up` do ambiente de desenvolvimento falhava no serviço `minio`
 | Volume `minio-data` antigo esquecido em alguma máquina | Baixa | Baixo | O serviço nunca subiu (imagem indisponível), então o volume, se existir, está vazio: `docker volume rm zartic360_minio-data` |
 
 ## 5. Implementação e verificação
-- `docker-compose.yml` (`seaweedfs`, `seaweedfs-init`, `configs.seaweedfs-s3`), `docker-compose.override.yml` (porta 8333 em `127.0.0.1`), `.env.example` da raiz e `apps/api/.env.example`.
+- `docker-compose.yml` (`seaweedfs`, `seaweedfs-init`, `configs.seaweedfs-s3`), `docker-compose.override.yml` (porta `${S3_PORT:-8333}`), `.env.example` da raiz e `apps/api/.env.example`.
 - Verificado em 2026-12-05:
   - o container fica `healthy`;
   - o init cria o bucket com versionamento `Enabled` e roda de novo sem erro;

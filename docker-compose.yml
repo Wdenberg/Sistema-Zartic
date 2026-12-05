@@ -9,6 +9,7 @@
 #
 # Variáveis lidas do `.env` da RAIZ (não versionado; modelo em `.env.example`). Em produção, defina senhas fortes:
 #   POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_BUCKET, API_VERSION
+#   (portas publicadas em dev: POSTGRES_PORT, REDIS_PORT, S3_PORT — ver docker-compose.override.yml)
 name: zartic360
 
 x-hardening: &hardening
