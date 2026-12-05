@@ -46,6 +46,7 @@ describe('plataforma (integração)', () => {
             },
             async () => ({ ok: true }),
           );
+          scope.delete('/api/test/echo', { config: { access: { public: true } } }, async () => ({ ok: true }));
           scope.get(
             '/api/test/bad-response',
             { config: { access: { public: true } }, schema: { response: { 200: z.object({ ok: z.boolean() }) } } },
@@ -152,6 +153,23 @@ describe('plataforma (integração)', () => {
       expect(body.error.code).toBe('VALIDATION_ERROR');
       expect(body.error.details?.fields?.map((f) => f.field).sort()).toEqual(['body.email', 'body.limit']);
       expect(body.error.details?.fields?.find((f) => f.field === 'body.email')?.message).toMatch(/inválid/i);
+    });
+
+    it('JSON vazio ou malformado → 400 VALIDATION_ERROR no envelope, em PT-BR, sem o texto técnico do Fastify', async () => {
+      for (const [method, payload, reason] of [
+        ['POST', '', 'empty_json_body'],
+        ['POST', '{"email":', 'invalid_json_body'],
+        ['POST', 'não é json', 'invalid_json_body'],
+        ['DELETE', '', 'empty_json_body'],
+      ] as const) {
+        const res = await ctx.app.inject({ method, url: '/api/test/echo', headers: { origin: ORIGIN, 'content-type': 'application/json' }, payload });
+        expect(res.statusCode, `${method} ${JSON.stringify(payload)}`).toBe(400);
+        const body = json<ErrorBody & { error: { details: { reason?: string } } }>(res);
+        expect(body.error).toMatchObject({ code: 'VALIDATION_ERROR', details: { reason } });
+        expect(body.error.message).toMatch(/corpo da requisição/);
+        expect(body.error.requestId).toBeTruthy();
+        expect(res.body).not.toMatch(/FST_ERR|content-type is set|Body cannot be empty|Unexpected token/i);
+      }
     });
 
     it('JSON malformado → 400; corpo acima de 2 MB → 413; tipo não suportado → 415', async () => {

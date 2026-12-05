@@ -6,7 +6,7 @@
 > Identificadores: `RF-xx` requisito funcional · `RNF-xx` não funcional · `RN-xx` regra de negócio. IDs nunca são reutilizados.
 > Status: ✅ implementado · 🔧 em implementação · 📋 especificado (a fazer).
 
-**Versão da spec:** 0.3.0 · **Data:** 2026-12-05 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
+**Versão da spec:** 0.4.0 · **Data:** 2026-12-05 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
 
 ---
 
@@ -315,7 +315,7 @@ Em desenvolvimento HTTP os cookies perdem o prefixo (`zartic_at`, `zartic_rt`, `
 
 | HTTP | `code` | Quando |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | Schema Zod, regra de negócio de formato, check/not-null do banco. `details` traz os campos |
+| 400 | `VALIDATION_ERROR` | Schema Zod, regra de negócio de formato, check/not-null do banco. `details` traz os campos. Corpo com `Content-Type: application/json` vazio ou inválido → mensagem própria em PT-BR e `details.reason` = `empty_json_body` \| `invalid_json_body` \| `invalid_content_length` |
 | 401 | `UNAUTHENTICATED` | Sem credencial ou credencial inválida |
 | 401 | `TOKEN_EXPIRED` | Access token expirado ou com `permission_version` antiga → fazer refresh |
 | 401 | `SESSION_REVOKED` | Sessão revogada, expirada ou usuário suspenso → login |

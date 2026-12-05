@@ -248,3 +248,4 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 | `INTEGRATION_VAULT_KEY: precisa ser base64 de exatamente 32 bytes` | Chave gerada com tamanho errado | `openssl rand -base64 32` |
 | `ECONNREFUSED 5432` | PostgreSQL não subiu | `docker compose ps` / `docker compose logs postgres` |
 | `/health/ready` → 503 `storage` | Bucket inexistente no MinIO | `docker compose up minio-init` |
+| `400 VALIDATION_ERROR` com `details.reason = "empty_json_body"` | `Content-Type: application/json` enviado sem corpo | Não envie `Content-Type` em requisições sem corpo (ou envie `{}`) |

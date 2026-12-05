@@ -34,6 +34,30 @@ const genericMessages: Partial<Record<ErrorCode, string>> = {
   RATE_LIMITED: 'Muitas requisições em pouco tempo. Aguarde um instante e tente novamente.',
 };
 
+/**
+ * Erros do parser de corpo do Fastify com mensagem própria (PT-BR, sem o texto técnico em inglês).
+ * `details.reason` é estável para o front decidir o que fazer.
+ */
+const bodyParserErrors: Record<string, { reason: string; message: string }> = {
+  FST_ERR_CTP_EMPTY_JSON_BODY: {
+    reason: 'empty_json_body',
+    message: 'O corpo da requisição está vazio. Envie um JSON válido ou não envie o cabeçalho Content-Type.',
+  },
+  FST_ERR_CTP_INVALID_JSON_BODY: { reason: 'invalid_json_body', message: 'O corpo da requisição não é um JSON válido.' },
+  FST_ERR_CTP_INVALID_CONTENT_LENGTH: {
+    reason: 'invalid_content_length',
+    message: 'O tamanho do corpo não confere com o cabeçalho Content-Length.',
+  },
+};
+
+function bodyParserError(error: unknown): AppError | null {
+  const e = error as Partial<FastifyError> | null;
+  if (!e || e.statusCode !== 400) return null;
+  // Versões do Fastify que repassam o SyntaxError do JSON.parse com status 400 caem no mesmo caso.
+  const known = (e.code && bodyParserErrors[e.code]) || (error instanceof SyntaxError ? bodyParserErrors.FST_ERR_CTP_INVALID_JSON_BODY : undefined);
+  return known ? Errors.validation(known.message, { reason: known.reason }) : null;
+}
+
 function envelope(error: AppError, requestId: string): ErrorResponse {
   return { error: { code: error.code, message: error.message, details: error.details ?? null, requestId } };
 }
@@ -57,6 +81,9 @@ export function toAppError(error: unknown): { appError: AppError; unexpected: bo
 
   const pg = mapPgError(error);
   if (pg) return { appError: pg, unexpected: pg.statusCode >= 500 };
+
+  const body = bodyParserError(error);
+  if (body) return { appError: body, unexpected: false };
 
   const status = (error as Partial<FastifyError> | null)?.statusCode;
   if (typeof status === 'number' && status >= 400 && status < 500) {
