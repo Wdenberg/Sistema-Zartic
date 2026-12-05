@@ -19,7 +19,12 @@
    - script de backup/restauração (`deploy/backup.sh`) com teste de restauração documentado.
 4. **Deploy:** `deploy/Caddyfile` (TLS, HSTS, roteamento `/api` e front, `/docs` e `/metrics` só da rede interna) e `deploy/compose.prod.yml`. Roteiro em `DEVELOPER.md` §7.4 validado ponta a ponta.
 5. **CI** (GitHub Actions ou equivalente): install com lockfile congelado, typecheck, lint, test, `drizzle-kit check`, build da imagem, varredura de dependências (`pnpm audit --prod`).
-6. Atualize os status ✅/🔧/📋 do `SPEC.md`.
+6. **Retenção de logs (RNF-14):** garanta os 30 dias de retenção dos logs de aplicação.
+   - Hoje o `docker-compose.yml` só limita o **tamanho** (driver `local`, `max-size`/`max-file`), não a idade.
+   - Escolha e documente uma das opções: coletor com retenção configurada (ex.: Loki/Promtail ou o agente de logs da nuvem) **ou** logrotate no servidor, aplicado aos logs exportados dos containers.
+   - Inclua a configuração em `deploy/` e o roteiro no `DEVELOPER.md`.
+   - Confira que nenhum log contém e-mail completo (busca automatizada do item 1).
+7. Atualize os status ✅/🔧/📋 do `SPEC.md`.
 
 ## Formato da entrega (obrigatório)
 1. Resumo em até 10 linhas: o que mudou e por quê.
