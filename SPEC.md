@@ -146,6 +146,7 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | RNF-11 | **Privacidade:** dados de moradores, segredos e anotações internas NÃO DEVEM aparecer em relatórios, logs ou auditoria |
 | RNF-12 | **Testabilidade:** regras de domínio testáveis sem banco/rede; integração com PostgreSQL real (PGlite) aplicando as migrations |
 | RNF-13 | **Portabilidade:** a mesma imagem Docker roda no servidor da empresa e na nuvem, mudando só variáveis de ambiente |
+| RNF-14 | **Retenção de logs:** logs de aplicação (stdout JSON da API e dos CLIs) DEVEM ser retidos por **30 dias** e então descartados, no coletor ou na rotação do Docker. Logs NÃO DEVEM conter e-mail completo: quando necessário, usa-se a forma mascarada (`a***@dominio`). A auditoria (`audit_log`) não é log de aplicação e segue a retenção do §6 |
 
 ---
 
@@ -384,7 +385,7 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
   - Remove o usuário e **todos** os convites dele na mesma transação; o link enviado deixa de funcionar e o e-mail fica livre para um novo convite.
   - Se o convidado aceitar no mesmo instante, quem chegar primeiro vence: o aceite já gravado → `422`, sem remover nada.
   - Auditoria `user.invitation_cancelled`: `before` com nome, e-mail, status e permissões; `after` com `{ removed: true, pendingInvitations }`. As entradas antigas da trilha com o id do usuário são mantidas.
-- E-mail (v1): porta `Mailer` com `LogMailer`, que registra só o destinatário e nunca a URL. O link volta na resposta e o administrador o envia manualmente.
+- E-mail (v1): porta `Mailer` com `LogMailer`, que registra só o destinatário **mascarado** (`a***@dominio`, RNF-14) e nunca a URL. O link volta na resposta e o administrador o envia manualmente.
 
 `ServiceAccount` = `{ id, name, keyPrefix, scopes, status: "active"|"revoked", expiresAt, lastUsedAt, revokedAt, createdBy, createdAt, updatedAt }`. Nunca contém a chave nem o hash dela.
 **Regras de contas de serviço (B02):**
@@ -457,7 +458,7 @@ Redis é obrigatório em produção. Falhas de cache são logadas e ignoradas (R
 
 ## 10. Observabilidade
 
-- **Logs:** pino JSON; campos fixos `time`, `level`, `msg`, `reqId`, `actor` (após autenticação). Redação de `authorization`, `cookie`, `set-cookie`, `password`, `token`, `apiKey`, `apiToken`.
+- **Logs:** pino JSON; campos fixos `time`, `level`, `msg`, `reqId`, `actor` (após autenticação). Redação de `authorization`, `cookie`, `set-cookie`, `password`, `token`, `apiKey`, `apiToken`. E-mails só mascarados; retenção de 30 dias (RNF-14).
 - **Correlation ID:** `X-Request-Id` recebido (8–64 caracteres `[A-Za-z0-9._:-]`) ou UUID gerado; devolvido na resposta e propagado ao contexto (auditoria, chamadas Auvo).
 - **Métricas:** `http_request_duration_seconds{method,route,status}`, `auvo_requests_total{resource,status}`, `auvo_request_duration_seconds{resource}`, `cache_operations_total{op,result}`, métricas padrão do processo Node.
 - **Healthchecks:** usados pelo Docker Compose e pelo proxy.
