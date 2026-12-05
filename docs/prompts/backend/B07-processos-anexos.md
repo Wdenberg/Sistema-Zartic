@@ -30,6 +30,13 @@
 - Acesso a processo de DP sem escopo → 404.
 - Storage falso (porta `ObjectStorage` em memória).
 
+### Teste opcional contra o R2 de homologação
+- O SeaweedFS (ADR-014) cobre o dev, mas o comportamento S3 do R2 pode diferir.
+- Crie `test/s3-staging/attachments.s3-staging.test.ts`: upload → download (conteúdo, `Content-Type` e tamanho iguais) → delete → `get` devolve `null`, usando `createS3Storage` real contra um bucket R2 **de homologação**.
+- **Só roda quando** `S3_STAGING_ENDPOINT`, `S3_STAGING_BUCKET`, `S3_STAGING_ACCESS_KEY_ID` e `S3_STAGING_SECRET_ACCESS_KEY` estiverem definidas (`describe.skipIf`), por um script próprio (`test:s3-staging`). Fica **fora** do `pnpm test` e da CI padrão.
+- Chaves sob o prefixo `test/<id-aleatório>/`, apagadas no `afterAll` mesmo em caso de falha. Nunca use o bucket de produção nem dados reais.
+- Siga o roteiro já documentado no `DEVELOPER.md` §6.1. Ajuste-o se os nomes mudarem.
+
 ## Formato da entrega (obrigatório)
 1. Resumo em até 10 linhas: o que mudou e por quê.
 2. Lista de arquivos criados/alterados.

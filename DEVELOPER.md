@@ -184,6 +184,28 @@ pnpm --filter @zartic360/api test -- --coverage    # cobertura (v8)
 - **Integração** (`test/integration/`): PostgreSQL em memória (PGlite) com as migrations reais + `app.inject()`. Não depende do Docker.
 - Nunca use credenciais reais do Auvo em testes; o cliente Auvo recebe um `fetch` falso.
 
+### 6.1 Teste opcional de anexos contra o R2 de homologação (B07)
+
+Confere o armazenamento de anexos contra o Cloudflare R2 real: upload, download e remoção pela porta `ObjectStorage`. O ambiente local usa o SeaweedFS (ADR-014), e o comportamento S3 do R2 pode diferir.
+
+- **Fora do `pnpm test` e da CI padrão.** Rode sob demanda, antes de releases que mexem em anexos, ou num job manual da CI com segredos próprios.
+- **Só roda com as variáveis definidas.** Sem elas, o teste é pulado:
+
+| Variável | Exemplo |
+|---|---|
+| `S3_STAGING_ENDPOINT` | `https://<conta>.r2.cloudflarestorage.com` |
+| `S3_STAGING_BUCKET` | bucket **de homologação**, nunca o de produção |
+| `S3_STAGING_ACCESS_KEY_ID` / `S3_STAGING_SECRET_ACCESS_KEY` | token R2 com acesso só a esse bucket |
+| `S3_STAGING_REGION` | `auto` (opcional) |
+
+```bash
+# PowerShell: $env:S3_STAGING_ENDPOINT='...'; ...  (nunca grave essas credenciais em arquivo versionado)
+pnpm --filter @zartic360/api test:s3-staging
+```
+
+- O teste grava só objetos fictícios sob `test/<id-aleatório>/` e os apaga ao final, mesmo em caso de falha.
+- O teste e o script `test:s3-staging` são criados no B07; até lá, o comando não existe.
+
 ---
 
 ## 7. Fluxo de Git e Pull Request
