@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const ctx={window:{}};vm.createContext(ctx);for(const f of ['core.js','reporting.js','report360.js','report360-ui.js','report360-forms.js'])vm.runInContext(fs.readFileSync('public/'+f,'utf8'),ctx);
+const A=ctx.window.Zartic360,R=ctx.window.ZarticReporting;
+const fixture=JSON.parse(fs.readFileSync('tests/fixtures/report.json','utf8')),now=Date.parse('2026-10-26T17:00:00Z');
+const review={reviewedBy:'Analista fictício',type:'corrective',priority:'emergency',demandAt:'2026-10-03T09:00:00-03:00',firstServiceAt:'2026-10-03T10:00:00-03:00',startedAt:'2026-10-03T10:00:00-03:00',endedAt:'2026-10-03T11:30:00-03:00',timingVerified:true,occurrences:[{system:'Cancela',location:'Entrada',equipment:'Cancela 01',problem:'Falha de acionamento',diagnosis:'Conector avariado',service:'Substituição',tests:'Ciclos de abertura',result:'normalized'},{system:'Facial / controle de acesso',location:'Entrada',equipment:'Facial 01',problem:'Áudio intermitente',service:'Teste',result:'pending'}],action:{description:'Substituir componente',owner:'Coordenação fictícia',dueAt:'2026-10-25T12:00:00-03:00',status:'open'}};
+fixture.records[0].review=review;
+let a=A.analyze(fixture.records,'auvo:101','2026-10',fixture.sync,false,now);
+assert.equal(a.totals.count,4);assert.equal(a.occurrences.length,5);assert.equal(a.systemRows.find(x=>x.system==='Cancela').count,1);assert.equal(a.systemRows.find(x=>x.system==='Facial / controle de acesso').count,2);
+assert.equal(a.averageFirstHours,1);assert.equal(a.averageDurationHours,1.5);assert.equal(a.slaPercent,100);assert.equal(a.timings.length,1);assert.equal(a.totals.pendingResult,1);assert.equal(a.actions[0].overdue,true);
+review.timingVerified=false;a=A.analyze(fixture.records,'auvo:101','2026-10',fixture.sync,false,now);assert.equal(a.averageFirstHours,null);assert.equal(a.averageDurationHours,null);assert.equal(a.slaPercent,null);
+assert.ok(!A.classify({title:'Verificar portão da portaria'}).systems.includes('Porta'));assert.ok(A.classify({title:'Verificar porta da garagem'}).systems.includes('Porta'));assert.ok(!A.classify({title:'Sensor antiesmagamento da cancela'}).systems.includes('Alarme'));
+assert.equal(R.periodBounds({startDate:'2026-09-01',endDate:'2026-10-31'}).months.length,2);assert.throws(()=>R.periodBounds({startDate:'2026-02-31',endDate:'2026-03-01'}));assert.throws(()=>R.periodBounds({startDate:'2026-10-31',endDate:'2026-10-01'}));
+a=A.analyze(fixture.records,'auvo:101',{startDate:'2026-09-01',endDate:'2026-10-31'},fixture.sync,false,now);assert.equal(a.totals.count,5);assert.equal(a.coverage.tasks.available,true);
+assert.equal(R.coverage(fixture.sync.filter(x=>x.period!=='2026-09'),{startDate:'2026-09-01',endDate:'2026-10-31'}).tasks.available,false);
+fixture.records[5].review={action:{description:'Pendência anterior',owner:'Equipe',dueAt:'2026-10-10T12:00:00-03:00',status:'open'}};a=A.analyze(fixture.records,'auvo:101','2026-10',fixture.sync,false,now);assert.ok(a.actions.some(x=>x.carry));assert.equal(a.totals.count,4);
+const csv=ctx.window.Zartic360UI.csv({analysis:a,customer:fixture.customers[0]});assert.ok(csv.includes('Conector avariado'));assert.ok(csv.includes('normalizado')||csv.includes('Normalizado'));
+console.log('Relatório técnico: OS únicas versus itens, sistemas, intervalos, horários conferidos, SLA com amostra, pendências anteriores e ausência de inferência de causa aprovados.');
+
+const suggestions=ctx.window.Zartic360Forms.suggestReview({occurrences:[{problem:'Problema já conferido',service:'',result:'unknown'}]},[{question:'Serviço executado',answer:'Ajuste realizado'},{question:'Resultado',answer:'Parcialmente normalizado'},{question:'Problema informado',answer:'Não sobrescrever'}]);
+assert.equal(suggestions.draft.occurrences[0].service,'Ajuste realizado');assert.equal(suggestions.draft.occurrences[0].result,'partial');assert.equal(suggestions.draft.occurrences[0].problem,'Problema já conferido');
+const ambiguous=ctx.window.Zartic360Forms.suggestReview({occurrences:[{service:''}]},[{question:'Serviço executado',answer:'A'},{question:'Serviço executado',answer:'B'}]);assert.equal(ambiguous.count,0);

@@ -1,0 +1,40 @@
+# Registros de Decisão Arquitetural (ADR)
+
+Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alternativas e consequências. ADRs aceitos são imutáveis. Para mudar uma decisão, crie um novo ADR e marque o anterior como "Substituído por ADR-NNN".
+
+## Índice
+
+| Nº | Decisão | Status | Data |
+|---|---|---|---|
+| [000](000-template.md) | Template | — | — |
+| [001](001-stack-e-arquitetura.md) | Extrair backend Node.js/TypeScript próprio (visão geral da stack e da arquitetura) | Aceito | 2026-12-02 |
+| [002](002-postgresql-drizzle-migrations.md) | PostgreSQL 16 + Drizzle ORM + migrations SQL versionadas | Aceito | 2026-12-02 |
+| [003](003-autenticacao-email-senha-convite.md) | Autenticação por e-mail e senha (argon2id) com entrada por convite | Aceito | 2026-12-02 |
+| [004](004-sessao-jwt-refresh-cookies.md) | JWT de acesso curto + refresh opaco rotativo em cookies HttpOnly | Aceito | 2026-12-02 |
+| [005](005-csrf-cors-mesma-origem.md) | CSRF em três camadas; CORS desligado por padrão | Aceito | 2026-12-02 |
+| [006](006-rbac-escopos-fail-closed.md) | RBAC por escopo, declaração obrigatória por rota, contas de serviço | Aceito | 2026-12-02 |
+| [007](007-auditoria-transacional.md) | Auditoria append-only na mesma transação | Aceito | 2026-12-02 |
+| [008](008-observabilidade.md) | Logs pino, correlation ID, Prometheus e healthchecks | Aceito | 2026-12-02 |
+| [009](009-cache-redis.md) | Redis cache-aside com TTL e invalidação explícita | Aceito | 2026-12-02 |
+| [010](010-armazenamento-s3.md) | Arquivos via API S3 (MinIO local, R2 produção) | Aceito | 2026-12-02 |
+| [011](011-implantacao-servidor-empresa.md) | Implantação no servidor da empresa, mesma origem, Compose + proxy TLS | Aceito | 2026-12-02 |
+| [012](012-envelope-erros-contratos.md) | Contratos Zod/OpenAPI e envelope único de erro | Aceito | 2026-12-02 |
+
+## Como propor um novo ADR
+
+1. Copie `000-template.md` para `NNN-titulo-em-kebab-case.md`, usando o próximo número livre.
+2. Preencha com status **Proposto** e abra um PR com o prefixo `docs/` (ver `DEVELOPER.md` §7).
+3. Após a aprovação, mude o status para **Aceito**, atualize este índice e, se for o caso, marque o ADR substituído.
+4. Se a decisão mudar requisitos, contratos ou regras, atualize também o `SPEC.md` e o `AGENTS.md` no mesmo PR.
+
+**Quando escrever um ADR:**
+- adicionar ou trocar tecnologia de infraestrutura (banco, cache, fila, storage, proxy);
+- mudar autenticação, autorização, criptografia ou gestão de sessão;
+- mudar a estrutura de camadas e módulos ou as convenções de banco;
+- mudar a forma de implantar, ou introduzir um serviço novo.
+
+**Gatilhos de revisão já registrados:**
+- mais de uma réplica da API (ADR-004, 009);
+- exposição fora da rede da empresa (ADR-003, 011);
+- SSO corporativo (ADR-003);
+- migração para a nuvem (ADR-010, 011).

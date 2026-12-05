@@ -1,0 +1,142 @@
+import { readFileSync } from 'node:fs';
+import Fastify, { LogController, type FastifyInstance } from 'fastify';
+import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
+import type { Redis } from 'ioredis';
+import { parseTrustProxy, type Env } from './config/env.js';
+import type { Cache } from './infra/cache/cache.js';
+import { createArgon2Hasher, type PasswordHasher } from './infra/crypto/password.js';
+import { createAccessTokenService } from './infra/crypto/tokens.js';
+import type { DatabaseHandle } from './infra/db/client.js';
+import { LogMailer, type Mailer } from './infra/mail/mailer.js';
+import { cookieNames } from './infra/http/cookies.js';
+import { createCsrfService } from './infra/http/csrf.js';
+import { registerErrorHandlers } from './infra/http/error-handler.js';
+import { registerCookies, registerCors, registerHelmet, registerRateLimit, registerSwagger } from './infra/http/plugins.js';
+import { healthRoutes } from './infra/observability/health.js';
+import { loggerOptions } from './infra/observability/logger.js';
+import { createMetrics, httpMetricsPlugin, instrumentCache, metricsRoutes, type Metrics } from './infra/observability/metrics.js';
+import { genReqId, requestContextPlugin } from './infra/observability/request-context.js';
+import type { ObjectStorage } from './infra/storage/object-storage.js';
+import guardPlugin from './modules/access/guard.plugin.js';
+import { createAuthUnitOfWork } from './modules/auth/auth.repository.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { AuthService, defaultAuthPolicy } from './modules/auth/auth.service.js';
+import { createUsersUnitOfWork } from './modules/users/users.repository.js';
+import { usersRoutes } from './modules/users/users.routes.js';
+import { UsersService } from './modules/users/users.service.js';
+import { configureZodLocale } from './shared/zod.js';
+
+/** Dependências externas injetáveis: os testes trocam banco, cache, storage, relógio e hasher. */
+export interface AppDeps {
+  env: Env;
+  db: DatabaseHandle;
+  cache: Cache;
+  storage: ObjectStorage;
+  /** Conexão Redis para o rate limit compartilhado. Sem ela o contador fica em memória. */
+  redis?: Redis | null;
+  clock?: () => Date;
+  hasher?: PasswordHasher;
+  metrics?: Metrics;
+  /** Envio de convites. Padrão: `LogMailer` (v1 sem SMTP; o link volta na resposta). */
+  mailer?: Mailer;
+}
+
+export type App = FastifyInstance;
+
+/** Corpo máximo das requisições JSON (SPEC §8.1). Rotas de upload/lote declaram limites próprios. */
+export const BODY_LIMIT_BYTES = 2 * 1024 * 1024;
+
+const packageVersion = (() => {
+  try {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version?: string };
+    return pkg.version ?? '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+})();
+
+/**
+ * Monta a aplicação sem abrir a porta. A ordem de registro é parte do contrato de segurança:
+ * request-context → logger → helmet → cookie → CORS → rate limit → Zod → Swagger → guard → error handler → rotas.
+ */
+export async function createApp(deps: AppDeps): Promise<App> {
+  const { env } = deps;
+  const clock = deps.clock ?? (() => new Date());
+  const hasher = deps.hasher ?? createArgon2Hasher();
+  const metrics = deps.metrics ?? createMetrics();
+  const cache = instrumentCache(deps.cache, metrics);
+  const secureCookies = env.COOKIE_SECURE;
+  const cookies = cookieNames(secureCookies);
+  const allowedOrigins = new Set([new URL(env.PUBLIC_APP_URL).origin, ...env.CORS_ORIGINS]);
+
+  configureZodLocale();
+
+  // Logger pino com redação (SPEC §10); o id da requisição vira `reqId` em todas as linhas.
+  const app = Fastify({
+    logger: loggerOptions(env),
+    genReqId,
+    requestIdHeader: false,
+    logController: new LogController({ requestIdLogLabel: 'reqId', disableRequestLogging: env.NODE_ENV === 'test' }),
+    trustProxy: parseTrustProxy(env.TRUST_PROXY),
+    bodyLimit: BODY_LIMIT_BYTES,
+  }).withTypeProvider<ZodTypeProvider>();
+
+  await app.register(requestContextPlugin);
+  await app.register(httpMetricsPlugin, { metrics });
+  await registerHelmet(app);
+  await registerCookies(app);
+  await registerCors(app, env.CORS_ORIGINS);
+  await registerRateLimit(app, { maxPerMinute: env.RATE_LIMIT_MAX_PER_MINUTE, redis: deps.redis ?? null });
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
+  await registerSwagger(app, { cookies, publicUrl: env.PUBLIC_APP_URL, version: packageVersion });
+
+  const auth = new AuthService(
+    createAuthUnitOfWork(deps.db.db),
+    hasher,
+    createAccessTokenService({ secret: env.JWT_SECRET, issuer: env.JWT_ISSUER, ttlSeconds: env.ACCESS_TOKEN_TTL_SECONDS, clock }),
+    cache,
+    {
+      ...defaultAuthPolicy,
+      accessTtlSeconds: env.ACCESS_TOKEN_TTL_SECONDS,
+      refreshTtlSeconds: env.REFRESH_TOKEN_TTL_SECONDS,
+      sessionMaxTtlSeconds: env.SESSION_MAX_TTL_SECONDS,
+    },
+    clock,
+  );
+  const csrf = createCsrfService(env.JWT_SECRET);
+
+  await app.register(guardPlugin, { auth, csrf, cookies, allowedOrigins });
+  registerErrorHandlers(app);
+
+  // Respostas da API nunca vão para caches compartilhados (SPEC §8.1).
+  app.addHook('onSend', async (request, reply, payload) => {
+    if (request.url.startsWith('/api/') && !reply.hasHeader('cache-control')) reply.header('cache-control', 'private, no-store');
+    return payload;
+  });
+
+  await app.register(healthRoutes, {
+    checks: [
+      { name: 'database', check: () => deps.db.ping() },
+      { name: 'cache', check: () => deps.cache.ping() },
+      { name: 'storage', check: () => deps.storage.ping() },
+    ],
+  });
+  await app.register(metricsRoutes, { metrics, token: env.METRICS_TOKEN });
+  await app.register(authRoutes, { prefix: '/api/auth', auth, csrf, cookies, secureCookies, clock });
+
+  const users = new UsersService(
+    createUsersUnitOfWork(deps.db.db),
+    auth,
+    cache,
+    deps.mailer ?? new LogMailer(app.log),
+    { publicAppUrl: env.PUBLIC_APP_URL, inviteTtlSeconds: env.INVITE_TTL_SECONDS },
+    app.log,
+    clock,
+  );
+  await app.register(usersRoutes, { prefix: '/api/admin/users', users });
+
+  return app;
+}

@@ -1,0 +1,235 @@
+{
+  "customers": [
+    {
+      "id": "auvo:101",
+      "sourceId": "101",
+      "name": "Condomínio Horizonte · Fictício",
+      "active": true,
+      "source": "auvo"
+    },
+    {
+      "id": "auvo:202",
+      "sourceId": "202",
+      "name": "Outro cliente fictício",
+      "active": true,
+      "source": "auvo"
+    }
+  ],
+  "records": [
+    {
+      "id": "auvo:9001",
+      "sourceId": "9001",
+      "kind": "task",
+      "customerId": "auvo:101",
+      "title": "Revisão da câmera da garagem",
+      "owner": "Técnico de demonstração",
+      "system": "Manutenção Preventiva",
+      "openedAt": "2026-06-03T12:00:00",
+      "scheduledAt": "2026-10-03T08:00:00",
+      "finished": true,
+      "closedAt": null,
+      "needsMapping": true,
+      "sourcePeriod": "2026-10",
+      "review": {
+        "reviewedBy": "Analista de demonstração",
+        "updatedAt": "2026-10-26T14:00:00Z",
+        "type": "preventive",
+        "priority": "normal",
+        "demandAt": "2026-10-03T07:30:00-03:00",
+        "firstServiceAt": "2026-10-03T08:30:00-03:00",
+        "startedAt": "2026-10-03T08:30:00-03:00",
+        "endedAt": "2026-10-03T09:30:00-03:00",
+        "timingVerified": true,
+        "occurrences": [
+          {
+            "system": "Câmeras / CFTV",
+            "location": "Garagem",
+            "equipment": "Câmera G1",
+            "problem": "Imagem intermitente durante inspeção",
+            "diagnosis": "Conector com oxidação (exemplo fictício)",
+            "service": "Substituição do conector e reorganização do ponto",
+            "tests": "Imagem, gravação e alimentação verificadas",
+            "result": "normalized"
+          }
+        ],
+        "checklist": [
+          {
+            "item": "Alimentação",
+            "condition": "Tensão conferida",
+            "action": "Medição",
+            "result": "Regular"
+          },
+          {
+            "item": "Cabeamento",
+            "condition": "Conector oxidado",
+            "action": "Substituição",
+            "result": "Normalizado"
+          }
+        ],
+        "materials": [
+          {
+            "description": "Conector RJ45",
+            "quantity": "1",
+            "unit": "un",
+            "equipment": "Câmera G1",
+            "note": "Exemplo fictício"
+          }
+        ],
+        "evidence": [],
+        "action": {}
+      }
+    },
+    {
+      "id": "auvo:9002",
+      "sourceId": "9002",
+      "kind": "task",
+      "customerId": "auvo:101",
+      "title": "Ajustar leitor de acesso",
+      "owner": "Equipe de demonstração",
+      "system": "Manutenção Corretiva",
+      "openedAt": "2026-10-20T12:00:00",
+      "scheduledAt": "2026-10-22T09:00:00",
+      "finished": false,
+      "closedAt": null,
+      "needsMapping": true,
+      "sourcePeriod": "2026-10",
+      "review": {
+        "reviewedBy": "Analista de demonstração",
+        "updatedAt": "2026-10-26T14:00:00Z",
+        "type": "corrective",
+        "priority": "emergency",
+        "demandAt": "2026-10-22T08:00:00-03:00",
+        "firstServiceAt": "2026-10-22T09:30:00-03:00",
+        "startedAt": "2026-10-22T09:30:00-03:00",
+        "endedAt": "2026-10-22T10:00:00-03:00",
+        "timingVerified": true,
+        "occurrences": [
+          {
+            "system": "Facial / controle de acesso",
+            "location": "Portaria",
+            "equipment": "Facial de pedestres",
+            "problem": "Falha intermitente de leitura",
+            "diagnosis": "Leitor com funcionamento intermitente",
+            "service": "Configuração e testes de comunicação",
+            "tests": "Leituras repetidas",
+            "result": "partial"
+          },
+          {
+            "system": "Porta",
+            "location": "Portaria",
+            "equipment": "Porta de pedestres",
+            "problem": "Fechamento irregular",
+            "diagnosis": "Ajuste mecânico necessário",
+            "service": "Regulagem do fechamento",
+            "tests": "Ciclos de abertura e fechamento",
+            "result": "normalized"
+          }
+        ],
+        "checklist": [],
+        "materials": [],
+        "evidence": [],
+        "action": {
+          "description": "Apresentar orçamento de substituição do leitor",
+          "reason": "Depende de aprovação do cliente",
+          "owner": "Coordenação de demonstração",
+          "dueAt": "2026-10-25T15:00:00-03:00",
+          "status": "open",
+          "priority": "high"
+        }
+      }
+    },
+    {
+      "id": "auvo:9003",
+      "sourceId": "9003",
+      "kind": "task",
+      "customerId": "auvo:101",
+      "title": "Inspeção programada do portão",
+      "owner": "Técnico de demonstração",
+      "system": "Manutenção Preventiva",
+      "openedAt": "2026-06-03T12:00:00",
+      "scheduledAt": "2026-10-29T10:00:00",
+      "finished": false,
+      "closedAt": null,
+      "needsMapping": true,
+      "sourcePeriod": "2026-10"
+    },
+    {
+      "id": "auvo:9004",
+      "sourceId": "9004",
+      "kind": "task",
+      "customerId": "auvo:101",
+      "title": "Atividade sem data reconhecida",
+      "owner": "Equipe de demonstração",
+      "system": "A classificar",
+      "openedAt": "2026-06-03T12:00:00",
+      "scheduledAt": null,
+      "finished": null,
+      "needsMapping": true,
+      "sourcePeriod": "2026-10"
+    },
+    {
+      "id": "auvo:9005",
+      "sourceId": "9005",
+      "kind": "task",
+      "customerId": "auvo:202",
+      "title": "ATIVIDADE DE OUTRO CLIENTE",
+      "owner": "Outro técnico",
+      "scheduledAt": "2026-10-03T08:00:00",
+      "finished": true,
+      "sourcePeriod": "2026-10"
+    },
+    {
+      "id": "auvo:9006",
+      "sourceId": "9006",
+      "kind": "task",
+      "customerId": "auvo:101",
+      "title": "Revisão de setembro",
+      "owner": "Técnico de demonstração",
+      "scheduledAt": "2026-09-03T08:00:00",
+      "finished": true,
+      "sourcePeriod": "2026-09"
+    }
+  ],
+  "sync": [
+    {
+      "resource": "tasks",
+      "period": "2026-10",
+      "status": "succeeded",
+      "count": 6,
+      "updatedAt": "2026-10-26T14:00:00Z"
+    },
+    {
+      "resource": "tickets",
+      "period": "2026-10",
+      "status": "succeeded",
+      "count": 0,
+      "updatedAt": "2026-10-26T14:00:00Z"
+    },
+    {
+      "resource": "tasks",
+      "period": "2026-09",
+      "status": "succeeded",
+      "count": 1,
+      "updatedAt": "2026-10-26T14:00:00Z"
+    },
+    {
+      "resource": "tickets",
+      "period": "2026-09",
+      "status": "succeeded",
+      "count": 0,
+      "updatedAt": "2026-10-26T14:00:00Z"
+    }
+  ],
+  "history": [],
+  "configured": true,
+  "reportNotes": [
+    {
+      "customerId": "auvo:101",
+      "startDate": "2026-10-01",
+      "endDate": "2026-10-31",
+      "responsible": "Responsável técnico fictício",
+      "reviewedBy": "Analista de demonstração",
+      "scope": "Escopo exclusivamente fictício: CFTV, acesso de pedestres, portões e cancelas."
+    }
+  ]
+}

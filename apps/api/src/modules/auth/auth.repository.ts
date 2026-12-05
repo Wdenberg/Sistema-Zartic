@@ -1,0 +1,257 @@
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import type { Database, DbOrTx } from '../../infra/db/client.js';
+import { refreshTokens, serviceAccounts, userInvitations, users, type UserRole, type UserStatus } from '../../infra/db/schema/index.js';
+import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
+import type { PermissionMatrix } from '../access/permissions.js';
+
+export interface AuthUserRecord {
+  id: string;
+  organizationId: string;
+  name: string;
+  email: string;
+  passwordHash: string | null;
+  role: UserRole;
+  status: UserStatus;
+  permissions: PermissionMatrix;
+  permissionVersion: number;
+  failedLoginCount: number;
+  lockedUntil: Date | null;
+}
+
+export interface RefreshTokenRecord {
+  id: string;
+  userId: string;
+  familyId: string;
+  tokenHash: string;
+  expiresAt: Date;
+  sessionExpiresAt: Date;
+  revokedAt: Date | null;
+  revokedReason: string | null;
+  replacedById: string | null;
+}
+
+export type NewRefreshToken = Omit<RefreshTokenRecord, 'revokedAt' | 'revokedReason' | 'replacedById'> & {
+  ip?: string | null;
+  userAgent?: string | null;
+};
+
+export interface InvitationRecord {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  expiresAt: Date;
+  acceptedAt: Date | null;
+  revokedAt: Date | null;
+}
+
+export interface ServiceAccountRecord {
+  id: string;
+  organizationId: string;
+  name: string;
+  keyHash: string;
+  scopes: string[];
+  status: 'active' | 'revoked';
+  expiresAt: Date | null;
+  lastUsedAt: Date | null;
+}
+
+export type RevokeReason = 'logout' | 'rotated' | 'reuse_detected' | 'user_suspended' | 'password_changed' | 'admin';
+
+export interface AuthRepository {
+  findUserByEmail(email: string): Promise<AuthUserRecord | null>;
+  findUserById(id: string): Promise<AuthUserRecord | null>;
+  registerLoginSuccess(userId: string, at: Date, rehashedPassword?: string): Promise<void>;
+  /** Incrementa o contador; retorna o novo valor. */
+  registerLoginFailure(userId: string, lockUntil: Date | null): Promise<number>;
+  insertRefreshToken(row: NewRefreshToken): Promise<void>;
+  findRefreshTokenByHash(hash: string): Promise<RefreshTokenRecord | null>;
+  /** Marca como rotacionado apenas se ainda estiver ativo. `false` = outra requisição já rotacionou. */
+  markRotated(id: string, replacedById: string, at: Date): Promise<boolean>;
+  revokeFamily(familyId: string, reason: RevokeReason, at: Date): Promise<number>;
+  revokeAllForUser(userId: string, reason: RevokeReason, at: Date): Promise<string[]>;
+  findInvitationByHash(hash: string): Promise<InvitationRecord | null>;
+  /** Define a senha, ativa o usuário e consome o convite. `false` se o convite já foi usado. */
+  acceptInvitation(invitation: InvitationRecord, passwordHash: string, at: Date): Promise<boolean>;
+  findServiceAccountByPrefix(prefix: string): Promise<ServiceAccountRecord | null>;
+  touchServiceAccount(id: string, at: Date): Promise<void>;
+}
+
+export interface AuthTxScope {
+  repo: AuthRepository;
+  audit(actor: AuditActor, entry: AuditEntry): Promise<void>;
+}
+
+/** Unidade de trabalho: tudo dentro de `run` é uma transação (inclusive a auditoria). */
+export interface AuthUnitOfWork {
+  repo: AuthRepository;
+  run<T>(fn: (scope: AuthTxScope) => Promise<T>): Promise<T>;
+}
+
+const userColumns = {
+  id: users.id,
+  organizationId: users.organizationId,
+  name: users.name,
+  email: users.email,
+  passwordHash: users.passwordHash,
+  role: users.role,
+  status: users.status,
+  permissions: users.permissions,
+  permissionVersion: users.permissionVersion,
+  failedLoginCount: users.failedLoginCount,
+  lockedUntil: users.lockedUntil,
+};
+
+const tokenColumns = {
+  id: refreshTokens.id,
+  userId: refreshTokens.userId,
+  familyId: refreshTokens.familyId,
+  tokenHash: refreshTokens.tokenHash,
+  expiresAt: refreshTokens.expiresAt,
+  sessionExpiresAt: refreshTokens.sessionExpiresAt,
+  revokedAt: refreshTokens.revokedAt,
+  revokedReason: refreshTokens.revokedReason,
+  replacedById: refreshTokens.replacedById,
+};
+
+export class DrizzleAuthRepository implements AuthRepository {
+  constructor(private readonly db: DbOrTx) {}
+
+  async findUserByEmail(email: string) {
+    const [row] = await this.db.select(userColumns).from(users).where(eq(users.email, email)).limit(1);
+    return row ?? null;
+  }
+
+  async findUserById(id: string) {
+    const [row] = await this.db.select(userColumns).from(users).where(eq(users.id, id)).limit(1);
+    return row ?? null;
+  }
+
+  async registerLoginSuccess(userId: string, at: Date, rehashedPassword?: string) {
+    await this.db
+      .update(users)
+      .set({ failedLoginCount: 0, lockedUntil: null, lastLoginAt: at, ...(rehashedPassword ? { passwordHash: rehashedPassword } : {}) })
+      .where(eq(users.id, userId));
+  }
+
+  async registerLoginFailure(userId: string, lockUntil: Date | null) {
+    const [row] = await this.db
+      .update(users)
+      .set({ failedLoginCount: sql`${users.failedLoginCount} + 1`, ...(lockUntil ? { lockedUntil: lockUntil } : {}) })
+      .where(eq(users.id, userId))
+      .returning({ count: users.failedLoginCount });
+    return row?.count ?? 0;
+  }
+
+  async insertRefreshToken(row: NewRefreshToken) {
+    await this.db.insert(refreshTokens).values({ ...row, ip: row.ip ?? null, userAgent: row.userAgent?.slice(0, 400) ?? null });
+  }
+
+  async findRefreshTokenByHash(hash: string) {
+    const [row] = await this.db.select(tokenColumns).from(refreshTokens).where(eq(refreshTokens.tokenHash, hash)).limit(1);
+    return row ?? null;
+  }
+
+  async markRotated(id: string, replacedById: string, at: Date) {
+    const rows = await this.db
+      .update(refreshTokens)
+      .set({ revokedAt: at, revokedReason: 'rotated', replacedById })
+      .where(and(eq(refreshTokens.id, id), isNull(refreshTokens.revokedAt)))
+      .returning({ id: refreshTokens.id });
+    return rows.length === 1;
+  }
+
+  async revokeFamily(familyId: string, reason: RevokeReason, at: Date) {
+    const rows = await this.db
+      .update(refreshTokens)
+      .set({ revokedAt: at, revokedReason: reason })
+      .where(and(eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)))
+      .returning({ id: refreshTokens.id });
+    return rows.length;
+  }
+
+  async revokeAllForUser(userId: string, reason: RevokeReason, at: Date) {
+    const rows = await this.db
+      .update(refreshTokens)
+      .set({ revokedAt: at, revokedReason: reason })
+      .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)))
+      .returning({ familyId: refreshTokens.familyId });
+    return [...new Set(rows.map((r) => r.familyId))];
+  }
+
+  async findInvitationByHash(hash: string) {
+    const [row] = await this.db
+      .select({
+        id: userInvitations.id,
+        userId: userInvitations.userId,
+        tokenHash: userInvitations.tokenHash,
+        expiresAt: userInvitations.expiresAt,
+        acceptedAt: userInvitations.acceptedAt,
+        revokedAt: userInvitations.revokedAt,
+      })
+      .from(userInvitations)
+      .where(eq(userInvitations.tokenHash, hash))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async acceptInvitation(invitation: InvitationRecord, passwordHash: string, at: Date) {
+    const consumed = await this.db
+      .update(userInvitations)
+      .set({ acceptedAt: at })
+      .where(and(eq(userInvitations.id, invitation.id), isNull(userInvitations.acceptedAt), isNull(userInvitations.revokedAt)))
+      .returning({ id: userInvitations.id });
+    if (consumed.length !== 1) return false;
+    const activated = await this.db
+      .update(users)
+      .set({
+        passwordHash,
+        status: 'active',
+        failedLoginCount: 0,
+        lockedUntil: null,
+        permissionVersion: sql`${users.permissionVersion} + 1`,
+        revision: sql`${users.revision} + 1`,
+        updatedAt: at,
+      })
+      .where(and(eq(users.id, invitation.userId), eq(users.status, 'invited')))
+      .returning({ id: users.id });
+    if (activated.length !== 1) return false;
+    // Convites anteriores do mesmo usuário deixam de valer.
+    await this.db
+      .update(userInvitations)
+      .set({ revokedAt: at })
+      .where(and(eq(userInvitations.userId, invitation.userId), isNull(userInvitations.acceptedAt), isNull(userInvitations.revokedAt)));
+    return true;
+  }
+
+  async findServiceAccountByPrefix(prefix: string) {
+    const [row] = await this.db
+      .select({
+        id: serviceAccounts.id,
+        organizationId: serviceAccounts.organizationId,
+        name: serviceAccounts.name,
+        keyHash: serviceAccounts.keyHash,
+        scopes: serviceAccounts.scopes,
+        status: serviceAccounts.status,
+        expiresAt: serviceAccounts.expiresAt,
+        lastUsedAt: serviceAccounts.lastUsedAt,
+      })
+      .from(serviceAccounts)
+      .where(eq(serviceAccounts.keyPrefix, prefix))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async touchServiceAccount(id: string, at: Date) {
+    await this.db.update(serviceAccounts).set({ lastUsedAt: at }).where(eq(serviceAccounts.id, id));
+  }
+}
+
+export function createAuthUnitOfWork(db: Database): AuthUnitOfWork {
+  return {
+    repo: new DrizzleAuthRepository(db),
+    run: (fn) =>
+      db.transaction((tx) =>
+        fn({ repo: new DrizzleAuthRepository(tx), audit: (actor, entry) => auditService.record(tx, actor, entry) }),
+      ),
+  };
+}

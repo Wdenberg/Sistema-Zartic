@@ -1,0 +1,10 @@
+packages:
+  - "apps/*"
+
+# Dependências autorizadas a rodar scripts de instalação (binários nativos).
+allowBuilds:
+  argon2: true
+  esbuild: true
+
+minimumReleaseAgeExclude:
+  - ioredis@6.1.1

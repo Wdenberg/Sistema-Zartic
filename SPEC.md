@@ -1,0 +1,467 @@
+# SPEC.md — Especificação funcional e técnica · Zartic 360°
+
+> **Spec-Driven Development.** Este documento é a fonte da verdade do **que** o sistema faz. Código, testes e OpenAPI derivam dele. Mudou um requisito, regra, modelo ou contrato? Atualize este arquivo **no mesmo PR**.
+>
+> Termos normativos: **DEVE** (obrigatório), **NÃO DEVE** (proibido), **PODE** (opcional).
+> Identificadores: `RF-xx` requisito funcional · `RNF-xx` não funcional · `RN-xx` regra de negócio. IDs nunca são reutilizados.
+> Status: ✅ implementado · 🔧 em implementação · 📋 especificado (a fazer).
+
+**Versão da spec:** 0.2.0 · **Data:** 2026-12-02 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
+
+---
+
+## 1. Visão e escopo
+
+### 1.1 Objetivo
+Sistema interno da Zartic (segurança eletrônica) que consolida clientes e atendimentos vindos do **Auvo/AuvoDesk**, produz **relatórios técnicos mensais** revisados por analistas e apoia a gestão de **processos internos** e **recrutamento**. O AuvoDesk continua sendo o canal do cliente final.
+
+### 1.2 Dentro do escopo (v1 do backend)
+- API REST própria (`apps/api`) que substitui as rotas `app/api/*` da versão Sites.
+- Autenticação por e-mail/senha com convite, sessões por cookie e RBAC por escopo.
+- Módulos: Administração (usuários, contas de serviço, auditoria), Clientes, Atendimentos + Sincronização Auvo, Relatórios, Processos, Recrutamento, Artigos, Integrações.
+- Migração dos dados existentes do D1.
+
+### 1.3 Fora do escopo (v1)
+- Escrita no Auvo (a integração é **somente leitura**).
+- Envio de e-mails a clientes, convites a clientes finais, assinatura eletrônica e laudos automáticos.
+- Sincronização agendada automática com o Auvo (só manual na v1; ver RF-34).
+- Integração OMIE e Gmail direto.
+- Autoatendimento de "esqueci minha senha" (v1: o administrador reemite o convite; ver RF-07).
+- 2FA (reavaliar se a API for exposta fora da rede da empresa).
+
+---
+
+## 2. Atores e perfis
+
+| Ator | Descrição | Autenticação |
+|---|---|---|
+| **Proprietário** (`role=owner`) | Dono da organização. Tem todos os escopos; não pode ser editado nem suspenso pelo menu | Cookie de sessão |
+| **Membro** (`role=member`) | Colaborador convidado. Escopos derivados da matriz de permissões | Cookie de sessão |
+| **Conta de serviço** | Robô/integração (ex.: importador de recrutamento) | `Authorization: Bearer zsk_…` |
+| **Visitante** | Não autenticado. Acessa apenas login, aceite de convite, health e docs | — |
+
+### 2.1 Módulos e escopos
+
+| Módulo (`id`) | Rótulo | Editável | Escopos | Padrão em perfis novos |
+|---|---|---|---|---|
+| `home` | Visão geral | não | `home:view` | — |
+| `recruitment` | Recrutamento | sim | `recruitment:view`, `recruitment:edit` | `none` |
+| `processes` | Processos e prazos | sim | `processes:view`, `processes:edit` | `none` |
+| `peopleProcesses` | Processos de DP | sim | `peopleProcesses:view`, `peopleProcesses:edit` | `none` |
+| `customers` | Clientes | sim | `customers:view`, `customers:edit` | — |
+| `records` | Atendimentos | sim | `records:view`, `records:edit` | — |
+| `reports` | Relatórios mensais | sim | `reports:view`, `reports:edit` | — |
+| `articles` | Artigos 360 | não | `articles:view` | — |
+| `integrations` | Integrações | sim | `integrations:view`, `integrations:edit` | — |
+| `admin` | Administração | sim | `admin:view`, `admin:edit` | — |
+| — | (só contas de serviço) | — | `recruitment:import` | — |
+
+Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador**, **Gestor**, **Analista de relatórios**, **Somente consulta**. Definição em `apps/api/src/modules/access/permissions.ts` (`presets`).
+
+---
+
+## 3. Requisitos funcionais
+
+### 3.1 Autenticação e sessão
+| ID | Requisito | Status |
+|---|---|---|
+| RF-01 | O usuário DEVE entrar com e-mail e senha em `POST /api/auth/login`. A resposta define os cookies de sessão | ✅ |
+| RF-02 | A sessão DEVE ser renovada em `POST /api/auth/refresh`, rotacionando o refresh token | ✅ |
+| RF-03 | O usuário DEVE poder encerrar a sessão em `POST /api/auth/logout`, revogando a sessão inteira | ✅ |
+| RF-04 | O sistema DEVE expor o usuário atual e seus escopos efetivos em `GET /api/auth/me` | ✅ |
+| RF-05 | Usuários DEVEM entrar somente por convite: o administrador cadastra nome, e-mail e permissões; o sistema gera um link de uso único | ✅ |
+| RF-06 | O convidado DEVE definir a senha em `POST /api/auth/invitations/accept`, o que ativa a conta e inicia a sessão | ✅ |
+| RF-07 | O administrador DEVE poder reemitir o convite de um usuário `invited`. O convite anterior é revogado | ✅ |
+| RF-08 | O usuário autenticado DEVE poder trocar a própria senha informando a atual. Todas as outras sessões são revogadas | 📋 |
+
+### 3.2 Administração
+| ID | Requisito | Status |
+|---|---|---|
+| RF-10 | Listar usuários da organização com status, permissões, último acesso e revisão | ✅ |
+| RF-11 | Alterar nome, matriz de permissões e status (`active` ↔ `suspended`) com controle de revisão | ✅ |
+| RF-12 | Suspender um usuário DEVE revogar todas as sessões dele imediatamente | ✅ |
+| RF-13 | Consultar a trilha de auditoria da organização com filtros por ação, entidade, ator e período | 📋 |
+| RF-14 | Criar, listar e revogar contas de serviço com escopos. A chave é exibida **uma única vez** na criação | 📋 (CLI ✅) |
+
+### 3.3 Clientes
+| ID | Requisito | Status |
+|---|---|---|
+| RF-20 | Listar clientes com busca por nome/documento, filtro `active` e paginação | 📋 |
+| RF-21 | Cadastrar cliente manual | 📋 |
+| RF-22 | Importar de 1 a 1000 clientes por CSV ou Auvo, com atualização (upsert) por `source`+`sourceId` | 📋 |
+| RF-23 | Pré-visualizar os clientes do Auvo antes de importar (somente leitura) | 📋 |
+
+### 3.4 Atendimentos e sincronização Auvo
+| ID | Requisito | Status |
+|---|---|---|
+| RF-30 | Configurar credenciais Auvo (API Key + API Token): testa login e consulta de clientes **antes** de salvar | 📋 |
+| RF-31 | Sincronizar por competência (`YYYY-MM`) e recurso (`tasks` ou `tickets`) de forma independente | 📋 |
+| RF-32 | Registrar o estado de cada sincronização (`pending`, `running`, `succeeded`, `failed`) com contagem, HTTP de origem e mensagem | 📋 |
+| RF-33 | Consultar a ficha técnica individual (`GET /v2/tasks/{id}`) de uma OS do cliente e anexá-la ao atendimento | 📋 |
+| RF-34 | (v2) Sincronização em segundo plano via fila, sem o limite de 40 páginas | 📋 |
+| RF-35 | Listar atendimentos por cliente e período com paginação | 📋 |
+
+### 3.5 Relatórios
+| ID | Requisito | Status |
+|---|---|---|
+| RF-40 | Gerar o relatório de um cliente para um mês ou intervalo de datas (várias competências), indicando a cobertura de sincronização de cada mês | 📋 |
+| RF-41 | Salvar a revisão técnica de um atendimento (ocorrências, checklist, materiais, evidências, plano de ação, tempos) | 📋 |
+| RF-42 | Salvar resumo, conclusão e escopo do relatório por cliente/período | 📋 |
+| RF-43 | Exportar o relatório em CSV de conferência. A impressão/PDF fica no front | 📋 |
+
+### 3.6 Processos, recrutamento, artigos
+| ID | Requisito | Status |
+|---|---|---|
+| RF-50 | Criar processo a partir do catálogo (`process-catalog.json`), listar e consultar | 📋 |
+| RF-51 | Atualizar etapa (status, notas, prazo, horas, responsável) com as regras RN-40 a RN-46 | 📋 |
+| RF-52 | Anexar e baixar documentos por etapa (PDF/PNG/JPEG/WebP) | 📋 |
+| RF-60 | Recrutamento: listar itens, cadastrar/atualizar candidato, importar questionários (1–20 por lote), revisar avaliação | 📋 |
+| RF-61 | Importação por robô via conta de serviço com escopo `recruitment:import` | 📋 |
+| RF-70 | Artigos 360: leitura autorizada (conteúdo estático versionado) | 📋 |
+
+### 3.7 Plataforma
+| ID | Requisito | Status |
+|---|---|---|
+| RF-90 | `GET /health/live` e `GET /health/ready` (PostgreSQL, Redis, storage) | ✅ |
+| RF-91 | `GET /metrics` no formato Prometheus (protegido por `METRICS_TOKEN` quando definido) | ✅ |
+| RF-92 | `GET /docs` (Swagger UI) e `GET /docs/json` (OpenAPI 3) | ✅ |
+
+---
+
+## 4. Requisitos não funcionais
+
+| ID | Requisito |
+|---|---|
+| RNF-01 | **Segurança de transporte:** HTTPS obrigatório em produção (TLS no proxy reverso, HSTS). Cookies `Secure` em produção, validado no boot |
+| RNF-02 | **Senhas:** argon2id (m=64 MiB, t=3, p=1), 10–128 caracteres, sem senhas triviais ou que contenham o e-mail. Rehash automático quando os parâmetros mudarem |
+| RNF-03 | **Sessão:** access 15 min · refresh 14 dias deslizantes · teto absoluto de 30 dias · convite 72 h |
+| RNF-04 | **Força bruta:** rate limit global (`RATE_LIMIT_MAX_PER_MINUTE`, padrão 300/min por IP) e 10/min em `/api/auth/*`; 5 falhas de senha bloqueiam a conta por 15 min |
+| RNF-05 | **Fail-fast:** a API NÃO DEVE iniciar com variável de ambiente inválida ou com rota sem declaração de acesso |
+| RNF-06 | **Isolamento:** nenhuma consulta retorna dados de outra organização (testado em integração) |
+| RNF-07 | **Desempenho:** p95 < 300 ms nas leituras paginadas e < 800 ms nas escritas simples, excluindo chamadas ao Auvo |
+| RNF-08 | **Disponibilidade:** reinício automático do container; healthcheck no Compose; desligamento gracioso (drena requisições, fecha pool) em até 10 s |
+| RNF-09 | **Backups:** `pg_dump` diário com retenção de 14 dias e teste de restauração mensal; versionamento no bucket de arquivos |
+| RNF-10 | **Observabilidade:** logs JSON com `requestId` em todas as linhas; métricas HTTP (latência por rota/status), de integração Auvo e de cache |
+| RNF-11 | **Privacidade:** dados de moradores, segredos e anotações internas NÃO DEVEM aparecer em relatórios, logs ou auditoria |
+| RNF-12 | **Testabilidade:** regras de domínio testáveis sem banco/rede; integração com PostgreSQL real (PGlite) aplicando as migrations |
+| RNF-13 | **Portabilidade:** a mesma imagem Docker roda no servidor da empresa e na nuvem, mudando só variáveis de ambiente |
+
+---
+
+## 5. Regras de negócio
+
+### 5.1 Identidade e acesso
+| ID | Regra |
+|---|---|
+| RN-01 | O e-mail é a identidade de login: único em todo o sistema, armazenado em minúsculas e **imutável** após o cadastro. Para trocar, suspende-se o usuário e cria-se outro |
+| RN-02 | Status do usuário: `invited` (sem senha) → `active` (aceitou o convite) ↔ `suspended`. Só `active` autentica |
+| RN-03 | O proprietário tem todos os escopos, não pode ser editado ou suspenso pelo menu e seu e-mail não pode ser convidado |
+| RN-04 | Ninguém altera o próprio acesso pelo menu de administração |
+| RN-05 | Editar implica visualizar. Módulos somente leitura (`home`, `articles`) não aceitam `edit` |
+| RN-06 | `peopleProcesses` nunca excede o nível de `processes` (a API ajusta para baixo) |
+| RN-07 | Qualquer mudança de permissão ou status incrementa `permission_version`, e os access tokens emitidos antes deixam de valer |
+| RN-08 | Refresh token reapresentado após rotação (fora da janela de 10 s) indica roubo: a família inteira é revogada e o evento é auditado. Token revogado por outro motivo (logout, suspensão, troca de senha) só recebe `401 SESSION_REVOKED`, sem auditoria de reuso |
+| RN-09 | Mensagem de falha de login é sempre a mesma ("E-mail ou senha inválidos."), exista ou não o e-mail |
+| RN-10 | Conta de serviço só acessa rotas que permitem `principals: ['service']` e só com os escopos concedidos. A chave é armazenada como SHA-256 e nunca é reexibida |
+
+### 5.2 Clientes e atendimentos
+| ID | Regra |
+|---|---|
+| RN-20 | Importação: 1 a 1000 clientes; todo cliente precisa de nome; `csv` e `auvo` exigem `sourceId`; IDs repetidos no lote rejeitam o lote inteiro |
+| RN-21 | Upsert por (`organization_id`, `source`, `source_id`). CNPJ igual **não** mescla unidades |
+| RN-22 | A integração Auvo é somente leitura. A única chamada não-GET é `POST /v2/login`. Apenas os caminhos `/v2/customers`, `/v2/tickets`, `/v2/tasks` e `/v2/tasks/{id}` são permitidos |
+| RN-23 | O JWT do Auvo é renovado 2 min antes de expirar; em 401 renova e repete **uma** vez |
+| RN-24 | Tarefas e chamados são sincronizados independentemente: a falha de um não bloqueia o outro |
+| RN-25 | Sincronização pendente ou com falha **não** significa zero registros. Relatórios exibem a cobertura de cada mês |
+| RN-26 | Sincronização é idempotente por (`kind`, `source`, `source_id`) e **preserva** revisões e fichas técnicas já salvas |
+| RN-27 | Uma tarefa não é um chamado. Campos de primeiro atendimento/encerramento não são inferidos de check-out ou `finished` da tarefa |
+| RN-28 | Credenciais Auvo são criptografadas (AES-256-GCM, AAD = organização + provedor) e nunca retornadas ao navegador |
+
+### 5.3 Relatórios
+| ID | Regra |
+|---|---|
+| RN-30 | Percentual de SLA só é calculado com amostra explícita e prioridade contratual confirmada; caso contrário, "A conferir" |
+| RN-31 | Tempos médios usam apenas horários marcados como conferidos (`timingVerified`) |
+| RN-32 | Evidências fotográficas são links HTTPS informados pelo analista (sem upload ou cópia automática) |
+| RN-33 | Limites da revisão: até 20 itens por lista (ocorrências, checklist, materiais, evidências); textos com limites por campo conforme o schema |
+| RN-34 | Sugestões vindas da ficha Auvo não sobrescrevem campos já preenchidos |
+
+### 5.4 Processos
+| ID | Regra |
+|---|---|
+| RN-40 | Status de etapa: `Não iniciada`, `Em andamento`, `Bloqueada`, `Em validação`, `Concluída` |
+| RN-41 | Concluir exige ao menos 1 anexo na etapa |
+| RN-42 | Bloquear exige motivo. O tempo bloqueado é acumulado |
+| RN-43 | Alterar um prazo existente exige justificativa. O prazo original é preservado |
+| RN-44 | Reabrir etapa concluída exige justificativa |
+| RN-45 | Horas realizadas: número entre 0 e 100000 |
+| RN-46 | Anexos: até 30 por etapa, até 10 MB cada, tipo detectado por *magic bytes* (PDF, PNG, JPEG, WebP), nunca pela extensão |
+| RN-47 | Processos do setor "DP e RH" exigem também o escopo `peopleProcesses` correspondente |
+| RN-48 | Responsável deve ser usuário `active` da organização, o proprietário ou ninguém |
+
+### 5.5 Recrutamento
+| ID | Regra |
+|---|---|
+| RN-50 | Importação de questionários: 1 a 20 arquivos, lote até 4 MB; todos validados antes de qualquer gravação |
+| RN-51 | Edições usam `revision`; conflito → 409 |
+
+---
+
+## 6. Auditoria
+
+Tabela `audit_log`, append-only, gravada **na mesma transação** da mudança. Campos: organização, tipo/id/nome do ator, ação, entidade, `before`/`after` (só campos alterados, segredos redigidos), `request_id`, IP, user-agent, data.
+
+| Ação | Quando |
+|---|---|
+| `organization.created` | Criação da organização pelo CLI `owner:create` |
+| `auth.refresh_reuse_detected` | RN-08 |
+| `auth.password_changed` | RF-08 |
+| `user.invited` · `user.invitation_resent` · `user.invitation_accepted` | Convites |
+| `user.updated` · `user.suspended` · `user.reactivated` | RF-11/12 |
+| `service_account.created` · `service_account.revoked` | RF-14 |
+| `auvo.credentials_configured` | RF-30 (sem valores) |
+| `auvo.sync_started` · `auvo.sync_finished` · `auvo.sync_failed` | RF-31 |
+| `customer.imported` · `customer.created` · `customer.updated` | RF-21/22 |
+| `report.review_saved` · `report.notes_saved` | RF-41/42 |
+| `process.created` · `process.step_updated` · `process.file_uploaded` · `process.file_deleted` | RF-50–52 |
+| `recruitment.*` | RF-60/61 |
+
+Retenção: indefinida na v1. Consulta somente com `admin:view`.
+
+---
+
+## 7. Modelo de dados
+
+PostgreSQL 16. Convenções em `AGENTS.md §4.3`. Fonte executável: `apps/api/src/infra/db/schema/*.ts` → `apps/api/migrations/*.sql`.
+
+```mermaid
+erDiagram
+  organizations ||--o{ users : tem
+  organizations ||--o{ service_accounts : tem
+  organizations ||--o{ customers : tem
+  organizations ||--o{ operations : tem
+  organizations ||--o{ process_runs : tem
+  organizations ||--o{ recruitment_items : tem
+  organizations ||--o{ audit_log : registra
+  organizations ||--o{ connection_secrets : guarda
+  organizations ||--o{ sync_state : acompanha
+  users ||--o{ user_invitations : recebe
+  users ||--o{ refresh_tokens : abre
+  customers ||--o{ operations : "atendido em"
+  customers ||--o{ report_notes : "resumo por período"
+  operations ||--o| record_reviews : "revisão técnica"
+  process_runs ||--o{ process_files : anexos
+```
+
+### 7.1 Identidade
+| Tabela | Colunas principais | Restrições/índices |
+|---|---|---|
+| `organizations` | `id`, `name`, `created_at`, `updated_at` | `pk_organizations` |
+| `users` | `id`, `organization_id`, `name`, `email`, `password_hash?`, `role` (`owner`/`member`), `status` (`invited`/`active`/`suspended`), `permissions` jsonb, `permission_version`, `failed_login_count`, `locked_until?`, `last_login_at?`, `revision`, timestamps | `uq_users__email`; `ck_users__email_lowercase`; `ck_users__active_has_password`; `ix_users__organization_id_name` |
+| `user_invitations` | `id`, `user_id`, `token_hash` (sha256), `expires_at`, `accepted_at?`, `revoked_at?`, `created_by?` | `uq_user_invitations__token_hash` |
+| `refresh_tokens` | `id`, `user_id`, `family_id`, `token_hash`, `expires_at`, `session_expires_at`, `revoked_at?`, `revoked_reason?`, `replaced_by_id?`, `ip?`, `user_agent?` | `uq_refresh_tokens__token_hash`; `ix_refresh_tokens__family_id`; índice parcial de ativos por usuário |
+| `service_accounts` | `id`, `organization_id`, `name`, `key_prefix`, `key_hash`, `scopes text[]`, `status`, `expires_at?`, `last_used_at?` | `uq_service_accounts__key_prefix`; `ck_service_accounts__has_scopes` |
+| `audit_log` | ver §6 | `ix_audit_log__organization_id_created_at`, `ix_audit_log__entity`, `ix_audit_log__actor_id` |
+
+### 7.2 Negócio
+| Tabela | Colunas principais | Restrições/índices | Origem no D1 |
+|---|---|---|---|
+| `customers` | `source`, `source_id?`, `name`, `document`, `active`, contato/endereço, `attributes` jsonb, `revision` | `uq_customers__organization_id_source_source_id` (parcial), `ix_customers__organization_id_name` | `customers.payload` |
+| `operations` | `customer_id?`, `kind` (`task`/`ticket`), `source`, `source_id`, `source_period` (`YYYY-MM`), `status`, `scheduled_at`, `closed_at`, `payload` jsonb, `technical_detail` jsonb | `uq_operations__organization_id_kind_source_source_id`, `ix_operations__organization_id_customer_id_scheduled_at`, `ix_operations__organization_id_source_period` | `integration_records` |
+| `sync_state` | PK (`organization_id`, `resource`, `period`), `status`, `count`, `upstream_status`, `error_message`, `started_at`, `finished_at` | `ck_sync_state__status` | `sync_state` |
+| `record_reviews` | PK `operation_id`, `payload` jsonb, `reviewed_by`, `revision` | FK cascade em `operations` | `record_reviews` |
+| `report_notes` | `customer_id`, `start_date`, `end_date`, `payload` jsonb, `revision` | `uq_report_notes__organization_id_customer_id_period`, `ck_report_notes__period` | `report_notes` |
+| `connection_secrets` | PK (`organization_id`, `provider`), `sealed`, `key_version`, `tested_at` | — | `connection_secrets` |
+| `process_runs` | `sector`, `template_id`, `title`, `payload` jsonb, `revision` | `ix_process_runs__organization_id_sector` | `process_runs` |
+| `process_files` | `run_id`, `step_id`, `object_key`, `name`, `mime`, `size_bytes`, `uploaded_by` | `ck_process_files__size` (≤10 MiB), `ck_process_files__mime` | `process_files` |
+| `recruitment_items` | PK (`organization_id`, `kind`, `id`), `payload` jsonb, `revision` | `ix_recruitment_items__organization_id_updated_at` | `recruitment_items` |
+
+---
+
+## 8. Contratos de API
+
+### 8.1 Convenções gerais
+- Base: `/api`. JSON UTF-8. Datas ISO-8601 UTC (`2026-12-02T20:46:00.000Z`); datas sem hora `YYYY-MM-DD`; competência `YYYY-MM`.
+- IDs: UUID v4.
+- **Paginação** (listas): `?limit=1..100` (padrão 50) e `&cursor=<opaco>` → `{ "items": [...], "nextCursor": "…" | null }`.
+- **Concorrência**: entidades com `revision` exigem `revision` no corpo de `PATCH`; divergência → `409 REVISION_CONFLICT`.
+- **Cabeçalhos**: `X-Request-Id` (aceito se válido, sempre devolvido); `X-CSRF-Token` em métodos não seguros com sessão; `Cache-Control: private, no-store` em respostas autenticadas.
+- **Corpo máximo**: 2 MB (JSON); 4 MB nos lotes de recrutamento; 11 MB no upload multipart.
+- O OpenAPI em `/docs/json` é gerado dos schemas Zod e é o contrato executável. Esta seção é o contrato de referência humano.
+
+### 8.2 Autenticação nas requisições
+
+| Mecanismo | Uso | Detalhe |
+|---|---|---|
+| Cookie `__Host-zartic_at` | Usuários | JWT HS256, 15 min, `HttpOnly; Secure; SameSite=Strict; Path=/` |
+| Cookie `__Secure-zartic_rt` | Só `/api/auth/*` | Opaco, rotativo, `HttpOnly; Secure; SameSite=Strict; Path=/api/auth` |
+| Cookie `__Host-zartic_csrf` + header `X-CSRF-Token` | Usuários, métodos não seguros | Valores iguais + HMAC da sessão |
+| `Authorization: Bearer zsk_<prefixo>_<segredo>` | Contas de serviço | Sem cookies e sem CSRF |
+
+Em desenvolvimento HTTP os cookies perdem o prefixo (`zartic_at`, `zartic_rt`, `zartic_csrf`).
+
+**Fluxo do front:**
+1. `POST /api/auth/login` → guarda `csrfToken` em memória (também disponível no cookie).
+2. Requisições com `credentials: 'include'` e `X-CSRF-Token` nos métodos não seguros.
+3. Recebeu `401 TOKEN_EXPIRED` → `POST /api/auth/refresh` (uma vez, serializado entre chamadas) → repete a original.
+4. Recebeu `409` com `details.reason = "refresh_race"` no refresh → repete a original (outra aba já renovou).
+5. Recebeu `401 SESSION_REVOKED`/`UNAUTHENTICATED` no refresh → tela de login.
+
+### 8.3 Erros
+
+```json
+{ "error": { "code": "FORBIDDEN", "message": "Você não tem permissão para esta operação.", "details": null, "requestId": "6f1c…" } }
+```
+
+| HTTP | `code` | Quando |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Schema Zod, regra de negócio de formato, check/not-null do banco. `details` traz os campos |
+| 401 | `UNAUTHENTICATED` | Sem credencial ou credencial inválida |
+| 401 | `TOKEN_EXPIRED` | Access token expirado ou com `permission_version` antiga → fazer refresh |
+| 401 | `SESSION_REVOKED` | Sessão revogada, expirada ou usuário suspenso → login |
+| 403 | `FORBIDDEN` | Escopo insuficiente, tipo de principal não permitido ou regra de acesso (RN-03 proprietário, RN-04 próprio acesso) |
+| 403 | `CSRF_INVALID` / `ORIGIN_NOT_ALLOWED` | Falha de CSRF/Origin |
+| 404 | `NOT_FOUND` | Registro inexistente **na organização do chamador** |
+| 409 | `CONFLICT` / `REVISION_CONFLICT` | Unicidade/FK; revisão divergente; corrida de refresh |
+| 413 / 415 | `PAYLOAD_TOO_LARGE` / `UNSUPPORTED_MEDIA_TYPE` | Limites de corpo/tipo |
+| 422 | `UNPROCESSABLE` | Regra de negócio de estado (ex.: concluir etapa sem anexo) |
+| 429 | `RATE_LIMITED` | Rate limit ou conta bloqueada |
+| 502 | `UPSTREAM_ERROR` | Falha do Auvo (`details.upstreamStatus`, `details.resource`) |
+| 503 | `SERVICE_UNAVAILABLE` | Banco/cache/storage indisponível, timeout, deadlock |
+| 500 | `INTERNAL_ERROR` | Inesperado (mensagem genérica; detalhes só no log) |
+
+### 8.4 Endpoints — Autenticação (✅, exceto `POST /api/auth/password`)
+
+| Método e caminho | Acesso | Corpo | 200/201 | Erros específicos |
+|---|---|---|---|---|
+| `POST /api/auth/login` | público + Origin | `{ email, password }` | `SessionResponse` + cookies | 401, 403 (não ativo), 429 |
+| `POST /api/auth/refresh` | público + CSRF | — (cookie) | `SessionResponse` + cookies | 401 `SESSION_REVOKED`, 409 `refresh_race` |
+| `POST /api/auth/logout` | público + CSRF | — | 204 + limpa cookies | — |
+| `POST /api/auth/invitations/accept` | público + Origin | `{ token, password }` | `SessionResponse` + cookies | 400 (convite inválido/expirado/senha fraca) |
+| `GET /api/auth/me` | autenticado | — | `{ user, scopes[] }` | 401 |
+| `POST /api/auth/password` 📋 | autenticado | `{ currentPassword, newPassword }` | 204 | 400, 401 |
+
+`SessionResponse`:
+```json
+{
+  "user": { "id": "uuid", "organizationId": "uuid", "name": "Ana", "email": "ana@empresa.com.br", "role": "member",
+            "permissions": { "home": "view", "customers": "view", "records": "edit", "reports": "edit", "...": "none" } },
+  "csrfToken": "nonce.hmac",
+  "accessExpiresAt": "2026-12-02T21:01:00.000Z"
+}
+```
+
+### 8.5 Endpoints — Administração (usuários e convites ✅; auditoria e contas de serviço 📋)
+
+| Método e caminho | Escopo | Corpo / query | Resposta |
+|---|---|---|---|
+| `GET /api/admin/users` | `admin:view` | `?status&limit&cursor` | `{ items: User[], nextCursor }` |
+| `POST /api/admin/users/invitations` | `admin:edit` | `{ name (1–120), email, permissions: PermissionMatrix }` | 201 `{ user, invitation: { url, expiresAt } }` |
+| `POST /api/admin/users/{id}/invitations` | `admin:edit` | — | 201 `{ invitation: { url, expiresAt } }` (só `invited`) |
+| `PATCH /api/admin/users/{id}` | `admin:edit` | `{ revision, name?, permissions?, status?: "active"\|"suspended" }` | 200 `User` |
+| `GET /api/admin/audit` | `admin:view` | `?action&entityType&entityId&actorId&from&to&limit&cursor` | `{ items: AuditEntry[], nextCursor }` |
+| `GET /api/admin/service-accounts` | `admin:view` | — | `{ items: ServiceAccount[] }` (sem chave) |
+| `POST /api/admin/service-accounts` | `admin:edit` | `{ name, scopes: Scope[], expiresAt? }` | 201 `{ serviceAccount, key }` (chave exibida uma vez) |
+| `DELETE /api/admin/service-accounts/{id}` | `admin:edit` | — | 204 |
+
+`User` = `{ id, name, email, role, status, permissions, revision, lastLoginAt, createdAt, updatedAt }`.
+O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no fragmento (`#`), que o navegador não envia ao servidor nem a logs de proxy.
+**Regras de usuários e convites (B01):**
+- `GET /api/admin/users`: ordenado por `(name, id)`; `limit` 1–100 (padrão 50); `nextCursor` opaco, `null` na última página. Cursor adulterado → `400`.
+- Convite: e-mail normalizado (minúsculas, sem espaços). E-mail já cadastrado → `409 CONFLICT` com a mensagem de `uq_users__email`. E-mail do proprietário da mesma organização → `409` com mensagem própria. A matriz passa por `PermissionMatrix` (RN-05/06). O usuário nasce `member`/`invited`, na organização do administrador.
+- Reenviar convite: só `invited` (outro status → `422 UNPROCESSABLE`). Revoga os convites pendentes e emite um novo link. A rota não tem corpo: envie sem `Content-Type` ou com `{}`.
+- `PATCH`:
+  - Ordem das checagens: `404` (inexistente ou de outra organização) → `403` proprietário (RN-03) → `403` próprio usuário (RN-04) → `409 REVISION_CONFLICT` → `422` mudança de status de usuário `invited`.
+  - Campo `email` → `400` (RN-01). Corpo sem `name`, `permissions` ou `status` → `400`.
+  - Sem mudança efetiva → `200` com o registro atual, sem gravar nem auditar.
+  - Mudança de permissões ou status incrementa `permission_version` (RN-07). Tokens antigos recebem `401 TOKEN_EXPIRED` e o refresh emite um novo token.
+- Suspensão: grava, invalida `principal:v1:{userId}` e revoga todas as famílias de refresh **depois do commit** (RF-12). A requisição seguinte do usuário recebe `401 SESSION_REVOKED`. Reativar não restaura sessões: o usuário entra de novo.
+- Auditoria: `user.updated` (nome e/ou só os módulos de permissão alterados), `user.suspended`, `user.reactivated` (antes/depois de `status`). Uma chamada que muda dados e status grava os dois eventos.
+- E-mail (v1): porta `Mailer` com `LogMailer`, que registra só o destinatário e nunca a URL. O link volta na resposta e o administrador o envia manualmente.
+
+### 8.6 Endpoints — Negócio (📋, contrato preliminar)
+
+| Método e caminho | Escopo | Observações |
+|---|---|---|
+| `GET /api/customers` | `customers:view` ∨ `reports:view` | `?q&active&limit&cursor` |
+| `POST /api/customers` | `customers:edit` | Cadastro manual |
+| `POST /api/customers/import` | `customers:edit` | `{ source: "csv"\|"auvo", customers: [...] }` (RN-20/21) |
+| `POST /api/integrations/auvo/customers-preview` | `integrations:edit` ∧ `customers:edit` | Somente leitura no Auvo |
+| `GET /api/integrations/auvo` | `integrations:view` | `{ configured, testedAt }` (nunca credenciais) |
+| `PUT /api/integrations/auvo/credentials` | `integrations:edit` | `{ apiKey, apiToken }` → testa e salva (RF-30) |
+| `POST /api/integrations/auvo/sync` | `integrations:edit` | `{ resource: "tasks"\|"tickets", period: "YYYY-MM" }` |
+| `GET /api/integrations/auvo/sync-state` | `integrations:view` ∨ `records:view` | Estado por recurso/competência |
+| `GET /api/operations` | `records:view` ∨ `reports:view` | `?customerId&from&to&kind&limit&cursor` |
+| `POST /api/operations/{id}/technical-detail` | `records:edit` ∨ `reports:edit` | Consulta `GET /v2/tasks/{id}` |
+| `GET /api/reports/{customerId}` | `reports:view` | `?from=YYYY-MM-DD&to=YYYY-MM-DD` → relatório + cobertura |
+| `PUT /api/reports/reviews/{operationId}` | `reports:edit` | `{ revision?, review }` (RN-30–34) |
+| `PUT /api/reports/{customerId}/notes` | `reports:edit` | `{ startDate, endDate, revision?, notes }` |
+| `GET /api/reports/{customerId}/export.csv` | `reports:view` | `text/csv` |
+| `GET /api/overview` | `home:view` | Somente agregados |
+| `GET /api/processes` · `POST /api/processes` · `GET /api/processes/{id}` | `processes:view` / `:edit` | + `peopleProcesses` p/ DP (RN-47) |
+| `PATCH /api/processes/{id}/steps/{stepId}` | `processes:edit` | RN-40–45, 48 |
+| `POST /api/processes/{id}/steps/{stepId}/files` | `processes:edit` | multipart, RN-46 |
+| `GET /api/processes/files/{fileId}` | `processes:view` | Stream do S3 |
+| `GET /api/recruitment` · `POST /api/recruitment/candidates` · `POST /api/recruitment/questionnaires/import` · `POST /api/recruitment/assessments/{id}/review` | `recruitment:view` / `:edit` | RN-50/51 |
+| `POST /api/recruitment/import` | `recruitment:import` (**só serviço**) | Substitui `/api/recruitment-service` |
+| `GET /api/articles` | `articles:view` | Conteúdo estático |
+
+### 8.7 Plataforma (✅)
+| Caminho | Acesso | Resposta |
+|---|---|---|
+| `GET /health/live` | público | `200 { status: "ok" }` se o processo responde |
+| `GET /health/ready` | público | `200`/`503` `{ status, checks: { database, cache, storage } }` |
+| `GET /metrics` | `Bearer METRICS_TOKEN` (se definido) | Prometheus text |
+| `GET /docs`, `/docs/json` | público em dev; **restrito à rede interna no proxy** em produção | Swagger UI / OpenAPI |
+
+`/health/*` e `/metrics` ficam fora do rate limit (são chamados pelo Compose, pelo proxy e pelo Prometheus). Cada checagem do `ready` tem timeout de 2 s.
+
+---
+
+## 9. Cache
+
+| Chave | Conteúdo | TTL | Invalidação |
+|---|---|---|---|
+| `principal:v1:{userId}` | status, permissões, `permission_version` | 60 s | Salvar usuário, aceitar convite, suspender |
+| `session-revoked:v1:{familyId}` | marca de revogação | = TTL do access | Escrito em logout/reuso/suspensão |
+| `overview:v1:{orgId}` | contadores da visão geral | 60 s | Importação de clientes, sync |
+| `report:v1:{orgId}:{customerId}:{from}:{to}` | agregados do relatório | 10 min | Sync do período, revisão, notas |
+| Catálogos/artigos | JSON estático | memória do processo | Deploy |
+
+Redis é obrigatório em produção. Falhas de cache são logadas e ignoradas (RNF-08).
+
+---
+
+## 10. Observabilidade
+
+- **Logs:** pino JSON; campos fixos `time`, `level`, `msg`, `reqId`, `actor` (após autenticação). Redação de `authorization`, `cookie`, `set-cookie`, `password`, `token`, `apiKey`, `apiToken`.
+- **Correlation ID:** `X-Request-Id` recebido (8–64 caracteres `[A-Za-z0-9._:-]`) ou UUID gerado; devolvido na resposta e propagado ao contexto (auditoria, chamadas Auvo).
+- **Métricas:** `http_request_duration_seconds{method,route,status}`, `auvo_requests_total{resource,status}`, `auvo_request_duration_seconds{resource}`, `cache_operations_total{op,result}`, métricas padrão do processo Node.
+- **Healthchecks:** usados pelo Docker Compose e pelo proxy.
+
+---
+
+## 11. Migração da versão Sites (D1 → PostgreSQL)
+
+1. Exportar o D1 (`wrangler d1 export`) para SQL/JSON.
+2. Criar a organização preservando o `owner_id` antigo como `organizations.id` quando for UUID; caso contrário, gerar um novo e **recriptografar** `connection_secrets` (o AAD muda).
+3. Proprietário: criar `users` com `role=owner`, `status=invited` e emitir convite via CLI (`owner:create`).
+4. Membros (`system_members`): criar como `invited` com a mesma matriz; enviar convites.
+5. Converter os `payload` em colunas + jsonb conforme §7.2; mapear `customer_id` texto (`auvo:123`) → UUID novo via tabela de correspondência.
+6. Validar: contagem por tabela, amostra de 22 tarefas com vínculo de cliente (mesma checagem da versão atual), relatório de um mês comparado lado a lado.
+7. D1 fica somente leitura até o aceite.
+
+---
+
+## 12. Glossário
+
+| Termo | Significado |
+|---|---|
+| **Competência** | Mês de referência `YYYY-MM` |
+| **OS / tarefa** | Visita técnica registrada no Auvo (`tasks`) |
+| **Chamado** | Ticket do AuvoDesk (`tickets`) |
+| **Ficha técnica** | Detalhe de `GET /v2/tasks/{id}` (questionários, relato) |
+| **Revisão** | Análise humana de uma OS no relatório (`record_reviews`) |
+| **Escopo** | Permissão atômica `<módulo>:<view\|edit>` ou escopo de serviço |
+| **Família (de sessão)** | Conjunto de refresh tokens de um mesmo login |
+| **Principal** | Quem está chamando a API: usuário ou conta de serviço |

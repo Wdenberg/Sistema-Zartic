@@ -1,0 +1,55 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1793029149573,
+      "tag": "0000_fantastic_grandmaster",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1793032815640,
+      "tag": "0001_last_harrier",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1793035147844,
+      "tag": "0002_dear_stardust",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1793038210018,
+      "tag": "0003_melted_demogoblin",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1793045387384,
+      "tag": "0004_volatile_millenium_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1794596799893,
+      "tag": "0005_flaky_shiva",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1794851973017,
+      "tag": "0006_pink_stingray",
+      "breakpoints": true
+    }
+  ]
+}

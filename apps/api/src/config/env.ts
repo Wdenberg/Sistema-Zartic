@@ -1,0 +1,131 @@
+import { z } from 'zod';
+
+const bool = z
+  .enum(['true', 'false', '1', '0'])
+  .transform((v) => v === 'true' || v === '1');
+
+const csv = z
+  .string()
+  .default('')
+  .transform((v) =>
+    v
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+
+/** Lista de origens exatas (`https://host[:porta]`), sem curinga e sem caminho. */
+const originList = csv.superRefine((origins, ctx) => {
+  origins.forEach((origin, index) => {
+    let parsed: URL | null;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      parsed = null;
+    }
+    if (!parsed || !/^https?:$/.test(parsed.protocol) || parsed.origin !== origin) {
+      // Sem o valor na mensagem (regra do loadEnv): só a posição e o formato esperado.
+      ctx.addIssue({ code: 'custom', message: `item ${index + 1} inválido: use esquema://host[:porta], sem "*" nem caminho` });
+    }
+  });
+});
+
+/** `TRUST_PROXY` → valor aceito pelo Fastify: booleano, nº de saltos ou lista de IPs/CIDRs. */
+export function parseTrustProxy(value: string): boolean | string | ((address: string, hop: number) => boolean) {
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  if (/^\d+$/.test(value)) {
+    // Mesma semântica de "confiar nos N saltos mais próximos" (proxy-addr), com tipo aceito pelo Fastify.
+    const hops = Number(value);
+    return (_address, hop) => hop < hops;
+  }
+  return value;
+}
+
+const base64Key32 =z.string().refine((v) => {
+  try {
+    return Buffer.from(v, 'base64').length === 32;
+  } catch {
+    return false;
+  }
+}, 'precisa ser base64 de exatamente 32 bytes (openssl rand -base64 32)');
+
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    HOST: z.string().default('0.0.0.0'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3333),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+
+    /** URL pública do front (mesma origem da API atrás do proxy). Usada em links de convite e na checagem de Origin. */
+    PUBLIC_APP_URL: z.url(),
+    /** Origens extras permitidas por CORS. Vazio = apenas mesma origem (cenário do servidor da empresa). */
+    CORS_ORIGINS: originList,
+    /** Proxy reverso confiável (Caddy/Nginx). "true", número de saltos ou lista de IPs/CIDRs. */
+    TRUST_PROXY: z.string().default('loopback'),
+
+    DATABASE_URL: z.string().startsWith('postgres'),
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    DATABASE_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).default(15_000),
+
+    REDIS_URL: z.string().startsWith('redis').optional(),
+
+    JWT_SECRET: z.string().min(32, 'use pelo menos 32 caracteres aleatórios'),
+    JWT_ISSUER: z.string().default('zartic360-api'),
+    ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+    REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(3600).default(14 * 24 * 3600),
+    /** Duração máxima absoluta de uma sessão, mesmo com renovações. */
+    SESSION_MAX_TTL_SECONDS: z.coerce.number().int().min(3600).default(30 * 24 * 3600),
+    INVITE_TTL_SECONDS: z.coerce.number().int().min(600).default(72 * 3600),
+    COOKIE_SECURE: bool.optional(),
+
+    INTEGRATION_VAULT_KEY: base64Key32,
+
+    S3_ENDPOINT: z.url().optional(),
+    S3_REGION: z.string().default('auto'),
+    S3_BUCKET: z.string().min(3),
+    S3_ACCESS_KEY_ID: z.string().min(1),
+    S3_SECRET_ACCESS_KEY: z.string().min(1),
+    S3_FORCE_PATH_STYLE: bool.default(false),
+
+    RATE_LIMIT_MAX_PER_MINUTE: z.coerce.number().int().min(10).default(300),
+    /** Se definido, /metrics exige "Authorization: Bearer <METRICS_TOKEN>". */
+    METRICS_TOKEN: z.string().min(16).optional(),
+  })
+  .transform((env) => ({
+    ...env,
+    COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === 'production',
+  }))
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production') {
+      if (!env.COOKIE_SECURE) {
+        ctx.addIssue({ code: 'custom', path: ['COOKIE_SECURE'], message: 'obrigatório em produção' });
+      }
+      if (!env.PUBLIC_APP_URL.startsWith('https://')) {
+        ctx.addIssue({ code: 'custom', path: ['PUBLIC_APP_URL'], message: 'produção exige HTTPS' });
+      }
+      if (!env.REDIS_URL) {
+        ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: 'obrigatório em produção (cache, rate limit e revogação)' });
+      }
+    }
+  });
+
+export type Env = z.output<typeof envSchema>;
+
+export class EnvValidationError extends Error {
+  constructor(public readonly issues: string[]) {
+    super(`Configuração inválida:\n  - ${issues.join('\n  - ')}`);
+    this.name = 'EnvValidationError';
+  }
+}
+
+/** Valida o ambiente uma única vez. Nunca inclui valores no erro, só nomes e motivos. */
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const parsed = envSchema.safeParse(source);
+  if (!parsed.success) {
+    throw new EnvValidationError(
+      parsed.error.issues.map((i) => `${i.path.join('.') || '(raiz)'}: ${i.message}`),
+    );
+  }
+  return Object.freeze(parsed.data);
+}

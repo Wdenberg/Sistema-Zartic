@@ -1,0 +1,12 @@
+{
+  "name": "zartic360",
+  "private": true,
+  "packageManager": "pnpm@12.25.1",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "api": "pnpm --filter @zartic360/api",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r --if-present lint"
+  }
+}

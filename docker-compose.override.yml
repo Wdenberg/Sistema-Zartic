@@ -1,0 +1,16 @@
+# Somente DESENVOLVIMENTO (carregado automaticamente por `docker compose`).
+# Publica as portas apenas em 127.0.0.1 para a API rodando no host (`pnpm --filter @zartic360/api dev`).
+# Em produção use `docker compose -f docker-compose.yml ...` para NÃO carregar este arquivo.
+services:
+  postgres:
+    ports: ["127.0.0.1:5432:5432"]
+  redis:
+    ports: ["127.0.0.1:6379:6379"]
+  minio:
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+  api:
+    ports: ["127.0.0.1:3333:3333"]
+    environment:
+      # Dentro da rede Docker o MinIO responde pelo nome do serviço.
+      S3_ENDPOINT: http://minio:9000
+      S3_FORCE_PATH_STYLE: "true"

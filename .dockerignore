@@ -1,0 +1,15 @@
+# Contexto de build = raiz do repositório. Nada de segredos, dependências locais ou artefatos.
+.git
+**/node_modules
+**/dist
+**/coverage
+**/.next
+**/.wrangler
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+docs
+*.md
+apps/api/test
+apps/api/**/*.test.ts

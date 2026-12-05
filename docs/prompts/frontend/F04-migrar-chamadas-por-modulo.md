@@ -1,0 +1,46 @@
+# F04 — Migrar as telas para os endpoints novos (rodar uma vez por módulo)
+
+**Pré-requisitos:** F02, F03 e o módulo correspondente do backend concluído
+**Leitura obrigatória do agente:** `SPEC.md` §8.5–8.6; esta tabela de correspondência
+
+---
+
+## Prompt
+
+Migre **somente o módulo indicado** em `MÓDULO = <admin | clientes | atendimentos-integracoes | relatorios | processos | recrutamento | artigos-visao-geral>` para os endpoints novos, usando os tipos gerados e o cliente do F02.
+
+| Chamada legada | Endpoint novo | Observação |
+|---|---|---|
+| `api('access')` | `GET /api/auth/me` | Já feito no F03 |
+| `api('data')` | `GET /api/customers`, `GET /api/operations`, `GET /api/integrations/auvo/sync-state`, `GET /api/overview` | **Não existe mais "baixar tudo"**: carregue sob demanda e paginado |
+| `api('customers', …)` | `POST /api/customers` · `POST /api/customers/import` | |
+| `api('auvo/configure')` | `PUT /api/integrations/auvo/credentials` | Nunca reexibir os campos salvos |
+| `api('auvo/customers-preview')` | `POST /api/integrations/auvo/customers-preview` | |
+| `api('auvo/operations')` | `POST /api/integrations/auvo/sync` | Um recurso por chamada (tasks/tickets) |
+| `api('auvo/technical-detail')` | `POST /api/operations/{id}/technical-detail` | |
+| `api('reports/review')` | `PUT /api/reports/reviews/{operationId}` | Enviar `revision`; tratar 409 |
+| `api('reports/notes')` | `PUT /api/reports/{customerId}/notes` | Enviar `revision` |
+| `api('articles')` | `GET /api/articles` | |
+| `api('admin/users' …)` | `/api/admin/users*` | Convite devolve link para copiar |
+| processes `create` / `run/{id}` / `step` / `upload` / `file` / `members` | `POST /api/processes` · `GET /api/processes/{id}` · `PATCH …/steps/{stepId}` · `POST …/files` · `GET /api/processes/files/{id}` · `GET /api/processes/assignees` | Upload multipart |
+| recruitment `candidate` / `questionnaire-import` / `assessment-review` / `settings` | `/api/recruitment/candidates` · `/questionnaires/import` · `/assessments/{id}/review` · `/settings` | `import` passa a ser só da conta de serviço |
+
+### Regras
+- Listas com paginação por cursor ("carregar mais" ou rolagem), filtros enviados à API e não aplicados no cliente sobre a base inteira.
+- Concorrência: guarde `revision` de cada entidade editável. Em `409 REVISION_CONFLICT`, mostre "Este registro mudou em outra sessão" com a opção de recarregar, sem perder o texto digitado.
+- Cálculos de relatório que passaram para o backend (B06) devem ser **removidos** do front, e a tela consome o resultado pronto. Não mantenha duas implementações.
+- Estados de carregamento, vazio e erro em toda tela migrada.
+- Ao terminar o módulo, apague o código legado que ele deixou de usar.
+
+### Testes
+- Playwright do fluxo principal do módulo.
+- Teste de 403 (usuário sem escopo não vê a ação; se forçar a chamada, recebe a mensagem correta).
+
+## Formato da entrega (obrigatório)
+1. Resumo em até 10 linhas: o que mudou e por quê.
+2. Lista de arquivos criados/alterados.
+3. Decisões tomadas que não estavam na documentação. Se alguma mudou requisito ou contrato, o `SPEC.md` já deve estar atualizado no mesmo trabalho.
+4. Checklist do `AGENTS.md` §6, item a item (✅ / N/A com motivo).
+5. Pendências e riscos para a próxima tarefa.
+
+Se algo neste prompt contradisser o `AGENTS.md`, o `SPEC.md` ou um ADR, **pare e pergunte** antes de implementar.

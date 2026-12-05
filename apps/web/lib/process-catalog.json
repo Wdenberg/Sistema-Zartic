@@ -1,0 +1,1454 @@
+{
+  "templates": [
+    {
+      "id": "P01",
+      "sector": "DP e RH",
+      "name": "Recrutamento",
+      "trigger": "Vaga autorizada",
+      "steps": [
+        {
+          "id": "P01-1",
+          "title": "Definir perfil, salário e orçamento",
+          "suggestedRole": "Gestor solicitante",
+          "guidance": "1 dia útil após autorização",
+          "dependency": "Gatilho do processo",
+          "evidence": "Requisição de vaga aprovada"
+        },
+        {
+          "id": "P01-2",
+          "title": "Divulgar e triar candidatos",
+          "suggestedRole": "RH",
+          "guidance": "3 dias úteis após perfil",
+          "dependency": "Etapa anterior",
+          "evidence": "Anúncio e matriz de triagem"
+        },
+        {
+          "id": "P01-3",
+          "title": "Realizar entrevistas e teste relacionado à função",
+          "suggestedRole": "Gestor solicitante",
+          "guidance": "5 dias úteis após triagem",
+          "dependency": "Etapa anterior",
+          "evidence": "Avaliação técnica e entrevista"
+        },
+        {
+          "id": "P01-4",
+          "title": "Aprovar candidato e proposta",
+          "suggestedRole": "Diretoria",
+          "guidance": "1 dia útil após avaliação",
+          "dependency": "Etapa anterior",
+          "evidence": "Proposta aprovada"
+        }
+      ]
+    },
+    {
+      "id": "P02",
+      "sector": "DP e RH",
+      "name": "Admissão e integração",
+      "trigger": "Candidato aprovado",
+      "steps": [
+        {
+          "id": "P02-1",
+          "title": "Conferir documentos e dados cadastrais",
+          "suggestedRole": "DP",
+          "guidance": "Meta: 3 dias úteis antes do início",
+          "dependency": "Gatilho do processo",
+          "evidence": "Checklist documental completo"
+        },
+        {
+          "id": "P02-2",
+          "title": "Providenciar exame e requisitos da função",
+          "suggestedRole": "DP/SST",
+          "guidance": "Antes da liberação para atividade",
+          "dependency": "Etapa anterior",
+          "evidence": "Comprovação de aptidão e requisitos aplicáveis"
+        },
+        {
+          "id": "P02-3",
+          "title": "Formalizar contrato e registros com contabilidade",
+          "suggestedRole": "DP",
+          "guidance": "Antes do início, conforme agenda legal validada",
+          "dependency": "Etapa anterior",
+          "evidence": "Contrato e recibos de registros"
+        },
+        {
+          "id": "P02-4",
+          "title": "Entregar benefícios, uniforme, EPI e ferramentas",
+          "suggestedRole": "DP/Estoque",
+          "guidance": "Até a integração",
+          "dependency": "Etapa anterior",
+          "evidence": "Termos de entrega e concessão"
+        },
+        {
+          "id": "P02-5",
+          "title": "Criar acessos e orientar rotinas",
+          "suggestedRole": "TI/Gestor",
+          "guidance": "Até o primeiro dia",
+          "dependency": "Etapa anterior",
+          "evidence": "Checklist de acessos e integração"
+        },
+        {
+          "id": "P02-6",
+          "title": "Avaliar adaptação e experiência",
+          "suggestedRole": "Gestor direto",
+          "guidance": "Marcos internos de 7 e 20 dias; demais antes do fim contratado",
+          "dependency": "Etapa anterior",
+          "evidence": "Avaliação e decisão registrada"
+        }
+      ]
+    },
+    {
+      "id": "P03",
+      "sector": "DP e RH",
+      "name": "Ponto e ocorrências",
+      "trigger": "Rotina diária e fechamento mensal",
+      "steps": [
+        {
+          "id": "P03-1",
+          "title": "Identificar marcações ausentes e divergências",
+          "suggestedRole": "DP",
+          "guidance": "Diariamente, revisar dia anterior",
+          "dependency": "Gatilho do processo",
+          "evidence": "Relatório de inconsistências"
+        },
+        {
+          "id": "P03-2",
+          "title": "Tratar faltas, atestados e horas extras",
+          "suggestedRole": "DP/Gestor",
+          "guidance": "1 dia útil após recebimento",
+          "dependency": "Etapa anterior",
+          "evidence": "Registro e aprovação restritos"
+        },
+        {
+          "id": "P03-3",
+          "title": "Conferir e aprovar espelho de ponto",
+          "suggestedRole": "Gestor direto",
+          "guidance": "2 dias úteis antes do corte da folha",
+          "dependency": "Etapa anterior",
+          "evidence": "Espelho conferido"
+        },
+        {
+          "id": "P03-4",
+          "title": "Encaminhar variáveis para folha",
+          "suggestedRole": "DP",
+          "guidance": "Até corte acordado com contabilidade",
+          "dependency": "Etapa anterior",
+          "evidence": "Protocolo de envio"
+        }
+      ]
+    },
+    {
+      "id": "P04",
+      "sector": "DP e RH",
+      "name": "Folha, benefícios e encargos",
+      "trigger": "Competência mensal",
+      "steps": [
+        {
+          "id": "P04-1",
+          "title": "Consolidar salários e variáveis",
+          "suggestedRole": "DP",
+          "guidance": "3 dias úteis antes do corte interno",
+          "dependency": "Gatilho do processo",
+          "evidence": "Memória das variáveis"
+        },
+        {
+          "id": "P04-2",
+          "title": "Conferir prévia da folha e benefícios",
+          "suggestedRole": "DP",
+          "guidance": "1 dia útil após retorno da contabilidade",
+          "dependency": "Etapa anterior",
+          "evidence": "Checklist e prévia conferida"
+        },
+        {
+          "id": "P04-3",
+          "title": "Aprovar valores e disponibilidade de caixa",
+          "suggestedRole": "Diretoria/Financeiro",
+          "guidance": "2 dias úteis antes do pagamento previsto",
+          "dependency": "Etapa anterior",
+          "evidence": "Aprovação e programação"
+        },
+        {
+          "id": "P04-4",
+          "title": "Executar pagamentos e obrigações",
+          "suggestedRole": "Financeiro/Contabilidade",
+          "guidance": "Conforme calendário legal validado",
+          "dependency": "Etapa anterior",
+          "evidence": "Comprovantes e recibos de transmissão"
+        },
+        {
+          "id": "P04-5",
+          "title": "Conciliar e arquivar competência",
+          "suggestedRole": "DP",
+          "guidance": "1 dia útil após execução",
+          "dependency": "Etapa anterior",
+          "evidence": "Conciliação de folha e benefícios"
+        }
+      ]
+    },
+    {
+      "id": "P05",
+      "sector": "DP e RH",
+      "name": "Férias e afastamentos",
+      "trigger": "Mapa mensal ou ocorrência",
+      "steps": [
+        {
+          "id": "P05-1",
+          "title": "Atualizar períodos, saldos e vencimentos",
+          "suggestedRole": "DP",
+          "guidance": "Revisão mensal",
+          "dependency": "Gatilho do processo",
+          "evidence": "Mapa restrito de férias e afastamentos"
+        },
+        {
+          "id": "P05-2",
+          "title": "Planejar cobertura e aprovar datas",
+          "suggestedRole": "Gestor direto",
+          "guidance": "Meta: 60 dias antes das férias pretendidas",
+          "dependency": "Etapa anterior",
+          "evidence": "Programação aprovada"
+        },
+        {
+          "id": "P05-3",
+          "title": "Emitir documentos e executar eventos",
+          "suggestedRole": "DP/Contabilidade",
+          "guidance": "Agenda legal validada por tipo de evento",
+          "dependency": "Etapa anterior",
+          "evidence": "Avisos, recibos e protocolos aplicáveis"
+        },
+        {
+          "id": "P05-4",
+          "title": "Controlar retorno e reintegração",
+          "suggestedRole": "DP/Gestor",
+          "guidance": "Na data prevista de retorno",
+          "dependency": "Etapa anterior",
+          "evidence": "Registro de retorno e requisitos aplicáveis"
+        }
+      ]
+    },
+    {
+      "id": "P06",
+      "sector": "DP e RH",
+      "name": "Desligamento",
+      "trigger": "Decisão formalizada",
+      "steps": [
+        {
+          "id": "P06-1",
+          "title": "Validar modalidade, datas e obrigações",
+          "suggestedRole": "DP/Contabilidade",
+          "guidance": "No dia da decisão",
+          "dependency": "Gatilho do processo",
+          "evidence": "Checklist restrito de desligamento"
+        },
+        {
+          "id": "P06-2",
+          "title": "Calcular e conferir verbas e documentos",
+          "suggestedRole": "DP/Contabilidade",
+          "guidance": "Antes dos vencimentos legais validados",
+          "dependency": "Etapa anterior",
+          "evidence": "Cálculo e documentos conferidos"
+        },
+        {
+          "id": "P06-3",
+          "title": "Recolher bens e revogar acessos",
+          "suggestedRole": "Estoque/TI",
+          "guidance": "No horário acordado para saída",
+          "dependency": "Decisão e horário aprovados; não esperar pagamento",
+          "evidence": "Termos de devolução e log de revogação"
+        },
+        {
+          "id": "P06-4",
+          "title": "Executar pagamentos e registros",
+          "suggestedRole": "Financeiro/Contabilidade",
+          "guidance": "Conforme calendário legal do caso",
+          "dependency": "Etapa anterior",
+          "evidence": "Comprovantes e recibos"
+        },
+        {
+          "id": "P06-5",
+          "title": "Encerrar pendências e arquivar",
+          "suggestedRole": "DP",
+          "guidance": "1 dia útil após conferência final",
+          "dependency": "Etapa anterior",
+          "evidence": "Checklist final; bens pendentes não bloqueiam obrigações legais"
+        }
+      ]
+    },
+    {
+      "id": "P07",
+      "sector": "DP e RH",
+      "name": "Capacitação e segurança do trabalho",
+      "trigger": "Admissão, vencimento ou necessidade",
+      "steps": [
+        {
+          "id": "P07-1",
+          "title": "Mapear requisitos por função e atividade",
+          "suggestedRole": "DP/SST",
+          "guidance": "Antes da alocação e revisão mensal",
+          "dependency": "Gatilho do processo",
+          "evidence": "Matriz de treinamentos e requisitos"
+        },
+        {
+          "id": "P07-2",
+          "title": "Programar exames e treinamentos",
+          "suggestedRole": "DP/SST",
+          "guidance": "Alerta interno 30 dias antes do vencimento",
+          "dependency": "Etapa anterior",
+          "evidence": "Agenda e convocação"
+        },
+        {
+          "id": "P07-3",
+          "title": "Conferir comprovação e liberar atividade",
+          "suggestedRole": "SST/Supervisão",
+          "guidance": "Antes da execução",
+          "dependency": "Etapa anterior",
+          "evidence": "Certificados, aptidão e checklist"
+        },
+        {
+          "id": "P07-4",
+          "title": "Registrar incidente e ações corretivas",
+          "suggestedRole": "SST/Gestor",
+          "guidance": "Imediato para comunicação; prazo por ação",
+          "dependency": "Ocorrência, independente das demais etapas",
+          "evidence": "Registro restrito e plano de ação"
+        }
+      ]
+    },
+    {
+      "id": "P08",
+      "sector": "Comercial",
+      "name": "Oportunidade e proposta",
+      "trigger": "Novo contato",
+      "steps": [
+        {
+          "id": "P08-1",
+          "title": "Qualificar demanda e agendar levantamento",
+          "suggestedRole": "Comercial",
+          "guidance": "1 dia útil após contato",
+          "dependency": "Gatilho do processo",
+          "evidence": "Briefing e registro do contato"
+        },
+        {
+          "id": "P08-2",
+          "title": "Levantar escopo e solução",
+          "suggestedRole": "Projetos",
+          "guidance": "3 dias úteis após visita",
+          "dependency": "Etapa anterior",
+          "evidence": "Levantamento técnico e fotos"
+        },
+        {
+          "id": "P08-3",
+          "title": "Orçar custos, margem e condições",
+          "suggestedRole": "Comercial/Projetos",
+          "guidance": "2 dias úteis após levantamento",
+          "dependency": "Etapa anterior",
+          "evidence": "Planilha de custos e proposta"
+        },
+        {
+          "id": "P08-4",
+          "title": "Aprovar e enviar proposta",
+          "suggestedRole": "Gestor comercial",
+          "guidance": "1 dia útil após elaboração",
+          "dependency": "Etapa anterior",
+          "evidence": "Proposta aprovada e evidência de envio"
+        },
+        {
+          "id": "P08-5",
+          "title": "Acompanhar decisão e registrar resultado",
+          "suggestedRole": "Comercial",
+          "guidance": "Primeiro retorno em 2 dias úteis; depois agenda combinada",
+          "dependency": "Etapa anterior",
+          "evidence": "Histórico e motivo de ganho ou perda"
+        }
+      ]
+    },
+    {
+      "id": "P09",
+      "sector": "Contratos",
+      "name": "Formalização e renovação",
+      "trigger": "Venda aprovada ou vencimento próximo",
+      "steps": [
+        {
+          "id": "P09-1",
+          "title": "Conferir escopo, SLA, reajuste e condições",
+          "suggestedRole": "Comercial/Administrativo",
+          "guidance": "2 dias úteis após aceite",
+          "dependency": "Gatilho do processo",
+          "evidence": "Minuta e checklist comercial"
+        },
+        {
+          "id": "P09-2",
+          "title": "Obter aprovação e assinatura",
+          "suggestedRole": "Diretoria/Comercial",
+          "guidance": "Antes da mobilização, salvo exceção aprovada",
+          "dependency": "Etapa anterior",
+          "evidence": "Contrato assinado ou autorização formal"
+        },
+        {
+          "id": "P09-3",
+          "title": "Cadastrar marcos, reajustes e renovação",
+          "suggestedRole": "Administrativo",
+          "guidance": "1 dia útil após assinatura",
+          "dependency": "Etapa anterior",
+          "evidence": "Cadastro e agenda contratual"
+        },
+        {
+          "id": "P09-4",
+          "title": "Iniciar renovação ou reajuste",
+          "suggestedRole": "Comercial",
+          "guidance": "Alertas internos 90, 60 e 30 dias antes do marco",
+          "dependency": "Marco contratual, independente da sequência inicial",
+          "evidence": "Negociação, comunicação e aditivo"
+        }
+      ]
+    },
+    {
+      "id": "P10",
+      "sector": "Projetos e obras",
+      "name": "Projeto fechado até entrega",
+      "trigger": "Contrato ou autorização de início",
+      "steps": [
+        {
+          "id": "P10-1",
+          "title": "Definir faturamento direto e divisão de valores",
+          "suggestedRole": "Comercial/Financeiro",
+          "guidance": "1 dia útil após fechamento",
+          "dependency": "Gatilho do processo",
+          "evidence": "Mapa aprovado de quem fatura cada item"
+        },
+        {
+          "id": "P10-2",
+          "title": "Emitir notas fiscais por marco",
+          "suggestedRole": "Financeiro",
+          "guidance": "Conforme evento fiscal e marco aprovado",
+          "dependency": "Definição de faturamento e marco de emissão",
+          "evidence": "Notas fiscais"
+        },
+        {
+          "id": "P10-3",
+          "title": "Emitir boletos e enviar cobrança",
+          "suggestedRole": "Financeiro",
+          "guidance": "1 dia útil após liberação do faturamento",
+          "dependency": "Condições contratuais e faturamento aplicável",
+          "evidence": "Boletos e evidência de envio"
+        },
+        {
+          "id": "P10-4",
+          "title": "Realizar passagem de projeto",
+          "suggestedRole": "Comercial/Operacional",
+          "guidance": "1 dia útil após fechamento",
+          "dependency": "Contrato ou autorização",
+          "evidence": "Ata, escopo e condições"
+        },
+        {
+          "id": "P10-5",
+          "title": "Elaborar cronograma e marcos",
+          "suggestedRole": "Operacional",
+          "guidance": "2 dias úteis após passagem",
+          "dependency": "Passagem do projeto",
+          "evidence": "Cronograma aprovado"
+        },
+        {
+          "id": "P10-6",
+          "title": "Elaborar lista de material",
+          "suggestedRole": "Projetos",
+          "guidance": "2 dias úteis após passagem",
+          "dependency": "Passagem do projeto",
+          "evidence": "Lista técnica versionada"
+        },
+        {
+          "id": "P10-7",
+          "title": "Reservar e comprar materiais faltantes",
+          "suggestedRole": "Compras/Estoque",
+          "guidance": "Antes da mobilização, conforme lead time",
+          "dependency": "Lista técnica aprovada",
+          "evidence": "Reserva, pedidos e recebimentos"
+        },
+        {
+          "id": "P10-8",
+          "title": "Alinhar acessos e datas com cliente",
+          "suggestedRole": "Operacional",
+          "guidance": "Antes da mobilização",
+          "dependency": "Cronograma preliminar",
+          "evidence": "Registro do alinhamento"
+        },
+        {
+          "id": "P10-9",
+          "title": "Definir equipe e capacidade",
+          "suggestedRole": "Supervisão",
+          "guidance": "2 dias úteis antes da mobilização",
+          "dependency": "Cronograma e escopo",
+          "evidence": "Escala e requisitos da equipe"
+        },
+        {
+          "id": "P10-10",
+          "title": "Atualizar execução e cronograma",
+          "suggestedRole": "Supervisor da obra",
+          "guidance": "Registro diário e revisão semanal",
+          "dependency": "Obra iniciada; recorrente até conclusão",
+          "evidence": "Diário de obra, fotos e cronograma"
+        },
+        {
+          "id": "P10-11",
+          "title": "Controlar alterações de escopo",
+          "suggestedRole": "Gestor do projeto",
+          "guidance": "Antes de executar adicional",
+          "dependency": "Ocorrência de mudança",
+          "evidence": "Solicitação e aprovação de custo/prazo"
+        },
+        {
+          "id": "P10-12",
+          "title": "Testar e finalizar tecnicamente",
+          "suggestedRole": "Supervisão",
+          "guidance": "Até marco de conclusão",
+          "dependency": "Execução das frentes",
+          "evidence": "Checklist, testes e pendências"
+        },
+        {
+          "id": "P10-13",
+          "title": "Entregar e realizar treinamento",
+          "suggestedRole": "Operacional",
+          "guidance": "No marco contratual de entrega",
+          "dependency": "Testes aprovados; ressalvas registradas",
+          "evidence": "Termo de entrega e termo de treinamento"
+        },
+        {
+          "id": "P10-14",
+          "title": "Conferir custos, faturamento e transição",
+          "suggestedRole": "Gestor/Financeiro",
+          "guidance": "3 dias úteis após entrega",
+          "dependency": "Entrega técnica",
+          "evidence": "Fechamento e passagem para manutenção"
+        }
+      ]
+    },
+    {
+      "id": "P11",
+      "sector": "Atendimento",
+      "name": "Chamado e manutenção corretiva",
+      "trigger": "Solicitação recebida",
+      "steps": [
+        {
+          "id": "P11-1",
+          "title": "Registrar demanda, sistema e impacto",
+          "suggestedRole": "Atendimento",
+          "guidance": "Na entrada",
+          "dependency": "Gatilho do processo",
+          "evidence": "Ficha e origem do chamado"
+        },
+        {
+          "id": "P11-2",
+          "title": "Classificar prioridade e prazo aplicável",
+          "suggestedRole": "Supervisão",
+          "guidance": "Na triagem",
+          "dependency": "Registro; não reinicia relógio do SLA",
+          "evidence": "Classificação fundamentada"
+        },
+        {
+          "id": "P11-3",
+          "title": "Programar técnico, material e cliente",
+          "suggestedRole": "Operacional",
+          "guidance": "Dentro do SLA aplicável",
+          "dependency": "Etapa anterior",
+          "evidence": "Agenda e separação"
+        },
+        {
+          "id": "P11-4",
+          "title": "Executar visita e registrar evidências",
+          "suggestedRole": "Técnico",
+          "guidance": "Dentro do SLA aplicável",
+          "dependency": "Etapa anterior",
+          "evidence": "Check-in/out, testes, fotos e relato"
+        },
+        {
+          "id": "P11-5",
+          "title": "Tratar retorno, compra ou dependência",
+          "suggestedRole": "Operacional",
+          "guidance": "Definir próximo prazo ao identificar pendência",
+          "dependency": "Pendência identificada",
+          "evidence": "Plano de continuidade"
+        },
+        {
+          "id": "P11-6",
+          "title": "Validar solução e encerrar OS",
+          "suggestedRole": "Supervisão",
+          "guidance": "Meta interna: 1 dia útil após relato; sem ampliar SLA",
+          "dependency": "Evidência de solução; técnico não encerra OS",
+          "evidence": "Validação de resolução e comunicação ao cliente"
+        }
+      ]
+    },
+    {
+      "id": "P12",
+      "sector": "Manutenção preventiva",
+      "name": "Plano preventivo",
+      "trigger": "Agenda contratual",
+      "steps": [
+        {
+          "id": "P12-1",
+          "title": "Programar visitas e recursos",
+          "suggestedRole": "Operacional",
+          "guidance": "Agenda mensal; confirmar 2 dias úteis antes",
+          "dependency": "Gatilho do processo",
+          "evidence": "Plano preventivo e confirmação"
+        },
+        {
+          "id": "P12-2",
+          "title": "Executar checklist por sistema",
+          "suggestedRole": "Técnico",
+          "guidance": "Na data programada",
+          "dependency": "Etapa anterior",
+          "evidence": "Checklist, testes e fotos"
+        },
+        {
+          "id": "P12-3",
+          "title": "Abrir corretivas para falhas encontradas",
+          "suggestedRole": "Supervisão",
+          "guidance": "No dia da identificação",
+          "dependency": "Falha detectada; não esperar fim do relatório",
+          "evidence": "OS vinculadas"
+        },
+        {
+          "id": "P12-4",
+          "title": "Revisar relatório e entregar",
+          "suggestedRole": "Supervisão",
+          "guidance": "2 dias úteis após visita",
+          "dependency": "Etapa anterior",
+          "evidence": "Relatório revisado e envio"
+        }
+      ]
+    },
+    {
+      "id": "P13",
+      "sector": "Central e monitoramento",
+      "name": "Ocorrência e passagem de turno",
+      "trigger": "Alarme, falha ou troca de turno",
+      "steps": [
+        {
+          "id": "P13-1",
+          "title": "Registrar e classificar ocorrência",
+          "suggestedRole": "Operador",
+          "guidance": "Na identificação",
+          "dependency": "Gatilho do processo",
+          "evidence": "Registro de evento e evidências"
+        },
+        {
+          "id": "P13-2",
+          "title": "Executar protocolo e escalonar",
+          "suggestedRole": "Operador/Líder",
+          "guidance": "Conforme protocolo e contrato",
+          "dependency": "Etapa anterior",
+          "evidence": "Linha do tempo e acionamentos"
+        },
+        {
+          "id": "P13-3",
+          "title": "Transferir pendências entre turnos",
+          "suggestedRole": "Líder da central",
+          "guidance": "A cada troca de turno",
+          "dependency": "Troca de turno",
+          "evidence": "Passagem com aceite do sucessor"
+        },
+        {
+          "id": "P13-4",
+          "title": "Revisar resposta e causa",
+          "suggestedRole": "Supervisor da central",
+          "guidance": "1 dia útil após ocorrência encerrada",
+          "dependency": "Etapa anterior",
+          "evidence": "Relatório e ação corretiva"
+        }
+      ]
+    },
+    {
+      "id": "P14",
+      "sector": "Compras",
+      "name": "Requisição até recebimento",
+      "trigger": "Necessidade aprovada",
+      "steps": [
+        {
+          "id": "P14-1",
+          "title": "Conferir especificação, saldo e necessidade",
+          "suggestedRole": "Compras/Estoque",
+          "guidance": "1 dia útil após requisição",
+          "dependency": "Gatilho do processo",
+          "evidence": "Requisição e consulta de estoque"
+        },
+        {
+          "id": "P14-2",
+          "title": "Cotar prazo, preço e equivalência técnica",
+          "suggestedRole": "Compras",
+          "guidance": "2 dias úteis após validação",
+          "dependency": "Etapa anterior",
+          "evidence": "Mapa de cotações e justificativa"
+        },
+        {
+          "id": "P14-3",
+          "title": "Aprovar compra e emitir pedido",
+          "suggestedRole": "Gestor autorizado",
+          "guidance": "1 dia útil após cotação",
+          "dependency": "Etapa anterior",
+          "evidence": "Pedido aprovado"
+        },
+        {
+          "id": "P14-4",
+          "title": "Acompanhar entrega e desvios",
+          "suggestedRole": "Compras",
+          "guidance": "Conforme data prometida; checagem em cada marco",
+          "dependency": "Etapa anterior",
+          "evidence": "Confirmação de fornecedor e rastreio"
+        },
+        {
+          "id": "P14-5",
+          "title": "Conferir quantidade, nota e funcionamento",
+          "suggestedRole": "Estoque",
+          "guidance": "No recebimento; teste em até 1 dia útil",
+          "dependency": "Etapa anterior",
+          "evidence": "Recebimento e registro de divergência"
+        },
+        {
+          "id": "P14-6",
+          "title": "Liberar financeiro e encerrar pedido",
+          "suggestedRole": "Compras",
+          "guidance": "1 dia útil após aceite",
+          "dependency": "Etapa anterior",
+          "evidence": "Conferência pedido, recebimento e nota"
+        }
+      ]
+    },
+    {
+      "id": "P15",
+      "sector": "Estoque e ferramentas",
+      "name": "Movimentação e inventário",
+      "trigger": "Entrada, saída ou agenda",
+      "steps": [
+        {
+          "id": "P15-1",
+          "title": "Registrar entrada e identificação",
+          "suggestedRole": "Estoquista",
+          "guidance": "No recebimento",
+          "dependency": "Gatilho do processo",
+          "evidence": "Nota, serial e registro de entrada"
+        },
+        {
+          "id": "P15-2",
+          "title": "Separar e entregar por OS/projeto",
+          "suggestedRole": "Estoquista",
+          "guidance": "Até horário de saída da equipe",
+          "dependency": "Etapa anterior",
+          "evidence": "Lista e termo de retirada"
+        },
+        {
+          "id": "P15-3",
+          "title": "Conferir devoluções e sobras",
+          "suggestedRole": "Estoquista",
+          "guidance": "No retorno ou próximo dia útil",
+          "dependency": "Etapa anterior",
+          "evidence": "Termo e conferência"
+        },
+        {
+          "id": "P15-4",
+          "title": "Cobrar bens não devolvidos",
+          "suggestedRole": "Operacional",
+          "guidance": "1 dia útil após vencimento combinado",
+          "dependency": "Prazo de devolução vencido",
+          "evidence": "Registro de cobrança e responsável"
+        },
+        {
+          "id": "P15-5",
+          "title": "Executar inventário rotativo",
+          "suggestedRole": "Estoquista",
+          "guidance": "Semanal por grupo; consolidar mensal",
+          "dependency": "Agenda independente",
+          "evidence": "Contagem e divergências"
+        },
+        {
+          "id": "P15-6",
+          "title": "Repor mínimos aprovados",
+          "suggestedRole": "Compras",
+          "guidance": "Ao atingir ponto de reposição",
+          "dependency": "Saldo abaixo do mínimo",
+          "evidence": "Requisição de reposição"
+        }
+      ]
+    },
+    {
+      "id": "P16",
+      "sector": "Estoque e ferramentas",
+      "name": "Garantia e reparo de equipamento",
+      "trigger": "Equipamento defeituoso",
+      "steps": [
+        {
+          "id": "P16-1",
+          "title": "Identificar defeito, serial e cobertura",
+          "suggestedRole": "Suporte técnico",
+          "guidance": "1 dia útil após recebimento",
+          "dependency": "Gatilho do processo",
+          "evidence": "Laudo, fotos e comprovante de compra"
+        },
+        {
+          "id": "P16-2",
+          "title": "Abrir RMA ou orçamento de reparo",
+          "suggestedRole": "Compras/Suporte",
+          "guidance": "1 dia útil após diagnóstico",
+          "dependency": "Etapa anterior",
+          "evidence": "Protocolo e envio"
+        },
+        {
+          "id": "P16-3",
+          "title": "Acompanhar prazo e solução temporária",
+          "suggestedRole": "Operacional",
+          "guidance": "Conforme prazo prometido",
+          "dependency": "Etapa anterior",
+          "evidence": "Histórico e plano para cliente"
+        },
+        {
+          "id": "P16-4",
+          "title": "Testar retorno e reinstalar ou repor",
+          "suggestedRole": "Técnico",
+          "guidance": "2 dias úteis após recebimento, conforme cliente",
+          "dependency": "Etapa anterior",
+          "evidence": "Teste e OS vinculada"
+        }
+      ]
+    },
+    {
+      "id": "P17",
+      "sector": "Financeiro",
+      "name": "Contas a pagar e conciliação",
+      "trigger": "Documento aprovado",
+      "steps": [
+        {
+          "id": "P17-1",
+          "title": "Cadastrar título, centro de custo e vencimento",
+          "suggestedRole": "Financeiro",
+          "guidance": "1 dia útil após recebimento",
+          "dependency": "Gatilho do processo",
+          "evidence": "Documento e lançamento"
+        },
+        {
+          "id": "P17-2",
+          "title": "Conferir documento e obter aprovação",
+          "suggestedRole": "Gestor autorizador",
+          "guidance": "2 dias úteis antes do vencimento",
+          "dependency": "Etapa anterior",
+          "evidence": "Aprovação e conferência"
+        },
+        {
+          "id": "P17-3",
+          "title": "Programar e executar pagamento",
+          "suggestedRole": "Financeiro",
+          "guidance": "Até vencimento validado",
+          "dependency": "Etapa anterior",
+          "evidence": "Comprovante"
+        },
+        {
+          "id": "P17-4",
+          "title": "Conciliar banco e lançamento",
+          "suggestedRole": "Financeiro",
+          "guidance": "Próximo dia útil",
+          "dependency": "Etapa anterior",
+          "evidence": "Conciliação e vínculo ao título"
+        }
+      ]
+    },
+    {
+      "id": "P18",
+      "sector": "Financeiro",
+      "name": "Faturamento recorrente e cobrança",
+      "trigger": "Competência ou marco de contrato",
+      "steps": [
+        {
+          "id": "P18-1",
+          "title": "Conferir base, reajustes e medições",
+          "suggestedRole": "Financeiro/Comercial",
+          "guidance": "2 dias úteis antes da emissão programada",
+          "dependency": "Gatilho do processo",
+          "evidence": "Memória de faturamento"
+        },
+        {
+          "id": "P18-2",
+          "title": "Emitir e conferir documentos",
+          "suggestedRole": "Financeiro",
+          "guidance": "Na data contratual/fiscal aplicável",
+          "dependency": "Etapa anterior",
+          "evidence": "NF e boleto quando aplicável"
+        },
+        {
+          "id": "P18-3",
+          "title": "Enviar e confirmar recebimento",
+          "suggestedRole": "Financeiro",
+          "guidance": "No dia da emissão",
+          "dependency": "Etapa anterior",
+          "evidence": "Evidência de envio"
+        },
+        {
+          "id": "P18-4",
+          "title": "Conciliar recebimento ou cobrar atraso",
+          "suggestedRole": "Financeiro",
+          "guidance": "Diariamente; primeira cobrança 1 dia útil após atraso",
+          "dependency": "Etapa anterior",
+          "evidence": "Conciliação ou histórico de cobrança"
+        },
+        {
+          "id": "P18-5",
+          "title": "Aprovar e acompanhar negociação",
+          "suggestedRole": "Gestor financeiro",
+          "guidance": "Prazo acordado com cliente",
+          "dependency": "Inadimplência que exige negociação",
+          "evidence": "Acordo e parcelas"
+        }
+      ]
+    },
+    {
+      "id": "P19",
+      "sector": "Financeiro",
+      "name": "Fechamento e fluxo de caixa",
+      "trigger": "Rotina diária e mensal",
+      "steps": [
+        {
+          "id": "P19-1",
+          "title": "Atualizar previsão de caixa",
+          "suggestedRole": "Financeiro",
+          "guidance": "Diariamente",
+          "dependency": "Gatilho do processo",
+          "evidence": "Previsão por vencimento e saldo"
+        },
+        {
+          "id": "P19-2",
+          "title": "Conferir pendências da competência",
+          "suggestedRole": "Financeiro",
+          "guidance": "Meta interna: até 3º dia útil seguinte",
+          "dependency": "Etapa anterior",
+          "evidence": "Conciliações e pendências"
+        },
+        {
+          "id": "P19-3",
+          "title": "Enviar documentos à contabilidade",
+          "suggestedRole": "Financeiro",
+          "guidance": "Corte acordado com contabilidade",
+          "dependency": "Etapa anterior",
+          "evidence": "Protocolo de envio"
+        },
+        {
+          "id": "P19-4",
+          "title": "Analisar resultado por cliente/projeto",
+          "suggestedRole": "Diretoria/Financeiro",
+          "guidance": "Meta interna: até 7º dia útil seguinte",
+          "dependency": "Etapa anterior",
+          "evidence": "Relatório de resultado e decisões"
+        }
+      ]
+    },
+    {
+      "id": "P20",
+      "sector": "Relacionamento",
+      "name": "Relatório mensal e reclamações",
+      "trigger": "Fechamento do mês ou reclamação",
+      "steps": [
+        {
+          "id": "P20-1",
+          "title": "Consolidar OS, SLA, sistemas e pendências",
+          "suggestedRole": "Supervisão",
+          "guidance": "Meta interna: até 3º dia útil seguinte",
+          "dependency": "Gatilho do processo",
+          "evidence": "Base conciliada com Auvo"
+        },
+        {
+          "id": "P20-2",
+          "title": "Revisar análise e continuidade",
+          "suggestedRole": "Gestor operacional",
+          "guidance": "1 dia útil após consolidação",
+          "dependency": "Etapa anterior",
+          "evidence": "Relatório aprovado"
+        },
+        {
+          "id": "P20-3",
+          "title": "Enviar e acompanhar plano com cliente",
+          "suggestedRole": "Relacionamento",
+          "guidance": "Até data contratual; meta interna 5º dia útil",
+          "dependency": "Etapa anterior",
+          "evidence": "Relatório e evidência de envio"
+        },
+        {
+          "id": "P20-4",
+          "title": "Tratar reclamação até validação",
+          "suggestedRole": "Gestor responsável",
+          "guidance": "Primeiro retorno em 1 dia útil; solução conforme caso",
+          "dependency": "Reclamação recebida, independente do ciclo mensal",
+          "evidence": "Registro, plano e validação"
+        }
+      ]
+    },
+    {
+      "id": "P21",
+      "sector": "Frota e logística",
+      "name": "Veículos e deslocamentos",
+      "trigger": "Agenda diária ou vencimento",
+      "steps": [
+        {
+          "id": "P21-1",
+          "title": "Programar rotas e recursos",
+          "suggestedRole": "Operacional",
+          "guidance": "Dia útil anterior à saída",
+          "dependency": "Gatilho do processo",
+          "evidence": "Roteiro e escala"
+        },
+        {
+          "id": "P21-2",
+          "title": "Conferir veículo e carga",
+          "suggestedRole": "Condutor",
+          "guidance": "Antes da saída",
+          "dependency": "Etapa anterior",
+          "evidence": "Checklist, km e fotos"
+        },
+        {
+          "id": "P21-3",
+          "title": "Registrar combustível e despesas",
+          "suggestedRole": "Condutor/Financeiro",
+          "guidance": "No dia da despesa",
+          "dependency": "Etapa anterior",
+          "evidence": "Comprovantes e km"
+        },
+        {
+          "id": "P21-4",
+          "title": "Programar revisão, limpeza e documentos",
+          "suggestedRole": "Logística",
+          "guidance": "Conforme km, plano e vencimento",
+          "dependency": "Alertas por km/data; plano específico para maresia",
+          "evidence": "Ordem de serviço e comprovantes"
+        },
+        {
+          "id": "P21-5",
+          "title": "Tratar avaria, multa ou incidente",
+          "suggestedRole": "Logística",
+          "guidance": "No dia do conhecimento",
+          "dependency": "Ocorrência",
+          "evidence": "Registro, análise e providências"
+        }
+      ]
+    },
+    {
+      "id": "P22",
+      "sector": "TI e acessos",
+      "name": "Acessos, backup e disponibilidade",
+      "trigger": "Solicitação ou rotina",
+      "steps": [
+        {
+          "id": "P22-1",
+          "title": "Aprovar perfil e criar ou alterar acesso",
+          "suggestedRole": "Gestor/TI",
+          "guidance": "1 dia útil após autorização",
+          "dependency": "Gatilho do processo",
+          "evidence": "Solicitação e log de alteração"
+        },
+        {
+          "id": "P22-2",
+          "title": "Verificar backups e falhas",
+          "suggestedRole": "TI",
+          "guidance": "Diariamente",
+          "dependency": "Rotina diária",
+          "evidence": "Log de execução e tratamento"
+        },
+        {
+          "id": "P22-3",
+          "title": "Testar restauração e contingência",
+          "suggestedRole": "TI",
+          "guidance": "Mensal ou conforme criticidade",
+          "dependency": "Agenda própria",
+          "evidence": "Relatório de teste"
+        },
+        {
+          "id": "P22-4",
+          "title": "Tratar incidente e registrar causa",
+          "suggestedRole": "TI",
+          "guidance": "Conforme impacto e plano de resposta",
+          "dependency": "Incidente",
+          "evidence": "Linha do tempo e evidência de recuperação"
+        },
+        {
+          "id": "P22-5",
+          "title": "Revisar acessos e revogar indevidos",
+          "suggestedRole": "TI/Gestores",
+          "guidance": "Mensal; desligamento no horário definido",
+          "dependency": "Revisão ou desligamento",
+          "evidence": "Lista revisada e logs"
+        }
+      ]
+    },
+    {
+      "id": "P23",
+      "sector": "Administrativo",
+      "name": "Documentos, seguros e instalações",
+      "trigger": "Vencimento ou necessidade",
+      "steps": [
+        {
+          "id": "P23-1",
+          "title": "Cadastrar documentos e renovações",
+          "suggestedRole": "Administrativo",
+          "guidance": "No recebimento; revisão mensal",
+          "dependency": "Gatilho do processo",
+          "evidence": "Cadastro e documento vigente"
+        },
+        {
+          "id": "P23-2",
+          "title": "Providenciar renovação e aprovação",
+          "suggestedRole": "Administrativo",
+          "guidance": "Alertas internos 60 e 30 dias antes",
+          "dependency": "Etapa anterior",
+          "evidence": "Solicitação e aprovação"
+        },
+        {
+          "id": "P23-3",
+          "title": "Executar manutenção das instalações",
+          "suggestedRole": "Administrativo",
+          "guidance": "Conforme plano e criticidade",
+          "dependency": "Plano ou ocorrência",
+          "evidence": "OS, fotos e aceite"
+        },
+        {
+          "id": "P23-4",
+          "title": "Conferir fornecedores e serviços recorrentes",
+          "suggestedRole": "Administrativo",
+          "guidance": "Mensal antes do pagamento",
+          "dependency": "Competência mensal",
+          "evidence": "Checklist e comprovantes"
+        }
+      ]
+    },
+    {
+      "id": "P24",
+      "sector": "Marketing",
+      "name": "Campanha e oportunidade gerada",
+      "trigger": "Calendário ou demanda",
+      "steps": [
+        {
+          "id": "P24-1",
+          "title": "Definir objetivo, público e orçamento",
+          "suggestedRole": "Marketing/Diretoria",
+          "guidance": "Antes da produção",
+          "dependency": "Gatilho do processo",
+          "evidence": "Briefing aprovado"
+        },
+        {
+          "id": "P24-2",
+          "title": "Produzir e aprovar material",
+          "suggestedRole": "Marketing/Comercial",
+          "guidance": "Até data do calendário",
+          "dependency": "Etapa anterior",
+          "evidence": "Arte/vídeo e aprovação"
+        },
+        {
+          "id": "P24-3",
+          "title": "Publicar e encaminhar interessados",
+          "suggestedRole": "Marketing",
+          "guidance": "Publicação na data; encaminhamento em 1 dia útil",
+          "dependency": "Etapa anterior",
+          "evidence": "Publicação e registro do lead"
+        },
+        {
+          "id": "P24-4",
+          "title": "Medir resultado e ajustar",
+          "suggestedRole": "Marketing/Comercial",
+          "guidance": "Semanal durante campanha",
+          "dependency": "Etapa anterior",
+          "evidence": "Relatório de custo, leads e conversões"
+        }
+      ]
+    },
+    {
+      "id": "P25",
+      "sector": "Diretoria e qualidade",
+      "name": "Reunião de gestão e melhoria",
+      "trigger": "Revisão semanal ou falha recorrente",
+      "steps": [
+        {
+          "id": "P25-1",
+          "title": "Revisar atrasos, capacidade e bloqueios",
+          "suggestedRole": "Gestores",
+          "guidance": "Semanal",
+          "dependency": "Gatilho do processo",
+          "evidence": "Painel e pauta"
+        },
+        {
+          "id": "P25-2",
+          "title": "Definir ação, responsável e prazo",
+          "suggestedRole": "Gestor da área",
+          "guidance": "Na reunião",
+          "dependency": "Etapa anterior",
+          "evidence": "Ata com decisões"
+        },
+        {
+          "id": "P25-3",
+          "title": "Executar ação e comprovar resultado",
+          "suggestedRole": "Responsável designado",
+          "guidance": "Prazo aprovado por ação",
+          "dependency": "Etapa anterior",
+          "evidence": "Evidências e resultado"
+        },
+        {
+          "id": "P25-4",
+          "title": "Validar eficácia e encerrar",
+          "suggestedRole": "Gestor da área",
+          "guidance": "Na revisão seguinte à entrega",
+          "dependency": "Etapa anterior",
+          "evidence": "Validação e decisão de encerrar ou reabrir"
+        }
+      ]
+    }
+  ],
+  "indicators": [
+    {
+      "sector": "Geral",
+      "name": "Pontualidade original",
+      "definition": "Entregas concluídas até prazo original / entregas concluídas no período",
+      "frequency": "Mensal",
+      "inputs": "Conclusão validada e prazo original",
+      "note": "Separar por tipo e complexidade; sem entregas = não disponível"
+    },
+    {
+      "sector": "Geral",
+      "name": "Pontualidade vigente",
+      "definition": "Entregas concluídas até prazo vigente / entregas concluídas no período",
+      "frequency": "Mensal",
+      "inputs": "Conclusão, prazo e histórico",
+      "note": "Exibir ao lado da pontualidade original"
+    },
+    {
+      "sector": "Geral",
+      "name": "Backlog vencido",
+      "definition": "Quantidade aberta com prazo vencido na data de corte",
+      "frequency": "Diário",
+      "inputs": "Status e prazo",
+      "note": "Separar faixas de atraso e responsáveis"
+    },
+    {
+      "sector": "Geral",
+      "name": "Tempo de ciclo",
+      "definition": "Mediana de conclusão menos abertura das entregas concluídas",
+      "frequency": "Mensal",
+      "inputs": "Datas de abertura e conclusão",
+      "note": "Mostrar também percentil 90; não excluir espera"
+    },
+    {
+      "sector": "Geral",
+      "name": "Tempo bloqueado",
+      "definition": "Soma dos intervalos de bloqueio por processo",
+      "frequency": "Semanal",
+      "inputs": "Início/fim e motivo do bloqueio",
+      "note": "Separar motivo interno, cliente e fornecedor"
+    },
+    {
+      "sector": "Geral",
+      "name": "Aceite na primeira revisão",
+      "definition": "Entregas aceitas sem devolução / entregas revisadas",
+      "frequency": "Mensal",
+      "inputs": "Histórico de revisão",
+      "note": "Medir qualidade junto com velocidade"
+    },
+    {
+      "sector": "Geral",
+      "name": "Produtividade por esforço",
+      "definition": "Entregas aceitas equivalentes / horas de execução registradas",
+      "frequency": "Mensal",
+      "inputs": "Tipo, complexidade e horas",
+      "note": "Pesos definidos previamente por família; não comparar setores diferentes"
+    },
+    {
+      "sector": "Geral",
+      "name": "Carga prevista",
+      "definition": "Horas estimadas de tarefas abertas / horas disponíveis no horizonte",
+      "frequency": "Semanal",
+      "inputs": "Estimativas, agenda e ausências",
+      "note": "Capacidade líquida de férias, treinamentos e compromissos"
+    },
+    {
+      "sector": "DP e RH",
+      "name": "Admissões prontas",
+      "definition": "Admissões com checklist completo até início / admissões do período",
+      "frequency": "Mensal",
+      "inputs": "Data de início e checklist",
+      "note": "Conferir documentos obrigatórios e validação"
+    },
+    {
+      "sector": "DP e RH",
+      "name": "Divergências de ponto",
+      "definition": "Colaboradores com divergência não tratada no corte / colaboradores no fechamento",
+      "frequency": "Mensal",
+      "inputs": "Ponto e data de corte",
+      "note": "Não equivale a produtividade do empregado"
+    },
+    {
+      "sector": "DP e RH",
+      "name": "Folhas sem correção",
+      "definition": "Folhas individuais sem correção após aprovação / folhas individuais processadas",
+      "frequency": "Mensal",
+      "inputs": "Prévia, aprovação e correções",
+      "note": "Apurar origem do erro sem ocultar correções"
+    },
+    {
+      "sector": "DP e RH",
+      "name": "Obrigações no prazo",
+      "definition": "Obrigações cumpridas no prazo aplicável / obrigações com vencimento no período",
+      "frequency": "Mensal",
+      "inputs": "Agenda legal e comprovantes",
+      "note": "Vencidas ainda abertas contam como descumpridas"
+    },
+    {
+      "sector": "Comercial",
+      "name": "Conversão",
+      "definition": "Oportunidades ganhas / oportunidades decididas no período",
+      "frequency": "Mensal",
+      "inputs": "Ganho/perda e decisão",
+      "note": "Separar origem e segmento"
+    },
+    {
+      "sector": "Comercial",
+      "name": "Tempo de proposta",
+      "definition": "Mediana entre levantamento completo e envio da proposta",
+      "frequency": "Mensal",
+      "inputs": "Datas e escopo",
+      "note": "Separar complexidade e espera por dados"
+    },
+    {
+      "sector": "Projetos e obras",
+      "name": "Marcos cumpridos",
+      "definition": "Marcos entregues no prazo / marcos com vencimento no período",
+      "frequency": "Semanal",
+      "inputs": "Cronograma original e entregas",
+      "note": "Marcos vencidos abertos contam como descumpridos"
+    },
+    {
+      "sector": "Projetos e obras",
+      "name": "Execução física",
+      "definition": "Quantidade aceita por frente / quantidade planejada da frente",
+      "frequency": "Semanal",
+      "inputs": "Medições de campo",
+      "note": "Não somar metros de cabo e câmeras; pesos por frente se consolidação"
+    },
+    {
+      "sector": "Projetos e obras",
+      "name": "Desvio de esforço",
+      "definition": "Horas realizadas menos horas orçadas para escopo equivalente",
+      "frequency": "Semanal",
+      "inputs": "Horas e escopo aprovado",
+      "note": "Separar adicional aprovado de ineficiência"
+    },
+    {
+      "sector": "Atendimento",
+      "name": "SLA cumprido",
+      "definition": "Chamados que cumpriram marco do SLA / chamados cujo prazo venceu no período",
+      "frequency": "Semanal",
+      "inputs": "Abertura, prioridade, calendário e marco",
+      "note": "Definir resposta versus resolução por contrato; pendentes vencidos falham"
+    },
+    {
+      "sector": "Atendimento",
+      "name": "Resolução na primeira visita",
+      "definition": "Chamados resolvidos na primeira visita sem retorno em 30 dias / chamados com janela de 30 dias completa",
+      "frequency": "Mensal",
+      "inputs": "OS correlacionadas e causa",
+      "note": "Janela de 30 dias é proposta; só comparar coortes maduras"
+    },
+    {
+      "sector": "Manutenção preventiva",
+      "name": "Preventivas realizadas",
+      "definition": "Preventivas concluídas até data prevista / preventivas previstas no período",
+      "frequency": "Mensal",
+      "inputs": "Plano e checklists",
+      "note": "Cancelamento exige justificativa; não apagar histórico"
+    },
+    {
+      "sector": "Central e monitoramento",
+      "name": "Tempo de acionamento",
+      "definition": "Mediana entre identificação e primeiro acionamento válido",
+      "frequency": "Semanal",
+      "inputs": "Logs de evento e protocolo",
+      "note": "Comparar por tipo de ocorrência"
+    },
+    {
+      "sector": "Compras",
+      "name": "Entrega no prazo",
+      "definition": "Pedidos recebidos completos até promessa / pedidos com entrega prevista no período",
+      "frequency": "Mensal",
+      "inputs": "Promessa original e recebimentos",
+      "note": "Pedidos vencidos não entregues falham"
+    },
+    {
+      "sector": "Estoque e ferramentas",
+      "name": "Acurácia do estoque",
+      "definition": "Itens contados sem divergência / itens contados",
+      "frequency": "Mensal",
+      "inputs": "Contagem e saldo registrado",
+      "note": "Exibir também valor e quantidade divergentes"
+    },
+    {
+      "sector": "Estoque e ferramentas",
+      "name": "Devolução pontual",
+      "definition": "Empréstimos devolvidos completos no prazo / empréstimos com devolução prevista no período",
+      "frequency": "Semanal",
+      "inputs": "Termos e devoluções",
+      "note": "Pendentes vencidos contam como descumpridos"
+    },
+    {
+      "sector": "Financeiro",
+      "name": "Pagamentos pontuais",
+      "definition": "Títulos pagos até vencimento / títulos com vencimento no período",
+      "frequency": "Mensal",
+      "inputs": "Títulos e comprovantes",
+      "note": "Vencidos abertos falham; separar falta de caixa de falha operacional"
+    },
+    {
+      "sector": "Financeiro",
+      "name": "Inadimplência",
+      "definition": "Saldo vencido em aberto / saldo total em aberto na data de corte",
+      "frequency": "Semanal",
+      "inputs": "Contas a receber conciliadas",
+      "note": "Exibir faixas de vencimento e valores; denominador zero = não disponível"
+    },
+    {
+      "sector": "Relacionamento",
+      "name": "Relatórios pontuais",
+      "definition": "Relatórios enviados no prazo / relatórios devidos no período",
+      "frequency": "Mensal",
+      "inputs": "Agenda e envio",
+      "note": "Não contar rascunho como entrega"
+    },
+    {
+      "sector": "Frota e logística",
+      "name": "Custo por km",
+      "definition": "Despesas de uso e manutenção do período / km rodados no período",
+      "frequency": "Mensal",
+      "inputs": "Despesas e hodômetros",
+      "note": "Separar por veículo e perfil de uso"
+    },
+    {
+      "sector": "TI e acessos",
+      "name": "Restaurações bem-sucedidas",
+      "definition": "Testes com recuperação validada / testes executados",
+      "frequency": "Mensal",
+      "inputs": "Planos e evidências",
+      "note": "Backup executado não equivale a restauração testada"
+    },
+    {
+      "sector": "Administrativo",
+      "name": "Renovações pontuais",
+      "definition": "Documentos renovados até vencimento / documentos que vencem no período",
+      "frequency": "Mensal",
+      "inputs": "Cadastro e documentos",
+      "note": "Manter obrigação pendente no denominador"
+    },
+    {
+      "sector": "Marketing",
+      "name": "Custo por lead qualificado",
+      "definition": "Investimento atribuído à campanha / leads qualificados da campanha",
+      "frequency": "Mensal",
+      "inputs": "Investimento, origem e qualificação",
+      "note": "Usar definição de lead acordada com Comercial"
+    },
+    {
+      "sector": "Diretoria e qualidade",
+      "name": "Eficácia das ações",
+      "definition": "Ações verificadas eficazes / ações verificadas no período",
+      "frequency": "Mensal",
+      "inputs": "Ação e verificação de resultado",
+      "note": "Conclusão da tarefa não basta para eficácia"
+    }
+  ]
+}
