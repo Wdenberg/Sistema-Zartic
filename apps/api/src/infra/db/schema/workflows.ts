@@ -40,7 +40,9 @@ export const processFiles = pgTable(
   (t) => [
     primaryKey({ name: 'pk_process_files', columns: [t.id] }),
     foreignKey({ name: 'fk_process_files__run_id', columns: [t.runId], foreignColumns: [processRuns.id] }).onDelete('cascade'),
+    foreignKey({ name: 'fk_process_files__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
     foreignKey({ name: 'fk_process_files__uploaded_by', columns: [t.uploadedBy], foreignColumns: [users.id] }).onDelete('set null'),
+    index('ix_process_files__organization_id').on(t.organizationId),
     index('ix_process_files__run_id_step_id').on(t.runId, t.stepId),
     index('ix_process_files__uploaded_by').on(t.uploadedBy),
     check('ck_process_files__size', sql`${t.sizeBytes} > 0 and ${t.sizeBytes} <= 10485760`),

@@ -116,6 +116,7 @@ export const recordReviews = pgTable(
   (t) => [
     primaryKey({ name: 'pk_record_reviews', columns: [t.operationId] }),
     foreignKey({ name: 'fk_record_reviews__operation_id', columns: [t.operationId], foreignColumns: [operations.id] }).onDelete('cascade'),
+    foreignKey({ name: 'fk_record_reviews__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
     foreignKey({ name: 'fk_record_reviews__reviewed_by', columns: [t.reviewedBy], foreignColumns: [users.id] }).onDelete('set null'),
     index('ix_record_reviews__organization_id').on(t.organizationId),
     index('ix_record_reviews__reviewed_by').on(t.reviewedBy),
@@ -137,6 +138,8 @@ export const reportNotes = pgTable(
   (t) => [
     primaryKey({ name: 'pk_report_notes', columns: [t.id] }),
     foreignKey({ name: 'fk_report_notes__customer_id', columns: [t.customerId], foreignColumns: [customers.id] }).onDelete('cascade'),
+    // Índice da FK: uq_report_notes__organization_id_customer_id_period começa por organization_id.
+    foreignKey({ name: 'fk_report_notes__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
     uniqueIndex('uq_report_notes__organization_id_customer_id_period').on(t.organizationId, t.customerId, t.startDate, t.endDate),
     index('ix_report_notes__customer_id').on(t.customerId),
     check('ck_report_notes__period', sql`${t.startDate} <= ${t.endDate}`),

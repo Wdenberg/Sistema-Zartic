@@ -235,6 +235,7 @@ Retenção: indefinida na v1. Consulta somente com `admin:view`.
 ## 7. Modelo de dados
 
 PostgreSQL 16. Convenções em `AGENTS.md §4.3`. Fonte executável: `apps/api/src/infra/db/schema/*.ts` → `apps/api/migrations/*.sql`.
+Toda coluna `organization_id` tem FK `fk_<tabela>__organization_id` para `organizations` (conferido por teste de integração sobre as migrations).
 
 ```mermaid
 erDiagram
@@ -271,11 +272,11 @@ erDiagram
 | `customers` | `source`, `source_id?`, `name`, `document`, `active`, contato/endereço, `attributes` jsonb, `revision` | `uq_customers__organization_id_source_source_id` (parcial), `ix_customers__organization_id_name` | `customers.payload` |
 | `operations` | `customer_id?`, `kind` (`task`/`ticket`), `source`, `source_id`, `source_period` (`YYYY-MM`), `status`, `scheduled_at`, `closed_at`, `payload` jsonb, `technical_detail` jsonb | `uq_operations__organization_id_kind_source_source_id`, `ix_operations__organization_id_customer_id_scheduled_at`, `ix_operations__organization_id_source_period` | `integration_records` |
 | `sync_state` | PK (`organization_id`, `resource`, `period`), `status`, `count`, `upstream_status`, `error_message`, `started_at`, `finished_at` | `ck_sync_state__status` | `sync_state` |
-| `record_reviews` | PK `operation_id`, `payload` jsonb, `reviewed_by`, `revision` | FK cascade em `operations` | `record_reviews` |
-| `report_notes` | `customer_id`, `start_date`, `end_date`, `payload` jsonb, `revision` | `uq_report_notes__organization_id_customer_id_period`, `ck_report_notes__period` | `report_notes` |
+| `record_reviews` | PK `operation_id`, `payload` jsonb, `reviewed_by`, `revision` | FK cascade em `operations`; `fk_record_reviews__organization_id` | `record_reviews` |
+| `report_notes` | `customer_id`, `start_date`, `end_date`, `payload` jsonb, `revision` | `uq_report_notes__organization_id_customer_id_period`, `ck_report_notes__period`; `fk_report_notes__organization_id` | `report_notes` |
 | `connection_secrets` | PK (`organization_id`, `provider`), `sealed`, `key_version`, `tested_at` | — | `connection_secrets` |
 | `process_runs` | `sector`, `template_id`, `title`, `payload` jsonb, `revision` | `ix_process_runs__organization_id_sector` | `process_runs` |
-| `process_files` | `run_id`, `step_id`, `object_key`, `name`, `mime`, `size_bytes`, `uploaded_by` | `ck_process_files__size` (≤10 MiB), `ck_process_files__mime` | `process_files` |
+| `process_files` | `run_id`, `step_id`, `object_key`, `name`, `mime`, `size_bytes`, `uploaded_by` | `ck_process_files__size` (≤10 MiB), `ck_process_files__mime`; `fk_process_files__organization_id` + `ix_process_files__organization_id` | `process_files` |
 | `recruitment_items` | PK (`organization_id`, `kind`, `id`), `payload` jsonb, `revision` | `ix_recruitment_items__organization_id_updated_at` | `recruitment_items` |
 
 ---

@@ -1,0 +1,4 @@
+ALTER TABLE "record_reviews" ADD CONSTRAINT "fk_record_reviews__organization_id" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "report_notes" ADD CONSTRAINT "fk_report_notes__organization_id" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "process_files" ADD CONSTRAINT "fk_process_files__organization_id" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "ix_process_files__organization_id" ON "process_files" USING btree ("organization_id");
