@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditLog, refreshTokens, users } from '../../src/infra/db/schema/index.js';
 import { can } from '../../src/modules/access/guard.plugin.js';
-import { createTestContext, json, ORIGIN, seedOwner, storeCookies, type CookieJar, type TestContext } from './helpers.js';
+import { createTestContext, json, ORIGIN, seedOwner, seedServiceAccount, storeCookies, type CookieJar, type TestContext } from './helpers.js';
 
 type ErrorBody = { error: { code: string; message: string; details: unknown; requestId: string } };
 type Session = { user: { id: string; organizationId: string; email: string; role: string; permissions: Record<string, string> }; csrfToken: string; accessExpiresAt: string };
@@ -201,10 +201,7 @@ describe('fluxo de autenticação (integração)', () => {
   describe('contas de serviço', () => {
     let key = '';
     beforeAll(async () => {
-      const created = await owner.service.createServiceAccount(
-        { organizationId: owner.organizationId, name: 'Importador', scopes: ['recruitment:import'] },
-        { kind: 'system', name: 'test' },
-      );
+      const created = await seedServiceAccount(ctx, owner.organizationId, ['recruitment:import'], 'Importador');
       key = created.key;
     });
 

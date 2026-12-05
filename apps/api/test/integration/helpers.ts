@@ -11,6 +11,8 @@ import * as schema from '../../src/infra/db/schema/index.js';
 import type { ObjectStorage } from '../../src/infra/storage/object-storage.js';
 import { createBootstrapUnitOfWork } from '../../src/modules/bootstrap/bootstrap.repository.js';
 import { BootstrapService } from '../../src/modules/bootstrap/bootstrap.service.js';
+import { createServiceAccountsUnitOfWork } from '../../src/modules/service-accounts/service-accounts.repository.js';
+import { ServiceAccountsService } from '../../src/modules/service-accounts/service-accounts.service.js';
 import { fakeClock, type FakeClock } from '../fakes/clock.js';
 
 export const ORIGIN = 'http://app.zartic.invalid';
@@ -111,6 +113,12 @@ export async function seedOwner(ctx: TestContext, email = 'dona@empresa.invalid'
   const owner = await service.createOwner({ organizationName: 'Organização Teste', name: 'Dona Teste', email }, { kind: 'system', name: 'test' });
   const token = new URL(owner.invitationUrl).hash.replace('#token=', '');
   return { ...owner, token, email, service };
+}
+
+/** Cria conta de serviço pelo mesmo caso de uso do CLI `service-account:create` e devolve a chave. */
+export async function seedServiceAccount(ctx: TestContext, organizationId: string, scopes: string[], name = 'Robô de teste') {
+  const service = new ServiceAccountsService(createServiceAccountsUnitOfWork(ctx.db.db), ctx.clock);
+  return service.createForOrganization({ organizationId, name, scopes }, { kind: 'system', name: 'test' });
 }
 
 export type CookieJar = Record<string, string>;

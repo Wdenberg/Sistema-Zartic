@@ -148,7 +148,7 @@ Execute na raiz com `pnpm --filter @zartic360/api <script>` ou dentro de `apps/a
 | `db:migrate:dev` | Aplica as migrations pendentes (dev, via `tsx`) |
 | `db:migrate` | Aplica as migrations pendentes a partir do build (produção/CI) |
 | `owner:create` | Cria a organização + proprietário e imprime o link de convite |
-| `service-account:create` | Cria uma conta de serviço com escopos e imprime a chave **uma única vez** |
+| `service-account:create` | Cria uma conta de serviço com escopos e imprime a chave **uma única vez**. Mesmo caso de uso de `POST /api/admin/service-accounts`, que é o caminho normal depois da implantação |
 
 ### 5.1 Fluxo para mudar o banco
 1. Edite `apps/api/src/infra/db/schema/*.ts` seguindo as convenções de `AGENTS.md §4.3`.

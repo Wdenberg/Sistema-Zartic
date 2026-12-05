@@ -18,9 +18,15 @@ import { createMetrics, httpMetricsPlugin, instrumentCache, metricsRoutes, type 
 import { genReqId, requestContextPlugin } from './infra/observability/request-context.js';
 import type { ObjectStorage } from './infra/storage/object-storage.js';
 import guardPlugin from './modules/access/guard.plugin.js';
+import { DrizzleAuditRepository } from './modules/audit/audit.repository.js';
+import { auditRoutes } from './modules/audit/audit.routes.js';
+import { AuditQueryService } from './modules/audit/audit.service.js';
 import { createAuthUnitOfWork } from './modules/auth/auth.repository.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { AuthService, defaultAuthPolicy } from './modules/auth/auth.service.js';
+import { createServiceAccountsUnitOfWork } from './modules/service-accounts/service-accounts.repository.js';
+import { serviceAccountsRoutes } from './modules/service-accounts/service-accounts.routes.js';
+import { ServiceAccountsService } from './modules/service-accounts/service-accounts.service.js';
 import { createUsersUnitOfWork } from './modules/users/users.repository.js';
 import { usersRoutes } from './modules/users/users.routes.js';
 import { UsersService } from './modules/users/users.service.js';
@@ -137,6 +143,11 @@ export async function createApp(deps: AppDeps): Promise<App> {
     clock,
   );
   await app.register(usersRoutes, { prefix: '/api/admin/users', users });
+
+  const serviceAccounts = new ServiceAccountsService(createServiceAccountsUnitOfWork(deps.db.db), clock);
+  await app.register(serviceAccountsRoutes, { prefix: '/api/admin/service-accounts', serviceAccounts });
+
+  await app.register(auditRoutes, { prefix: '/api/admin/audit', audit: new AuditQueryService(new DrizzleAuditRepository(deps.db.db)) });
 
   return app;
 }

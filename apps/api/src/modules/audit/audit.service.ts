@@ -1,7 +1,12 @@
+import { z } from 'zod';
 import type { DbOrTx } from '../../infra/db/client.js';
 import { auditLog } from '../../infra/db/schema/index.js';
 import { getRequestContext } from '../../infra/observability/request-context.js';
-import type { Principal } from '../access/principal.js';
+import { Errors } from '../../shared/errors.js';
+import { decodeCursor, toPage, type Page } from '../../shared/pagination.js';
+import type { Principal, UserPrincipal } from '../access/principal.js';
+import type { AuditRecord, AuditRepository } from './audit.repository.js';
+import type { AuditEntryDto, ListAuditQuery } from './audit.schemas.js';
 
 export interface AuditEntry {
   action: string;
@@ -79,3 +84,56 @@ export const auditService: AuditService = {
     });
   },
 };
+
+// ───────────────────────────── consulta ─────────────────────────────
+
+/** `created_at` com microssegundos, como o repositório gera para o cursor. */
+const CURSOR_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
+const uuidSchema = z.uuid();
+const INVALID_CURSOR = 'Cursor de paginação inválido. Recomece a listagem.';
+
+export function toAuditEntryDto(row: AuditRecord): AuditEntryDto {
+  return {
+    id: row.id,
+    actorType: row.actorType,
+    actorId: row.actorId,
+    actorName: row.actorName,
+    action: row.action,
+    entityType: row.entityType,
+    entityId: row.entityId,
+    before: row.before ?? null,
+    after: row.after ?? null,
+    requestId: row.requestId,
+    ip: row.ip,
+    userAgent: row.userAgent,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/** Consulta da trilha (SPEC RF-13, §6). Sempre restrita à organização do principal. */
+export class AuditQueryService {
+  constructor(private readonly repo: AuditRepository) {}
+
+  async list(actor: UserPrincipal, query: ListAuditQuery): Promise<Page<AuditEntryDto>> {
+    let before: { at: string; id: string } | undefined;
+    if (query.cursor) {
+      const [at, id] = decodeCursor(query.cursor, 2) as [string, string];
+      if (!CURSOR_AT.test(at) || !uuidSchema.safeParse(id).success) {
+        throw Errors.validation(INVALID_CURSOR, { fields: [{ field: 'querystring.cursor', message: 'Cursor inválido.' }] });
+      }
+      before = { at, id };
+    }
+    const rows = await this.repo.list(actor.organizationId, {
+      action: query.action,
+      entityType: query.entityType,
+      entityId: query.entityId,
+      actorId: query.actorId,
+      from: query.from ? new Date(query.from) : undefined,
+      to: query.to ? new Date(query.to) : undefined,
+      take: query.limit + 1,
+      before,
+    });
+    const page = toPage(rows, query.limit, (r) => [r.cursorAt, r.id]);
+    return { items: page.items.map(toAuditEntryDto), nextCursor: page.nextCursor };
+  }
+}

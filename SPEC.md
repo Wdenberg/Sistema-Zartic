@@ -6,7 +6,7 @@
 > Identificadores: `RF-xx` requisito funcional · `RNF-xx` não funcional · `RN-xx` regra de negócio. IDs nunca são reutilizados.
 > Status: ✅ implementado · 🔧 em implementação · 📋 especificado (a fazer).
 
-**Versão da spec:** 0.2.0 · **Data:** 2026-12-02 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
+**Versão da spec:** 0.3.0 · **Data:** 2026-12-05 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
 
 ---
 
@@ -80,8 +80,8 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | RF-10 | Listar usuários da organização com status, permissões, último acesso e revisão | ✅ |
 | RF-11 | Alterar nome, matriz de permissões e status (`active` ↔ `suspended`) com controle de revisão | ✅ |
 | RF-12 | Suspender um usuário DEVE revogar todas as sessões dele imediatamente | ✅ |
-| RF-13 | Consultar a trilha de auditoria da organização com filtros por ação, entidade, ator e período | 📋 |
-| RF-14 | Criar, listar e revogar contas de serviço com escopos. A chave é exibida **uma única vez** na criação | 📋 (CLI ✅) |
+| RF-13 | Consultar a trilha de auditoria da organização com filtros por ação, entidade, ator e período | ✅ |
+| RF-14 | Criar, listar e revogar contas de serviço com escopos. A chave é exibida **uma única vez** na criação | ✅ |
 
 ### 3.3 Clientes
 | ID | Requisito | Status |
@@ -351,7 +351,7 @@ Em desenvolvimento HTTP os cookies perdem o prefixo (`zartic_at`, `zartic_rt`, `
 }
 ```
 
-### 8.5 Endpoints — Administração (usuários e convites ✅; auditoria e contas de serviço 📋)
+### 8.5 Endpoints — Administração (✅)
 
 | Método e caminho | Escopo | Corpo / query | Resposta |
 |---|---|---|---|
@@ -378,6 +378,22 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
 - Suspensão: grava, invalida `principal:v1:{userId}` e revoga todas as famílias de refresh **depois do commit** (RF-12). A requisição seguinte do usuário recebe `401 SESSION_REVOKED`. Reativar não restaura sessões: o usuário entra de novo.
 - Auditoria: `user.updated` (nome e/ou só os módulos de permissão alterados), `user.suspended`, `user.reactivated` (antes/depois de `status`). Uma chamada que muda dados e status grava os dois eventos.
 - E-mail (v1): porta `Mailer` com `LogMailer`, que registra só o destinatário e nunca a URL. O link volta na resposta e o administrador o envia manualmente.
+
+`ServiceAccount` = `{ id, name, keyPrefix, scopes, status: "active"|"revoked", expiresAt, lastUsedAt, revokedAt, createdBy, createdAt, updatedAt }`. Nunca contém a chave nem o hash dela.
+**Regras de contas de serviço (B02):**
+- Chave: `zsk_<prefixo>_<segredo>`, prefixo de 12 caracteres alfanuméricos (48 bits, hex) e segredo de 43 caracteres base64url (256 bits). Só o SHA-256 do segredo é gravado (RN-10). `keyPrefix` é público: identifica qual chave está em uso, mas não autentica.
+- A rota HTTP e o CLI `service-account:create` usam o mesmo caso de uso (`ServiceAccountsService`): mesma geração de chave, validação e auditoria.
+- `POST`: `name` 1–120; `scopes` com 1–32 escopos de `allScopes`, sem repetição; `expiresAt` opcional (ISO-8601 com fuso), no futuro e em até 10 anos. Fora disso → `400`. A conta nasce `active`, na organização do administrador, com `createdBy` = administrador (`null` quando vem do CLI). O administrador pode conceder qualquer escopo de `allScopes`, mas a conta só usa rotas com `principals: ['service']` (RN-10).
+- `GET`: todas as contas da organização (ativas e revogadas), ordenadas por `(createdAt desc, id desc)`, sem paginação.
+- `DELETE`: `404` se não existir na organização. Revoga (`status = revoked`, `revokedAt`), e a chave recebe `401` na requisição seguinte (a chave é conferida no banco a cada requisição, sem cache). Revogar uma conta já revogada → `204`, sem gravar nem auditar de novo. Sem corpo: envie sem `Content-Type`.
+- Chave revogada ou expirada → `401 UNAUTHENTICATED`. Conta de serviço com o escopo certo numa rota sem `principals: ['service']` → `403 FORBIDDEN`.
+- Auditoria: `service_account.created` (`after`: `name`, `scopes`, `keyPrefix`, `expiresAt`) e `service_account.revoked` (`before`/`after` de `status`, com `name` e `keyPrefix`). Nunca a chave, o segredo ou o hash.
+
+`AuditEntry` = `{ id, actorType: "user"|"service"|"system"|"anonymous", actorId, actorName, action, entityType, entityId, before, after, requestId, ip, userAgent, createdAt }`.
+**Regras da consulta de auditoria (B02):**
+- Sempre filtrada pela organização do principal. Registros sem organização (ex.: login com e-mail inexistente) não aparecem.
+- Filtros combinados com E e por igualdade exata: `action` (≤ 80), `entityType` (≤ 60), `entityId` (≤ 120), `actorId` (UUID). Período: `from` inclusivo e `to` exclusivo, em ISO-8601 com fuso; `from` precisa ser anterior a `to`. Fora disso → `400`.
+- Ordenação `(createdAt desc, id desc)`; `limit` 1–100 (padrão 50); `nextCursor` opaco, `null` na última página. O cursor guarda o `created_at` com microssegundos, então registros da mesma transação (mesmo instante) não são pulados nem repetidos. Cursor adulterado → `400`.
 
 ### 8.6 Endpoints — Negócio (📋, contrato preliminar)
 

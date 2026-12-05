@@ -12,7 +12,7 @@ Diário de execução das tarefas de `docs/prompts/` (uma tarefa = uma sessão =
 |---|---|---|---|---|
 | B00 | Fundação do backend | ✅ Concluída (aguardando revisão/PR) | 2026-12-02 | Docker não verificado (daemon parado); sem git na máquina |
 | B01 | Usuários e convites | ✅ Concluída (aguardando revisão/PR) | 2026-12-02 | Validada também contra PostgreSQL 16 real; MinIO sem imagem disponível |
-| B02 | Contas de serviço e auditoria | ⏳ A fazer | — | Depende de B01 |
+| B02 | Contas de serviço e auditoria | ✅ Concluída (aguardando revisão/PR) | 2026-12-05 | Validada também contra PostgreSQL 16 real (CLI + cursor com microssegundos) |
 | B03 | Clientes | ⏳ A fazer | — | Depende de B01 |
 | B04 | Auvo: cliente e credenciais | ⏳ A fazer | — | Depende de B03 |
 | B05 | Sincronização e atendimentos | ⏳ A fazer | — | Depende de B04 |
@@ -31,6 +31,56 @@ Legenda: ✅ concluída · 🔧 em andamento · ⏳ a fazer · ⛔ bloqueada
 ---
 
 ## Entradas
+
+### 2026-12-05 · B02 — Contas de serviço e consulta da auditoria · ✅
+
+**Branch/PR:** `feat/service-accounts-audit` (planejada). **Não criada:** o git continua ausente na máquina.
+
+**O que mudou**
+- **Módulo `src/modules/service-accounts/`** (`keys`, `schemas`, `repository`, `service`, `routes` e testes), com as rotas do SPEC §8.5:
+  - `GET /api/admin/service-accounts` (`admin:view`): ativas e revogadas, sem chave nem hash. O repositório nem lê `key_hash`.
+  - `POST /api/admin/service-accounts` (`admin:edit`): `{ name, scopes, expiresAt? }`, só escopos de `allScopes`. Gera `zsk_<12 hex>_<43 base64url>`, grava o SHA-256 do segredo e devolve `{ serviceAccount, key }` uma única vez.
+  - `DELETE /api/admin/service-accounts/{id}` (`admin:edit`): `status = revoked`, idempotente.
+  - Auditoria `service_account.created` / `service_account.revoked` na mesma transação, sem a chave.
+- **`GET /api/admin/audit`** (`admin:view`): `AuditQueryService` + `DrizzleAuditRepository` em `modules/audit/`.
+  - Filtros `action`, `entityType`, `entityId`, `actorId`, `from` (inclusivo) e `to` (exclusivo).
+  - Cursor por `(created_at desc, id desc)` com microssegundos; `limit` 1–100; sempre na organização do principal.
+- **Duplicação eliminada:** a geração de chave e a criação de conta saíram do `modules/bootstrap`. O CLI `service-account:create` usa `ServiceAccountsService.createForOrganization`, o mesmo caso de uso da rota. O `bootstrap` ficou só com o `owner:create`.
+- **`shared/zod.ts`:** `parseOrThrow()` (validação de entrada de CLI com `details.fields`), usado pelo bootstrap e pelas contas de serviço.
+- **`app.ts`:** registra `/api/admin/service-accounts` e `/api/admin/audit`.
+- **Testes:** `test/integration/helpers.ts` ganhou `seedServiceAccount` (o `auth-flow` passou a usá-lo) e há um fake novo em `test/fakes/service-accounts-uow.ts`.
+- **SPEC 0.3.0:** RF-13/RF-14 ✅, formatos `ServiceAccount` e `AuditEntry` e regras do B02 em §8.5. No **DEVELOPER**, nota no `service-account:create`.
+
+**Decisões fora da documentação**
+- `keyPrefix` aparece na listagem e na auditoria. É a parte pública da chave, identifica qual chave está em uso e não autentica.
+- `expiresAt` precisa estar no futuro e em até 10 anos (o mesmo teto do CLI); fora disso → 400.
+- Revogar uma conta já revogada → 204, sem gravar nem auditar de novo. O `UPDATE ... where status = 'active'` resolve a corrida entre duas revogações.
+- O administrador com `admin:edit` pode conceder qualquer escopo de `allScopes`. Não há escalada de privilégio: a conta só usa rotas `principals: ['service']`, e `admin:edit` já permite dar acesso total a outro usuário.
+- `GET /api/admin/service-accounts` não é paginado (o SPEC define `{ items }`), ordenado por `(createdAt desc, id desc)`.
+- Auditoria:
+  - registros sem `organization_id` (ex.: `auth.login_failed` de e-mail inexistente) não aparecem na consulta;
+  - `ip` e `userAgent` são expostos a quem tem `admin:view`, como o SPEC §6 prevê.
+- **Cursor da auditoria com microssegundos** (`to_char(... 'US')`): o `Date` do JS só tem milissegundos, e o PostgreSQL grava microssegundos. Um cursor em ms pularia registros. O PGlite grava só ms, então o caso foi coberto com linhas inseridas com µs explícitos e verificado contra PostgreSQL real.
+- Sem migration: o índice `ix_audit_log__organization_id_created_at` atende a condição `created_at <= cursor` + tupla `(created_at, id) < (...)`.
+
+**Verificação (2026-12-05)**
+- typecheck, lint e build → exit 0. `drizzle-kit check` → ok; `drizzle-kit generate` → "No schema changes".
+- `pnpm test` → 20 arquivos, **229 testes** verdes (eram 199):
+  - unitários de `ServiceAccountsService`, `generateServiceKey` e `AuditQueryService`;
+  - `admin-service-accounts.test.ts` e `admin-audit.test.ts`: 401/403/400, chave revogada e expirada → 401, conta de serviço com escopo certo em rota sem `principals: ['service']` → 403, listagem sem `keyHash`, isolamento entre organizações, paginação e filtros da auditoria, OpenAPI.
+- **Teste de mutação:** trocar o cursor por milissegundos faz o teste de microssegundos falhar (o código foi restaurado).
+- **PostgreSQL 16 real** (container descartável na porta 55432, já removido):
+  - `migrate` → `owner:create` → `service-account:create`: chave impressa uma vez, só o hash no banco, auditoria sem segredo;
+  - o CLI recusa escopo inválido e organização inexistente (exit 1);
+  - 10 registros de auditoria, 4 deles no mesmo instante, paginados com `limit=1` → mesma ordem do `ORDER BY created_at desc, id desc`.
+
+**Pendências e riscos para as próximas tarefas**
+1. **B08:** primeira rota real com `principals: ['service']` (`POST /api/recruitment/import`). Os testes do B02 usam uma rota de teste registrada só no contexto de teste.
+2. Nenhuma rota permite editar escopos ou nome de uma conta de serviço: para trocar, revoga-se e cria-se outra. Se o negócio pedir edição, especificar no SPEC primeiro (com `revision`).
+3. `lastUsedAt` é atualizado no máximo uma vez por minuto e fora de transação (comportamento do B00). A listagem pode mostrar até 1 min de atraso.
+4. `audit_log` cresce sem limite (ADR-007). Se a consulta com filtros de entidade/ator sem período ficar lenta, avaliar índices compostos com `organization_id` (ex.: `(organization_id, entity_type, entity_id)`) numa migration nova.
+5. `DELETE` com `Content-Type: application/json` e corpo vazio recebe 400 do Fastify, como no reenvio de convite. O front (F02) deve enviar sem `Content-Type`.
+6. Continuam valendo as pendências 1–7 do B01 (MinIO, portas, git, Node 22 etc.).
 
 ### 2026-12-02 · B01 — Administração de usuários e convites · ✅
 
