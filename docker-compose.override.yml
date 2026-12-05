@@ -6,11 +6,12 @@ services:
     ports: ["127.0.0.1:5432:5432"]
   redis:
     ports: ["127.0.0.1:6379:6379"]
-  minio:
-    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+  seaweedfs:
+    # Só o gateway S3. Master (9333), volume (8080) e filer (8888) ficam na rede interna do Compose.
+    ports: ["127.0.0.1:8333:8333"]
   api:
     ports: ["127.0.0.1:3333:3333"]
     environment:
-      # Dentro da rede Docker o MinIO responde pelo nome do serviço.
-      S3_ENDPOINT: http://minio:9000
+      # Dentro da rede Docker o SeaweedFS responde pelo nome do serviço.
+      S3_ENDPOINT: http://seaweedfs:8333
       S3_FORCE_PATH_STYLE: "true"

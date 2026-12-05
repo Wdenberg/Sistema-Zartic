@@ -7,7 +7,7 @@
 
 ## Prompt
 
-1. Playwright com projeto que sobe `docker compose` (postgres, redis, minio), a API com seed determinístico (organização, proprietário e 3 usuários com perfis diferentes, dados fictícios) e o front.
+1. Playwright com projeto que sobe `docker compose` (postgres, redis, seaweedfs + seaweedfs-init), a API com seed determinístico (organização, proprietário e 3 usuários com perfis diferentes, dados fictícios) e o front.
 2. Cenários mínimos:
    - login/logout/convite;
    - renovação transparente da sessão;

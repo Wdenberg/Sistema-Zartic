@@ -16,9 +16,10 @@ Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alterna
 | [007](007-auditoria-transacional.md) | Auditoria append-only na mesma transação | Aceito | 2026-12-02 |
 | [008](008-observabilidade.md) | Logs pino, correlation ID, Prometheus e healthchecks | Aceito | 2026-12-02 |
 | [009](009-cache-redis.md) | Redis cache-aside com TTL e invalidação explícita | Aceito | 2026-12-02 |
-| [010](010-armazenamento-s3.md) | Arquivos via API S3 (MinIO local, R2 produção) | Aceito | 2026-12-02 |
+| [010](010-armazenamento-s3.md) | Arquivos via API S3 (MinIO local, R2 produção) | Aceito · parcialmente substituído pelo [014](014-s3-local-seaweedfs.md) | 2026-12-02 |
 | [011](011-implantacao-servidor-empresa.md) | Implantação no servidor da empresa, mesma origem, Compose + proxy TLS | Aceito | 2026-12-02 |
 | [012](012-envelope-erros-contratos.md) | Contratos Zod/OpenAPI e envelope único de erro | Aceito | 2026-12-02 |
+| [014](014-s3-local-seaweedfs.md) | S3 local com SeaweedFS no lugar do MinIO (produção segue no R2) | Aceito | 2026-12-05 |
 
 ## Como propor um novo ADR
 

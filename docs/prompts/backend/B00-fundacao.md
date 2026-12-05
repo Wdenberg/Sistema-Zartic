@@ -44,7 +44,7 @@ Você é um engenheiro backend sênior trabalhando no monorepo Zartic 360°. Con
 6. **Docker**:
    - `apps/api/Dockerfile` multi-stage (deps → build → runtime `node:22-slim`), usuário não-root, `HEALTHCHECK` em `/health/live`, só `dist`, `migrations` e dependências de produção;
    - `.dockerignore`;
-   - `docker-compose.yml` na raiz com `postgres:16-alpine`, `redis:7-alpine`, `minio`, `minio-init` (cria o bucket) e `api` (profile opcional), todos com healthcheck, volumes nomeados e banco/redis sem porta exposta no profile de produção.
+   - `docker-compose.yml` na raiz com `postgres:16-alpine`, `redis:7-alpine`, `seaweedfs`, `seaweedfs-init` (cria o bucket; ADR-014 substituiu o MinIO) e `api` (profile opcional), todos com healthcheck, volumes nomeados e banco/redis sem porta exposta no profile de produção.
 7. **`.env.example`** completo, igual à tabela do `DEVELOPER.md` §4, com comentários.
 8. **Qualidade**:
    - ESLint (flat config, typescript-eslint) e script `lint`;

@@ -10,7 +10,8 @@ import type { Env } from '../../config/env.js';
 
 /**
  * Porta de armazenamento de objetos (substitui `env.BUCKET` do Cloudflare).
- * Mesmo código para MinIO (local), R2 (produção) e qualquer S3 compatível — muda só a configuração.
+ * Mesmo código para SeaweedFS (local, ADR-014), R2 (produção) e qualquer S3 compatível — muda só a configuração.
+ * `ping()` faz `HeadBucket`: o `/health/ready` falha (503 `storage`) se o bucket não existir ou as credenciais não valerem.
  */
 export interface ObjectStorage {
   put(key: string, body: Uint8Array, contentType: string, metadata?: Record<string, string>): Promise<void>;

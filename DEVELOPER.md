@@ -16,7 +16,7 @@ Como preparar a máquina, rodar o projeto, configurar o ambiente e entregar muda
 
 Opcionais: cliente `psql`, extensão ESLint e Vitest no editor.
 
-Portas usadas localmente: **3333** (API), **5432** (PostgreSQL), **6379** (Redis), **9000/9001** (MinIO API/console), **3000** (front).
+Portas usadas localmente: **3333** (API), **5432** (PostgreSQL), **6379** (Redis), **8333** (S3 do SeaweedFS), **3000** (front).
 
 ---
 
@@ -26,7 +26,9 @@ Portas usadas localmente: **3333** (API), **5432** (PostgreSQL), **6379** (Redis
 zartic360/
 ├─ AGENTS.md · SPEC.md · DEVELOPER.md
 ├─ docs/ADR/                 # decisões arquiteturais
-├─ docker-compose.yml        # postgres, redis, minio (+ api opcional)
+├─ docker-compose.yml        # postgres, redis, seaweedfs (S3) (+ api opcional)
+├─ docker-compose.override.yml  # só dev: publica as portas em 127.0.0.1
+├─ .env.example              # variáveis do Compose (copie para .env na raiz)
 ├─ pnpm-workspace.yaml
 └─ apps/
    ├─ web/                   # front atual (consome /api)
@@ -48,16 +50,17 @@ git clone <url-do-repositorio> zartic360 && cd zartic360
 npm install -g pnpm@12.25.1   # ou corepack enable, no Node 22
 pnpm install --filter "@zartic360/api..."   # só a API e suas dependências
 
-# 2. Criar o .env da API a partir do exemplo
+# 2. Criar os .env a partir dos exemplos (raiz = Compose; apps/api = API)
+cp .env.example .env
 cp apps/api/.env.example apps/api/.env
 
 # 3. Gerar os segredos e colar no apps/api/.env
 openssl rand -base64 48   # → JWT_SECRET
 openssl rand -base64 32   # → INTEGRATION_VAULT_KEY (precisa ter exatamente 32 bytes)
 
-# 4. Subir a infraestrutura (PostgreSQL, Redis, MinIO e criação do bucket)
-docker compose up -d postgres redis minio minio-init
-docker compose ps          # todos "healthy"
+# 4. Subir a infraestrutura (PostgreSQL, Redis, SeaweedFS e criação do bucket)
+docker compose up -d postgres redis seaweedfs seaweedfs-init
+docker compose ps -a       # serviços "healthy"; seaweedfs-init "Exited (0)"
 
 # 5. Aplicar as migrations
 pnpm --filter @zartic360/api db:migrate:dev
@@ -81,7 +84,16 @@ Verificação:
 4. `GET /api/auth/me` deve responder `200` com o proprietário e todos os escopos.
 5. Remova `http://localhost:3333` de `CORS_ORIGINS` quando o front assumir o fluxo.
 
-**Docker Compose:** o `docker-compose.yml` é a base segura para produção (PostgreSQL, Redis e MinIO sem porta publicada). O `docker-compose.override.yml`, carregado automaticamente em desenvolvimento, publica as portas só em `127.0.0.1`. Usuário, senha e bucket do Compose vêm do `.env` da **raiz** (`POSTGRES_*`, `MINIO_ROOT_*`, `S3_BUCKET`), com padrões de desenvolvimento.
+**Docker Compose:**
+- O `docker-compose.yml` é a base segura para produção (PostgreSQL, Redis e SeaweedFS sem porta publicada).
+- O `docker-compose.override.yml`, carregado automaticamente em desenvolvimento, publica as portas só em `127.0.0.1`.
+- Usuário, senha, credenciais S3 e bucket vêm do `.env` da **raiz** (modelo em `.env.example`: `POSTGRES_*`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`), com padrões de desenvolvimento. As credenciais e o bucket S3 precisam ser os mesmos do `apps/api/.env`.
+
+**S3 local (SeaweedFS, ADR-014):**
+- Servidor único (`weed server -s3`) com o gateway S3 em `http://localhost:8333`, e só essa porta é publicada.
+- O `seaweedfs-init` cria o bucket com versionamento e encerra. Pode ser rodado de novo sem efeito colateral.
+- Acesso anônimo é negado: use as credenciais do `.env`.
+- Inspecionar o bucket: `docker compose run --rm seaweedfs-init` (recria/confere) ou `aws --endpoint-url http://localhost:8333 s3 ls s3://zartic360-files --recursive` com as mesmas credenciais.
 
 **pnpm 12:** dependências com script de instalação precisam estar em `allowBuilds` no `pnpm-workspace.yaml` (hoje `argon2` e `esbuild`). O pnpm também recusa versões publicadas há menos de 1 dia (`minimumReleaseAge`); prefira uma versão anterior a adicionar exceções.
 
@@ -117,15 +129,15 @@ Definidas e validadas em `apps/api/src/config/env.ts`. **A API não inicia** se 
 | `INVITE_TTL_SECONDS` | não | `259200` | Validade do convite (72 h) |
 | `COOKIE_SECURE` | não | `true` em produção | Força `Secure` nos cookies. Produção recusa `false` |
 | `INTEGRATION_VAULT_KEY` | **sim** | — | Base64 de 32 bytes para o cofre AES-256-GCM. **Nunca rotacionar sem recriptografar** `connection_secrets` |
-| `S3_ENDPOINT` | não* | — | MinIO: `http://localhost:9000`. R2: `https://<conta>.r2.cloudflarestorage.com` |
+| `S3_ENDPOINT` | não* | — | SeaweedFS local: `http://localhost:8333` (Compose: `http://seaweedfs:8333`). R2: `https://<conta>.r2.cloudflarestorage.com` |
 | `S3_REGION` | não | `auto` | Região (R2 usa `auto`) |
 | `S3_BUCKET` | **sim** | — | Bucket de anexos |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | **sim** | — | Credenciais do bucket |
-| `S3_FORCE_PATH_STYLE` | não | `false` | `true` para MinIO |
+| `S3_FORCE_PATH_STYLE` | não | `false` | `true` para o SeaweedFS |
 | `RATE_LIMIT_MAX_PER_MINUTE` | não | `300` | Limite global por IP |
 | `METRICS_TOKEN` | não | — | Se definido, `/metrics` exige `Authorization: Bearer <token>` |
 
-\* Obrigatório para MinIO/R2; omitido apenas para AWS S3.
+\* Obrigatório para SeaweedFS/R2; omitido apenas para AWS S3.
 
 **Segredos em produção:** ficam fora do repositório e da imagem Docker, em arquivo `.env` com permissão `600` no servidor ou num gerenciador de segredos quando migrar para a nuvem.
 
@@ -247,5 +259,5 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 | Login não persiste em `http://localhost` | Cookies `Secure` em HTTP | Em dev, `COOKIE_SECURE=false` (padrão fora de produção) |
 | `INTEGRATION_VAULT_KEY: precisa ser base64 de exatamente 32 bytes` | Chave gerada com tamanho errado | `openssl rand -base64 32` |
 | `ECONNREFUSED 5432` | PostgreSQL não subiu | `docker compose ps` / `docker compose logs postgres` |
-| `/health/ready` → 503 `storage` | Bucket inexistente no MinIO | `docker compose up minio-init` |
+| `/health/ready` → 503 `storage` | SeaweedFS fora do ar, bucket inexistente ou credenciais diferentes entre o `.env` da raiz e o `apps/api/.env` | `docker compose up -d seaweedfs seaweedfs-init`; confira `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY`/`S3_BUCKET` nos dois arquivos |
 | `400 VALIDATION_ERROR` com `details.reason = "empty_json_body"` | `Content-Type: application/json` enviado sem corpo | Não envie `Content-Type` em requisições sem corpo (ou envie `{}`) |

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito · **parcialmente substituído pelo [ADR-014](014-s3-local-seaweedfs.md)** (o S3 local passa a ser o SeaweedFS; produção no R2 inalterada) |
 | **Data** | 2026-12-02 |
 | **Decisores** | Proprietário Zartic (produto), arquiteto responsável |
 | **Relacionados** | `SPEC.md` RF-52, RN-46 · [ADR-011](011-implantacao-servidor-empresa.md) |

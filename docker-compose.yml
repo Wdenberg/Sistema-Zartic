@@ -1,14 +1,14 @@
 # Zartic 360° — infraestrutura (ADR-011).
 #
-# Este arquivo é a base SEGURA PARA PRODUÇÃO: PostgreSQL, Redis e MinIO não publicam portas no host.
+# Este arquivo é a base SEGURA PARA PRODUÇÃO: PostgreSQL, Redis e SeaweedFS não publicam portas no host.
 # Em desenvolvimento, o `docker-compose.override.yml` (carregado automaticamente) publica as portas em 127.0.0.1.
 #
-#   dev:       docker compose up -d postgres redis minio minio-init
+#   dev:       docker compose up -d postgres redis seaweedfs seaweedfs-init
 #   API local: docker compose up -d --build api            (profile "app")
 #   produção:  docker compose -f docker-compose.yml --profile app up -d
 #
-# Variáveis lidas do `.env` da RAIZ (não versionado). Em produção, defina senhas fortes:
-#   POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, MINIO_ROOT_USER, MINIO_ROOT_PASSWORD, S3_BUCKET, API_VERSION
+# Variáveis lidas do `.env` da RAIZ (não versionado; modelo em `.env.example`). Em produção, defina senhas fortes:
+#   POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_BUCKET, API_VERSION
 name: zartic360
 
 x-hardening: &hardening
@@ -44,39 +44,44 @@ services:
       timeout: 3s
       retries: 20
 
-  # Armazenamento S3 local (ADR-010). Em produção com Cloudflare R2, não suba minio/minio-init.
-  minio:
+  # Armazenamento S3 local (ADR-014): servidor único (master + volume + filer) com o gateway S3 na porta 8333.
+  # Em produção com Cloudflare R2, não suba seaweedfs/seaweedfs-init.
+  seaweedfs:
     <<: *hardening
-    image: minio/minio:latest
-    command: ["server", "/data", "--console-address", ":9001"]
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-zartic}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-zartic-minio-dev}
+    image: chrislusf/seaweedfs:4.56
+    command: ["server", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"]
+    configs:
+      - source: seaweedfs-s3
+        target: /etc/seaweedfs/s3.json
     volumes:
-      - minio-data:/data
+      - seaweedfs-data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      # `/healthz` do gateway S3 responde 200 sem credencial; o bucket em si exige assinatura (anônimo → 403).
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
       interval: 5s
       timeout: 3s
-      retries: 20
+      start_period: 10s
+      retries: 30
 
-  # Tarefa única: cria o bucket (com versionamento, RNF-09) e encerra. Idempotente.
-  minio-init:
-    image: minio/mc:latest
+  # Tarefa única: cria o bucket privado com versionamento (RNF-09) e encerra. Idempotente.
+  seaweedfs-init:
+    image: amazon/aws-cli:2.43.2
     depends_on:
-      minio:
+      seaweedfs:
         condition: service_healthy
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-zartic}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-zartic-minio-dev}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-zartic}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-zartic-s3-dev}
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ENDPOINT_URL: http://seaweedfs:8333
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
       S3_BUCKET: ${S3_BUCKET:-zartic360-files}
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
-        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
-        mc mb --ignore-existing "local/$$S3_BUCKET" &&
-        mc version enable "local/$$S3_BUCKET" &&
-        mc anonymous set none "local/$$S3_BUCKET"
+        (aws s3api head-bucket --bucket "$$S3_BUCKET" 2>/dev/null || aws s3api create-bucket --bucket "$$S3_BUCKET") &&
+        aws s3api put-bucket-versioning --bucket "$$S3_BUCKET" --versioning-configuration Status=Enabled &&
+        echo "bucket $$S3_BUCKET pronto"
     restart: "no"
     healthcheck:
       # Serviço de execução única: a checagem de prontidão é o `service_completed_successfully` de quem depende dele.
@@ -102,7 +107,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio-init:
+      seaweedfs-init:
         condition: service_completed_successfully
         required: false
     read_only: true
@@ -117,7 +122,21 @@ services:
       retries: 3
     stop_grace_period: 15s
 
+# Identidade S3 única com as credenciais do `.env` da raiz. Sem identidade "anonymous": acesso anônimo é negado.
+configs:
+  seaweedfs-s3:
+    content: |
+      {
+        "identities": [
+          {
+            "name": "zartic360-api",
+            "credentials": [{ "accessKey": "${S3_ACCESS_KEY_ID:-zartic}", "secretKey": "${S3_SECRET_ACCESS_KEY:-zartic-s3-dev}" }],
+            "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+          }
+        ]
+      }
+
 volumes:
   postgres-data:
   redis-data:
-  minio-data:
+  seaweedfs-data:

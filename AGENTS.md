@@ -70,7 +70,7 @@ apps/api/src/
 │  ├─ crypto/           # password (argon2id), tokens (JWT/opaque/sha256), vault (AES-GCM)
 │  ├─ http/             # cookies, csrf, plugins (helmet, cors, rate-limit, swagger, error handler)
 │  ├─ observability/    # request-context (correlation id), logger, metrics, health
-│  └─ storage/          # porta ObjectStorage (S3: MinIO local / R2 produção)
+│  └─ storage/          # porta ObjectStorage (S3: SeaweedFS local / R2 produção — ADR-010, ADR-014)
 └─ modules/<módulo>/    # um diretório por contexto de negócio
    ├─ <m>.routes.ts     # HTTP: schema Zod + config.access; chama o service; nada de SQL
    ├─ <m>.schemas.ts    # schemas Zod de entrada/saída (com .meta({ id }) para o OpenAPI)
