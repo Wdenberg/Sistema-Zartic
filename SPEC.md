@@ -235,7 +235,7 @@ Retenção: indefinida na v1. Consulta somente com `admin:view`.
 ## 7. Modelo de dados
 
 PostgreSQL 16. Convenções em `AGENTS.md §4.3`. Fonte executável: `apps/api/src/infra/db/schema/*.ts` → `apps/api/migrations/*.sql`.
-Toda coluna `organization_id` tem FK `fk_<tabela>__organization_id` para `organizations` (conferido por teste de integração sobre as migrations).
+Toda coluna `organization_id` tem FK `fk_<tabela>__organization_id` para `organizations`. Toda FK entre tabelas com `organization_id` é composta, `(organization_id, <coluna>) → pai(organization_id, id)`: o banco recusa o filho que aponta para um pai de outra organização. Isso responde `409 CONFLICT` com uma mensagem de "não encontrado", sem revelar o registro. As duas regras são conferidas por teste de integração sobre as migrations.
 
 ```mermaid
 erDiagram
@@ -260,7 +260,7 @@ erDiagram
 | Tabela | Colunas principais | Restrições/índices |
 |---|---|---|
 | `organizations` | `id`, `name`, `created_at`, `updated_at` | `pk_organizations` |
-| `users` | `id`, `organization_id`, `name`, `email`, `password_hash?`, `role` (`owner`/`member`), `status` (`invited`/`active`/`suspended`), `permissions` jsonb, `permission_version`, `failed_login_count`, `locked_until?`, `last_login_at?`, `revision`, timestamps | `uq_users__email`; `ck_users__email_lowercase`; `ck_users__active_has_password`; `ix_users__organization_id_name` |
+| `users` | `id`, `organization_id`, `name`, `email`, `password_hash?`, `role` (`owner`/`member`), `status` (`invited`/`active`/`suspended`), `permissions` jsonb, `permission_version`, `failed_login_count`, `locked_until?`, `last_login_at?`, `revision`, timestamps | `uq_users__email`; `uq_users__organization_id_id`; `ck_users__email_lowercase`; `ck_users__active_has_password`; `ix_users__organization_id_name` |
 | `user_invitations` | `id`, `user_id`, `token_hash` (sha256), `expires_at`, `accepted_at?`, `revoked_at?`, `created_by?` | `uq_user_invitations__token_hash` |
 | `refresh_tokens` | `id`, `user_id`, `family_id`, `token_hash`, `expires_at`, `session_expires_at`, `revoked_at?`, `revoked_reason?`, `replaced_by_id?`, `ip?`, `user_agent?` | `uq_refresh_tokens__token_hash`; `ix_refresh_tokens__family_id`; índice parcial de ativos por usuário |
 | `service_accounts` | `id`, `organization_id`, `name`, `key_prefix`, `key_hash`, `scopes text[]`, `status`, `expires_at?`, `last_used_at?` | `uq_service_accounts__key_prefix`; `ck_service_accounts__has_scopes` |
@@ -269,14 +269,14 @@ erDiagram
 ### 7.2 Negócio
 | Tabela | Colunas principais | Restrições/índices | Origem no D1 |
 |---|---|---|---|
-| `customers` | `source`, `source_id?`, `name`, `document`, `active`, contato/endereço, `attributes` jsonb, `revision` | `uq_customers__organization_id_source_source_id` (parcial), `ix_customers__organization_id_name` | `customers.payload` |
-| `operations` | `customer_id?`, `kind` (`task`/`ticket`), `source`, `source_id`, `source_period` (`YYYY-MM`), `status`, `scheduled_at`, `closed_at`, `payload` jsonb, `technical_detail` jsonb | `uq_operations__organization_id_kind_source_source_id`, `ix_operations__organization_id_customer_id_scheduled_at`, `ix_operations__organization_id_source_period` | `integration_records` |
+| `customers` | `source`, `source_id?`, `name`, `document`, `active`, contato/endereço, `attributes` jsonb, `revision` | `uq_customers__organization_id_source_source_id` (parcial), `uq_customers__organization_id_id`, `ix_customers__organization_id_name` | `customers.payload` |
+| `operations` | `customer_id?`, `kind` (`task`/`ticket`), `source`, `source_id`, `source_period` (`YYYY-MM`), `status`, `scheduled_at`, `closed_at`, `payload` jsonb, `technical_detail` jsonb | `uq_operations__organization_id_kind_source_source_id`, `uq_operations__organization_id_id`, `fk_operations__organization_id_customer_id` (SET NULL só em `customer_id`), `ix_operations__organization_id_customer_id_scheduled_at`, `ix_operations__organization_id_source_period` | `integration_records` |
 | `sync_state` | PK (`organization_id`, `resource`, `period`), `status`, `count`, `upstream_status`, `error_message`, `started_at`, `finished_at` | `ck_sync_state__status` | `sync_state` |
-| `record_reviews` | PK `operation_id`, `payload` jsonb, `reviewed_by`, `revision` | FK cascade em `operations`; `fk_record_reviews__organization_id` | `record_reviews` |
-| `report_notes` | `customer_id`, `start_date`, `end_date`, `payload` jsonb, `revision` | `uq_report_notes__organization_id_customer_id_period`, `ck_report_notes__period`; `fk_report_notes__organization_id` | `report_notes` |
+| `record_reviews` | PK `operation_id`, `payload` jsonb, `reviewed_by`, `revision` | `fk_record_reviews__organization_id_operation_id` (cascade), `fk_record_reviews__organization_id_reviewed_by` (SET NULL só em `reviewed_by`); `fk_record_reviews__organization_id` | `record_reviews` |
+| `report_notes` | `customer_id`, `start_date`, `end_date`, `payload` jsonb, `revision` | `uq_report_notes__organization_id_customer_id_period`, `ck_report_notes__period`; `fk_report_notes__organization_id_customer_id` (cascade); `fk_report_notes__organization_id` | `report_notes` |
 | `connection_secrets` | PK (`organization_id`, `provider`), `sealed`, `key_version`, `tested_at` | — | `connection_secrets` |
-| `process_runs` | `sector`, `template_id`, `title`, `payload` jsonb, `revision` | `ix_process_runs__organization_id_sector` | `process_runs` |
-| `process_files` | `run_id`, `step_id`, `object_key`, `name`, `mime`, `size_bytes`, `uploaded_by` | `ck_process_files__size` (≤10 MiB), `ck_process_files__mime`; `fk_process_files__organization_id` + `ix_process_files__organization_id` | `process_files` |
+| `process_runs` | `sector`, `template_id`, `title`, `payload` jsonb, `revision` | `uq_process_runs__organization_id_id`, `ix_process_runs__organization_id_sector` | `process_runs` |
+| `process_files` | `run_id`, `step_id`, `object_key`, `name`, `mime`, `size_bytes`, `uploaded_by` | `ck_process_files__size` (≤10 MiB), `ck_process_files__mime`; `fk_process_files__organization_id_run_id` (cascade), `fk_process_files__organization_id_uploaded_by` (SET NULL só em `uploaded_by`); `fk_process_files__organization_id` | `process_files` |
 | `recruitment_items` | PK (`organization_id`, `kind`, `id`), `payload` jsonb, `revision` | `ix_recruitment_items__organization_id_updated_at` | `recruitment_items` |
 
 ---

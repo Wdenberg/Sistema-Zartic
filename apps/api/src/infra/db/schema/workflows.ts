@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, integer, jsonb, pgTable, primaryKey, uuid, varchar } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, integer, jsonb, pgTable, primaryKey, unique, uuid, varchar } from 'drizzle-orm/pg-core';
 import { id, revision, timestamps } from './_columns.js';
 import { organizations, users } from './identity.js';
 
@@ -18,6 +18,8 @@ export const processRuns = pgTable(
   (t) => [
     primaryKey({ name: 'pk_process_runs', columns: [t.id] }),
     foreignKey({ name: 'fk_process_runs__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
+    // Alvo da FK composta de process_files (mesma organização; ver operations.ts).
+    unique('uq_process_runs__organization_id_id').on(t.organizationId, t.id),
     index('ix_process_runs__organization_id_sector').on(t.organizationId, t.sector),
   ],
 );
@@ -39,12 +41,20 @@ export const processFiles = pgTable(
   },
   (t) => [
     primaryKey({ name: 'pk_process_files', columns: [t.id] }),
-    foreignKey({ name: 'fk_process_files__run_id', columns: [t.runId], foreignColumns: [processRuns.id] }).onDelete('cascade'),
+    foreignKey({
+      name: 'fk_process_files__organization_id_run_id',
+      columns: [t.organizationId, t.runId],
+      foreignColumns: [processRuns.organizationId, processRuns.id],
+    }).onDelete('cascade'),
     foreignKey({ name: 'fk_process_files__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
-    foreignKey({ name: 'fk_process_files__uploaded_by', columns: [t.uploadedBy], foreignColumns: [users.id] }).onDelete('set null'),
-    index('ix_process_files__organization_id').on(t.organizationId),
-    index('ix_process_files__run_id_step_id').on(t.runId, t.stepId),
-    index('ix_process_files__uploaded_by').on(t.uploadedBy),
+    // SQL: ON DELETE SET NULL ("uploaded_by").
+    foreignKey({
+      name: 'fk_process_files__organization_id_uploaded_by',
+      columns: [t.organizationId, t.uploadedBy],
+      foreignColumns: [users.organizationId, users.id],
+    }).onDelete('set null'),
+    index('ix_process_files__organization_id_run_id_step_id').on(t.organizationId, t.runId, t.stepId),
+    index('ix_process_files__organization_id_uploaded_by').on(t.organizationId, t.uploadedBy),
     check('ck_process_files__size', sql`${t.sizeBytes} > 0 and ${t.sizeBytes} <= 10485760`),
     check('ck_process_files__mime', sql`${t.mime} in ('application/pdf','image/png','image/jpeg','image/webp')`),
   ],

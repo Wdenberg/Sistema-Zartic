@@ -122,7 +122,7 @@ app.patch('/:id', {
 | Tabela | snake_case, plural | `refresh_tokens` |
 | Coluna | snake_case (escreva camelCase no Drizzle; `casing: 'snake_case'`) | `organization_id` |
 | PK | `id uuid default gen_random_uuid()` | `pk_users` |
-| FK | `fk_<tabela>__<coluna>` | `fk_users__organization_id` |
+| FK | `fk_<tabela>__<coluna>` (composta: `fk_<tabela>__<col1>_<col2>`) | `fk_users__organization_id`, `fk_operations__organization_id_customer_id` |
 | Único | `uq_<tabela>__<colunas>` | `uq_users__email` |
 | Índice | `ix_<tabela>__<colunas>` | `ix_operations__organization_id_source_period` |
 | Check | `ck_<tabela>__<regra>` | `ck_users__status` |
@@ -131,6 +131,11 @@ app.patch('/:id', {
 | Enum | `varchar` + `CHECK` (evita `ALTER TYPE` em migration) | `ck_users__status` |
 
 - Toda FK nova precisa de índice que comece pela coluna da FK (se a PK já não cobrir).
+- **FK de tabela filha multi-tenant é composta com `organization_id`:**
+  - Quando filho e pai têm `organization_id`, a FK é `(organization_id, <coluna>) → pai(organization_id, id)`. O pai declara `uq_<pai>__organization_id_id`. Assim o banco garante que o pai é da mesma organização.
+  - FK opcional com `ON DELETE SET NULL` anula **só a coluna da FK**: `ON DELETE SET NULL ("<coluna>")` (PostgreSQL 15+). O Drizzle não gera essa lista de colunas, então ajuste o SQL da migration gerada.
+  - Dê uma mensagem de negócio à constraint em `constraintMessages`, tratando o pai de outra organização como inexistente.
+  - O teste `schema-constraints` falha se alguma FK entre tabelas com `organization_id` não incluir essa coluna.
 - Erros do PostgreSQL passam por `mapPgError`. Para constraints com mensagem de negócio, adicione a entrada em `constraintMessages`.
 
 ### 4.4 Erros

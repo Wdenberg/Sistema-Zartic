@@ -8,6 +8,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -56,6 +57,8 @@ export const users = pgTable(
     primaryKey({ name: 'pk_users', columns: [t.id] }),
     foreignKey({ name: 'fk_users__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
     uniqueIndex('uq_users__email').on(t.email),
+    // Alvo das FKs compostas (organization_id, <coluna>) das tabelas filhas: garante a mesma organização (AGENTS §4.3).
+    unique('uq_users__organization_id_id').on(t.organizationId, t.id),
     index('ix_users__organization_id_name').on(t.organizationId, t.name),
     check('ck_users__email_lowercase', sql`${t.email} = lower(${t.email})`),
     check('ck_users__status', sql`${t.status} in ('invited','active','suspended')`),

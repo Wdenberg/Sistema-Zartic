@@ -12,6 +12,7 @@ import {
   primaryKey,
   smallint,
   text,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -22,6 +23,11 @@ import { organizations, users } from './identity.js';
 /**
  * Tabelas de domínio herdadas da versão D1. O que era `payload` em texto vira jsonb,
  * e os campos usados em filtros/joins passam a ser colunas próprias com índice.
+ *
+ * Isolamento entre organizações (AGENTS §4.3): toda FK de tabela filha multi-tenant é composta,
+ * `(organization_id, <coluna>) → pai(organization_id, id)`, então o pai é sempre da mesma organização.
+ * FKs opcionais usam `ON DELETE SET NULL (<coluna>)` (PostgreSQL 15+) para não anular `organization_id`.
+ * O Drizzle não gera a lista de colunas do SET NULL: ela é escrita no SQL da migration (0003).
  */
 export const customers = pgTable(
   'customers',
@@ -45,6 +51,7 @@ export const customers = pgTable(
   (t) => [
     primaryKey({ name: 'pk_customers', columns: [t.id] }),
     foreignKey({ name: 'fk_customers__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
+    unique('uq_customers__organization_id_id').on(t.organizationId, t.id),
     uniqueIndex('uq_customers__organization_id_source_source_id').on(t.organizationId, t.source, t.sourceId).where(sql`${t.sourceId} is not null`),
     index('ix_customers__organization_id_name').on(t.organizationId, t.name),
     check('ck_customers__source', sql`${t.source} in ('manual','csv','auvo')`),
@@ -72,11 +79,16 @@ export const operations = pgTable(
   (t) => [
     primaryKey({ name: 'pk_operations', columns: [t.id] }),
     foreignKey({ name: 'fk_operations__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
-    foreignKey({ name: 'fk_operations__customer_id', columns: [t.customerId], foreignColumns: [customers.id] }).onDelete('set null'),
+    // SQL: ON DELETE SET NULL ("customer_id"). Índice: ix_operations__organization_id_customer_id_scheduled_at.
+    foreignKey({
+      name: 'fk_operations__organization_id_customer_id',
+      columns: [t.organizationId, t.customerId],
+      foreignColumns: [customers.organizationId, customers.id],
+    }).onDelete('set null'),
+    unique('uq_operations__organization_id_id').on(t.organizationId, t.id),
     uniqueIndex('uq_operations__organization_id_kind_source_source_id').on(t.organizationId, t.kind, t.source, t.sourceId),
     index('ix_operations__organization_id_customer_id_scheduled_at').on(t.organizationId, t.customerId, t.scheduledAt),
     index('ix_operations__organization_id_source_period').on(t.organizationId, t.sourcePeriod),
-    index('ix_operations__customer_id').on(t.customerId),
     check('ck_operations__kind', sql`${t.kind} in ('task','ticket')`),
     check('ck_operations__source_period', sql`${t.sourcePeriod} ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$'`),
   ],
@@ -115,11 +127,20 @@ export const recordReviews = pgTable(
   },
   (t) => [
     primaryKey({ name: 'pk_record_reviews', columns: [t.operationId] }),
-    foreignKey({ name: 'fk_record_reviews__operation_id', columns: [t.operationId], foreignColumns: [operations.id] }).onDelete('cascade'),
+    foreignKey({
+      name: 'fk_record_reviews__organization_id_operation_id',
+      columns: [t.organizationId, t.operationId],
+      foreignColumns: [operations.organizationId, operations.id],
+    }).onDelete('cascade'),
     foreignKey({ name: 'fk_record_reviews__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
-    foreignKey({ name: 'fk_record_reviews__reviewed_by', columns: [t.reviewedBy], foreignColumns: [users.id] }).onDelete('set null'),
-    index('ix_record_reviews__organization_id').on(t.organizationId),
-    index('ix_record_reviews__reviewed_by').on(t.reviewedBy),
+    // SQL: ON DELETE SET NULL ("reviewed_by").
+    foreignKey({
+      name: 'fk_record_reviews__organization_id_reviewed_by',
+      columns: [t.organizationId, t.reviewedBy],
+      foreignColumns: [users.organizationId, users.id],
+    }).onDelete('set null'),
+    index('ix_record_reviews__organization_id_operation_id').on(t.organizationId, t.operationId),
+    index('ix_record_reviews__organization_id_reviewed_by').on(t.organizationId, t.reviewedBy),
   ],
 );
 
@@ -137,11 +158,14 @@ export const reportNotes = pgTable(
   },
   (t) => [
     primaryKey({ name: 'pk_report_notes', columns: [t.id] }),
-    foreignKey({ name: 'fk_report_notes__customer_id', columns: [t.customerId], foreignColumns: [customers.id] }).onDelete('cascade'),
-    // Índice da FK: uq_report_notes__organization_id_customer_id_period começa por organization_id.
+    // Índice das duas FKs: uq_report_notes__organization_id_customer_id_period começa por (organization_id, customer_id).
+    foreignKey({
+      name: 'fk_report_notes__organization_id_customer_id',
+      columns: [t.organizationId, t.customerId],
+      foreignColumns: [customers.organizationId, customers.id],
+    }).onDelete('cascade'),
     foreignKey({ name: 'fk_report_notes__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
     uniqueIndex('uq_report_notes__organization_id_customer_id_period').on(t.organizationId, t.customerId, t.startDate, t.endDate),
-    index('ix_report_notes__customer_id').on(t.customerId),
     check('ck_report_notes__period', sql`${t.startDate} <= ${t.endDate}`),
   ],
 );
