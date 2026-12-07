@@ -7,17 +7,24 @@ import { loggerOptions } from '../infra/observability/logger.js';
 import { AppError, Errors } from '../shared/errors.js';
 import { configureZodLocale } from '../shared/zod.js';
 
-export interface CliContext {
+export interface CliBaseContext {
   env: Env;
-  db: DatabaseHandle;
   log: Logger;
   out: (line: string) => void;
 }
 
-/** `parseArgs` do Node com erro de uso legível (ex.: opção desconhecida como `--password`). */
-export function parseCliArgs<T extends ParseArgsConfig['options']>(options: T, usage: string) {
+export interface CliContext extends CliBaseContext {
+  db: DatabaseHandle;
+}
+
+/**
+ * `parseArgs` do Node com erro de uso legível (ex.: opção desconhecida como `--password`).
+ * Ignora um `--` inicial: o pnpm 12 repassa o separador de `pnpm <script> -- --opção` ao script.
+ */
+export function parseCliArgs<T extends ParseArgsConfig['options']>(options: T, usage: string, argv: string[] = process.argv.slice(2)) {
+  const args = argv[0] === '--' ? argv.slice(1) : argv;
   try {
-    return parseArgs({ options, strict: true, allowPositionals: false }).values;
+    return parseArgs({ args, options, strict: true, allowPositionals: false }).values;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw Errors.validation(`${message}. ${usage}`);
@@ -37,11 +44,31 @@ function isConnectionError(error: unknown, depth = 0): boolean {
 export const writeLine = (line: string) => process.stdout.write(`${line}\n`);
 const writeError = (line: string) => process.stderr.write(`${line}\n`);
 
-/**
- * Executa um comando: valida o ambiente, abre o banco, traduz erros conhecidos em mensagem
- * legível (sem detalhe técnico) e sempre fecha o pool. Código de saída 1 em qualquer falha.
- */
+const DATABASE_HINT = 'não foi possível conectar ao banco. Confira DATABASE_URL e se o PostgreSQL está no ar (docker compose ps).';
+
+/** Executa um comando que usa o banco: abre o pool e sempre o fecha no final. */
 export async function runCli(name: string, fn: (ctx: CliContext) => Promise<void>): Promise<void> {
+  await runCommand(
+    name,
+    async (ctx) => {
+      const db = createDatabase(ctx.env);
+      try {
+        await fn({ ...ctx, db });
+      } finally {
+        await db.close();
+      }
+    },
+    { connectionHint: DATABASE_HINT },
+  );
+}
+
+/**
+ * Executa um comando: valida o ambiente e traduz erros conhecidos em mensagem legível (sem detalhe técnico).
+ * Código de saída 1 em qualquer falha. `connectionHint` orienta o operador quando a dependência não responde.
+ * Erros de configuração (`EnvValidationError`) e `AppError` de validação ou indisponibilidade viram mensagem;
+ * o resto vai para o log.
+ */
+export async function runCommand(name: string, fn: (ctx: CliBaseContext) => Promise<void>, opts: { connectionHint: string }): Promise<void> {
   configureZodLocale();
   let env: Env;
   try {
@@ -53,23 +80,24 @@ export async function runCli(name: string, fn: (ctx: CliContext) => Promise<void
     return;
   }
   const log = pino({ ...loggerOptions(env, { pretty: false }), base: { service: 'zartic360-cli', command: name } });
-  const db = createDatabase(env);
   try {
-    await fn({ env, db, log, out: writeLine });
+    await fn({ env, log, out: writeLine });
   } catch (error) {
     const known = error instanceof AppError ? error : mapPgError(error);
-    if (known && known.statusCode < 500) {
+    if (error instanceof EnvValidationError) {
+      writeError(error.message);
+    } else if (known && (known.statusCode < 500 || known.code === 'SERVICE_UNAVAILABLE')) {
+      // Indisponibilidade: a mensagem orienta o operador, e a causa técnica fica no log.
+      if (known.statusCode >= 500) log.warn({ err: error }, 'cli_dependency_unavailable');
       writeError(`Erro: ${known.message}`);
       const fields = (known.details as { fields?: { field: string; message: string }[] } | undefined)?.fields;
       for (const f of fields ?? []) writeError(`  - ${f.field || '(entrada)'}: ${f.message}`);
     } else if (isConnectionError(error)) {
-      writeError('Erro: não foi possível conectar ao banco. Confira DATABASE_URL e se o PostgreSQL está no ar (docker compose ps).');
+      writeError(`Erro: ${opts.connectionHint}`);
     } else {
       log.error({ err: error }, 'cli_failed');
       writeError('Erro inesperado. Veja o log acima.');
     }
     process.exitCode = 1;
-  } finally {
-    await db.close();
   }
 }

@@ -25,9 +25,9 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     DATABASE_URL: 'postgres://pglite@memory/test',
     JWT_SECRET: 'segredo-de-teste-com-mais-de-32-caracteres-0123',
     INTEGRATION_VAULT_KEY: Buffer.alloc(32, 9).toString('base64'),
-    S3_BUCKET: 'zartic360-test',
-    S3_ACCESS_KEY_ID: 'test',
-    S3_SECRET_ACCESS_KEY: 'test',
+    // Não é usada: `createTestContext` injeta o `fakeStorage`.
+    STORAGE_DRIVER: 'local',
+    STORAGE_LOCAL_ROOT: 'uploads-nao-usado',
     ...overrides,
   });
 }
