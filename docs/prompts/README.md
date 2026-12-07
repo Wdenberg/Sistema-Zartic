@@ -66,7 +66,7 @@ Backend e front andam em paralelo a partir do B00. Cada execução do **F04** de
 | [B04](backend/B04-auvo-credenciais-cliente.md) | Cliente Auvo portado, credenciais cifradas, pré-visualização |
 | [B05](backend/B05-sincronizacao-atendimentos.md) | Sincronização por competência e atendimentos |
 | [B06](backend/B06-relatorios.md) | Relatórios, revisões, notas, CSV |
-| [B07](backend/B07-processos-anexos.md) | Processos, etapas e anexos (S3) |
+| [B07](backend/B07-processos-anexos.md) | Processos, etapas e anexos (porta `ObjectStorage`) |
 | [B08](backend/B08-recrutamento.md) | Recrutamento + importação por conta de serviço |
 | [B09](backend/B09-artigos-visao-geral.md) | Artigos e visão geral agregada |
 | [B10](backend/B10-migracao-d1.md) | Migração de dados D1 → PostgreSQL |

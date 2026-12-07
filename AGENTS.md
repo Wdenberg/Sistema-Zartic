@@ -17,7 +17,7 @@ Se uma tarefa exigir violar uma regra deste arquivo, **pare e pergunte**. Não c
 - **Produto:** Zartic 360°, sistema interno de gestão (clientes, atendimentos Auvo, relatórios técnicos mensais, processos internos, recrutamento, administração de usuários).
 - **Repositório:** monorepo pnpm.
   - `apps/web`: front atual (JavaScript puro em `public/`, servido pelo Next/vinext). Consome a API.
-  - `apps/api`: **backend Node.js + TypeScript** (Fastify, Zod, PostgreSQL, Redis, S3). Alvo principal deste documento.
+  - `apps/api`: **backend Node.js + TypeScript** (Fastify, Zod, PostgreSQL, Redis, arquivos em disco local ou S3). Alvo principal deste documento.
 - **Implantação:** front e API no **mesmo domínio**, atrás de um proxy reverso com TLS, no servidor da empresa (nuvem no futuro). A API responde em `/api/*`.
 - **Fonte da verdade funcional:** `SPEC.md`. **Decisões de arquitetura:** `docs/ADR/`.
 
@@ -70,7 +70,7 @@ apps/api/src/
 │  ├─ crypto/           # password (argon2id), tokens (JWT/opaque/sha256), vault (AES-GCM)
 │  ├─ http/             # cookies, csrf, plugins (helmet, cors, rate-limit, swagger, error handler)
 │  ├─ observability/    # request-context (correlation id), logger, metrics, health
-│  └─ storage/          # porta ObjectStorage (S3: SeaweedFS local / R2 produção — ADR-010, ADR-014)
+│  └─ storage/          # porta ObjectStorage: disco local por padrão, S3 para a nuvem (STORAGE_DRIVER — ADR-015)
 └─ modules/<módulo>/    # um diretório por contexto de negócio
    ├─ <m>.routes.ts     # HTTP: schema Zod + config.access; chama o service; nada de SQL
    ├─ <m>.schemas.ts    # schemas Zod de entrada/saída (com .meta({ id }) para o OpenAPI)

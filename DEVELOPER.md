@@ -16,7 +16,7 @@ Como preparar a máquina, rodar o projeto, configurar o ambiente e entregar muda
 
 Opcionais: cliente `psql`, extensão ESLint e Vitest no editor.
 
-Portas usadas localmente: **3333** (API), **5432** (PostgreSQL), **6379** (Redis), **8333** (S3 do SeaweedFS), **3000** (front). As portas do Compose são configuráveis no `.env` da raiz (`POSTGRES_PORT`, `REDIS_PORT`, `S3_PORT`, `API_PORT`), caso outro projeto já as use.
+Portas usadas localmente: **3333** (API), **5432** (PostgreSQL), **6379** (Redis), **3000** (front) e, só com o S3 opcional (profile `s3`), **8333** (SeaweedFS). As portas do Compose são configuráveis no `.env` da raiz (`POSTGRES_PORT`, `REDIS_PORT`, `S3_PORT`, `API_PORT`), caso outro projeto já as use.
 
 ---
 
@@ -26,7 +26,7 @@ Portas usadas localmente: **3333** (API), **5432** (PostgreSQL), **6379** (Redis
 zartic360/
 ├─ AGENTS.md · SPEC.md · DEVELOPER.md
 ├─ docs/ADR/                 # decisões arquiteturais
-├─ docker-compose.yml        # postgres, redis, seaweedfs (S3) (+ api opcional)
+├─ docker-compose.yml        # postgres, redis (+ api no profile "app"; seaweedfs no profile "s3")
 ├─ docker-compose.override.yml  # só dev: publica as portas em 127.0.0.1
 ├─ .env.example              # variáveis do Compose (copie para .env na raiz)
 ├─ pnpm-workspace.yaml
@@ -35,7 +35,8 @@ zartic360/
    └─ api/                   # backend Node.js + TypeScript
       ├─ src/                # código (ver AGENTS.md §3)
       ├─ migrations/         # SQL versionado (drizzle-kit) — nunca editar à mão após merge
-      ├─ test/               # integração (PGlite) e fakes
+      ├─ test/               # integração (PGlite), contrato do storage e fakes
+      ├─ uploads/            # arquivos em dev (STORAGE_LOCAL_ROOT=./uploads; no .gitignore)
       ├─ .env.example
       └─ Dockerfile
 ```
@@ -58,9 +59,9 @@ cp apps/api/.env.example apps/api/.env
 openssl rand -base64 48   # → JWT_SECRET
 openssl rand -base64 32   # → INTEGRATION_VAULT_KEY (precisa ter exatamente 32 bytes)
 
-# 4. Subir a infraestrutura (PostgreSQL, Redis, SeaweedFS e criação do bucket)
-docker compose up -d postgres redis seaweedfs seaweedfs-init
-docker compose ps -a       # serviços "healthy"; seaweedfs-init "Exited (0)"
+# 4. Subir a infraestrutura (PostgreSQL e Redis). Os arquivos ficam no disco, em apps/api/uploads (ADR-015).
+docker compose up -d postgres redis
+docker compose ps          # serviços "healthy"
 
 # 5. Aplicar as migrations
 pnpm --filter @zartic360/api db:migrate:dev
@@ -73,7 +74,7 @@ pnpm --filter @zartic360/api dev
 ```
 
 Verificação:
-- `http://localhost:3333/health/ready` → `{"status":"ok", ...}`
+- `http://localhost:3333/health/ready` → `{"status":"ok", ...}` (`storage: ok` = `apps/api/uploads` criada e gravável)
 - `http://localhost:3333/docs` → Swagger UI
 - Abra o link de convite impresso no passo 6, defina a senha e faça login pelo front.
 
@@ -87,14 +88,20 @@ Verificação:
 **Docker Compose:**
 - O `docker-compose.yml` é a base segura para produção (PostgreSQL, Redis e SeaweedFS sem porta publicada).
 - O `docker-compose.override.yml`, carregado automaticamente em desenvolvimento, publica as portas só em `127.0.0.1`.
-- Usuário, senha, credenciais S3, bucket e portas vêm do `.env` da **raiz** (modelo em `.env.example`: `POSTGRES_*`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `*_PORT`), com padrões de desenvolvimento. As credenciais e o bucket S3 precisam ser os mesmos do `apps/api/.env`.
+- Usuário, senha e portas vêm do `.env` da **raiz** (modelo em `.env.example`: `POSTGRES_*`, `*_PORT`), com padrões de desenvolvimento. As variáveis `S3_*` desse arquivo só importam com o profile `s3`, e aí precisam ser as mesmas do `apps/api/.env`.
 - **Porta ocupada** por outro projeto: mude `POSTGRES_PORT`, `REDIS_PORT` ou `S3_PORT` no `.env` da raiz e ajuste `DATABASE_URL`, `REDIS_URL` ou `S3_ENDPOINT` no `apps/api/.env` para a mesma porta.
 
-**S3 local (SeaweedFS, ADR-014):**
-- Servidor único (`weed server -s3`) com o gateway S3 em `http://localhost:8333`, e só essa porta é publicada.
-- O `seaweedfs-init` cria o bucket com versionamento e encerra. Pode ser rodado de novo sem efeito colateral.
-- Acesso anônimo é negado: use as credenciais do `.env`.
-- Inspecionar o bucket: `docker compose run --rm seaweedfs-init` (recria/confere) ou `aws --endpoint-url http://localhost:8333 s3 ls s3://zartic360-files --recursive` com as mesmas credenciais.
+**Arquivos (disco local, ADR-015):**
+- Com `STORAGE_DRIVER=local` (padrão), a API grava em `STORAGE_LOCAL_ROOT`. Em dev é `./uploads`, ou seja, `apps/api/uploads`: criada no boot e ignorada pelo Git.
+- A chave do arquivo é o caminho relativo à raiz (`processes/<org>/<run>/<fileId>`), com pastas `0700` e arquivos `0600`. O tipo do arquivo não fica no disco: está em `process_files.mime`.
+- API no Docker: os arquivos vão para o volume `uploads-data`, montado em `/data/uploads` e com dono `node`. Para listar: `docker compose exec api ls -lR /data/uploads`.
+- Essa pasta nunca é servida por HTTP. O download é sempre pela API, com checagem de escopo.
+
+**S3 opcional (SeaweedFS, profile `s3`, ADR-014/015)**, para exercitar o driver S3 ou ensaiar o `storage:migrate`:
+- `docker compose --profile s3 up -d seaweedfs seaweedfs-init`. O `seaweedfs-init` cria o bucket com versionamento e encerra; pode ser rodado de novo sem efeito colateral.
+- Para a API usar o S3: no `apps/api/.env`, `STORAGE_DRIVER=s3` e as `S3_*` (estão comentadas no modelo), com as mesmas credenciais e o mesmo bucket do `.env` da raiz. Volte para `local` ao terminar.
+- Só o gateway S3 (`http://localhost:8333`) é publicado. Acesso anônimo é negado.
+- Inspecionar o bucket: `aws --endpoint-url http://localhost:8333 s3 ls s3://zartic360-files --recursive`, com as mesmas credenciais.
 
 **pnpm 12:** dependências com script de instalação precisam estar em `allowBuilds` no `pnpm-workspace.yaml` (hoje `argon2` e `esbuild`). O pnpm também recusa versões publicadas há menos de 1 dia (`minimumReleaseAge`); prefira uma versão anterior a adicionar exceções.
 
@@ -102,7 +109,7 @@ Verificação:
 
 **API dentro do Docker** (opcional, mais próximo de produção): `docker compose up -d --build api`.
 
-**Resetar o ambiente local** (apaga os dados locais): `docker compose down -v`, depois repita os passos 4 a 6.
+**Resetar o ambiente local** (apaga os dados locais): `docker compose --profile app --profile s3 down -v` e apague `apps/api/uploads`; depois repita os passos 4 a 6.
 
 ---
 
@@ -130,15 +137,17 @@ Definidas e validadas em `apps/api/src/config/env.ts`. **A API não inicia** se 
 | `INVITE_TTL_SECONDS` | não | `259200` | Validade do convite (72 h) |
 | `COOKIE_SECURE` | não | `true` em produção | Força `Secure` nos cookies. Produção recusa `false` |
 | `INTEGRATION_VAULT_KEY` | **sim** | — | Base64 de 32 bytes para o cofre AES-256-GCM. **Nunca rotacionar sem recriptografar** `connection_secrets` |
-| `S3_ENDPOINT` | não* | — | SeaweedFS local: `http://localhost:8333` (Compose: `http://seaweedfs:8333`). R2: `https://<conta>.r2.cloudflarestorage.com` |
+| `STORAGE_DRIVER` | não | `local` | Onde ficam os arquivos (ADR-015): `local` (disco) ou `s3` (S3 compatível, para a nuvem) |
+| `STORAGE_LOCAL_ROOT` | **sim com `local`** | — | Pasta raiz dos arquivos, criada se faltar. Dev: `./uploads`. Produção: caminho absoluto. No container, o `docker-compose.yml` força `/data/uploads` (volume `uploads-data`) |
+| `S3_ENDPOINT` | não* | — | SeaweedFS (profile `s3`): `http://localhost:8333` (Compose: `http://seaweedfs:8333`). R2: `https://<conta>.r2.cloudflarestorage.com` |
 | `S3_REGION` | não | `auto` | Região (R2 usa `auto`) |
-| `S3_BUCKET` | **sim** | — | Bucket de anexos |
-| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | **sim** | — | Credenciais do bucket |
+| `S3_BUCKET` | **sim com `s3`** | — | Bucket de anexos |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | **sim com `s3`** | — | Credenciais do bucket |
 | `S3_FORCE_PATH_STYLE` | não | `false` | `true` para o SeaweedFS |
 | `RATE_LIMIT_MAX_PER_MINUTE` | não | `300` | Limite global por IP |
 | `METRICS_TOKEN` | não | — | Se definido, `/metrics` exige `Authorization: Bearer <token>` |
 
-\* Obrigatório para SeaweedFS/R2; omitido apenas para AWS S3.
+\* Com `s3`: obrigatório para SeaweedFS/R2, omitido apenas para AWS S3. Com `local`, todas as `S3_*` são ignoradas (e o `storage:migrate` as lê para o destino).
 
 **Segredos em produção:** ficam fora do repositório e da imagem Docker, em arquivo `.env` com permissão `600` no servidor ou num gerenciador de segredos quando migrar para a nuvem.
 
@@ -163,6 +172,7 @@ Execute na raiz com `pnpm --filter @zartic360/api <script>` ou dentro de `apps/a
 | `owner:create` | Cria a organização + proprietário e imprime o link de convite |
 | `user:reinvite` | Reemite o link de acesso de um usuário (`-- --email <e-mail>`) e revoga os anteriores (RF-15, ADR-016). Para convidado com link vencido (inclusive o proprietário) ou usuário ativo que esqueceu a senha: o link define uma senha nova e encerra todas as sessões. Usuário suspenso precisa ser reativado antes |
 | `service-account:create` | Cria uma conta de serviço com escopos e imprime a chave **uma única vez**. Mesmo caso de uso de `POST /api/admin/service-accounts`, que é o caminho normal depois da implantação |
+| `storage:migrate` | Copia todos os arquivos entre drivers, mantendo as chaves, e confere tamanho e SHA-256 (`-- --from local --to s3 [--dry-run]`). Não apaga nem sobrescreve: relata divergências e sai com código 1. Roteiro no §7.5 |
 
 ### 5.1 Fluxo para mudar o banco
 1. Edite `apps/api/src/infra/db/schema/*.ts` seguindo as convenções de `AGENTS.md §4.3`.
@@ -177,17 +187,20 @@ Execute na raiz com `pnpm --filter @zartic360/api <script>` ou dentro de `apps/a
 
 ```bash
 pnpm --filter @zartic360/api test                 # tudo
-pnpm --filter @zartic360/api test -- auth          # filtra por nome de arquivo
-pnpm --filter @zartic360/api test -- --coverage    # cobertura (v8)
+pnpm --filter @zartic360/api test auth             # filtra por nome de arquivo
+pnpm --filter @zartic360/api test --coverage       # cobertura (v8)
 ```
+
+Sem `--` antes do filtro: o pnpm 12 repassa o `--` ao Vitest, que então ignora o filtro e roda tudo.
 
 - **Unitários** (`src/**/*.test.ts`): fakes de repositório e portas, relógio fixo. Rodam em milissegundos.
 - **Integração** (`test/integration/`): PostgreSQL em memória (PGlite) com as migrations reais + `app.inject()`. Não depende do Docker.
+- **Contrato do armazenamento** (`test/contracts/`): a mesma suíte roda contra o driver local (pasta temporária) e, com `S3_TEST_*`, contra um S3 (§6.2). Inclui tentativas de *path traversal*.
 - Nunca use credenciais reais do Auvo em testes; o cliente Auvo recebe um `fetch` falso.
 
 ### 6.1 Teste opcional de anexos contra o R2 de homologação (B07)
 
-Confere o armazenamento de anexos contra o Cloudflare R2 real: upload, download e remoção pela porta `ObjectStorage`. O ambiente local usa o SeaweedFS (ADR-014), e o comportamento S3 do R2 pode diferir.
+Confere o armazenamento de anexos contra o Cloudflare R2 real: upload, download e remoção pela porta `ObjectStorage`. Dev e produção usam o disco (ADR-015), e o R2 é o destino provável da migração para a nuvem; o comportamento S3 dele pode diferir do SeaweedFS.
 
 - **Fora do `pnpm test` e da CI padrão.** Rode sob demanda, antes de releases que mexem em anexos, ou num job manual da CI com segredos próprios.
 - **Só roda com as variáveis definidas.** Sem elas, o teste é pulado:
@@ -205,7 +218,29 @@ pnpm --filter @zartic360/api test:s3-staging
 ```
 
 - O teste grava só objetos fictícios sob `test/<id-aleatório>/` e os apaga ao final, mesmo em caso de falha.
-- O teste e o script `test:s3-staging` são criados no B07; até lá, o comando não existe.
+- O teste e o script `test:s3-staging` são criados no B07, reaproveitando a suíte de contrato (`describeObjectStorageContract`, §6.2). Até lá, o comando não existe.
+
+### 6.2 Contrato do armazenamento contra um S3 (opcional)
+
+A parte S3 de `test/contracts/object-storage.contract.test.ts` só roda com as variáveis abaixo. Sem elas, é pulada e o `pnpm test` cobre só o driver local. Para usar o SeaweedFS local:
+
+```bash
+docker compose --profile s3 up -d seaweedfs seaweedfs-init
+# bash; no PowerShell: $env:S3_TEST_ENDPOINT='http://localhost:8333'; ... (uma variável por comando)
+S3_TEST_ENDPOINT=http://localhost:8333 S3_TEST_BUCKET=zartic360-files \
+S3_TEST_ACCESS_KEY_ID=zartic S3_TEST_SECRET_ACCESS_KEY=zartic-s3-dev \
+  pnpm --filter @zartic360/api test contracts
+```
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `S3_TEST_ENDPOINT` | — | Endpoint S3 (omitir só para AWS S3) |
+| `S3_TEST_BUCKET` | — | Bucket de teste (nunca o de produção) |
+| `S3_TEST_ACCESS_KEY_ID` / `S3_TEST_SECRET_ACCESS_KEY` | — | Credenciais desse bucket |
+| `S3_TEST_REGION` | `us-east-1` | Região |
+| `S3_TEST_FORCE_PATH_STYLE` | `true` | Endereçamento por caminho (SeaweedFS) |
+
+Os objetos ficam sob `test/<id-aleatório>/` e são apagados no final.
 
 ---
 
@@ -270,6 +305,15 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 - Implantação no servidor (sempre com `-f docker-compose.yml`, para não carregar o override de desenvolvimento): `docker compose -f docker-compose.yml --profile app pull && docker compose -f docker-compose.yml --profile app run --rm api node dist/cli/migrate.js && docker compose -f docker-compose.yml --profile app up -d api`. As migrations rodam **antes** de subir a nova versão, nunca no boot das réplicas.
 - Backup do PostgreSQL antes de toda migration em produção.
 
+### 7.5 Migrar os arquivos para S3 (nuvem, ADR-015)
+Gatilhos: mais de uma réplica da API, migração para a nuvem ou arquivos acima da capacidade do servidor. As chaves não mudam, então o banco não muda.
+1. Inclua as `S3_*` do destino no `.env` da API, sem mudar o `STORAGE_DRIVER`: com `local`, elas são ignoradas pela API.
+2. Simule: `docker compose -f docker-compose.yml --profile app run --rm api node dist/cli/storage-migrate.js --from local --to s3 --dry-run`.
+3. Copie, com a API no ar, rodando o mesmo comando sem `--dry-run`. Repetir é seguro, porque o que já está idêntico é pulado.
+4. Numa janela curta sem uploads (`stop api`), rode de novo e confirme `Divergências: 0`.
+5. Troque para `STORAGE_DRIVER=s3`, suba a API (`up -d api`) e confira `/health/ready`.
+6. Guarde o volume `uploads-data` até um ciclo de backup validado no S3; só então remova-o.
+
 ---
 
 ## 8. Problemas comuns
@@ -283,6 +327,8 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 | Login não persiste em `http://localhost` | Cookies `Secure` em HTTP | Em dev, `COOKIE_SECURE=false` (padrão fora de produção) |
 | `INTEGRATION_VAULT_KEY: precisa ser base64 de exatamente 32 bytes` | Chave gerada com tamanho errado | `openssl rand -base64 32` |
 | `ECONNREFUSED 5432` | PostgreSQL não subiu | `docker compose ps` / `docker compose logs postgres` |
-| `/health/ready` → 503 `storage` | SeaweedFS fora do ar, bucket inexistente ou credenciais diferentes entre o `.env` da raiz e o `apps/api/.env` | `docker compose up -d seaweedfs seaweedfs-init`; confira `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY`/`S3_BUCKET` nos dois arquivos |
+| `/health/ready` → 503 `storage` | Driver `local`: pasta `STORAGE_LOCAL_ROOT` apagada, sem permissão de escrita, volume desmontado ou disco somente leitura. Driver `s3`: SeaweedFS fora do ar, bucket inexistente ou credenciais diferentes entre o `.env` da raiz e o `apps/api/.env` | `local`: confira a pasta e o dono (no container, `node`); `s3`: `docker compose --profile s3 up -d seaweedfs seaweedfs-init` e confira `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY`/`S3_BUCKET` nos dois arquivos |
+| API encerra com `STORAGE_LOCAL_ROOT: obrigatória com STORAGE_DRIVER=local` | `apps/api/.env` de antes do ADR-015 | Inclua `STORAGE_LOCAL_ROOT=./uploads` (ver `apps/api/.env.example`) |
+| API encerra com `boot_failed` e `EACCES`/`EROFS` em `/data/uploads` | Pasta montada sem permissão para o usuário `node` (ex.: *bind mount* no lugar do volume nomeado) | Use o volume `uploads-data` do Compose, que herda o dono certo; com *bind mount*, `chown -R 1000:1000 <pasta> && chmod 700 <pasta>` |
 | `Bind for 127.0.0.1:5432 failed: port is already allocated` | Outro projeto usa a porta | Mude `POSTGRES_PORT` (ou `REDIS_PORT`/`S3_PORT`) no `.env` da raiz e a URL correspondente no `apps/api/.env` |
 | `400 VALIDATION_ERROR` com `details.reason = "empty_json_body"` | `Content-Type: application/json` enviado sem corpo | Não envie `Content-Type` em requisições sem corpo (ou envie `{}`) |

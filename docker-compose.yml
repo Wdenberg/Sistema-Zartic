@@ -3,12 +3,17 @@
 # Este arquivo é a base SEGURA PARA PRODUÇÃO: PostgreSQL, Redis e SeaweedFS não publicam portas no host.
 # Em desenvolvimento, o `docker-compose.override.yml` (carregado automaticamente) publica as portas em 127.0.0.1.
 #
-#   dev:       docker compose up -d postgres redis seaweedfs seaweedfs-init
+#   dev:       docker compose up -d postgres redis
 #   API local: docker compose up -d --build api            (profile "app")
+#   S3 local:  docker compose --profile s3 up -d seaweedfs seaweedfs-init   (opcional, só para o driver S3)
 #   produção:  docker compose -f docker-compose.yml --profile app up -d
 #
+# Arquivos (ADR-015): disco local por padrão. A API grava no volume `uploads-data`, montado em /data/uploads e
+# acessível SÓ pelo serviço `api`. Nunca monte esse volume no proxy nem o sirva por HTTP: o download é pela API.
+#
 # Variáveis lidas do `.env` da RAIZ (não versionado; modelo em `.env.example`). Em produção, defina senhas fortes:
-#   POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_BUCKET, API_VERSION
+#   POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, API_VERSION
+#   (profile "s3": S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_BUCKET)
 #   (portas publicadas em dev: POSTGRES_PORT, REDIS_PORT, S3_PORT — ver docker-compose.override.yml)
 name: zartic360
 
@@ -55,10 +60,11 @@ services:
       timeout: 3s
       retries: 20
 
-  # Armazenamento S3 local (ADR-014): servidor único (master + volume + filer) com o gateway S3 na porta 8333.
-  # Em produção com Cloudflare R2, não suba seaweedfs/seaweedfs-init.
+  # S3 local OPCIONAL (ADR-014/015): só para exercitar o driver S3 (STORAGE_DRIVER=s3) e o `storage:migrate`.
+  # Servidor único (master + volume + filer) com o gateway S3 na porta 8333. Não sobe por padrão (profile "s3").
   seaweedfs:
     <<: *hardening
+    profiles: ["s3"]
     image: chrislusf/seaweedfs:4.56
     command: ["server", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"]
     configs:
@@ -77,6 +83,7 @@ services:
   # Tarefa única: cria o bucket privado com versionamento (RNF-09) e encerra. Idempotente.
   seaweedfs-init:
     <<: *logging
+    profiles: ["s3"]
     image: amazon/aws-cli:2.43.2
     depends_on:
       seaweedfs:
@@ -114,11 +121,18 @@ services:
       PORT: "3333"
       DATABASE_URL: postgres://${POSTGRES_USER:-zartic}:${POSTGRES_PASSWORD:-zartic}@postgres:5432/${POSTGRES_DB:-zartic360}
       REDIS_URL: redis://redis:6379
+      # Raiz do driver local no container: sempre o volume abaixo, qualquer que seja o valor no apps/api/.env.
+      STORAGE_LOCAL_ROOT: /data/uploads
+    volumes:
+      # Volume nomeado: no primeiro uso herda da imagem o dono `node` e o modo 0700 de /data/uploads (Dockerfile).
+      # Entra no backup diário junto com o pg_dump (RNF-09).
+      - uploads-data:/data/uploads
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      # Só existe com o profile "s3".
       seaweedfs-init:
         condition: service_completed_successfully
         required: false
@@ -151,4 +165,5 @@ configs:
 volumes:
   postgres-data:
   redis-data:
+  uploads-data:
   seaweedfs-data:

@@ -142,11 +142,11 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | RNF-06 | **Isolamento:** nenhuma consulta retorna dados de outra organização (testado em integração) |
 | RNF-07 | **Desempenho:** p95 < 300 ms nas leituras paginadas e < 800 ms nas escritas simples, excluindo chamadas ao Auvo |
 | RNF-08 | **Disponibilidade:** reinício automático do container; healthcheck no Compose; desligamento gracioso (drena requisições, fecha pool) em até 10 s |
-| RNF-09 | **Backups:** `pg_dump` diário com retenção de 14 dias e teste de restauração mensal; versionamento no bucket de arquivos |
+| RNF-09 | **Backups:** banco e arquivos no mesmo ciclo diário: `pg_dump` e, logo depois, cópia do volume de uploads (`uploads-data`, `/data/uploads`; ADR-015). Retenção de 14 dias, cópia fora do servidor e teste de restauração mensal dos dois juntos, conferindo que todo `process_files.object_key` restaurado tem o arquivo. Com `STORAGE_DRIVER=s3`, o versionamento do bucket substitui a cópia do volume |
 | RNF-10 | **Observabilidade:** logs JSON com `requestId` em todas as linhas; métricas HTTP (latência por rota/status), de integração Auvo e de cache |
 | RNF-11 | **Privacidade:** dados de moradores, segredos e anotações internas NÃO DEVEM aparecer em relatórios, logs ou auditoria |
 | RNF-12 | **Testabilidade:** regras de domínio testáveis sem banco/rede; integração com PostgreSQL real (PGlite) aplicando as migrations |
-| RNF-13 | **Portabilidade:** a mesma imagem Docker roda no servidor da empresa e na nuvem, mudando só variáveis de ambiente |
+| RNF-13 | **Portabilidade:** a mesma imagem Docker roda no servidor da empresa e na nuvem, mudando só variáveis de ambiente. Os arquivos ficam atrás da porta `ObjectStorage`: disco local no servidor (`STORAGE_DRIVER=local`) e S3 na nuvem (`s3`). A troca é configuração mais `storage:migrate`, que copia as chaves sem mudá-las (ADR-015) |
 | RNF-14 | **Retenção de logs:** logs de aplicação (stdout JSON da API e dos CLIs) DEVEM ser retidos por **30 dias** e então descartados, no coletor ou na rotação do Docker. Logs NÃO DEVEM conter e-mail completo: quando necessário, usa-se a forma mascarada (`a***@dominio`). A auditoria (`audit_log`) não é log de aplicação e segue a retenção do §6 |
 
 ---
@@ -441,7 +441,7 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
 | `GET /api/processes` · `POST /api/processes` · `GET /api/processes/{id}` | `processes:view` / `:edit` | + `peopleProcesses` p/ DP (RN-47) |
 | `PATCH /api/processes/{id}/steps/{stepId}` | `processes:edit` | RN-40–45, 48 |
 | `POST /api/processes/{id}/steps/{stepId}/files` | `processes:edit` | multipart, RN-46 |
-| `GET /api/processes/files/{fileId}` | `processes:view` | Stream do S3 |
+| `GET /api/processes/files/{fileId}` | `processes:view` | Stream pela API (porta `ObjectStorage`); `Content-Type` de `process_files.mime` |
 | `GET /api/recruitment` · `POST /api/recruitment/candidates` · `POST /api/recruitment/questionnaires/import` · `POST /api/recruitment/assessments/{id}/review` | `recruitment:view` / `:edit` | RN-50/51 |
 | `POST /api/recruitment/import` | `recruitment:import` (**só serviço**) | Substitui `/api/recruitment-service` |
 | `GET /api/articles` | `articles:view` | Conteúdo estático |

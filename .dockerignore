@@ -13,3 +13,5 @@ docs
 *.md
 apps/api/test
 apps/api/**/*.test.ts
+# Arquivos do driver local em dev (ADR-015): dados, nunca vão para a imagem.
+**/uploads
