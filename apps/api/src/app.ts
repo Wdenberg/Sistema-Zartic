@@ -41,6 +41,10 @@ import { processesRoutes } from './modules/processes/processes.routes.js';
 import { ProcessesService } from './modules/processes/processes.service.js';
 import { syncRoutes } from './modules/operations/sync.routes.js';
 import { SyncService } from './modules/operations/sync.service.js';
+import { loadQuestionnaireCatalog } from './modules/recruitment/questionnaires.js';
+import { createRecruitmentUnitOfWork } from './modules/recruitment/recruitment.repository.js';
+import { recruitmentRoutes } from './modules/recruitment/recruitment.routes.js';
+import { RecruitmentService } from './modules/recruitment/recruitment.service.js';
 import { createReportsUnitOfWork } from './modules/reports/reports.repository.js';
 import { reportsRoutes } from './modules/reports/reports.routes.js';
 import { ReportsService } from './modules/reports/reports.service.js';
@@ -192,6 +196,10 @@ export async function createApp(deps: AppDeps): Promise<App> {
 
   const processes = new ProcessesService(createProcessesUnitOfWork(deps.db.db), storage, processCatalog, app.log, clock);
   await app.register(processesRoutes, { prefix: '/api/processes', processes });
+
+  // Catálogo de questionários validado no boot: JSON inválido impede a API de subir.
+  const recruitment = new RecruitmentService(createRecruitmentUnitOfWork(deps.db.db), loadQuestionnaireCatalog(), app.log, clock);
+  await app.register(recruitmentRoutes, { prefix: '/api/recruitment', recruitment });
 
   return app;
 }
