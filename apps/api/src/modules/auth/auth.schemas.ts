@@ -24,6 +24,14 @@ export const acceptInvitationBodySchema = z
   })
   .meta({ id: 'AcceptInvitationRequest' });
 
+export const changePasswordBodySchema = z
+  .strictObject({
+    // Só o tamanho: a política (RNF-02) é conferida no caso de uso, que conhece o e-mail e a senha atual.
+    currentPassword: z.string().min(1, 'Informe a senha atual.').max(128),
+    newPassword: z.string().min(1, 'Informe a senha nova.').max(128),
+  })
+  .meta({ id: 'ChangePasswordRequest' });
+
 export const publicUserSchema = z
   .object({
     id: z.uuid(),

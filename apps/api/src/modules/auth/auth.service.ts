@@ -235,6 +235,53 @@ export class AuthService {
     return session;
   }
 
+  // ───────────────────────── trocar senha ──────────────────────────
+
+  /**
+   * RF-08: o usuário troca a própria senha informando a atual. A sessão atual continua; todas as outras são
+   * revogadas (`password_changed`) na mesma transação, e as marcas `session-revoked` vão ao cache depois do
+   * commit. A senha nova é validada antes de conferir a atual, para que um erro de política não conte como
+   * falha. A senha atual errada conta no mesmo contador do login (RNF-04): 5 falhas bloqueiam a conta.
+   */
+  async changePassword(principal: UserPrincipal, input: { currentPassword: string; newPassword: string }): Promise<void> {
+    const now = this.clock();
+    const user = await this.uow.repo.findUserById(principal.userId);
+    if (!user || user.status !== 'active' || !user.passwordHash) throw Errors.sessionRevoked();
+
+    const newPasswordError = (message: string) => Errors.validation(message, { fields: [{ field: 'body.newPassword', message }] });
+    const parsed = passwordSchema.safeParse(input.newPassword);
+    if (!parsed.success) throw newPasswordError(parsed.error.issues[0]?.message ?? 'Senha inválida.');
+    if (passwordContainsEmail(input.newPassword, user.email)) throw newPasswordError('A senha não pode conter o seu e-mail.');
+    if (input.newPassword === input.currentPassword) throw newPasswordError('A senha nova precisa ser diferente da atual.');
+
+    const lockUntil = new Date(now.getTime() + this.policy.lockoutSeconds * 1000);
+    const attempt = await this.uow.repo.reserveLoginAttempt(user.id, now, this.policy.maxFailedLogins, lockUntil);
+    if (attempt === null) throw Errors.rateLimited('Muitas tentativas com a senha errada. Aguarde alguns minutos e tente novamente.');
+
+    if (!(await this.hasher.verify(user.passwordHash, input.currentPassword))) {
+      const locked = attempt >= this.policy.maxFailedLogins;
+      await this.uow.run((s) =>
+        s.audit(principal, {
+          action: locked ? 'auth.account_locked' : 'auth.password_change_failed',
+          entityType: 'user',
+          entityId: user.id,
+          after: { failedLoginCount: attempt },
+        }),
+      );
+      const message = 'A senha atual não confere.';
+      throw Errors.validation(message, { fields: [{ field: 'body.currentPassword', message }] });
+    }
+
+    const passwordHash = await this.hasher.hash(input.newPassword);
+    const revokedFamilies = await this.uow.run(async (s) => {
+      if (!(await s.repo.updatePassword(user.id, passwordHash, now))) throw Errors.sessionRevoked();
+      const families = await s.repo.revokeAllForUser(user.id, 'password_changed', now, principal.sessionId);
+      await s.audit(principal, { action: 'auth.password_changed', entityType: 'user', entityId: user.id, after: { revokedSessions: families.length } });
+      return families;
+    });
+    await Promise.all(revokedFamilies.map((f) => this.markSessionRevoked(f)));
+  }
+
   // ─────────────────── autenticação por requisição ─────────────────
 
   /** Valida o access token do cookie e devolve o principal com escopos atuais. */

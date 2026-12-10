@@ -84,15 +84,21 @@ class FakeAuthRepository implements AuthRepository {
     }
     return n;
   }
-  async revokeAllForUser(userId: string, reason: RevokeReason, at: Date) {
+  async revokeAllForUser(userId: string, reason: RevokeReason, at: Date, exceptFamilyId?: string) {
     const families = new Set<string>();
     for (const t of this.state().tokens.values()) {
-      if (t.userId === userId && !t.revokedAt) {
+      if (t.userId === userId && !t.revokedAt && t.familyId !== exceptFamilyId) {
         Object.assign(t, { revokedAt: at, revokedReason: reason });
         families.add(t.familyId);
       }
     }
     return [...families];
+  }
+  async updatePassword(userId: string, passwordHash: string, _at: Date) {
+    const u = this.state().users.get(userId);
+    if (!u || u.status !== 'active') return false;
+    Object.assign(u, { passwordHash, failedLoginCount: 0, lockedUntil: null });
+    return true;
   }
   async findInvitationByHash(hash: string) {
     return [...this.state().invitations.values()].find((i) => i.tokenHash === hash) ?? null;

@@ -6,7 +6,7 @@
 > Identificadores: `RF-xx` requisito funcional · `RNF-xx` não funcional · `RN-xx` regra de negócio. IDs nunca são reutilizados.
 > Status: ✅ implementado · 🔧 em implementação · 📋 especificado (a fazer).
 
-**Versão da spec:** 0.7.0 · **Data:** 2026-12-10 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
+**Versão da spec:** 0.8.0 · **Data:** 2026-12-10 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
 
 ---
 
@@ -72,7 +72,7 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | RF-05 | Usuários DEVEM entrar somente por convite: o administrador cadastra nome, e-mail e permissões; o sistema gera um link de uso único | ✅ |
 | RF-06 | O convidado DEVE definir a senha em `POST /api/auth/invitations/accept`, o que ativa a conta e inicia a sessão. O mesmo endpoint aceita o link do RF-15 de um usuário `active`: redefine a senha e revoga todas as sessões abertas | ✅ |
 | RF-07 | O administrador DEVE poder reemitir o convite de um usuário `invited`. O convite anterior é revogado | ✅ |
-| RF-08 | O usuário autenticado DEVE poder trocar a própria senha informando a atual. Todas as outras sessões são revogadas | 📋 |
+| RF-08 | O usuário autenticado DEVE poder trocar a própria senha informando a atual. Todas as outras sessões são revogadas | ✅ |
 
 ### 3.2 Administração
 | ID | Requisito | Status |
@@ -137,7 +137,7 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | RNF-01 | **Segurança de transporte:** HTTPS obrigatório em produção (TLS no proxy reverso, HSTS). Cookies `Secure` em produção, validado no boot |
 | RNF-02 | **Senhas:** argon2id (m=64 MiB, t=3, p=1), 10–128 caracteres, sem regras de composição. Rehash automático quando os parâmetros mudarem. São recusadas (`infra/crypto/password.ts`): **repetitivas**, com menos de 4 caracteres distintos (sem diferenciar maiúsculas) ou um bloco repetido (`abcabcabca`, `1234512345`); **previsíveis**, que estão na lista curta de senhas comuns ou que ficam com menos de 4 caracteres distintos depois de retirar palavras do contexto (`zartic`, `senha`, `password`, `admin`, `qwerty`…), anos `19xx`/`20xx`, sequências de 3+ caracteres (alfabeto, dígitos, fileiras do teclado, nos dois sentidos) e repetições de 3+ caracteres iguais (`Senha@2026`, `abc1234567`, `qwertyuiop1`); e as que **contêm o e-mail** inteiro ou a parte local com 4+ letras/dígitos, ignorando maiúsculas e separadores (`AnaSouza2026` para `ana.souza@…`) |
 | RNF-03 | **Sessão:** access 15 min · refresh 14 dias deslizantes · teto absoluto de 30 dias · convite 72 h |
-| RNF-04 | **Força bruta:** rate limit global (`RATE_LIMIT_MAX_PER_MINUTE`, padrão 300/min por IP) e 10/min por IP nas rotas de credencial (`POST /api/auth/login`, `/refresh` e `/invitations/accept`; logout e `/me` ficam só no limite global); 5 falhas de senha bloqueiam a conta por 15 min. A tentativa é contada de forma atômica **antes** de conferir a senha: requisições simultâneas não conseguem testar mais de 5 senhas por bloqueio. O contador só zera com a senha certa; depois que um bloqueio expira, a próxima falha bloqueia de novo |
+| RNF-04 | **Força bruta:** rate limit global (`RATE_LIMIT_MAX_PER_MINUTE`, padrão 300/min por IP) e 10/min por IP nas rotas de credencial (`POST /api/auth/login`, `/refresh`, `/invitations/accept` e `/password`; logout e `/me` ficam só no limite global); 5 falhas de senha bloqueiam a conta por 15 min; a senha atual errada na troca de senha (RF-08) conta no mesmo contador. A tentativa é contada de forma atômica **antes** de conferir a senha: requisições simultâneas não conseguem testar mais de 5 senhas por bloqueio. O contador só zera com a senha certa; depois que um bloqueio expira, a próxima falha bloqueia de novo |
 | RNF-05 | **Fail-fast:** a API NÃO DEVE iniciar com variável de ambiente inválida ou com rota sem declaração de acesso |
 | RNF-06 | **Isolamento:** nenhuma consulta retorna dados de outra organização (testado em integração) |
 | RNF-07 | **Desempenho:** p95 < 300 ms nas leituras paginadas e < 800 ms nas escritas simples, excluindo chamadas ao Auvo |
@@ -218,7 +218,7 @@ Tabela `audit_log`, append-only, gravada **na mesma transação** da mudança. C
 |---|---|
 | `organization.created` | Criação da organização pelo CLI `owner:create` |
 | `auth.refresh_reuse_detected` | RN-08 |
-| `auth.password_changed` | RF-08 |
+| `auth.password_changed` · `auth.password_change_failed` | RF-08: troca feita (`after.revokedSessions`) ou senha atual errada (`after.failedLoginCount`; na 5ª falha, `auth.account_locked`) |
 | `user.invited` · `user.invitation_resent` · `user.invitation_accepted` · `user.invitation_cancelled` | Convites (RF-05–07, RF-09). `user.invitation_resent` também vem do CLI `user:reinvite` (RF-15), com ator `system` e `after.status` do usuário |
 | `user.password_reset` | Usuário `active` usou o link do RF-15: senha redefinida; `after` = `{ revokedSessions }` |
 | `user.updated` · `user.suspended` · `user.reactivated` | RF-11/12 |
@@ -335,7 +335,7 @@ Em desenvolvimento HTTP os cookies perdem o prefixo (`zartic_at`, `zartic_rt`, `
 | 503 | `SERVICE_UNAVAILABLE` | Banco/cache/storage indisponível, timeout, deadlock |
 | 500 | `INTERNAL_ERROR` | Inesperado (mensagem genérica; detalhes só no log) |
 
-### 8.4 Endpoints — Autenticação (✅, exceto `POST /api/auth/password`)
+### 8.4 Endpoints — Autenticação (✅)
 
 | Método e caminho | Acesso | Corpo | 200/201 | Erros específicos |
 |---|---|---|---|---|
@@ -344,7 +344,7 @@ Em desenvolvimento HTTP os cookies perdem o prefixo (`zartic_at`, `zartic_rt`, `
 | `POST /api/auth/logout` | público + CSRF | — | 204 + limpa cookies | — |
 | `POST /api/auth/invitations/accept` | público + Origin | `{ token, password }` | `SessionResponse` + cookies | 400 (convite inválido/expirado/senha fraca; usuário suspenso) |
 | `GET /api/auth/me` | autenticado | — | `{ user, scopes[] }` | 401 |
-| `POST /api/auth/password` 📋 | autenticado | `{ currentPassword, newPassword }` | 204 | 400, 401 |
+| `POST /api/auth/password` | autenticado + CSRF | `{ currentPassword, newPassword }` | 204 | 400 (senha atual errada; senha nova fraca, igual à atual ou com o e-mail), 401, 429 |
 
 `SessionResponse`:
 ```json
@@ -361,6 +361,13 @@ Em desenvolvimento HTTP os cookies perdem o prefixo (`zartic_at`, `zartic_rt`, `
 - A senha segue o RNF-02 no primeiro acesso e na redefinição.
 - Usuário `invited`: fica `active`; auditoria `user.invitation_accepted`.
 - Usuário `active` (link do CLI `user:reinvite`): a senha é trocada, falhas e bloqueio são zerados, `permission_version` é incrementada e todas as famílias de refresh são revogadas (`password_changed`) na mesma transação, antes de abrir a sessão nova. As marcas `session-revoked` vão para o cache depois do commit. A senha antiga vale até o link ser usado. Auditoria `user.password_reset`.
+
+**Regras da troca de senha (RF-08, `POST /api/auth/password`):**
+- Só usuários (contas de serviço → `403`). Corpo estrito, cada senha com até 128 caracteres; campo desconhecido → `400`.
+- A senha nova é conferida primeiro, sem gastar tentativa: política do RNF-02, sem o e-mail e diferente da atual. Falha → `400` com `details.fields` em `body.newPassword`.
+- Depois, a senha atual, no mesmo contador atômico do login (RNF-04). Errada → `400` com `details.fields` em `body.currentPassword` e auditoria `auth.password_change_failed`; na 5ª falha, `auth.account_locked`. Conta bloqueada → `429`, aqui e no login. Não é `401`, para o front não tratar como sessão perdida.
+- Sucesso → `204`. Na mesma transação: grava o argon2id da senha nova, zera falhas e bloqueio, revoga as outras famílias de refresh do usuário (`password_changed`) e audita `auth.password_changed`. As marcas `session-revoked` vão para o cache depois do commit. A sessão atual continua valendo, sem refresh, porque `permission_version` não muda (RN-07 trata de permissão e status).
+- Usuário suspenso entre a autenticação e a gravação → `401 SESSION_REVOKED`, sem alterar nada.
 
 ### 8.5 Endpoints — Administração (✅)
 

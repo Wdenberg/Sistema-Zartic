@@ -5,7 +5,7 @@ import { clearSessionCookies, type CookieNames, setSessionCookies } from '../../
 import type { CsrfService } from '../../infra/http/csrf.js';
 import { errorResponseSchema, stdErrors } from '../../shared/errors.js';
 import { authenticated, publicRoute, requireUser } from '../access/guard.plugin.js';
-import { acceptInvitationBodySchema, loginBodySchema, meResponseSchema, sessionResponseSchema } from './auth.schemas.js';
+import { acceptInvitationBodySchema, changePasswordBodySchema, loginBodySchema, meResponseSchema, sessionResponseSchema } from './auth.schemas.js';
 import type { AuthService, IssuedSession } from './auth.service.js';
 
 export interface AuthRoutesOptions {
@@ -109,6 +109,26 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
     async (request, reply) => {
       const session = await opts.auth.acceptInvitation(request.body.token, request.body.password, client(request));
       return respondWithSession(reply, session);
+    },
+  );
+
+  app.post(
+    '/password',
+    {
+      config: { access: authenticated(), ...credentialRateLimit },
+      schema: {
+        tags: ['Autenticação'],
+        summary: 'Trocar a própria senha',
+        description:
+          'Confere a senha atual e grava a nova (RNF-02). A sessão atual continua; as outras sessões do usuário são encerradas. ' +
+          'Senha atual errada → 400 com `details.fields` em `body.currentPassword` e conta para o bloqueio da conta (5 falhas → 429 por 15 min).',
+        body: changePasswordBodySchema,
+        response: { 204: z.null().describe('Senha alterada'), ...stdErrors },
+      },
+    },
+    async (request, reply) => {
+      await opts.auth.changePassword(requireUser(request), request.body);
+      return reply.code(204).send(null);
     },
   );
 

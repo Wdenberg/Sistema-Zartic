@@ -71,7 +71,7 @@ describe('plataforma (integração)', () => {
       const doc = json<OpenApi>(res);
       expect(doc.openapi).toMatch(/^3\.1\./);
       expect(Object.keys(doc.paths)).toEqual(
-        expect.arrayContaining(['/health/live', '/health/ready', '/metrics', '/api/auth/login', '/api/auth/refresh', '/api/auth/logout', '/api/auth/invitations/accept', '/api/auth/me']),
+        expect.arrayContaining(['/health/live', '/health/ready', '/metrics', '/api/auth/login', '/api/auth/refresh', '/api/auth/logout', '/api/auth/invitations/accept', '/api/auth/me', '/api/auth/password']),
       );
       expect(doc.components.securitySchemes).toMatchObject({
         cookieAuth: { type: 'apiKey', in: 'cookie', name: 'zartic_at' },
@@ -81,6 +81,8 @@ describe('plataforma (integração)', () => {
       });
       expect(doc.paths['/api/auth/me']?.get?.security).toEqual([{ cookieAuth: [] }]);
       expect(doc.paths['/api/auth/refresh']?.post?.security).toEqual([{ refreshCookie: [], csrfToken: [] }]);
+      expect(doc.paths['/api/auth/password']?.post?.security).toEqual([{ cookieAuth: [], csrfToken: [] }]);
+      expect(doc.components.schemas).toHaveProperty('ChangePasswordRequest');
       expect(doc.components.schemas).toHaveProperty('ErrorResponse');
       expect(doc.components.schemas).toHaveProperty('SessionResponse');
 

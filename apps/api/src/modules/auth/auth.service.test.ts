@@ -278,6 +278,76 @@ describe('AuthService', () => {
     });
   });
 
+  describe('changePassword (RF-08)', () => {
+    const NEW_PASSWORD = 'nova-frase-bem-longa';
+    let current: Awaited<ReturnType<AuthService['login']>>;
+    let other: Awaited<ReturnType<AuthService['login']>>;
+    const principalOf = async (s: typeof current) => service.authenticateAccessToken(s.accessToken);
+    const fieldOf = (err: AppError) => (err.details as { fields: { field: string }[] }).fields[0]?.field;
+
+    beforeEach(async () => {
+      current = await service.login(EMAIL, PASSWORD, client);
+      other = await service.login(EMAIL, PASSWORD, client);
+    });
+
+    it('troca a senha, mantém a sessão atual, revoga as outras e audita', async () => {
+      const auditBefore = uow.audit.length;
+      await service.changePassword(await principalOf(current), { currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
+
+      expect(uow.state.users.get(USER)).toMatchObject({ passwordHash: `fake$${NEW_PASSWORD}`, failedLoginCount: 0, permissionVersion: 1 });
+      await expect(service.authenticateAccessToken(current.accessToken)).resolves.toMatchObject({ userId: USER });
+      await expect(service.refresh(current.refreshToken, client)).resolves.toMatchObject({ sessionId: current.sessionId });
+      await expectAppError(service.authenticateAccessToken(other.accessToken), 'SESSION_REVOKED');
+      await expectAppError(service.refresh(other.refreshToken, client), 'SESSION_REVOKED');
+      expect(uow.tokensOfFamily(other.sessionId).every((t) => t.revokedReason === 'password_changed')).toBe(true);
+
+      expect(uow.audit.slice(auditBefore).map((a) => a.entry)).toEqual([
+        expect.objectContaining({ action: 'auth.password_changed', entityId: USER, after: { revokedSessions: 1 } }),
+      ]);
+      expect(JSON.stringify(uow.audit)).not.toContain(NEW_PASSWORD);
+      await expectAppError(service.login(EMAIL, PASSWORD, client), 'UNAUTHENTICATED');
+      await expect(service.login(EMAIL, NEW_PASSWORD, client)).resolves.toMatchObject({ user: { id: USER } });
+    });
+
+    it('senha atual errada → 400 em body.currentPassword, conta como falha e audita', async () => {
+      const err = await expectAppError(
+        service.changePassword(await principalOf(current), { currentPassword: 'senha-que-nao-e-a-certa', newPassword: NEW_PASSWORD }),
+        'VALIDATION_ERROR',
+        400,
+      );
+      expect(fieldOf(err)).toBe('body.currentPassword');
+      expect(uow.state.users.get(USER)).toMatchObject({ passwordHash: `fake$${PASSWORD}`, failedLoginCount: 1 });
+      expect(uow.audit.at(-1)?.entry).toMatchObject({ action: 'auth.password_change_failed', after: { failedLoginCount: 1 } });
+      await expect(service.authenticateAccessToken(other.accessToken)).resolves.toMatchObject({ userId: USER });
+    });
+
+    it('5 falhas bloqueiam a conta (RNF-04): 429 aqui e no login, mesmo com a senha certa', async () => {
+      const principal = await principalOf(current);
+      for (let i = 0; i < 5; i++) {
+        await expectAppError(service.changePassword(principal, { currentPassword: `errada-numero-${i}-x`, newPassword: NEW_PASSWORD }), 'VALIDATION_ERROR');
+      }
+      expect(uow.audit.at(-1)?.entry.action).toBe('auth.account_locked');
+      await expectAppError(service.changePassword(principal, { currentPassword: PASSWORD, newPassword: NEW_PASSWORD }), 'RATE_LIMITED', 429);
+      await expectAppError(service.login(EMAIL, PASSWORD, client), 'RATE_LIMITED', 429);
+    });
+
+    it('senha nova fraca, com o e-mail ou igual à atual → 400 em body.newPassword, sem contar falha', async () => {
+      const principal = await principalOf(current);
+      for (const newPassword of ['curta', 'Senha@2026', 'minha ana@empresa.invalid', PASSWORD]) {
+        const err = await expectAppError(service.changePassword(principal, { currentPassword: PASSWORD, newPassword }), 'VALIDATION_ERROR');
+        expect(fieldOf(err)).toBe('body.newPassword');
+      }
+      expect(uow.state.users.get(USER)).toMatchObject({ passwordHash: `fake$${PASSWORD}`, failedLoginCount: 0 });
+    });
+
+    it('usuário suspenso entre a autenticação e a troca → SESSION_REVOKED, nada muda', async () => {
+      const principal = await principalOf(current);
+      uow.state.users.get(USER)!.status = 'suspended';
+      await expectAppError(service.changePassword(principal, { currentPassword: PASSWORD, newPassword: NEW_PASSWORD }), 'SESSION_REVOKED', 401);
+      expect(uow.state.users.get(USER)?.passwordHash).toBe(`fake$${PASSWORD}`);
+    });
+  });
+
   describe('acceptInvitation', () => {
     const INVITED = '00000000-0000-4000-8000-000000000003';
     const TOKEN = 'convite-token-de-teste-com-entropia-suficiente';
