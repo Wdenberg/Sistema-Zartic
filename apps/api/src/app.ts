@@ -37,6 +37,9 @@ import { operationsRoutes } from './modules/operations/operations.routes.js';
 import { OperationsService } from './modules/operations/operations.service.js';
 import { syncRoutes } from './modules/operations/sync.routes.js';
 import { SyncService } from './modules/operations/sync.service.js';
+import { createReportsUnitOfWork } from './modules/reports/reports.repository.js';
+import { reportsRoutes } from './modules/reports/reports.routes.js';
+import { ReportsService } from './modules/reports/reports.service.js';
 import { createServiceAccountsUnitOfWork } from './modules/service-accounts/service-accounts.repository.js';
 import { serviceAccountsRoutes } from './modules/service-accounts/service-accounts.routes.js';
 import { ServiceAccountsService } from './modules/service-accounts/service-accounts.service.js';
@@ -178,6 +181,7 @@ export async function createApp(deps: AppDeps): Promise<App> {
   const operationsUow = createOperationsUnitOfWork(deps.db.db);
   await app.register(syncRoutes, { prefix: '/api/integrations/auvo', sync: new SyncService(operationsUow, auvo, cache, app.log, clock) });
   await app.register(operationsRoutes, { prefix: '/api/operations', operations: new OperationsService(operationsUow, auvo, cache, clock, env.AUVO_TIMEZONE) });
+  await app.register(reportsRoutes, { prefix: '/api/reports', reports: new ReportsService(createReportsUnitOfWork(deps.db.db), cache, app.log, clock, env.AUVO_TIMEZONE) });
 
   return app;
 }

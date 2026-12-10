@@ -1,0 +1,13 @@
+{
+  "customers": [{"id":"auvo:101","sourceId":"101","name":"Condomínio Horizonte · Fictício","active":true,"source":"auvo"},{"id":"auvo:202","sourceId":"202","name":"Outro cliente fictício","active":true,"source":"auvo"}],
+  "records": [
+    {"id":"auvo:9001","sourceId":"9001","kind":"task","customerId":"auvo:101","title":"Revisão da câmera da garagem","owner":"Técnico de demonstração","system":"Manutenção Preventiva","openedAt":"2026-06-03T12:00:00","scheduledAt":"2026-10-03T08:00:00","finished":true,"closedAt":null,"needsMapping":true,"sourcePeriod":"2026-10"},
+    {"id":"auvo:9002","sourceId":"9002","kind":"task","customerId":"auvo:101","title":"Ajustar leitor de acesso","owner":"Equipe de demonstração","system":"Manutenção Corretiva","openedAt":"2026-10-20T12:00:00","scheduledAt":"2026-10-22T09:00:00","finished":false,"closedAt":null,"needsMapping":true,"sourcePeriod":"2026-10"},
+    {"id":"auvo:9003","sourceId":"9003","kind":"task","customerId":"auvo:101","title":"Inspeção programada do portão","owner":"Técnico de demonstração","system":"Manutenção Preventiva","openedAt":"2026-06-03T12:00:00","scheduledAt":"2026-10-29T10:00:00","finished":false,"closedAt":null,"needsMapping":true,"sourcePeriod":"2026-10"},
+    {"id":"auvo:9004","sourceId":"9004","kind":"task","customerId":"auvo:101","title":"Atividade sem data reconhecida","owner":"Equipe de demonstração","system":"A classificar","openedAt":"2026-06-03T12:00:00","scheduledAt":null,"finished":null,"needsMapping":true,"sourcePeriod":"2026-10"},
+    {"id":"auvo:9005","sourceId":"9005","kind":"task","customerId":"auvo:202","title":"ATIVIDADE DE OUTRO CLIENTE","owner":"Outro técnico","scheduledAt":"2026-10-03T08:00:00","finished":true,"sourcePeriod":"2026-10"},
+    {"id":"auvo:9006","sourceId":"9006","kind":"task","customerId":"auvo:101","title":"Revisão de setembro","owner":"Técnico de demonstração","scheduledAt":"2026-09-03T08:00:00","finished":true,"sourcePeriod":"2026-09"}
+  ],
+  "sync":[{"resource":"tasks","period":"2026-10","status":"succeeded","count":6},{"resource":"tickets","period":"2026-10","status":"succeeded","count":0},{"resource":"tasks","period":"2026-09","status":"succeeded","count":1},{"resource":"tickets","period":"2026-09","status":"succeeded","count":0}],
+  "history":[], "configured":true
+}

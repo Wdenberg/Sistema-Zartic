@@ -25,8 +25,13 @@ export const CacheKeys = {
   principal: (userId: string) => `principal:v1:${userId}`,
   /** Marca de revogação de sessão (família de refresh). TTL = vida do access token. */
   revokedSession: (familyId: string) => `session-revoked:v1:${familyId}`,
-  /** Agregados de relatório por cliente/período. Quem monta a chave inclui `reportPeriodVersion` de cada competência coberta; revisões/notas apagam. */
-  reportSummary: (orgId: string, customerId: string, start: string, end: string) => `report:v1:${orgId}:${customerId}:${start}:${end}`,
+  /**
+   * Relatório de um cliente/período. `versions` = resumo das versões do cliente (`reportCustomerVersion`) e de cada
+   * competência coberta (`reportPeriodVersion`), lidas ANTES de carregar os dados: quando uma muda, a chave muda.
+   */
+  reportSummary: (orgId: string, customerId: string, start: string, end: string, versions: string) => `report:v1:${orgId}:${customerId}:${start}:${end}:${versions}`,
+  /** Versão das revisões e notas de um cliente: trocada ao salvar revisão de atendimento dele ou notas de relatório. */
+  reportCustomerVersion: (orgId: string, customerId: string) => `report-customer:v1:${orgId}:${customerId}`,
   /** Contadores da visão geral. Invalidado em importação de clientes e sync. */
   overview: (orgId: string) => `overview:v1:${orgId}`,
   /**
@@ -42,6 +47,7 @@ export const CacheTtl = {
   reportSummary: 10 * 60,
   overview: 60,
   reportPeriodVersion: 24 * 3600,
+  reportCustomerVersion: 24 * 3600,
 } as const;
 
 type LoggerLike = { warn: (obj: object, msg: string) => void };
