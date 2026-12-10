@@ -15,7 +15,7 @@ import { registerErrorHandlers } from './infra/http/error-handler.js';
 import { registerCookies, registerCors, registerHelmet, registerRateLimit, registerSwagger } from './infra/http/plugins.js';
 import { healthRoutes } from './infra/observability/health.js';
 import { loggerOptions } from './infra/observability/logger.js';
-import { createMetrics, httpMetricsPlugin, instrumentCache, metricsRoutes, type Metrics } from './infra/observability/metrics.js';
+import { createMetrics, httpMetricsPlugin, instrumentCache, instrumentStorage, metricsRoutes, type Metrics } from './infra/observability/metrics.js';
 import { genReqId, requestContextPlugin } from './infra/observability/request-context.js';
 import type { ObjectStorage } from './infra/storage/object-storage.js';
 import guardPlugin from './modules/access/guard.plugin.js';
@@ -35,6 +35,10 @@ import { AuvoService } from './modules/integrations/auvo/auvo.service.js';
 import { createOperationsUnitOfWork } from './modules/operations/operations.repository.js';
 import { operationsRoutes } from './modules/operations/operations.routes.js';
 import { OperationsService } from './modules/operations/operations.service.js';
+import { loadProcessCatalog } from './modules/processes/process-catalog.js';
+import { createProcessesUnitOfWork } from './modules/processes/processes.repository.js';
+import { processesRoutes } from './modules/processes/processes.routes.js';
+import { ProcessesService } from './modules/processes/processes.service.js';
 import { syncRoutes } from './modules/operations/sync.routes.js';
 import { SyncService } from './modules/operations/sync.service.js';
 import { createReportsUnitOfWork } from './modules/reports/reports.repository.js';
@@ -89,6 +93,9 @@ export async function createApp(deps: AppDeps): Promise<App> {
   const hasher = deps.hasher ?? createArgon2Hasher();
   const metrics = deps.metrics ?? createMetrics();
   const cache = instrumentCache(deps.cache, metrics);
+  const storage = instrumentStorage(deps.storage, metrics);
+  // Catálogo de processos validado no boot: JSON inválido impede a API de subir (SPEC §9).
+  const processCatalog = loadProcessCatalog();
   const secureCookies = env.COOKIE_SECURE;
   const cookies = cookieNames(secureCookies);
   const allowedOrigins = new Set([new URL(env.PUBLIC_APP_URL).origin, ...env.CORS_ORIGINS]);
@@ -182,6 +189,9 @@ export async function createApp(deps: AppDeps): Promise<App> {
   await app.register(syncRoutes, { prefix: '/api/integrations/auvo', sync: new SyncService(operationsUow, auvo, cache, app.log, clock) });
   await app.register(operationsRoutes, { prefix: '/api/operations', operations: new OperationsService(operationsUow, auvo, cache, clock, env.AUVO_TIMEZONE) });
   await app.register(reportsRoutes, { prefix: '/api/reports', reports: new ReportsService(createReportsUnitOfWork(deps.db.db), cache, app.log, clock, env.AUVO_TIMEZONE) });
+
+  const processes = new ProcessesService(createProcessesUnitOfWork(deps.db.db), storage, processCatalog, app.log, clock);
+  await app.register(processesRoutes, { prefix: '/api/processes', processes });
 
   return app;
 }

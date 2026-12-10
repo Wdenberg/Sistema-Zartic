@@ -21,6 +21,8 @@ export const processRuns = pgTable(
     // Alvo da FK composta de process_files (mesma organização; ver operations.ts).
     unique('uq_process_runs__organization_id_id').on(t.organizationId, t.id),
     index('ix_process_runs__organization_id_sector').on(t.organizationId, t.sector),
+    // Listagem (GET /api/processes): mais recentes primeiro, com cursor (updated_at, id).
+    index('ix_process_runs__organization_id_updated_at_id').on(t.organizationId, t.updatedAt.desc(), t.id.desc()),
   ],
 );
 
@@ -31,7 +33,7 @@ export const processFiles = pgTable(
     organizationId: uuid().notNull(),
     runId: uuid().notNull(),
     stepId: varchar({ length: 100 }).notNull(),
-    /** Chave no bucket S3 (SeaweedFS local, R2 em produção): processes/<org>/<run>/<id> */
+    /** Chave na porta ObjectStorage (disco local ou S3, ADR-015): processes/<org>/<run>/<id> */
     objectKey: varchar({ length: 300 }).notNull(),
     name: varchar({ length: 180 }).notNull(),
     mime: varchar({ length: 60 }).notNull(),
