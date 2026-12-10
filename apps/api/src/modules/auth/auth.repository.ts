@@ -1,4 +1,4 @@
-import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
 import { refreshTokens, serviceAccounts, userInvitations, users, type UserRole, type UserStatus } from '../../infra/db/schema/index.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
@@ -74,7 +74,10 @@ export interface AuthRepository {
   /** Marca como rotacionado apenas se ainda estiver ativo. `false` = outra requisição já rotacionou. */
   markRotated(id: string, replacedById: string, at: Date): Promise<boolean>;
   revokeFamily(familyId: string, reason: RevokeReason, at: Date): Promise<number>;
-  revokeAllForUser(userId: string, reason: RevokeReason, at: Date): Promise<string[]>;
+  /** Revoga todas as famílias ativas do usuário, menos `exceptFamilyId` (a sessão atual). Retorna as revogadas. */
+  revokeAllForUser(userId: string, reason: RevokeReason, at: Date, exceptFamilyId?: string): Promise<string[]>;
+  /** RF-08: grava a senha nova e zera falhas e bloqueio. `false` se o usuário não está mais `active`. */
+  updatePassword(userId: string, passwordHash: string, at: Date): Promise<boolean>;
   findInvitationByHash(hash: string): Promise<InvitationRecord | null>;
   /**
    * Define a senha, deixa o usuário `active` e consome o convite. Só vale se o status ainda for `expectedStatus`
@@ -188,13 +191,28 @@ export class DrizzleAuthRepository implements AuthRepository {
     return rows.length;
   }
 
-  async revokeAllForUser(userId: string, reason: RevokeReason, at: Date) {
+  async revokeAllForUser(userId: string, reason: RevokeReason, at: Date, exceptFamilyId?: string) {
     const rows = await this.db
       .update(refreshTokens)
       .set({ revokedAt: at, revokedReason: reason })
-      .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)))
+      .where(
+        and(
+          eq(refreshTokens.userId, userId),
+          isNull(refreshTokens.revokedAt),
+          exceptFamilyId ? ne(refreshTokens.familyId, exceptFamilyId) : undefined,
+        ),
+      )
       .returning({ familyId: refreshTokens.familyId });
     return [...new Set(rows.map((r) => r.familyId))];
+  }
+
+  async updatePassword(userId: string, passwordHash: string, at: Date) {
+    const rows = await this.db
+      .update(users)
+      .set({ passwordHash, failedLoginCount: 0, lockedUntil: null, updatedAt: at })
+      .where(and(eq(users.id, userId), eq(users.status, 'active')))
+      .returning({ id: users.id });
+    return rows.length === 1;
   }
 
   async findInvitationByHash(hash: string) {
