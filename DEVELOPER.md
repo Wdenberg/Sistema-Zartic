@@ -249,8 +249,9 @@ Os objetos ficam sob `test/<id-aleatório>/` e são apagados no final.
 ## 7. Fluxo de Git e Pull Request
 
 ### 7.1 Branches
-- `main` é protegida e sempre implantável. Push direto é proibido.
-- Branches curtas (até ~3 dias) a partir de `main`:
+- `main` é protegida e sempre implantável. Só recebe a `Developer` (release) ou um hotfix. Push direto é proibido.
+- `Developer` é a branch de integração, também protegida: recebe as branches de trabalho e acumula o que vai para a próxima release.
+- Branches curtas (até ~3 dias) a partir da `Developer`, que voltam para ela:
 
 | Prefixo | Uso | Exemplo |
 |---|---|---|
@@ -260,6 +261,9 @@ Os objetos ficam sob `test/<id-aleatório>/` e são apagados no final.
 | `chore/` | Build, deps, CI | `chore/bump-fastify` |
 | `docs/` | Documentação, spec, ADR | `docs/adr-002-job-queue` |
 | `test/` | Apenas testes | `test/isolation-customers` |
+
+- **Fluxo:** branch de trabalho (`feat/…`, `fix/…`, …) → PR para a `Developer` → PR de release `Developer` → `main`.
+- **Hotfix** (correção urgente em produção): `fix/…` a partir da `main`, com PR direto para a `main`. Logo depois do merge, a `main` é mergeada na `Developer`, para as duas não divergirem.
 
 ### 7.2 Commits — Conventional Commits
 ```
@@ -274,7 +278,7 @@ Tipos: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `ci`, `build`
 Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 
 ### 7.3 Pull Request
-1. Atualize a branch com `main` (`git rebase origin/main`) e rode **localmente**: `typecheck`, `lint`, `test`.
+1. Atualize a branch com a de destino (`git rebase origin/Developer`; no hotfix, `origin/main`) e rode **localmente**: `typecheck`, `lint`, `test`.
 2. Abra o PR com título no padrão Conventional Commits e preencha:
 
 ```markdown
@@ -297,14 +301,16 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 - [ ] SPEC.md / ADR atualizados quando aplicável
 ```
 
-3. **CI obrigatório** (bloqueia o merge): install com lockfile congelado, `typecheck`, `lint`, `test`, `drizzle-kit check` (migrations consistentes) e build da imagem Docker. Pipeline: `.github/workflows/ci.yml` (jobs `api` e `image`); na proteção da `main`, marque os dois como obrigatórios.
+3. **CI obrigatório** (bloqueia o merge): install com lockfile congelado, `typecheck`, `lint`, `test`, `drizzle-kit check` (migrations consistentes) e build da imagem Docker. Pipeline: `.github/workflows/ci.yml` (jobs `api` e `image`). Roda em todo PR e nos pushes para a `main` e a `Developer`; na proteção das duas, marque os dois jobs como obrigatórios.
 4. **Revisão:** 1 aprovação. **2 aprovações** quando tocar em autenticação, autorização, criptografia, migrations destrutivas ou dados de produção.
-5. **Merge:** *squash and merge*. A mensagem final segue Conventional Commits. A branch é apagada após o merge.
+5. **Merge:**
+   - branch de trabalho → `Developer`: *squash and merge*. A mensagem final segue Conventional Commits. A branch é apagada após o merge;
+   - `Developer` → `main` (release) e `main` → `Developer` (depois de hotfix): *merge commit*, nunca squash. Com squash, as duas branches divergem e cada release volta a dar conflito.
 6. Código gerado por agente de IA passa pelo mesmo fluxo e pela mesma revisão humana.
 
 ### 7.4 Versões e implantação
 - Tags SemVer em `main` (`api-v0.2.0`). Changelog gerado a partir dos commits.
-- **Versão do `SPEC.md`** (`AGENTS.md` §2.4): a branch descreve a mudança em "Não lançado", no changelog do topo do `SPEC.md`, sem tocar no número. No merge, com a branch já atualizada com a `main`, quem faz o merge transforma "Não lançado" na próxima versão (minor quando muda requisito, regra, modelo ou contrato; patch para correção de texto), atualiza a linha "Versão da spec" e deixa "Não lançado" vazia. Assim duas branches nunca disputam o mesmo número.
+- **Versão do `SPEC.md`** (`AGENTS.md` §2.4): a branch de trabalho descreve a mudança em "Não lançado", no changelog do topo do `SPEC.md`, sem tocar no número. Na release (PR `Developer` → `main`), o último commit na `Developer` transforma "Não lançado" na próxima versão (minor quando muda requisito, regra, modelo ou contrato; patch para correção de texto), atualiza a linha "Versão da spec" e deixa "Não lançado" vazia. Uma release pode reunir várias branches numa versão só. No hotfix, quem faz o merge define a versão no último commit do PR, já atualizado com a `main`. Assim duas branches nunca disputam o mesmo número.
 - Implantação no servidor (sempre com `-f docker-compose.yml`, para não carregar o override de desenvolvimento): `docker compose -f docker-compose.yml --profile app pull && docker compose -f docker-compose.yml --profile app run --rm api node dist/cli/migrate.js && docker compose -f docker-compose.yml --profile app up -d api`. As migrations rodam **antes** de subir a nova versão, nunca no boot das réplicas.
 - Backup do PostgreSQL antes de toda migration em produção.
 
