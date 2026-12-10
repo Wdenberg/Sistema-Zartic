@@ -167,6 +167,7 @@ Execute na raiz com `pnpm --filter @zartic360/api <script>` ou dentro de `apps/a
 | `lint` | ESLint (typescript-eslint, `no-console`) + regras de importação entre camadas (`eslint.config.js`) |
 | `test` | Vitest (unitários + integração com PGlite). Não precisa de Docker. Projetos `unit` e `integration` (`-- --project integration`); a integração roda depois dos unitários, com no máximo 3 workers, sobre um banco migrado uma vez por execução (`test/integration/global-setup.ts`) |
 | `test:watch` | Vitest em modo watch |
+| `test:s3-staging` | Teste opcional dos anexos contra o R2 de homologação (§6.1). Fora do `test` e da CI padrão; sem as variáveis `S3_STAGING_*`, é pulado |
 | `db:generate` | Gera uma nova migration a partir de `src/infra/db/schema/` (`-- --name descricao_curta`) |
 | `db:check` | `drizzle-kit check`: confere a consistência de `migrations/` (snapshots e journal). Roda na CI |
 | `db:migrate:dev` | Aplica as migrations pendentes (dev, via `tsx`) |
@@ -213,14 +214,15 @@ Confere o armazenamento de anexos contra o Cloudflare R2 real: upload, download 
 | `S3_STAGING_BUCKET` | bucket **de homologação**, nunca o de produção |
 | `S3_STAGING_ACCESS_KEY_ID` / `S3_STAGING_SECRET_ACCESS_KEY` | token R2 com acesso só a esse bucket |
 | `S3_STAGING_REGION` | `auto` (opcional) |
+| `S3_STAGING_FORCE_PATH_STYLE` | `false` (opcional; `true` só se o endpoint exigir) |
 
 ```bash
 # PowerShell: $env:S3_STAGING_ENDPOINT='...'; ...  (nunca grave essas credenciais em arquivo versionado)
 pnpm --filter @zartic360/api test:s3-staging
 ```
 
-- O teste grava só objetos fictícios sob `test/<id-aleatório>/` e os apaga ao final, mesmo em caso de falha.
-- O teste e o script `test:s3-staging` são criados no B07, reaproveitando a suíte de contrato (`describeObjectStorageContract`, §6.2). Até lá, o comando não existe.
+- O teste grava só objetos fictícios sob `test/<id-aleatório>/` e os apaga ao final, mesmo em caso de falha. Ele recusa rodar se `S3_STAGING_BUCKET` for igual ao `S3_BUCKET` do ambiente.
+- Arquivo: `test/s3-staging/attachments.s3-staging.test.ts`, com configuração própria (`vitest.s3-staging.config.ts`). Roda a suíte de contrato (`describeObjectStorageContract`, §6.2) e confere o que é próprio do S3: o `Content-Type` gravado volta igual no `get`.
 
 ### 6.2 Contrato do armazenamento contra um S3 (opcional)
 
