@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 
 const bool = z
@@ -50,48 +51,79 @@ const base64Key32 =z.string().refine((v) => {
   }
 }, 'precisa ser base64 de exatamente 32 bytes (openssl rand -base64 32)');
 
-export const envSchema = z
-  .object({
-    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    HOST: z.string().default('0.0.0.0'),
-    PORT: z.coerce.number().int().min(1).max(65535).default(3333),
-    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+/** "Obrigatória" citando o driver; os demais erros seguem as mensagens padrão (PT-BR). */
+const requiredWith = (driver: StorageDriver) =>
+  z.string({ error: (issue) => (issue.input === undefined ? `obrigatória com STORAGE_DRIVER=${driver}` : undefined) });
 
-    /** URL pública do front (mesma origem da API atrás do proxy). Usada em links de convite e na checagem de Origin. */
-    PUBLIC_APP_URL: z.url(),
-    /** Origens extras permitidas por CORS. Vazio = apenas mesma origem (cenário do servidor da empresa). */
-    CORS_ORIGINS: originList,
-    /** Proxy reverso confiável (Caddy/Nginx). "true", número de saltos ou lista de IPs/CIDRs. */
-    TRUST_PROXY: z.string().default('loopback'),
+export const storageDrivers = ['local', 's3'] as const;
+export type StorageDriver = (typeof storageDrivers)[number];
 
-    DATABASE_URL: z.string().startsWith('postgres'),
-    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
-    DATABASE_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).default(15_000),
+/**
+ * Armazenamento de arquivos (ADR-015). União discriminada por `STORAGE_DRIVER` (padrão `local`):
+ * `STORAGE_LOCAL_ROOT` só é exigida com `local`, e `S3_*` só com `s3`. As variáveis do outro driver são ignoradas.
+ */
+export const storageEnvSchema = z.discriminatedUnion(
+  'STORAGE_DRIVER',
+  [
+    z.object({
+      STORAGE_DRIVER: z.literal('local').default('local'),
+      /** Raiz dos arquivos. Dev: `./uploads` (relativo ao diretório de trabalho). Produção: `/data/uploads` (volume). */
+      STORAGE_LOCAL_ROOT: requiredWith('local').trim().min(1),
+    }),
+    z.object({
+      STORAGE_DRIVER: z.literal('s3'),
+      S3_ENDPOINT: z.url().optional(),
+      S3_REGION: z.string().default('auto'),
+      S3_BUCKET: requiredWith('s3').min(3),
+      S3_ACCESS_KEY_ID: requiredWith('s3').min(1),
+      S3_SECRET_ACCESS_KEY: requiredWith('s3').min(1),
+      S3_FORCE_PATH_STYLE: bool.default(false),
+    }),
+  ],
+  { error: 'use "local" ou "s3"' },
+);
 
-    REDIS_URL: z.string().startsWith('redis').optional(),
+export type StorageEnv = z.output<typeof storageEnvSchema>;
+export type LocalStorageEnv = Extract<StorageEnv, { STORAGE_DRIVER: 'local' }>;
+export type S3StorageEnv = Extract<StorageEnv, { STORAGE_DRIVER: 's3' }>;
 
-    JWT_SECRET: z.string().min(32, 'use pelo menos 32 caracteres aleatórios'),
-    JWT_ISSUER: z.string().default('zartic360-api'),
-    ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
-    REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(3600).default(14 * 24 * 3600),
-    /** Duração máxima absoluta de uma sessão, mesmo com renovações. */
-    SESSION_MAX_TTL_SECONDS: z.coerce.number().int().min(3600).default(30 * 24 * 3600),
-    INVITE_TTL_SECONDS: z.coerce.number().int().min(600).default(72 * 3600),
-    COOKIE_SECURE: bool.optional(),
+const baseEnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  HOST: z.string().default('0.0.0.0'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3333),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 
-    INTEGRATION_VAULT_KEY: base64Key32,
+  /** URL pública do front (mesma origem da API atrás do proxy). Usada em links de convite e na checagem de Origin. */
+  PUBLIC_APP_URL: z.url(),
+  /** Origens extras permitidas por CORS. Vazio = apenas mesma origem (cenário do servidor da empresa). */
+  CORS_ORIGINS: originList,
+  /** Proxy reverso confiável (Caddy/Nginx). "true", número de saltos ou lista de IPs/CIDRs. */
+  TRUST_PROXY: z.string().default('loopback'),
 
-    S3_ENDPOINT: z.url().optional(),
-    S3_REGION: z.string().default('auto'),
-    S3_BUCKET: z.string().min(3),
-    S3_ACCESS_KEY_ID: z.string().min(1),
-    S3_SECRET_ACCESS_KEY: z.string().min(1),
-    S3_FORCE_PATH_STYLE: bool.default(false),
+  DATABASE_URL: z.string().startsWith('postgres'),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  DATABASE_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).default(15_000),
 
-    RATE_LIMIT_MAX_PER_MINUTE: z.coerce.number().int().min(10).default(300),
-    /** Se definido, /metrics exige "Authorization: Bearer <METRICS_TOKEN>". */
-    METRICS_TOKEN: z.string().min(16).optional(),
-  })
+  REDIS_URL: z.string().startsWith('redis').optional(),
+
+  JWT_SECRET: z.string().min(32, 'use pelo menos 32 caracteres aleatórios'),
+  JWT_ISSUER: z.string().default('zartic360-api'),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+  REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(3600).default(14 * 24 * 3600),
+  /** Duração máxima absoluta de uma sessão, mesmo com renovações. */
+  SESSION_MAX_TTL_SECONDS: z.coerce.number().int().min(3600).default(30 * 24 * 3600),
+  INVITE_TTL_SECONDS: z.coerce.number().int().min(600).default(72 * 3600),
+  COOKIE_SECURE: bool.optional(),
+
+  INTEGRATION_VAULT_KEY: base64Key32,
+
+  RATE_LIMIT_MAX_PER_MINUTE: z.coerce.number().int().min(10).default(300),
+  /** Se definido, /metrics exige "Authorization: Bearer <METRICS_TOKEN>". */
+  METRICS_TOKEN: z.string().min(16).optional(),
+});
+
+export const envSchema = baseEnvSchema
+  .and(storageEnvSchema)
   .transform((env) => ({
     ...env,
     COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === 'production',
@@ -107,6 +139,9 @@ export const envSchema = z
       if (!env.REDIS_URL) {
         ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: 'obrigatório em produção (cache, rate limit e revogação)' });
       }
+      if (env.STORAGE_DRIVER === 'local' && !isAbsolute(env.STORAGE_LOCAL_ROOT)) {
+        ctx.addIssue({ code: 'custom', path: ['STORAGE_LOCAL_ROOT'], message: 'produção exige caminho absoluto (ex.: /data/uploads)' });
+      }
     }
   });
 
@@ -119,13 +154,21 @@ export class EnvValidationError extends Error {
   }
 }
 
+const describeIssues = (issues: z.core.$ZodIssue[]) => issues.map((i) => `${i.path.join('.') || '(raiz)'}: ${i.message}`);
+
 /** Valida o ambiente uma única vez. Nunca inclui valores no erro, só nomes e motivos. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const parsed = envSchema.safeParse(source);
-  if (!parsed.success) {
-    throw new EnvValidationError(
-      parsed.error.issues.map((i) => `${i.path.join('.') || '(raiz)'}: ${i.message}`),
-    );
-  }
+  if (!parsed.success) throw new EnvValidationError(describeIssues(parsed.error.issues));
   return Object.freeze(parsed.data);
+}
+
+/**
+ * Lê a configuração de UM driver de armazenamento, qualquer que seja o `STORAGE_DRIVER` ativo.
+ * Usado pelo CLI `storage:migrate`, que precisa da origem e do destino ao mesmo tempo.
+ */
+export function loadStorageEnv<D extends StorageDriver>(driver: D, source: NodeJS.ProcessEnv = process.env): Extract<StorageEnv, { STORAGE_DRIVER: D }> {
+  const parsed = storageEnvSchema.safeParse({ ...source, STORAGE_DRIVER: driver });
+  if (!parsed.success) throw new EnvValidationError(describeIssues(parsed.error.issues));
+  return Object.freeze(parsed.data) as Extract<StorageEnv, { STORAGE_DRIVER: D }>;
 }

@@ -24,6 +24,9 @@ import { AuditQueryService } from './modules/audit/audit.service.js';
 import { createAuthUnitOfWork } from './modules/auth/auth.repository.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { AuthService, defaultAuthPolicy } from './modules/auth/auth.service.js';
+import { createCustomersUnitOfWork } from './modules/customers/customers.repository.js';
+import { customersRoutes } from './modules/customers/customers.routes.js';
+import { CustomersService } from './modules/customers/customers.service.js';
 import { createServiceAccountsUnitOfWork } from './modules/service-accounts/service-accounts.repository.js';
 import { serviceAccountsRoutes } from './modules/service-accounts/service-accounts.routes.js';
 import { ServiceAccountsService } from './modules/service-accounts/service-accounts.service.js';
@@ -148,6 +151,9 @@ export async function createApp(deps: AppDeps): Promise<App> {
   await app.register(serviceAccountsRoutes, { prefix: '/api/admin/service-accounts', serviceAccounts });
 
   await app.register(auditRoutes, { prefix: '/api/admin/audit', audit: new AuditQueryService(new DrizzleAuditRepository(deps.db.db)) });
+
+  const customers = new CustomersService(createCustomersUnitOfWork(deps.db.db), cache, clock);
+  await app.register(customersRoutes, { prefix: '/api/customers', customers });
 
   return app;
 }

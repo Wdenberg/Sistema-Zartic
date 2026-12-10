@@ -47,6 +47,10 @@ COPY --from=prod-deps /repo/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build /repo/apps/api/dist ./apps/api/dist
 COPY apps/api/migrations ./apps/api/migrations
 COPY apps/api/package.json ./apps/api/package.json
+# Raiz do armazenamento local (ADR-015): a única pasta gravável da API, só para o usuário `node`. O volume nomeado
+# montado aqui herda esse dono e o modo 0700 no primeiro uso. Com STORAGE_DRIVER=s3 a pasta fica sem uso.
+RUN install -d -o node -g node -m 0700 /data/uploads
+ENV STORAGE_LOCAL_ROOT=/data/uploads
 WORKDIR /app/apps/api
 USER node
 EXPOSE 3333

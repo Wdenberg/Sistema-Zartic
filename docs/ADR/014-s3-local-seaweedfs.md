@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito · **parcialmente substituído pelo [ADR-015](015-armazenamento-disco-local.md)**: o padrão de dev e produção passa a ser o disco local; o SeaweedFS fica só no profile opcional `s3` do Compose, para exercitar o driver S3 |
 | **Data** | 2026-12-05 |
 | **Decisores** | Proprietário Zartic (produto), arquiteto responsável |
 | **Relacionados** | Substitui parcialmente o [ADR-010](010-armazenamento-s3.md) (só a parte "MinIO local") · [ADR-011](011-implantacao-servidor-empresa.md) · `SPEC.md` RNF-09, RF-52, RN-46 |

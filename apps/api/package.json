@@ -14,7 +14,8 @@
     "db:migrate:dev": "tsx --env-file-if-exists=.env src/cli/migrate.ts",
     "owner:create": "tsx --env-file-if-exists=.env src/cli/create-owner.ts",
     "user:reinvite": "tsx --env-file-if-exists=.env src/cli/reinvite-user.ts",
-    "service-account:create": "tsx --env-file-if-exists=.env src/cli/create-service-account.ts"
+    "service-account:create": "tsx --env-file-if-exists=.env src/cli/create-service-account.ts",
+    "storage:migrate": "tsx --env-file-if-exists=.env src/cli/storage-migrate.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "~3.1181.0",

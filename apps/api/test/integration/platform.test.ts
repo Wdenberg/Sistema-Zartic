@@ -1,7 +1,11 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createApp } from '../../src/app.js';
 import { MemoryCache } from '../../src/infra/cache/cache.js';
+import { createObjectStorage } from '../../src/infra/storage/storage-factory.js';
 import { createTestContext, createTestDatabase, fakeStorage, json, ORIGIN, testEnv, type TestContext } from './helpers.js';
 
 type ErrorBody = { error: { code: string; message: string; details: { fields?: { field: string; message: string }[] } | null; requestId: string } };
@@ -27,6 +31,32 @@ describe('boot fail-closed (RNF-05)', () => {
 
   it('a API não sobe com env inválido', () => {
     expect(() => testEnv({ JWT_SECRET: 'curto' })).toThrow(/JWT_SECRET/);
+  });
+});
+
+describe('/health/ready com o driver ativo (ADR-015)', () => {
+  it('local: 200 com a raiz gravável; 503 em storage quando a raiz some', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'zartic360-ready-'));
+    const root = path.join(dir, 'uploads');
+    const env = testEnv({ STORAGE_DRIVER: 'local', STORAGE_LOCAL_ROOT: root });
+    const db = await createTestDatabase();
+    // Mesmo caminho do main.ts: o driver sai do env.
+    const app = await createApp({ env, db, cache: new MemoryCache(), storage: await createObjectStorage(env) });
+    try {
+      await app.ready();
+      const ready = await app.inject({ method: 'GET', url: '/health/ready' });
+      expect(ready.statusCode).toBe(200);
+      expect(json(ready)).toEqual({ status: 'ok', checks: { database: 'ok', cache: 'ok', storage: 'ok' } });
+
+      await rm(root, { recursive: true });
+      const down = await app.inject({ method: 'GET', url: '/health/ready' });
+      expect(down.statusCode).toBe(503);
+      expect(json(down)).toEqual({ status: 'error', checks: { database: 'ok', cache: 'ok', storage: 'error' } });
+    } finally {
+      await app.close();
+      await db.close();
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 

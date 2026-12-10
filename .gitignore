@@ -6,3 +6,7 @@ coverage/
 !.env.example
 *.log
 .DS_Store
+
+# Arquivos do driver de armazenamento local em dev (STORAGE_LOCAL_ROOT=./uploads, ADR-015)
+/uploads/
+/apps/api/uploads/

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito · **parcialmente substituído pelo [ADR-014](014-s3-local-seaweedfs.md)** (o S3 local passa a ser o SeaweedFS; produção no R2 inalterada) |
+| **Status** | Aceito · **substituído pelo [ADR-015](015-armazenamento-disco-local.md) no local de armazenamento** (disco local em produção e em dev; S3/R2 só na migração para a nuvem). Continuam valendo a porta `ObjectStorage`, o formato da chave, o upload/download pela API e a detecção por *magic bytes*. Antes, parcialmente substituído pelo [ADR-014](014-s3-local-seaweedfs.md) (S3 local com SeaweedFS) |
 | **Data** | 2026-12-02 |
 | **Decisores** | Proprietário Zartic (produto), arquiteto responsável |
 | **Relacionados** | `SPEC.md` RF-52, RN-46 · [ADR-011](011-implantacao-servidor-empresa.md) |
