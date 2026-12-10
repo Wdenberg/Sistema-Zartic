@@ -309,6 +309,55 @@ describe('AuthService', () => {
       await expectAppError(service.acceptInvitation(TOKEN, 'uma-senha-bem-forte', client), 'VALIDATION_ERROR');
     });
 
+    describe('link de redefinição para usuário ativo (RF-15)', () => {
+      const RESET = 'link-de-redefinicao-com-entropia-suficiente';
+      const NEW_PASSWORD = 'nova-frase-bem-longa';
+      beforeEach(() => {
+        uow.addInvitation({ id: 'inv-reset', userId: USER, tokenHash: sha256(RESET), expiresAt: new Date(clock().getTime() + 72 * 3_600_000), acceptedAt: null, revokedAt: null });
+      });
+
+      it('troca a senha, zera o bloqueio, encerra todas as sessões abertas e abre uma nova', async () => {
+        const tab1 = await service.login(EMAIL, PASSWORD, client);
+        const tab2 = await service.login(EMAIL, PASSWORD, client);
+        Object.assign(uow.state.users.get(USER)!, { failedLoginCount: 5, lockedUntil: new Date(clock().getTime() + 900_000) });
+        await cache.set(CacheKeys.principal(USER), { stale: true }, 60);
+
+        const session = await service.acceptInvitation(RESET, NEW_PASSWORD, client);
+
+        expect(uow.state.users.get(USER)).toMatchObject({
+          status: 'active', passwordHash: `fake$${NEW_PASSWORD}`, permissionVersion: 2, failedLoginCount: 0, lockedUntil: null,
+        });
+        for (const old of [tab1, tab2]) {
+          expect(uow.tokensOfFamily(old.sessionId).every((t) => t.revokedReason === 'password_changed')).toBe(true);
+          await expectAppError(service.authenticateAccessToken(old.accessToken), 'SESSION_REVOKED');
+          await expectAppError(service.refresh(old.refreshToken, client), 'SESSION_REVOKED');
+        }
+        await expect(service.authenticateAccessToken(session.accessToken)).resolves.toMatchObject({ userId: USER });
+        expect(uow.audit.at(-1)?.entry).toMatchObject({ action: 'user.password_reset', entityId: USER, after: { revokedSessions: 2 } });
+        expect(JSON.stringify(uow.audit)).not.toContain(NEW_PASSWORD);
+
+        await expectAppError(service.login(EMAIL, PASSWORD, client), 'UNAUTHENTICATED');
+        await expect(service.login(EMAIL, NEW_PASSWORD, client)).resolves.toMatchObject({ user: { id: USER } });
+      });
+
+      it('a senha atual continua valendo até o link ser usado', async () => {
+        await expect(service.login(EMAIL, PASSWORD, client)).resolves.toMatchObject({ user: { id: USER } });
+      });
+
+      it('usuário suspenso não usa o link → 400, nada muda', async () => {
+        uow.state.users.get(USER)!.status = 'suspended';
+        await expectAppError(service.acceptInvitation(RESET, NEW_PASSWORD, client), 'VALIDATION_ERROR', 400);
+        expect(uow.state.users.get(USER)).toMatchObject({ status: 'suspended', passwordHash: `fake$${PASSWORD}` });
+        expect(uow.state.invitations.get('inv-reset')?.acceptedAt).toBeNull();
+      });
+
+      it('aplica a mesma política de senha do primeiro acesso', async () => {
+        const err = await expectAppError(service.acceptInvitation(RESET, 'minha ana@empresa.invalid', client), 'VALIDATION_ERROR');
+        expect(err.message).toContain('e-mail');
+        expect(uow.state.users.get(USER)?.passwordHash).toBe(`fake$${PASSWORD}`);
+      });
+    });
+
     it('senha fraca ou com o e-mail → 400 e nada é gravado', async () => {
       await expectAppError(service.acceptInvitation(TOKEN, 'curta', client), 'VALIDATION_ERROR');
       await expectAppError(service.acceptInvitation(TOKEN, '1234567890', client), 'VALIDATION_ERROR');

@@ -97,11 +97,11 @@ class FakeAuthRepository implements AuthRepository {
   async findInvitationByHash(hash: string) {
     return [...this.state().invitations.values()].find((i) => i.tokenHash === hash) ?? null;
   }
-  async acceptInvitation(invitation: InvitationRecord, passwordHash: string, at: Date) {
+  async acceptInvitation(invitation: InvitationRecord, passwordHash: string, at: Date, expectedStatus: 'invited' | 'active') {
     const inv = this.state().invitations.get(invitation.id);
     if (!inv || inv.acceptedAt || inv.revokedAt) return false;
     const user = this.state().users.get(invitation.userId);
-    if (!user || user.status !== 'invited') return false;
+    if (!user || user.status !== expectedStatus) return false;
     inv.acceptedAt = at;
     Object.assign(user, { passwordHash, status: 'active', failedLoginCount: 0, lockedUntil: null, permissionVersion: user.permissionVersion + 1 });
     for (const other of this.state().invitations.values()) {

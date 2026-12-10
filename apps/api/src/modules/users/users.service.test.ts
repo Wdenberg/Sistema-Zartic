@@ -177,6 +177,25 @@ describe('UsersService', () => {
       expect(committedStatus).toBe('suspended');
     });
 
+    it('suspender revoga o link de redefinição pendente (RF-15): reativar não o ressuscita', async () => {
+      await uow.run(({ repo }) =>
+        repo.insertInvitation({ userId: memberId, tokenHash: sha256('link-de-redefinicao'), expiresAt: new Date(clock().getTime() + TTL * 1000), createdBy: adminId, at: clock() }),
+      );
+      await service.update(admin, memberId, { revision: 1, status: 'suspended' });
+      expect(uow.state.invitations.filter((i) => i.userId === memberId)).toEqual([expect.objectContaining({ revokedAt: clock() })]);
+
+      await service.update(admin, memberId, { revision: 2, status: 'active' });
+      expect(uow.state.invitations.find((i) => i.userId === memberId)?.revokedAt).toEqual(clock());
+    });
+
+    it('mudar nome ou permissões não mexe nos links pendentes', async () => {
+      await uow.run(({ repo }) =>
+        repo.insertInvitation({ userId: memberId, tokenHash: sha256('link-de-redefinicao'), expiresAt: new Date(clock().getTime() + TTL * 1000), createdBy: adminId, at: clock() }),
+      );
+      await service.update(admin, memberId, { revision: 1, name: 'Outro nome', permissions: { ...viewerMatrix, reports: 'edit' } });
+      expect(uow.state.invitations.find((i) => i.userId === memberId)?.revokedAt).toBeNull();
+    });
+
     it('suspensão vale mesmo se a revogação das sessões falhar (loga e responde)', async () => {
       sessions.revokeAllSessions.mockRejectedValueOnce(new Error('db fora'));
       const out = await service.update(admin, memberId, { revision: 1, status: 'suspended' });

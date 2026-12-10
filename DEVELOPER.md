@@ -161,6 +161,7 @@ Execute na raiz com `pnpm --filter @zartic360/api <script>` ou dentro de `apps/a
 | `db:migrate:dev` | Aplica as migrations pendentes (dev, via `tsx`) |
 | `db:migrate` | Aplica as migrations pendentes a partir do build (produção/CI) |
 | `owner:create` | Cria a organização + proprietário e imprime o link de convite |
+| `user:reinvite` | Reemite o link de acesso de um usuário (`-- --email <e-mail>`) e revoga os anteriores (RF-15, ADR-016). Para convidado com link vencido (inclusive o proprietário) ou usuário ativo que esqueceu a senha: o link define uma senha nova e encerra todas as sessões. Usuário suspenso precisa ser reativado antes |
 | `service-account:create` | Cria uma conta de serviço com escopos e imprime a chave **uma única vez**. Mesmo caso de uso de `POST /api/admin/service-accounts`, que é o caminho normal depois da implantação |
 
 ### 5.1 Fluxo para mudar o banco

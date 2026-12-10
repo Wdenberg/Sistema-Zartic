@@ -7,3 +7,6 @@ export const createOwnerInputSchema = z.object({
   email: emailSchema,
 });
 export type CreateOwnerInput = z.input<typeof createOwnerInputSchema>;
+
+export const reissueAccessInputSchema = z.object({ email: emailSchema });
+export type ReissueAccessInput = z.input<typeof reissueAccessInputSchema>;
