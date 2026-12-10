@@ -165,9 +165,10 @@ Execute na raiz com `pnpm --filter @zartic360/api <script>` ou dentro de `apps/a
 | `start` | Executa `dist/main.js` (produção) |
 | `typecheck` | `tsc --noEmit` |
 | `lint` | ESLint (typescript-eslint, `no-console`) + regras de importação entre camadas (`eslint.config.js`) |
-| `test` | Vitest (unitários + integração com PGlite). Não precisa de Docker |
+| `test` | Vitest (unitários + integração com PGlite). Não precisa de Docker. Projetos `unit` e `integration` (`-- --project integration`); a integração roda depois dos unitários, com no máximo 3 workers, sobre um banco migrado uma vez por execução (`test/integration/global-setup.ts`) |
 | `test:watch` | Vitest em modo watch |
 | `db:generate` | Gera uma nova migration a partir de `src/infra/db/schema/` (`-- --name descricao_curta`) |
+| `db:check` | `drizzle-kit check`: confere a consistência de `migrations/` (snapshots e journal). Roda na CI |
 | `db:migrate:dev` | Aplica as migrations pendentes (dev, via `tsx`) |
 | `db:migrate` | Aplica as migrations pendentes a partir do build (produção/CI) |
 | `owner:create` | Cria a organização + proprietário e imprime o link de convite |
@@ -296,13 +297,14 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 - [ ] SPEC.md / ADR atualizados quando aplicável
 ```
 
-3. **CI obrigatório** (bloqueia o merge): install com lockfile congelado, `typecheck`, `lint`, `test`, `drizzle-kit check` (migrations consistentes) e build da imagem Docker.
+3. **CI obrigatório** (bloqueia o merge): install com lockfile congelado, `typecheck`, `lint`, `test`, `drizzle-kit check` (migrations consistentes) e build da imagem Docker. Pipeline: `.github/workflows/ci.yml` (jobs `api` e `image`); na proteção da `main`, marque os dois como obrigatórios.
 4. **Revisão:** 1 aprovação. **2 aprovações** quando tocar em autenticação, autorização, criptografia, migrations destrutivas ou dados de produção.
 5. **Merge:** *squash and merge*. A mensagem final segue Conventional Commits. A branch é apagada após o merge.
 6. Código gerado por agente de IA passa pelo mesmo fluxo e pela mesma revisão humana.
 
 ### 7.4 Versões e implantação
 - Tags SemVer em `main` (`api-v0.2.0`). Changelog gerado a partir dos commits.
+- **Versão do `SPEC.md`** (`AGENTS.md` §2.4): a branch descreve a mudança em "Não lançado", no changelog do topo do `SPEC.md`, sem tocar no número. No merge, com a branch já atualizada com a `main`, quem faz o merge transforma "Não lançado" na próxima versão (minor quando muda requisito, regra, modelo ou contrato; patch para correção de texto), atualiza a linha "Versão da spec" e deixa "Não lançado" vazia. Assim duas branches nunca disputam o mesmo número.
 - Implantação no servidor (sempre com `-f docker-compose.yml`, para não carregar o override de desenvolvimento): `docker compose -f docker-compose.yml --profile app pull && docker compose -f docker-compose.yml --profile app run --rm api node dist/cli/migrate.js && docker compose -f docker-compose.yml --profile app up -d api`. As migrations rodam **antes** de subir a nova versão, nunca no boot das réplicas.
 - Backup do PostgreSQL antes de toda migration em produção.
 

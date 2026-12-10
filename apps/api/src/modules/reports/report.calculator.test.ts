@@ -54,8 +54,8 @@ function toRecord(r: LegacyRecord): ReportRecord {
 
 /**
  * `golden.json`: saída de `analyze` da versão Sites (`apps/web/public/report360.js`) sobre `report.json` e
- * `report360.json`, convertida para o formato desta API. Gerada uma vez rodando o código antigo com o mesmo `now`;
- * para regenerar, carregue `core.js`, `reporting.js` e `report360.js` num `vm` e grave o resultado com os mesmos casos.
+ * `report360.json`, convertida para o formato desta API. Para regenerar, na raiz do repositório:
+ * `node apps/api/test/fixtures/reports/generate-golden.cjs` (instruções no cabeçalho do script).
  */
 describe('report.calculator: golden tests da versão Sites', () => {
   const golden = readJson<{ review: unknown; cases: GoldenCase[] }>('golden.json');

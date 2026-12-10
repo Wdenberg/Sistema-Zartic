@@ -5,6 +5,8 @@ packages:
 allowBuilds:
   argon2: true
   esbuild: true
+  sharp: false
+  workerd: false
 
 minimumReleaseAgeExclude:
   - ioredis@6.1.1

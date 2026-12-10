@@ -1,0 +1,66 @@
+# CI obrigatória do DEVELOPER.md §7.3: bloqueia o merge na main.
+# Marque os jobs "api" e "image" como obrigatórios na proteção da branch.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, Developer]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: api
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      # Versão do pnpm lida de "packageManager" no package.json da raiz.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install (lockfile congelado)
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm --filter @zartic360/api typecheck
+
+      - name: Lint
+        run: pnpm --filter @zartic360/api lint
+
+      - name: Test
+        run: pnpm --filter @zartic360/api test
+
+      - name: drizzle-kit check (migrations consistentes)
+        run: pnpm --filter @zartic360/api db:check
+
+  image:
+    name: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Só build: nada é publicado. Contexto = raiz do repositório (monorepo), como no Dockerfile.
+      - name: Build da imagem da API
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: false
+          tags: zartic360-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

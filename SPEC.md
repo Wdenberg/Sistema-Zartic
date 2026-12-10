@@ -10,6 +10,44 @@
 
 ---
 
+## Changelog
+
+> Branches **não** alteram o número de versão. Cada uma registra a sua mudança em **Não lançado**. No merge para a `main`, essa seção vira a próxima versão, e a linha "Versão da spec" acima é atualizada (regra em `AGENTS.md` §2.4; passo a passo em `DEVELOPER.md` §7.4). Minor: requisito, regra, modelo ou contrato novo ou alterado. Patch: só correção de texto.
+
+### Não lançado
+- (nada)
+
+### 0.12.0 · 2026-12-10 · Relatórios (B06)
+- RF-40 a RF-43 ✅: relatório do cliente por período, revisão técnica do atendimento, notas do período e CSV de conferência.
+- RN-31 reescrita: tempos, durações e SLA só contam com horários conferidos na revisão (`timingVerified`).
+- Novas RN-35 a RN-39, regras da versão Sites que faltavam no SPEC: prazo de SLA em horário comercial com feriados, classificação por sistema, extração da ficha do Auvo, casos e retornos, e plano de ação sugerido.
+- Contratos `Report`, `ReportReview` e `ReportNotes`. Cache `report:v1` com versões por cliente e por competência (§9).
+
+### 0.11.0 · 2026-12-10 · Sincronização e atendimentos (B05)
+- RF-31, RF-32, RF-33 e RF-35 ✅: sincronização por competência e recurso, estado da sincronização, ficha técnica e listagem de atendimentos.
+- Datas do Auvo sem fuso lidas em `AUVO_TIMEZONE`. Modelo `operations`, contratos `SyncState` e `Operation`, e regras de sincronização que detalham as RN-24, RN-26 e RN-27.
+
+### 0.10.0 · 2026-12-10 · Auvo: credenciais e pré-visualização (B04)
+- RF-23 e RF-30 ✅: pré-visualização dos clientes do Auvo e credenciais testadas antes de salvar.
+- Regras do cliente HTTP do Auvo (allowlist, timeout, paginação; RN-22) e erro `502 UPSTREAM_ERROR` com `details.upstreamStatus`. A pré-visualização devolve os itens no formato da importação, em lotes de até 1000 (RN-20).
+
+### 0.9.0 · 2026-12-10 · Clientes (B03) e armazenamento local (ADR-015)
+- RF-20 a RF-22 ✅: listar, cadastrar e importar clientes, com o contrato `Customer` e as regras de clientes.
+- RNF-09 e RNF-13: arquivos em disco local no servidor (ADR-015) e backup do banco junto com o volume de uploads.
+- Reúne as mudanças numeradas 0.5.0 e 0.6.0 nas branches, que nunca foram lançadas na `main`.
+
+### 0.8.0 · 2026-12-10 · Troca de senha (RF-08)
+- RF-08 ✅: `POST /api/auth/password` troca a senha e revoga as outras sessões. Auditoria `auth.password_changed` e `auth.password_change_failed`; a rota entra no limite das rotas de credencial (RNF-04).
+
+### 0.7.0 · 2026-12-10 · Auditoria do ADR-003
+- RF-15 ✅ (ADR-016): o CLI `user:reinvite` reemite o link de acesso, e o aceite redefine a senha de usuário ativo (`user.password_reset`).
+- RNF-02: recusa senhas repetitivas, previsíveis ou com o e-mail. RNF-04: o limite de 10/min vale só nas rotas de credencial.
+
+### Até 0.4.0
+- Histórico no `git log -- SPEC.md`.
+
+---
+
 ## 1. Visão e escopo
 
 ### 1.1 Objetivo
