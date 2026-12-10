@@ -44,8 +44,14 @@ describe('loadEnv', () => {
       STORAGE_DRIVER: 'local',
       STORAGE_LOCAL_ROOT: './uploads',
       RATE_LIMIT_MAX_PER_MINUTE: 300,
+      AUVO_TIMEZONE: 'America/Sao_Paulo',
     });
     expect(Object.isFrozen(env)).toBe(true);
+  });
+
+  it('AUVO_TIMEZONE aceita só nomes IANA', () => {
+    expect(loadEnv({ ...valid, AUVO_TIMEZONE: 'America/Manaus' }).AUVO_TIMEZONE).toBe('America/Manaus');
+    expect(issuesOf({ ...valid, AUVO_TIMEZONE: 'GMT-3 Brasília' }).join('\n')).toMatch(/AUVO_TIMEZONE: fuso IANA inválido/);
   });
 
   it('lista nomes e motivos, nunca valores', () => {

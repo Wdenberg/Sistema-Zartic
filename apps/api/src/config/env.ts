@@ -1,5 +1,6 @@
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
+import { isValidTimeZone } from '../shared/time-zone.js';
 
 const bool = z
   .enum(['true', 'false', '1', '0'])
@@ -116,6 +117,8 @@ const baseEnvSchema = z.object({
   COOKIE_SECURE: bool.optional(),
 
   INTEGRATION_VAULT_KEY: base64Key32,
+  /** Fuso IANA das datas sem fuso que o Auvo devolve (ex.: `taskDate`). Também é o fuso dos filtros por dia. */
+  AUVO_TIMEZONE: z.string().default('America/Sao_Paulo').refine(isValidTimeZone, 'fuso IANA inválido (ex.: America/Sao_Paulo)'),
 
   RATE_LIMIT_MAX_PER_MINUTE: z.coerce.number().int().min(10).default(300),
   /** Se definido, /metrics exige "Authorization: Bearer <METRICS_TOKEN>". */

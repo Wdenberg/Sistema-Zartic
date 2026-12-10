@@ -65,6 +65,7 @@ describe('AuvoClient', () => {
     });
 
     it('aceita os quatro caminhos de leitura, e só o login usa POST', async () => {
+      auvo.taskDetails.set('123', { taskID: 123 });
       for (const path of ['customers', 'tickets', 'tasks', 'tasks/123']) {
         const res = await client().get(new URL(`${AUVO_BASE_URL}/${path}`));
         expect(res.status, path).toBe(200);

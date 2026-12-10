@@ -97,11 +97,11 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | ID | Requisito | Status |
 |---|---|---|
 | RF-30 | Configurar credenciais Auvo (API Key + API Token): testa login e consulta de clientes **antes** de salvar | ✅ |
-| RF-31 | Sincronizar por competência (`YYYY-MM`) e recurso (`tasks` ou `tickets`) de forma independente | 📋 |
-| RF-32 | Registrar o estado de cada sincronização (`pending`, `running`, `succeeded`, `failed`) com contagem, HTTP de origem e mensagem | 📋 |
-| RF-33 | Consultar a ficha técnica individual (`GET /v2/tasks/{id}`) de uma OS do cliente e anexá-la ao atendimento | 📋 |
+| RF-31 | Sincronizar por competência (`YYYY-MM`) e recurso (`tasks` ou `tickets`) de forma independente | ✅ |
+| RF-32 | Registrar o estado de cada sincronização (`pending`, `running`, `succeeded`, `failed`) com contagem, HTTP de origem e mensagem | ✅ |
+| RF-33 | Consultar a ficha técnica individual (`GET /v2/tasks/{id}`) de uma OS do cliente e anexá-la ao atendimento | ✅ |
 | RF-34 | (v2) Sincronização em segundo plano via fila, sem o limite de 40 páginas | 📋 |
-| RF-35 | Listar atendimentos por cliente e período com paginação | 📋 |
+| RF-35 | Listar atendimentos por cliente e período com paginação | ✅ |
 
 ### 3.5 Relatórios
 | ID | Requisito | Status |
@@ -272,7 +272,7 @@ erDiagram
 | Tabela | Colunas principais | Restrições/índices | Origem no D1 |
 |---|---|---|---|
 | `customers` | `source`, `source_id?`, `name` (250), `document` (30), `active`, contato/endereço (`address`, `city`, `contact`, `phone` até 250; `email` 254), `attributes` jsonb, `revision` | `uq_customers__organization_id_source_source_id` (parcial), `uq_customers__organization_id_id`, `ix_customers__organization_id_name` | `customers.payload` |
-| `operations` | `customer_id?`, `kind` (`task`/`ticket`), `source`, `source_id`, `source_period` (`YYYY-MM`), `status`, `scheduled_at`, `closed_at`, `payload` jsonb, `technical_detail` jsonb | `uq_operations__organization_id_kind_source_source_id`, `uq_operations__organization_id_id`, `fk_operations__organization_id_customer_id` (SET NULL só em `customer_id`), `ix_operations__organization_id_customer_id_scheduled_at`, `ix_operations__organization_id_source_period` | `integration_records` |
+| `operations` | `customer_id?`, `kind` (`task`/`ticket`), `source`, `source_id`, `source_period` (`YYYY-MM`), `status`, `scheduled_at` (tarefa: agendamento; chamado: abertura), `closed_at`, `payload` jsonb, `technical_detail` jsonb | `uq_operations__organization_id_kind_source_source_id`, `uq_operations__organization_id_id`, `fk_operations__organization_id_customer_id` (SET NULL só em `customer_id`), `ix_operations__organization_id_customer_id_scheduled_at`, `ix_operations__organization_id_source_period` | `integration_records` |
 | `sync_state` | PK (`organization_id`, `resource`, `period`), `status`, `count`, `upstream_status`, `error_message`, `started_at`, `finished_at` | `ck_sync_state__status` | `sync_state` |
 | `record_reviews` | PK `operation_id`, `payload` jsonb, `reviewed_by`, `revision` | `fk_record_reviews__organization_id_operation_id` (cascade), `fk_record_reviews__organization_id_reviewed_by` (SET NULL só em `reviewed_by`); `fk_record_reviews__organization_id` | `record_reviews` |
 | `report_notes` | `customer_id`, `start_date`, `end_date`, `payload` jsonb, `revision` | `uq_report_notes__organization_id_customer_id_period`, `ck_report_notes__period`; `fk_report_notes__organization_id_customer_id` (cascade); `fk_report_notes__organization_id` | `report_notes` |
@@ -429,10 +429,10 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
 | `POST /api/integrations/auvo/customers-preview` ✅ | `integrations:edit` ∧ `customers:edit` | Somente leitura no Auvo → 200 `{ customers: ImportCustomerItem[], count }` (RF-23) |
 | `GET /api/integrations/auvo` ✅ | `integrations:view` | `{ configured, testedAt }` (nunca credenciais) |
 | `PUT /api/integrations/auvo/credentials` ✅ | `integrations:edit` | `{ apiKey, apiToken }` → testa e salva → 200 `{ configured, testedAt }` (RF-30) |
-| `POST /api/integrations/auvo/sync` | `integrations:edit` | `{ resource: "tasks"\|"tickets", period: "YYYY-MM" }` |
-| `GET /api/integrations/auvo/sync-state` | `integrations:view` ∨ `records:view` | Estado por recurso/competência |
-| `GET /api/operations` | `records:view` ∨ `reports:view` | `?customerId&from&to&kind&limit&cursor` |
-| `POST /api/operations/{id}/technical-detail` | `records:edit` ∨ `reports:edit` | Consulta `GET /v2/tasks/{id}` |
+| `POST /api/integrations/auvo/sync` ✅ | `integrations:edit` | `{ resource: "tasks"\|"tickets", period: "YYYY-MM" }` → 200 `SyncState` (síncrono) |
+| `GET /api/integrations/auvo/sync-state` ✅ | `integrations:view` ∨ `records:view` | `?from=YYYY-MM&to=YYYY-MM` → `{ items: SyncState[] }` |
+| `GET /api/operations` ✅ | `records:view` ∨ `reports:view` | `?customerId&from&to&kind&limit&cursor` (`from`/`to` = `YYYY-MM-DD`) → `{ items: Operation[], nextCursor }` |
+| `POST /api/operations/{id}/technical-detail` ✅ | `records:edit` ∨ `reports:edit` | Consulta `GET /v2/tasks/{id}` e grava a ficha → 200 `Operation` |
 | `GET /api/reports/{customerId}` | `reports:view` | `?from=YYYY-MM-DD&to=YYYY-MM-DD` → relatório + cobertura |
 | `PUT /api/reports/reviews/{operationId}` | `reports:edit` | `{ revision?, review }` (RN-30–34) |
 | `PUT /api/reports/{customerId}/notes` | `reports:edit` | `{ startDate, endDate, revision?, notes }` |
@@ -486,6 +486,34 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
   - credencial gravada que não abre (chave do cofre trocada, registro adulterado) → `503` "A configuração segura da conexão está indisponível.", com log `auvo_credentials_unseal_failed` sem conteúdo.
 - **Limite:** `PUT .../credentials` e `POST .../customers-preview` aceitam 10 requisições por minuto por IP (cada uma chama o Auvo).
 
+`SyncState` = `{ resource, period, status, count, upstreamStatus, errorMessage, startedAt, finishedAt, updatedAt }`.
+`Operation` = `{ id, kind: "task"|"ticket", source, sourceId, sourcePeriod, customerId, customerSourceId, title, status, scheduledAt, openedAt, firstAt, closedAt, slaDue, priority, owner, system, finished, linkedTaskIds, ticketId, needsMapping, technicalDetail, createdAt, updatedAt }`. `technicalDetail` = `{ collectedAt, report, answers: [{ question, answer }], times: [{ label, value }] }` ou `null`.
+**Regras de sincronização e atendimentos (B05):**
+- **Datas do Auvo:** o Auvo devolve datas sem fuso (`2026-10-03T08:00:00`). Elas são lidas como hora local de `AUVO_TIMEZONE` (padrão `America/Sao_Paulo`) e gravadas/respondidas em UTC. Data com fuso explícito é respeitada; data em outro formato fica `null`.
+- **Normalização** (portada da versão Sites, mesma semântica):
+  - tarefa: `taskID` → `sourceId`; `taskDate` → `scheduled_at`; `orientation` → `title`; `taskTypeDescription` → `system`; `finished`; `userToName` → `owner`;
+  - chamado: `id` → `sourceId`; `title`/`description` → `title`; `tasks[].taskID` → `linkedTaskIds`; `responsableUserName` → `owner`. A abertura (`creationDate`) também vai para `scheduled_at`, como **data de referência** para filtrar e ordenar; na resposta, `scheduledAt` do chamado é sempre `null`;
+  - ambos: `creationDate` → `openedAt`; `taskStatus`/`status` → `status` (até 60 caracteres); `customerId` → `customerSourceId`; `ticketId`. Sem ID → `502`;
+  - RN-27: `firstAt`, `closedAt`, `slaDue` e `priority` ficam `null` e `needsMapping = true` até o mapeamento do chamado ser conferido. Nada disso é derivado de check-out ou `finished` da tarefa.
+- **Execução (RF-31/32):**
+  - grava `running` (auditoria `auvo.sync_started`), lê até 40 páginas da competência e faz o upsert. Termina `succeeded` com `count` = registros lidos e `upstreamStatus = 200` (auditoria `auvo.sync_finished`, `after` = `{ resource, period, count, created, updated }`);
+  - qualquer falha grava `failed` com `count = null`, o HTTP do Auvo (ou `null`) e a mensagem do erro, ou "Falha ao consultar ou salvar esta etapa. A sincronização precisa ser repetida." para erro inesperado (auditoria `auvo.sync_failed`, `after` = `{ resource, period, upstreamStatus, code }`). A resposta é o próprio erro (`502`, `422` sem credencial...);
+  - RN-24: cada recurso tem seu estado. A falha de um não toca o estado nem os atendimentos do outro;
+  - mesma organização, recurso e competência já `running` → `409`. Execução `running` iniciada há mais de 15 min é considerada abandonada e pode ser refeita;
+  - competência fora de `20YY-MM` → `400` "Selecione uma competência válida."; recurso inválido → `400` "Atualize a página e escolha a competência para sincronizar os atendimentos.";
+  - limite de 10 sincronizações por minuto por IP.
+- **Upsert (RN-26):**
+  - chave (`organization_id`, `kind`, `source`, `source_id`): tarefa e chamado com o mesmo número são registros distintos. O `id` não muda, então revisões (`record_reviews`) continuam ligadas;
+  - cliente vinculado por `customers.source = 'auvo'` e `source_id` = `customerId` do Auvo, na mesma organização. Cliente ainda não importado → `customer_id = null` (o `customerSourceId` fica guardado e a próxima sync vincula);
+  - `payload` é mesclado (chaves novas substituem as antigas), `source_period` passa a ser a última competência sincronizada, e `technical_detail` já gravado **nunca** é sobrescrito. Tarefa sem ficha recebe a que vier na listagem.
+- **Listagem (RF-35):** ordem `(scheduled_at desc, id desc)`, sem data por último; `from`/`to` são dias inclusivos no fuso `AUVO_TIMEZONE` e filtram `scheduled_at`; `limit` 1–100 (padrão 50); cursor opaco; cursor adulterado ou `from` > `to` → `400`. `customerId` de outra organização devolve lista vazia.
+- **Ficha técnica (RF-33):**
+  - só para tarefa com `sourceId` numérico: chamado → `422` "A ficha técnica só existe para OS (tarefas) do Auvo."; ID inválido → `422`. Atendimento de outra organização → `404`;
+  - ficha cujo `taskID` ou `customerId` não confere com o atendimento → `502` "A ficha retornada não corresponde à OS / cliente solicitado.". Auvo sem a ficha → `502`;
+  - substitui a ficha anterior (é um pedido explícito) e atualiza `ticketId` quando a ficha traz um. Sem auditoria (não está na lista do §6);
+  - limite de 30 pedidos por minuto por IP.
+- **Cache:** a sync bem-sucedida apaga `overview:v1:{orgId}` e troca a versão `report-period:v1:{orgId}:{period}`; a ficha técnica troca a versão da competência do atendimento (§9).
+
 ### 8.7 Plataforma (✅)
 | Caminho | Acesso | Resposta |
 |---|---|---|
@@ -505,7 +533,8 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
 | `principal:v1:{userId}` | status, permissões, `permission_version` | 60 s | Salvar usuário, aceitar convite, suspender |
 | `session-revoked:v1:{familyId}` | marca de revogação | = TTL do access | Escrito em logout/reuso/suspensão |
 | `overview:v1:{orgId}` | contadores da visão geral | 60 s | Importação de clientes, sync |
-| `report:v1:{orgId}:{customerId}:{from}:{to}` | agregados do relatório | 10 min | Sync do período, revisão, notas |
+| `report:v1:{orgId}:{customerId}:{from}:{to}` | agregados do relatório; a chave inclui a versão de cada competência coberta | 10 min | Sync do período e ficha técnica (troca de versão), revisão, notas |
+| `report-period:v1:{orgId}:{period}` | versão (aleatória) dos dados da competência | 24 h (maior que a do relatório) | Trocada após sync do período e ficha técnica; relatórios com a versão antiga deixam de ser lidos, sem varrer chaves |
 | Catálogos/artigos | JSON estático | memória do processo | Deploy |
 
 Redis é obrigatório em produção. Falhas de cache são logadas e ignoradas (RNF-08).

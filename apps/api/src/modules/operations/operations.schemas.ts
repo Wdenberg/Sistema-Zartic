@@ -1,0 +1,107 @@
+import { z } from 'zod';
+import { cursorSchema, limitSchema } from '../../shared/pagination.js';
+
+export const operationKinds = ['task', 'ticket'] as const;
+export const syncResources = ['tasks', 'tickets'] as const;
+export type SyncResource = (typeof syncResources)[number];
+export const syncStatuses = ['pending', 'running', 'succeeded', 'failed'] as const;
+
+/** Mensagens da versão Sites. */
+export const PERIOD_MESSAGE = 'Selecione uma competência válida.';
+export const RESOURCE_MESSAGE = 'Atualize a página e escolha a competência para sincronizar os atendimentos.';
+export const PERIOD_PATTERN = /^20\d{2}-(0[1-9]|1[0-2])$/;
+
+/** Competência `YYYY-MM` (mesma regra do CHECK `ck_operations__source_period`). */
+export const periodSchema = z.string({ error: PERIOD_MESSAGE }).regex(PERIOD_PATTERN, PERIOD_MESSAGE);
+
+export const syncBodySchema = z
+  .strictObject({
+    resource: z.enum(syncResources, { error: RESOURCE_MESSAGE }),
+    period: periodSchema,
+  })
+  .meta({ id: 'AuvoSyncRequest' });
+export type SyncInput = z.infer<typeof syncBodySchema>;
+
+export const syncStateSchema = z
+  .object({
+    resource: z.enum(['tasks', 'tickets', 'customers']),
+    period: z.string(),
+    status: z.enum(syncStatuses),
+    /** Registros lidos no Auvo na última execução bem-sucedida; `null` em andamento ou com falha (RN-25: não é zero). */
+    count: z.number().int().nullable(),
+    upstreamStatus: z.number().int().nullable(),
+    errorMessage: z.string().nullable(),
+    startedAt: z.iso.datetime().nullable(),
+    finishedAt: z.iso.datetime().nullable(),
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'SyncState' });
+export type SyncStateDto = z.infer<typeof syncStateSchema>;
+
+export const syncStateQuerySchema = z.object({
+  /** Competência inicial, inclusiva. */
+  from: periodSchema.optional(),
+  /** Competência final, inclusiva. */
+  to: periodSchema.optional(),
+});
+export type SyncStateQuery = z.infer<typeof syncStateQuerySchema>;
+
+export const syncStateListSchema = z.object({ items: z.array(syncStateSchema) }).meta({ id: 'SyncStateList' });
+
+export const technicalDetailSchema = z
+  .object({
+    collectedAt: z.iso.datetime(),
+    report: z.string(),
+    answers: z.array(z.object({ question: z.string(), answer: z.string() })),
+    times: z.array(z.object({ label: z.string(), value: z.iso.datetime() })),
+  })
+  .meta({ id: 'TechnicalDetail' });
+
+/** `Operation` do SPEC §8.6: colunas + campos da versão Sites guardados em `payload`. */
+export const operationSchema = z
+  .object({
+    id: z.uuid(),
+    kind: z.enum(operationKinds),
+    source: z.string(),
+    sourceId: z.string(),
+    sourcePeriod: z.string(),
+    customerId: z.uuid().nullable(),
+    customerSourceId: z.string().nullable(),
+    title: z.string(),
+    status: z.string().nullable(),
+    /** Agendamento da tarefa. Sempre `null` em chamado (use `openedAt`). */
+    scheduledAt: z.iso.datetime().nullable(),
+    openedAt: z.iso.datetime().nullable(),
+    /** RN-27: `firstAt`, `closedAt`, `slaDue` e `priority` ficam nulos até o mapeamento do chamado ser conferido. */
+    firstAt: z.iso.datetime().nullable(),
+    closedAt: z.iso.datetime().nullable(),
+    slaDue: z.iso.datetime().nullable(),
+    priority: z.string().nullable(),
+    owner: z.string(),
+    system: z.string(),
+    finished: z.boolean().nullable(),
+    linkedTaskIds: z.array(z.string()),
+    ticketId: z.string().nullable(),
+    needsMapping: z.boolean(),
+    technicalDetail: technicalDetailSchema.nullable(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'Operation' });
+export type OperationDto = z.infer<typeof operationSchema>;
+
+export const listOperationsQuerySchema = z.object({
+  customerId: z.uuid().optional(),
+  kind: z.enum(operationKinds).optional(),
+  /** Dia inicial, inclusivo, no fuso `AUVO_TIMEZONE`. */
+  from: z.iso.date().optional(),
+  /** Dia final, inclusivo, no fuso `AUVO_TIMEZONE`. */
+  to: z.iso.date().optional(),
+  limit: limitSchema,
+  cursor: cursorSchema.optional(),
+});
+export type ListOperationsQuery = z.infer<typeof listOperationsQuerySchema>;
+
+export const operationListSchema = z.object({ items: z.array(operationSchema), nextCursor: z.string().nullable() }).meta({ id: 'OperationList' });
+
+export const operationIdParamsSchema = z.object({ id: z.uuid() });

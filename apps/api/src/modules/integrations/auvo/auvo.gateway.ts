@@ -9,6 +9,10 @@ export interface AuvoGateway {
   verifyCredentials(credentials: AuvoCredentials): Promise<void>;
   /** RF-23: todos os clientes do Auvo, crus, página a página (somente leitura). */
   listCustomers(organizationId: string, credentials: AuvoCredentials): Promise<unknown[]>;
+  /** RF-31: tarefas finalizadas ou chamados da competência `YYYY-MM`, crus (até 40 páginas). */
+  listOperations(organizationId: string, credentials: AuvoCredentials, resource: 'tasks' | 'tickets', period: string): Promise<unknown[]>;
+  /** RF-33: ficha de uma OS (`GET /v2/tasks/{id}`), o objeto `result` cru. */
+  getTask(organizationId: string, credentials: AuvoCredentials, taskId: string): Promise<Record<string, unknown>>;
   /** Esquece o JWT da organização (credenciais trocadas). */
   forget(organizationId: string): void;
 }
@@ -33,6 +37,23 @@ export function createAuvoGateway(options: AuvoGatewayOptions): AuvoGateway {
       if (!Array.isArray(list)) throw new AuvoError('A consulta de clientes retornou um formato não reconhecido.', diagnostic);
     },
     listCustomers: (organizationId, credentials) => new AuvoClient(organizationId, credentials, { ...options, tokenCache }).pages('customers'),
+    listOperations: (organizationId, credentials, resource, period) =>
+      new AuvoClient(organizationId, credentials, { ...options, tokenCache }).pages(resource, { month: period }),
+    async getTask(organizationId, credentials, taskId) {
+      const client = new AuvoClient(organizationId, credentials, { ...options, tokenCache });
+      const response = await client.get(new URL(`${AUVO_BASE_URL}/tasks/${encodeURIComponent(taskId)}`));
+      const diagnostic = { resource: 'task' as const, upstreamStatus: response.status };
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new AuvoError(`O Auvo não retornou a ficha desta OS (HTTP ${response.status}).`, diagnostic);
+      }
+      const body: unknown = await response.json().catch(() => null);
+      const result = (body as { result?: unknown } | null)?.result;
+      if (typeof result !== 'object' || result === null || Array.isArray(result)) {
+        throw new AuvoError('A ficha retornou em formato não reconhecido. Complete a análise a partir da OS no Auvo.', diagnostic);
+      }
+      return result as Record<string, unknown>;
+    },
     forget: (organizationId) => void tokenCache.delete(organizationId),
   };
 }

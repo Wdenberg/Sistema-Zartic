@@ -5,6 +5,7 @@ import type { UserPrincipal } from '../../access/principal.js';
 import { AuvoError, type AuvoCredentials } from './auvo.client.js';
 import { normalizeAuvoCustomer } from './auvo.customers.js';
 import type { AuvoGateway } from './auvo.gateway.js';
+import { kindOf, normalizeOperation, technicalDetail, type NormalizedOperation, type OperationResource, type TechnicalDetail } from './auvo.operations.js';
 import type { AuvoUnitOfWork } from './auvo.repository.js';
 import type { AuvoCredentialsInput, AuvoCustomersPreviewDto, AuvoStatusDto } from './auvo.schemas.js';
 
@@ -19,6 +20,16 @@ const sealedCredentialsSchema = z.object({ apiKey: z.string().min(1), apiToken: 
 
 type ErrorLogger = { error: (obj: object, msg: string) => void };
 
+/** Ficha de uma OS lida no Auvo, com os IDs que permitem conferir se ela corresponde ao atendimento. */
+export interface AuvoTaskDetail {
+  taskId: string | null;
+  customerSourceId: string | null;
+  ticketId: string | null;
+  detail: TechnicalDetail;
+}
+
+const idText = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, 80) || null : null);
+
 /** RF-23 e RF-30: credenciais do Auvo e pré-visualização de clientes. Nada é escrito no Auvo (RN-22). */
 export class AuvoService {
   constructor(
@@ -27,6 +38,8 @@ export class AuvoService {
     private readonly vault: SecretVault,
     private readonly log: ErrorLogger,
     private readonly clock: () => Date,
+    /** Fuso das datas sem fuso do Auvo (`AUVO_TIMEZONE`). */
+    private readonly timeZone: string,
   ) {}
 
   async status(principal: UserPrincipal): Promise<AuvoStatusDto> {
@@ -66,6 +79,33 @@ export class AuvoService {
       throw new AuvoError(DUPLICATE_IDS_MESSAGE, { resource: 'customers', upstreamStatus: null });
     }
     return { customers, count: customers.length };
+  }
+
+  /**
+   * RF-31: tarefas finalizadas ou chamados da competência, normalizados (somente leitura no Auvo).
+   * Usado pelo `SyncService`; a organização vem do principal ou do job, nunca do cliente.
+   */
+  async fetchOperations(organizationId: string, resource: OperationResource, period: string): Promise<NormalizedOperation[]> {
+    const credentials = await this.credentialsOf(organizationId);
+    const raw = await this.gateway.listOperations(organizationId, credentials, resource, period);
+    const opts = { timeZone: this.timeZone, now: this.clock() };
+    const rows = raw.map((item) => normalizeOperation(kindOf(resource), item, opts));
+    if (new Set(rows.map((r) => r.sourceId)).size !== rows.length) {
+      throw new AuvoError(`O Auvo retornou IDs repetidos em ${resource}.`, { resource, upstreamStatus: null });
+    }
+    return rows;
+  }
+
+  /** RF-33: ficha técnica de uma OS (`GET /v2/tasks/{id}`). */
+  async fetchTaskDetail(organizationId: string, taskId: string): Promise<AuvoTaskDetail> {
+    const credentials = await this.credentialsOf(organizationId);
+    const raw = await this.gateway.getTask(organizationId, credentials, taskId);
+    return {
+      taskId: idText(raw.taskID),
+      customerSourceId: idText(raw.customerId),
+      ticketId: idText(raw.ticketId),
+      detail: technicalDetail(raw, { timeZone: this.timeZone, now: this.clock() }),
+    };
   }
 
   private async credentialsOf(organizationId: string): Promise<AuvoCredentials> {

@@ -32,6 +32,11 @@ import { createAuvoGateway } from './modules/integrations/auvo/auvo.gateway.js';
 import { createAuvoUnitOfWork } from './modules/integrations/auvo/auvo.repository.js';
 import { auvoRoutes } from './modules/integrations/auvo/auvo.routes.js';
 import { AuvoService } from './modules/integrations/auvo/auvo.service.js';
+import { createOperationsUnitOfWork } from './modules/operations/operations.repository.js';
+import { operationsRoutes } from './modules/operations/operations.routes.js';
+import { OperationsService } from './modules/operations/operations.service.js';
+import { syncRoutes } from './modules/operations/sync.routes.js';
+import { SyncService } from './modules/operations/sync.service.js';
 import { createServiceAccountsUnitOfWork } from './modules/service-accounts/service-accounts.repository.js';
 import { serviceAccountsRoutes } from './modules/service-accounts/service-accounts.routes.js';
 import { ServiceAccountsService } from './modules/service-accounts/service-accounts.service.js';
@@ -167,8 +172,12 @@ export async function createApp(deps: AppDeps): Promise<App> {
     clock,
     metrics: { requests: metrics.auvoRequests, duration: metrics.auvoDuration },
   });
-  const auvo = new AuvoService(createAuvoUnitOfWork(deps.db.db), auvoGateway, createSecretVault(env.INTEGRATION_VAULT_KEY), app.log, clock);
+  const auvo = new AuvoService(createAuvoUnitOfWork(deps.db.db), auvoGateway, createSecretVault(env.INTEGRATION_VAULT_KEY), app.log, clock, env.AUVO_TIMEZONE);
   await app.register(auvoRoutes, { prefix: '/api/integrations/auvo', auvo });
+
+  const operationsUow = createOperationsUnitOfWork(deps.db.db);
+  await app.register(syncRoutes, { prefix: '/api/integrations/auvo', sync: new SyncService(operationsUow, auvo, cache, app.log, clock) });
+  await app.register(operationsRoutes, { prefix: '/api/operations', operations: new OperationsService(operationsUow, auvo, cache, clock, env.AUVO_TIMEZONE) });
 
   return app;
 }
