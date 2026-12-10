@@ -76,8 +76,13 @@ export interface AuthRepository {
   revokeFamily(familyId: string, reason: RevokeReason, at: Date): Promise<number>;
   revokeAllForUser(userId: string, reason: RevokeReason, at: Date): Promise<string[]>;
   findInvitationByHash(hash: string): Promise<InvitationRecord | null>;
-  /** Define a senha, ativa o usuário e consome o convite. `false` se o convite já foi usado. */
-  acceptInvitation(invitation: InvitationRecord, passwordHash: string, at: Date): Promise<boolean>;
+  /**
+   * Define a senha, deixa o usuário `active` e consome o convite. Só vale se o status ainda for `expectedStatus`
+   * (`invited` = primeiro acesso; `active` = redefinição pelo link do RF-15). Zera falhas e bloqueio e
+   * incrementa `permission_version`, o que invalida access tokens anteriores. `false` se o convite já foi usado
+   * ou o status mudou.
+   */
+  acceptInvitation(invitation: InvitationRecord, passwordHash: string, at: Date, expectedStatus: 'invited' | 'active'): Promise<boolean>;
   findServiceAccountByPrefix(prefix: string): Promise<ServiceAccountRecord | null>;
   touchServiceAccount(id: string, at: Date): Promise<void>;
 }
@@ -208,7 +213,7 @@ export class DrizzleAuthRepository implements AuthRepository {
     return row ?? null;
   }
 
-  async acceptInvitation(invitation: InvitationRecord, passwordHash: string, at: Date) {
+  async acceptInvitation(invitation: InvitationRecord, passwordHash: string, at: Date, expectedStatus: 'invited' | 'active') {
     const consumed = await this.db
       .update(userInvitations)
       .set({ acceptedAt: at })
@@ -226,7 +231,7 @@ export class DrizzleAuthRepository implements AuthRepository {
         revision: sql`${users.revision} + 1`,
         updatedAt: at,
       })
-      .where(and(eq(users.id, invitation.userId), eq(users.status, 'invited')))
+      .where(and(eq(users.id, invitation.userId), eq(users.status, expectedStatus)))
       .returning({ id: users.id });
     if (activated.length !== 1) return false;
     // Convites anteriores do mesmo usuário deixam de valer.

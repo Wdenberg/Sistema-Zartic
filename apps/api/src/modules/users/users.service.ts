@@ -216,6 +216,8 @@ export class UsersService {
         at: now,
       });
       if (!updated) throw Errors.revision();
+      // Um link de redefinição (RF-15) pendente não pode voltar a valer se o usuário for reativado depois.
+      if (statusChanged && updated.status === 'suspended') await repo.revokePendingInvitations(current.id, now);
 
       if (nameChanged || permissions) {
         await audit(actor, {

@@ -6,7 +6,7 @@
 > Identificadores: `RF-xx` requisito funcional · `RNF-xx` não funcional · `RN-xx` regra de negócio. IDs nunca são reutilizados.
 > Status: ✅ implementado · 🔧 em implementação · 📋 especificado (a fazer).
 
-**Versão da spec:** 0.4.0 · **Data:** 2026-12-05 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
+**Versão da spec:** 0.7.0 · **Data:** 2026-12-10 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
 
 ---
 
@@ -26,7 +26,7 @@ Sistema interno da Zartic (segurança eletrônica) que consolida clientes e aten
 - Envio de e-mails a clientes, convites a clientes finais, assinatura eletrônica e laudos automáticos.
 - Sincronização agendada automática com o Auvo (só manual na v1; ver RF-34).
 - Integração OMIE e Gmail direto.
-- Autoatendimento de "esqueci minha senha" (v1: o administrador reemite o convite; ver RF-07).
+- Autoatendimento de "esqueci minha senha". Na v1, o administrador reemite o convite de quem ainda não entrou (RF-07). Para usuário ativo que esqueceu a senha, ou para o proprietário, o operador do servidor reemite o link pelo CLI `user:reinvite` (RF-15, ADR-016).
 - 2FA (reavaliar se a API for exposta fora da rede da empresa).
 
 ---
@@ -70,7 +70,7 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | RF-03 | O usuário DEVE poder encerrar a sessão em `POST /api/auth/logout`, revogando a sessão inteira | ✅ |
 | RF-04 | O sistema DEVE expor o usuário atual e seus escopos efetivos em `GET /api/auth/me` | ✅ |
 | RF-05 | Usuários DEVEM entrar somente por convite: o administrador cadastra nome, e-mail e permissões; o sistema gera um link de uso único | ✅ |
-| RF-06 | O convidado DEVE definir a senha em `POST /api/auth/invitations/accept`, o que ativa a conta e inicia a sessão | ✅ |
+| RF-06 | O convidado DEVE definir a senha em `POST /api/auth/invitations/accept`, o que ativa a conta e inicia a sessão. O mesmo endpoint aceita o link do RF-15 de um usuário `active`: redefine a senha e revoga todas as sessões abertas | ✅ |
 | RF-07 | O administrador DEVE poder reemitir o convite de um usuário `invited`. O convite anterior é revogado | ✅ |
 | RF-08 | O usuário autenticado DEVE poder trocar a própria senha informando a atual. Todas as outras sessões são revogadas | 📋 |
 
@@ -83,6 +83,7 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | RF-12 | Suspender um usuário DEVE revogar todas as sessões dele imediatamente | ✅ |
 | RF-13 | Consultar a trilha de auditoria da organização com filtros por ação, entidade, ator e período | ✅ |
 | RF-14 | Criar, listar e revogar contas de serviço com escopos. A chave é exibida **uma única vez** na criação | ✅ |
+| RF-15 | O operador do servidor DEVE poder reemitir, pelo CLI `user:reinvite`, o link de acesso de um usuário `invited` ou `active`, inclusive o proprietário (ADR-016). Os links pendentes do usuário são revogados. Usuário `suspended` → `422` | ✅ |
 
 ### 3.3 Clientes
 | ID | Requisito | Status |
@@ -134,9 +135,9 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | ID | Requisito |
 |---|---|
 | RNF-01 | **Segurança de transporte:** HTTPS obrigatório em produção (TLS no proxy reverso, HSTS). Cookies `Secure` em produção, validado no boot |
-| RNF-02 | **Senhas:** argon2id (m=64 MiB, t=3, p=1), 10–128 caracteres, sem senhas triviais ou que contenham o e-mail. Rehash automático quando os parâmetros mudarem |
+| RNF-02 | **Senhas:** argon2id (m=64 MiB, t=3, p=1), 10–128 caracteres, sem regras de composição. Rehash automático quando os parâmetros mudarem. São recusadas (`infra/crypto/password.ts`): **repetitivas**, com menos de 4 caracteres distintos (sem diferenciar maiúsculas) ou um bloco repetido (`abcabcabca`, `1234512345`); **previsíveis**, que estão na lista curta de senhas comuns ou que ficam com menos de 4 caracteres distintos depois de retirar palavras do contexto (`zartic`, `senha`, `password`, `admin`, `qwerty`…), anos `19xx`/`20xx`, sequências de 3+ caracteres (alfabeto, dígitos, fileiras do teclado, nos dois sentidos) e repetições de 3+ caracteres iguais (`Senha@2026`, `abc1234567`, `qwertyuiop1`); e as que **contêm o e-mail** inteiro ou a parte local com 4+ letras/dígitos, ignorando maiúsculas e separadores (`AnaSouza2026` para `ana.souza@…`) |
 | RNF-03 | **Sessão:** access 15 min · refresh 14 dias deslizantes · teto absoluto de 30 dias · convite 72 h |
-| RNF-04 | **Força bruta:** rate limit global (`RATE_LIMIT_MAX_PER_MINUTE`, padrão 300/min por IP) e 10/min em `/api/auth/*`; 5 falhas de senha bloqueiam a conta por 15 min. A tentativa é contada de forma atômica **antes** de conferir a senha: requisições simultâneas não conseguem testar mais de 5 senhas por bloqueio. O contador só zera com a senha certa; depois que um bloqueio expira, a próxima falha bloqueia de novo |
+| RNF-04 | **Força bruta:** rate limit global (`RATE_LIMIT_MAX_PER_MINUTE`, padrão 300/min por IP) e 10/min por IP nas rotas de credencial (`POST /api/auth/login`, `/refresh` e `/invitations/accept`; logout e `/me` ficam só no limite global); 5 falhas de senha bloqueiam a conta por 15 min. A tentativa é contada de forma atômica **antes** de conferir a senha: requisições simultâneas não conseguem testar mais de 5 senhas por bloqueio. O contador só zera com a senha certa; depois que um bloqueio expira, a próxima falha bloqueia de novo |
 | RNF-05 | **Fail-fast:** a API NÃO DEVE iniciar com variável de ambiente inválida ou com rota sem declaração de acesso |
 | RNF-06 | **Isolamento:** nenhuma consulta retorna dados de outra organização (testado em integração) |
 | RNF-07 | **Desempenho:** p95 < 300 ms nas leituras paginadas e < 800 ms nas escritas simples, excluindo chamadas ao Auvo |
@@ -156,7 +157,7 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | ID | Regra |
 |---|---|
 | RN-01 | O e-mail é a identidade de login: único em todo o sistema, armazenado em minúsculas e **imutável** após o cadastro. Para trocar, suspende-se o usuário e cria-se outro |
-| RN-02 | Status do usuário: `invited` (sem senha) → `active` (aceitou o convite) ↔ `suspended`. Só `active` autentica |
+| RN-02 | Status do usuário: `invited` (sem senha) → `active` (aceitou o convite) ↔ `suspended`. Só `active` autentica. Suspender revoga os links de acesso pendentes (RF-15), e reativar não os restaura |
 | RN-03 | O proprietário tem todos os escopos, não pode ser editado ou suspenso pelo menu e seu e-mail não pode ser convidado |
 | RN-04 | Ninguém altera o próprio acesso pelo menu de administração |
 | RN-05 | Editar implica visualizar. Módulos somente leitura (`home`, `articles`) não aceitam `edit` |
@@ -218,7 +219,8 @@ Tabela `audit_log`, append-only, gravada **na mesma transação** da mudança. C
 | `organization.created` | Criação da organização pelo CLI `owner:create` |
 | `auth.refresh_reuse_detected` | RN-08 |
 | `auth.password_changed` | RF-08 |
-| `user.invited` · `user.invitation_resent` · `user.invitation_accepted` · `user.invitation_cancelled` | Convites (RF-05–07, RF-09) |
+| `user.invited` · `user.invitation_resent` · `user.invitation_accepted` · `user.invitation_cancelled` | Convites (RF-05–07, RF-09). `user.invitation_resent` também vem do CLI `user:reinvite` (RF-15), com ator `system` e `after.status` do usuário |
+| `user.password_reset` | Usuário `active` usou o link do RF-15: senha redefinida; `after` = `{ revokedSessions }` |
 | `user.updated` · `user.suspended` · `user.reactivated` | RF-11/12 |
 | `service_account.created` · `service_account.revoked` | RF-14 |
 | `auvo.credentials_configured` | RF-30 (sem valores) |
@@ -340,7 +342,7 @@ Em desenvolvimento HTTP os cookies perdem o prefixo (`zartic_at`, `zartic_rt`, `
 | `POST /api/auth/login` | público + Origin | `{ email, password }` | `SessionResponse` + cookies | 401, 403 (não ativo), 429 |
 | `POST /api/auth/refresh` | público + CSRF | — (cookie) | `SessionResponse` + cookies | 401 `SESSION_REVOKED`, 409 `refresh_race` |
 | `POST /api/auth/logout` | público + CSRF | — | 204 + limpa cookies | — |
-| `POST /api/auth/invitations/accept` | público + Origin | `{ token, password }` | `SessionResponse` + cookies | 400 (convite inválido/expirado/senha fraca) |
+| `POST /api/auth/invitations/accept` | público + Origin | `{ token, password }` | `SessionResponse` + cookies | 400 (convite inválido/expirado/senha fraca; usuário suspenso) |
 | `GET /api/auth/me` | autenticado | — | `{ user, scopes[] }` | 401 |
 | `POST /api/auth/password` 📋 | autenticado | `{ currentPassword, newPassword }` | 204 | 400, 401 |
 
@@ -353,6 +355,12 @@ Em desenvolvimento HTTP os cookies perdem o prefixo (`zartic_at`, `zartic_rt`, `
   "accessExpiresAt": "2026-12-02T21:01:00.000Z"
 }
 ```
+
+**Regras do aceite (RF-06, RF-15):**
+- O link vale uma vez, por 72 h, e só se não foi revogado. Convite desconhecido, usado, revogado ou expirado, e usuário `suspended` → `400` com a mesma mensagem.
+- A senha segue o RNF-02 no primeiro acesso e na redefinição.
+- Usuário `invited`: fica `active`; auditoria `user.invitation_accepted`.
+- Usuário `active` (link do CLI `user:reinvite`): a senha é trocada, falhas e bloqueio são zerados, `permission_version` é incrementada e todas as famílias de refresh são revogadas (`password_changed`) na mesma transação, antes de abrir a sessão nova. As marcas `session-revoked` vão para o cache depois do commit. A senha antiga vale até o link ser usado. Auditoria `user.password_reset`.
 
 ### 8.5 Endpoints — Administração (✅)
 
@@ -373,13 +381,13 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
 **Regras de usuários e convites (B01):**
 - `GET /api/admin/users`: ordenado por `(name, id)`; `limit` 1–100 (padrão 50); `nextCursor` opaco, `null` na última página. Cursor adulterado → `400`.
 - Convite: e-mail normalizado (minúsculas, sem espaços). E-mail já cadastrado → `409 CONFLICT` com a mensagem de `uq_users__email`. E-mail do proprietário da mesma organização → `409` com mensagem própria. A matriz passa por `PermissionMatrix` (RN-05/06). O usuário nasce `member`/`invited`, na organização do administrador.
-- Reenviar convite: só `invited` (outro status → `422 UNPROCESSABLE`). Revoga os convites pendentes e emite um novo link. A rota não tem corpo: envie sem `Content-Type` ou com `{}`.
+- Reenviar convite: só `invited` (outro status → `422 UNPROCESSABLE`). Revoga os convites pendentes e emite um novo link. A rota não tem corpo: envie sem `Content-Type` ou com `{}`. Usuário ativo que esqueceu a senha e o proprietário não passam por aqui: o operador do servidor usa o CLI `user:reinvite` (RF-15).
 - `PATCH`:
   - Ordem das checagens: `404` (inexistente ou de outra organização) → `403` proprietário (RN-03) → `403` próprio usuário (RN-04) → `409 REVISION_CONFLICT` → `422` mudança de status de usuário `invited`.
   - Campo `email` → `400` (RN-01). Corpo sem `name`, `permissions` ou `status` → `400`.
   - Sem mudança efetiva → `200` com o registro atual, sem gravar nem auditar.
   - Mudança de permissões ou status incrementa `permission_version` (RN-07). Tokens antigos recebem `401 TOKEN_EXPIRED` e o refresh emite um novo token.
-- Suspensão: grava, invalida `principal:v1:{userId}` e revoga todas as famílias de refresh **depois do commit** (RF-12). A requisição seguinte do usuário recebe `401 SESSION_REVOKED`. Reativar não restaura sessões: o usuário entra de novo.
+- Suspensão: grava e revoga os links de acesso pendentes (RF-15) na mesma transação; invalida `principal:v1:{userId}` e revoga todas as famílias de refresh **depois do commit** (RF-12). A requisição seguinte do usuário recebe `401 SESSION_REVOKED`. Reativar não restaura sessões: o usuário entra de novo.
 - Auditoria: `user.updated` (nome e/ou só os módulos de permissão alterados), `user.suspended`, `user.reactivated` (antes/depois de `status`). Uma chamada que muda dados e status grava os dois eventos.
 - Cancelar convite (RF-09, `DELETE /api/admin/users/{id}`):
   - Ordem das checagens: `404` (inexistente ou de outra organização) → `403` proprietário (RN-03, mesmo ainda `invited`) → `403` próprio usuário (RN-04) → `422 UNPROCESSABLE` se o status não for `invited` (para tirar o acesso de quem já entrou, suspenda).

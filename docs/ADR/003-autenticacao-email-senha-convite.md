@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito · **parcialmente substituído pelo [ADR-016](016-recuperacao-de-acesso-pelo-operador.md)** na recuperação de acesso (o operador reemite o link pelo CLI `user:reinvite`, inclusive para usuário ativo e para o proprietário) |
 | **Data** | 2026-12-02 |
 | **Decisores** | Proprietário Zartic (produto), arquiteto responsável |
 | **Relacionados** | [ADR-004](004-sessao-jwt-refresh-cookies.md) · `SPEC.md` RF-01–08, RN-01–02, RN-09, RNF-02, RNF-04 |

@@ -60,6 +60,7 @@ interface CachedPrincipal {
 }
 
 const INVALID_CREDENTIALS = 'E-mail ou senha inválidos.';
+const INVALID_INVITATION = 'Convite inválido ou expirado. Peça um novo convite ao administrador.';
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 export const SERVICE_KEY_PATTERN = /^zsk_([A-Za-z0-9]{8,16})_([A-Za-z0-9_-]{32,64})$/;
@@ -191,37 +192,45 @@ export class AuthService {
 
   // ─────────────────────── aceitar convite ─────────────────────────
 
+  /**
+   * RF-06: o convidado define a senha, a conta fica `active` e a sessão começa.
+   * RF-15: o mesmo link, emitido pelo CLI `user:reinvite` para um usuário `active`, redefine a senha e
+   * encerra todas as sessões abertas antes de abrir a nova. Usuário suspenso nunca usa o link.
+   */
   async acceptInvitation(rawToken: string, password: string, client: ClientInfo): Promise<IssuedSession> {
     const now = this.clock();
     const invitation = await this.uow.repo.findInvitationByHash(sha256(rawToken));
     if (!invitation || invitation.acceptedAt || invitation.revokedAt || invitation.expiresAt <= now) {
-      throw Errors.validation('Convite inválido ou expirado. Peça um novo convite ao administrador.');
+      throw Errors.validation(INVALID_INVITATION);
     }
     const user = await this.uow.repo.findUserById(invitation.userId);
-    if (!user || user.status !== 'invited') throw Errors.validation('Convite inválido ou expirado. Peça um novo convite ao administrador.');
+    if (!user || (user.status !== 'invited' && user.status !== 'active')) throw Errors.validation(INVALID_INVITATION);
+    const reset = user.status === 'active';
 
     const parsed = passwordSchema.safeParse(password);
     if (!parsed.success) throw Errors.validation(parsed.error.issues[0]?.message ?? 'Senha inválida.');
     if (passwordContainsEmail(password, user.email)) throw Errors.validation('A senha não pode conter o seu e-mail.');
 
     const passwordHash = await this.hasher.hash(password);
-    const session = await this.uow.run(async (s) => {
-      const accepted = await s.repo.acceptInvitation(invitation, passwordHash, now);
+    const { session, revokedFamilies } = await this.uow.run(async (s) => {
+      const accepted = await s.repo.acceptInvitation(invitation, passwordHash, now, reset ? 'active' : 'invited');
       if (!accepted) throw Errors.validation('Este convite já foi utilizado.');
+      // Antes de abrir a sessão nova, para não revogá-la junto.
+      const revokedFamilies = reset ? await s.repo.revokeAllForUser(user.id, 'password_changed', now) : [];
       const activeUser = await s.repo.findUserById(user.id);
       if (!activeUser) throw Errors.notFound();
       await s.repo.registerLoginSuccess(user.id, now);
       const session = await this.startSession(s.repo, activeUser, client, now);
-      await s.audit(this.userActor(activeUser, session.sessionId), {
-        action: 'user.invitation_accepted',
-        entityType: 'user',
-        entityId: user.id,
-        before: { status: 'invited' },
-        after: { status: 'active' },
-      });
-      return session;
+      await s.audit(
+        this.userActor(activeUser, session.sessionId),
+        reset
+          ? { action: 'user.password_reset', entityType: 'user', entityId: user.id, after: { revokedSessions: revokedFamilies.length } }
+          : { action: 'user.invitation_accepted', entityType: 'user', entityId: user.id, before: { status: 'invited' }, after: { status: 'active' } },
+      );
+      return { session, revokedFamilies };
     });
     // Invalidação só depois do commit (AGENTS §4.6).
+    await Promise.all(revokedFamilies.map((f) => this.markSessionRevoked(f)));
     await this.cache.del(CacheKeys.principal(user.id));
     return session;
   }

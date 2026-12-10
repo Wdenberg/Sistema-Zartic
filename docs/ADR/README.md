@@ -9,7 +9,7 @@ Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alterna
 | [000](000-template.md) | Template | — | — |
 | [001](001-stack-e-arquitetura.md) | Extrair backend Node.js/TypeScript próprio (visão geral da stack e da arquitetura) | Aceito | 2026-12-02 |
 | [002](002-postgresql-drizzle-migrations.md) | PostgreSQL 16 + Drizzle ORM + migrations SQL versionadas | Aceito | 2026-12-02 |
-| [003](003-autenticacao-email-senha-convite.md) | Autenticação por e-mail e senha (argon2id) com entrada por convite | Aceito | 2026-12-02 |
+| [003](003-autenticacao-email-senha-convite.md) | Autenticação por e-mail e senha (argon2id) com entrada por convite | Aceito · parcialmente substituído pelo [016](016-recuperacao-de-acesso-pelo-operador.md) na recuperação de acesso | 2026-12-02 |
 | [004](004-sessao-jwt-refresh-cookies.md) | JWT de acesso curto + refresh opaco rotativo em cookies HttpOnly | Aceito | 2026-12-02 |
 | [005](005-csrf-cors-mesma-origem.md) | CSRF em três camadas; CORS desligado por padrão | Aceito | 2026-12-02 |
 | [006](006-rbac-escopos-fail-closed.md) | RBAC por escopo, declaração obrigatória por rota, contas de serviço | Aceito | 2026-12-02 |
@@ -20,6 +20,7 @@ Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alterna
 | [011](011-implantacao-servidor-empresa.md) | Implantação no servidor da empresa, mesma origem, Compose + proxy TLS | Aceito | 2026-12-02 |
 | [012](012-envelope-erros-contratos.md) | Contratos Zod/OpenAPI e envelope único de erro | Aceito | 2026-12-02 |
 | [014](014-s3-local-seaweedfs.md) | S3 local com SeaweedFS no lugar do MinIO (produção segue no R2) | Aceito | 2026-12-05 |
+| [016](016-recuperacao-de-acesso-pelo-operador.md) | Recuperação de acesso por link reemitido pelo operador (CLI `user:reinvite`) | Aceito | 2026-12-10 |
 
 ## Como propor um novo ADR
 
@@ -36,6 +37,6 @@ Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alterna
 
 **Gatilhos de revisão já registrados:**
 - mais de uma réplica da API (ADR-004, 009);
-- exposição fora da rede da empresa (ADR-003, 011);
+- exposição fora da rede da empresa (ADR-003, 011, 016);
 - SSO corporativo (ADR-003);
 - migração para a nuvem (ADR-010, 011).
