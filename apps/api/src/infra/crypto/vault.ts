@@ -40,3 +40,14 @@ export async function unseal<T>(secretB64: string, owner: string, provider: stri
   );
   return JSON.parse(new TextDecoder().decode(plain)) as T;
 }
+
+/** Porta do cofre com a chave já fixada (`INTEGRATION_VAULT_KEY`): é o que os serviços recebem por injeção. */
+export interface SecretVault {
+  seal(owner: string, provider: string, value: unknown): Promise<string>;
+  unseal(owner: string, provider: string, sealed: string): Promise<unknown>;
+}
+
+export const createSecretVault = (secretB64: string): SecretVault => ({
+  seal: (owner, provider, value) => seal(secretB64, owner, provider, value),
+  unseal: (owner, provider, sealed) => unseal<unknown>(secretB64, owner, provider, sealed),
+});

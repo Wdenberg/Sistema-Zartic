@@ -6,7 +6,7 @@
 > Identificadores: `RF-xx` requisito funcional · `RNF-xx` não funcional · `RN-xx` regra de negócio. IDs nunca são reutilizados.
 > Status: ✅ implementado · 🔧 em implementação · 📋 especificado (a fazer).
 
-**Versão da spec:** 0.9.0 · **Data:** 2026-12-10 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
+**Versão da spec:** 0.10.0 · **Data:** 2026-12-10 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
 
 ---
 
@@ -91,12 +91,12 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | RF-20 | Listar clientes com busca por nome/documento, filtro `active` e paginação | ✅ |
 | RF-21 | Cadastrar cliente manual | ✅ |
 | RF-22 | Importar de 1 a 1000 clientes por CSV ou Auvo, com atualização (upsert) por `source`+`sourceId` | ✅ |
-| RF-23 | Pré-visualizar os clientes do Auvo antes de importar (somente leitura) | 📋 |
+| RF-23 | Pré-visualizar os clientes do Auvo antes de importar (somente leitura) | ✅ |
 
 ### 3.4 Atendimentos e sincronização Auvo
 | ID | Requisito | Status |
 |---|---|---|
-| RF-30 | Configurar credenciais Auvo (API Key + API Token): testa login e consulta de clientes **antes** de salvar | 📋 |
+| RF-30 | Configurar credenciais Auvo (API Key + API Token): testa login e consulta de clientes **antes** de salvar | ✅ |
 | RF-31 | Sincronizar por competência (`YYYY-MM`) e recurso (`tasks` ou `tickets`) de forma independente | 📋 |
 | RF-32 | Registrar o estado de cada sincronização (`pending`, `running`, `succeeded`, `failed`) com contagem, HTTP de origem e mensagem | 📋 |
 | RF-33 | Consultar a ficha técnica individual (`GET /v2/tasks/{id}`) de uma OS do cliente e anexá-la ao atendimento | 📋 |
@@ -331,7 +331,7 @@ Em desenvolvimento HTTP os cookies perdem o prefixo (`zartic_at`, `zartic_rt`, `
 | 413 / 415 | `PAYLOAD_TOO_LARGE` / `UNSUPPORTED_MEDIA_TYPE` | Limites de corpo/tipo |
 | 422 | `UNPROCESSABLE` | Regra de negócio de estado (ex.: concluir etapa sem anexo) |
 | 429 | `RATE_LIMITED` | Rate limit ou conta bloqueada |
-| 502 | `UPSTREAM_ERROR` | Falha do Auvo (`details.upstreamStatus`, `details.resource`) |
+| 502 | `UPSTREAM_ERROR` | Falha do Auvo (`details.upstreamStatus`, `details.resource`). `upstreamStatus` é `null` sem resposta HTTP (timeout, rede) ou com resposta em formato inválido |
 | 503 | `SERVICE_UNAVAILABLE` | Banco/cache/storage indisponível, timeout, deadlock |
 | 500 | `INTERNAL_ERROR` | Inesperado (mensagem genérica; detalhes só no log) |
 
@@ -426,9 +426,9 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
 | `GET /api/customers` ✅ | `customers:view` ∨ `reports:view` | `?q&active&limit&cursor` → `{ items: Customer[], nextCursor }` |
 | `POST /api/customers` ✅ | `customers:edit` | Cadastro manual → 201 `Customer` |
 | `POST /api/customers/import` ✅ | `customers:edit` | `{ source: "csv"\|"auvo", customers: [...] }` (RN-20/21) → 200 `{ created, updated, total }` |
-| `POST /api/integrations/auvo/customers-preview` | `integrations:edit` ∧ `customers:edit` | Somente leitura no Auvo |
-| `GET /api/integrations/auvo` | `integrations:view` | `{ configured, testedAt }` (nunca credenciais) |
-| `PUT /api/integrations/auvo/credentials` | `integrations:edit` | `{ apiKey, apiToken }` → testa e salva (RF-30) |
+| `POST /api/integrations/auvo/customers-preview` ✅ | `integrations:edit` ∧ `customers:edit` | Somente leitura no Auvo → 200 `{ customers: ImportCustomerItem[], count }` (RF-23) |
+| `GET /api/integrations/auvo` ✅ | `integrations:view` | `{ configured, testedAt }` (nunca credenciais) |
+| `PUT /api/integrations/auvo/credentials` ✅ | `integrations:edit` | `{ apiKey, apiToken }` → testa e salva → 200 `{ configured, testedAt }` (RF-30) |
 | `POST /api/integrations/auvo/sync` | `integrations:edit` | `{ resource: "tasks"\|"tickets", period: "YYYY-MM" }` |
 | `GET /api/integrations/auvo/sync-state` | `integrations:view` ∨ `records:view` | Estado por recurso/competência |
 | `GET /api/operations` | `records:view` ∨ `reports:view` | `?customerId&from&to&kind&limit&cursor` |
@@ -465,6 +465,27 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
   - Corpo de até 4 MiB nesta rota. Auditoria `customer.imported` com `after` = `{ source, created, updated, total }`, sem a lista de clientes.
 - **Cache:** cadastro e importação invalidam `overview:v1:{orgId}` depois do commit.
 
+**Regras da integração Auvo — credenciais e pré-visualização (B04):**
+- **Cliente HTTP** (RN-22/23), portado da versão Sites:
+  - caminho fora da allowlist é recusado antes de qualquer chamada de rede (erro de programação → `500`);
+  - timeout de 15 s por chamada; `X-Request-Id` da requisição vai em toda chamada ao Auvo;
+  - o JWT fica em memória do processo, por organização (ADR-009), e é descartado quando a credencial muda;
+  - paginação de 100 itens por página (chamados: 10), até **40 páginas** por leitura. Página repetida, lista vazia antes do total informado ou volume acima do limite interrompem a leitura com `502`.
+- **Credenciais (RF-30):**
+  - `apiKey` e `apiToken` obrigatórios, aparados, até 2000 caracteres; campo ausente ou vazio → `400` "Preencha a API Key e o API Token.". Campo desconhecido → `400`;
+  - o teste usa uma sessão nova (login + `GET /v2/customers?page=1&pageSize=1`), sem reaproveitar o JWT guardado. Falhou → `502`, e nada é gravado nem auditado;
+  - passou → cifra com AAD `{organizationId}:auvo:v1` e grava em `connection_secrets` (substitui a anterior; última gravação vence). `testedAt` = momento do teste;
+  - auditoria `auvo.credentials_configured`, `entityType = integration`, `entityId = auvo`, `after` = `{ testedAt, replaced }`. Nunca as credenciais nem o envelope cifrado.
+- **Pré-visualização (RF-23):**
+  - lê todas as páginas de `/v2/customers` e devolve itens no formato de `POST /api/customers/import` (`source: "auvo"`). O front importa em lotes de até 1000 (RN-20);
+  - mapeamento: `id` → `sourceId`; `name` (ou `description`) → `name`; `cpfCnpj` → `document`; `manager` → `contact`; listas de `email` e `phoneNumber` juntadas com ", "; `active` ≠ `false` → ativo; `externalId` → `attributes.externalId`. Campos sem valor ficam de fora;
+  - textos do Auvo acima do limite do cadastro são **cortados** (como na versão Sites), para a importação aceitar o item;
+  - cadastro sem ID ou nome, ou `sourceId` repetido → `502` com a mensagem da versão Sites. Nada é gravado.
+- **Erros próprios:**
+  - sem credencial configurada → `422` "Configure a API Key e o API Token para conectar o Auvo.";
+  - credencial gravada que não abre (chave do cofre trocada, registro adulterado) → `503` "A configuração segura da conexão está indisponível.", com log `auvo_credentials_unseal_failed` sem conteúdo.
+- **Limite:** `PUT .../credentials` e `POST .../customers-preview` aceitam 10 requisições por minuto por IP (cada uma chama o Auvo).
+
 ### 8.7 Plataforma (✅)
 | Caminho | Acesso | Resposta |
 |---|---|---|
@@ -495,7 +516,7 @@ Redis é obrigatório em produção. Falhas de cache são logadas e ignoradas (R
 
 - **Logs:** pino JSON; campos fixos `time`, `level`, `msg`, `reqId`, `actor` (após autenticação). Redação de `authorization`, `cookie`, `set-cookie`, `password`, `token`, `apiKey`, `apiToken`. E-mails só mascarados; retenção de 30 dias (RNF-14).
 - **Correlation ID:** `X-Request-Id` recebido (8–64 caracteres `[A-Za-z0-9._:-]`) ou UUID gerado; devolvido na resposta e propagado ao contexto (auditoria, chamadas Auvo).
-- **Métricas:** `http_request_duration_seconds{method,route,status}`, `auvo_requests_total{resource,status}`, `auvo_request_duration_seconds{resource}`, `cache_operations_total{op,result}`, métricas padrão do processo Node.
+- **Métricas:** `http_request_duration_seconds{method,route,status}`, `auvo_requests_total{resource,status}` (`resource` ∈ `login`, `customers`, `tickets`, `tasks`, `task`; `status` = HTTP, `timeout` ou `error`), `auvo_request_duration_seconds{resource}`, `cache_operations_total{op,result}`, métricas padrão do processo Node.
 - **Healthchecks:** usados pelo Docker Compose e pelo proxy.
 
 ---

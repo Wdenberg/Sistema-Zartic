@@ -70,6 +70,9 @@ export function fakeStorage(): ObjectStorage & { failPing: boolean } {
   return storage;
 }
 
+/** Padrão dos testes: qualquer chamada ao Auvo falha. Nenhum teste fala com a API real. */
+export const blockedFetch: typeof fetch = () => Promise.reject(new Error('rede bloqueada nos testes'));
+
 export interface TestContext {
   app: App;
   db: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -84,13 +87,23 @@ export interface TestContext {
  * Monta a aplicação real sobre PGlite. `beforeReady` permite registrar rotas extras (ex.: rota de teste
  * para contas de serviço ou rota sem `config.access`) antes do boot.
  */
-export async function createTestContext(opts: { env?: Record<string, string>; beforeReady?: (app: App) => void | Promise<void> } = {}): Promise<TestContext> {
+export async function createTestContext(
+  opts: { env?: Record<string, string>; beforeReady?: (app: App) => void | Promise<void>; auvoFetch?: typeof fetch } = {},
+): Promise<TestContext> {
   const env = testEnv(opts.env);
   const db = await createTestDatabase();
   const clock = fakeClock();
   const cache = new MemoryCache(() => clock().getTime());
   const storage = fakeStorage();
-  const app = await createApp({ env, db, cache, storage, clock, hasher: createArgon2Hasher({ memoryCost: 1024, timeCost: 1 }) });
+  const app = await createApp({
+    env,
+    db,
+    cache,
+    storage,
+    clock,
+    hasher: createArgon2Hasher({ memoryCost: 1024, timeCost: 1 }),
+    auvoFetch: opts.auvoFetch ?? blockedFetch,
+  });
   await opts.beforeReady?.(app);
   await app.ready();
   return {

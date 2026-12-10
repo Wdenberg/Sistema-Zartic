@@ -16,6 +16,9 @@ export interface Metrics {
   registry: Registry;
   httpDuration: Histogram<'method' | 'route' | 'status'>;
   cacheOperations: Counter<'op' | 'result'>;
+  /** Chamadas ao Auvo por recurso e status HTTP (`timeout`/`error` quando não houve resposta). */
+  auvoRequests: Counter<'resource' | 'status'>;
+  auvoDuration: Histogram<'resource'>;
 }
 
 export function createMetrics(opts: { defaultMetrics?: boolean } = {}): Metrics {
@@ -34,6 +37,19 @@ export function createMetrics(opts: { defaultMetrics?: boolean } = {}): Metrics 
       name: 'cache_operations_total',
       help: 'Operações de cache por tipo e resultado.',
       labelNames: ['op', 'result'] as const,
+      registers: [registry],
+    }),
+    auvoRequests: new Counter({
+      name: 'auvo_requests_total',
+      help: 'Requisições ao Auvo por recurso e status HTTP (timeout/error sem resposta).',
+      labelNames: ['resource', 'status'] as const,
+      registers: [registry],
+    }),
+    auvoDuration: new Histogram({
+      name: 'auvo_request_duration_seconds',
+      help: 'Duração das requisições ao Auvo por recurso.',
+      labelNames: ['resource'] as const,
+      buckets: [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15],
       registers: [registry],
     }),
   };

@@ -5,6 +5,7 @@ import type { Redis } from 'ioredis';
 import { parseTrustProxy, type Env } from './config/env.js';
 import type { Cache } from './infra/cache/cache.js';
 import { createArgon2Hasher, type PasswordHasher } from './infra/crypto/password.js';
+import { createSecretVault } from './infra/crypto/vault.js';
 import { createAccessTokenService } from './infra/crypto/tokens.js';
 import type { DatabaseHandle } from './infra/db/client.js';
 import { LogMailer, type Mailer } from './infra/mail/mailer.js';
@@ -27,6 +28,10 @@ import { AuthService, defaultAuthPolicy } from './modules/auth/auth.service.js';
 import { createCustomersUnitOfWork } from './modules/customers/customers.repository.js';
 import { customersRoutes } from './modules/customers/customers.routes.js';
 import { CustomersService } from './modules/customers/customers.service.js';
+import { createAuvoGateway } from './modules/integrations/auvo/auvo.gateway.js';
+import { createAuvoUnitOfWork } from './modules/integrations/auvo/auvo.repository.js';
+import { auvoRoutes } from './modules/integrations/auvo/auvo.routes.js';
+import { AuvoService } from './modules/integrations/auvo/auvo.service.js';
 import { createServiceAccountsUnitOfWork } from './modules/service-accounts/service-accounts.repository.js';
 import { serviceAccountsRoutes } from './modules/service-accounts/service-accounts.routes.js';
 import { ServiceAccountsService } from './modules/service-accounts/service-accounts.service.js';
@@ -48,6 +53,8 @@ export interface AppDeps {
   metrics?: Metrics;
   /** Envio de convites. Padrão: `LogMailer` (v1 sem SMTP; o link volta na resposta). */
   mailer?: Mailer;
+  /** `fetch` usado nas chamadas ao Auvo. Padrão: o global. Os testes injetam um fake: nunca chamam a API real. */
+  auvoFetch?: typeof fetch;
 }
 
 export type App = FastifyInstance;
@@ -154,6 +161,14 @@ export async function createApp(deps: AppDeps): Promise<App> {
 
   const customers = new CustomersService(createCustomersUnitOfWork(deps.db.db), cache, clock);
   await app.register(customersRoutes, { prefix: '/api/customers', customers });
+
+  const auvoGateway = createAuvoGateway({
+    fetch: deps.auvoFetch ?? globalThis.fetch.bind(globalThis),
+    clock,
+    metrics: { requests: metrics.auvoRequests, duration: metrics.auvoDuration },
+  });
+  const auvo = new AuvoService(createAuvoUnitOfWork(deps.db.db), auvoGateway, createSecretVault(env.INTEGRATION_VAULT_KEY), app.log, clock);
+  await app.register(auvoRoutes, { prefix: '/api/integrations/auvo', auvo });
 
   return app;
 }
