@@ -1,0 +1,1920 @@
+{
+  "generatedBy": "apps/web/public/report360.js (versão Sites)",
+  "review": {
+    "reviewedBy": "Analista fictício",
+    "type": "corrective",
+    "priority": "emergency",
+    "demandAt": "2026-10-03T09:00:00-03:00",
+    "firstServiceAt": "2026-10-03T10:00:00-03:00",
+    "startedAt": "2026-10-03T10:00:00-03:00",
+    "endedAt": "2026-10-03T11:30:00-03:00",
+    "timingVerified": true,
+    "occurrences": [
+      {
+        "system": "Cancela",
+        "location": "Entrada",
+        "equipment": "Cancela 01",
+        "problem": "Falha de acionamento",
+        "diagnosis": "Conector avariado",
+        "service": "Substituição",
+        "tests": "Ciclos de abertura",
+        "result": "normalized"
+      },
+      {
+        "system": "Facial / controle de acesso",
+        "location": "Entrada",
+        "equipment": "Facial 01",
+        "problem": "Áudio intermitente",
+        "service": "Teste",
+        "result": "pending"
+      }
+    ],
+    "action": {
+      "description": "Substituir componente",
+      "owner": "Coordenação fictícia",
+      "dueAt": "2026-10-25T12:00:00-03:00",
+      "status": "open"
+    }
+  },
+  "cases": [
+    {
+      "name": "report-2026-10",
+      "fixture": "report.json",
+      "injectReview": true,
+      "now": "2026-10-26T17:00:00Z",
+      "from": "2026-10-01",
+      "to": "2026-10-31",
+      "coverage": {
+        "tasks": {
+          "available": true,
+          "status": "succeeded",
+          "count": 6,
+          "error": null,
+          "upstreamStatus": null,
+          "missingMonths": [],
+          "updatedAt": null
+        },
+        "tickets": {
+          "available": true,
+          "status": "succeeded",
+          "count": 0,
+          "error": null,
+          "upstreamStatus": null,
+          "missingMonths": [],
+          "updatedAt": null
+        }
+      },
+      "analysis": {
+        "period": {
+          "from": "2026-10-01",
+          "to": "2026-10-31",
+          "months": [
+            "2026-10"
+          ],
+          "start": "2026-10-01T03:00:00.000Z",
+          "end": "2026-11-01T03:00:00.000Z"
+        },
+        "cutoff": "2026-10-26T17:00:00.000Z",
+        "future": false,
+        "partial": true,
+        "tickets": {
+          "opened": [],
+          "closed": [],
+          "carry": [],
+          "pending": [],
+          "relevant": [],
+          "unknown": [],
+          "categories": [],
+          "onTime": 0,
+          "late": 0,
+          "awaiting": 0,
+          "missing": 0,
+          "slaDenominator": 0,
+          "slaPercent": null,
+          "averageFirstHours": null
+        },
+        "visits": {
+          "all": [
+            "auvo:9001",
+            "auvo:9002",
+            "auvo:9003",
+            "auvo:9004"
+          ],
+          "done": [
+            "auvo:9001",
+            "auvo:9002"
+          ],
+          "planned": [
+            "auvo:9003"
+          ],
+          "undated": [
+            "auvo:9004"
+          ]
+        },
+        "tasks": [
+          {
+            "operationId": "auvo:9001",
+            "type": "corrective",
+            "systems": [
+              "Cancela",
+              "Facial / controle de acesso"
+            ],
+            "classification": "reviewed",
+            "caseKey": "auvo:9001",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha conferida",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": false,
+            "demandAt": "2026-10-03T12:00:00.000Z",
+            "firstServiceAt": "2026-10-03T13:00:00.000Z",
+            "startedAt": "2026-10-03T13:00:00.000Z",
+            "endedAt": "2026-10-03T14:30:00.000Z",
+            "timingVerified": true
+          },
+          {
+            "operationId": "auvo:9002",
+            "type": "corrective",
+            "systems": [
+              "Facial / controle de acesso"
+            ],
+            "classification": "suggested",
+            "caseKey": "auvo:9002",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha completa ainda não consultada",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": true,
+            "demandAt": null,
+            "firstServiceAt": null,
+            "startedAt": null,
+            "endedAt": null,
+            "timingVerified": false
+          },
+          {
+            "operationId": "auvo:9003",
+            "type": "preventive",
+            "systems": [
+              "Portão"
+            ],
+            "classification": "suggested",
+            "caseKey": "auvo:9003",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha completa ainda não consultada",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": true,
+            "overdue": false,
+            "demandAt": null,
+            "firstServiceAt": null,
+            "startedAt": null,
+            "endedAt": null,
+            "timingVerified": false
+          },
+          {
+            "operationId": "auvo:9004",
+            "type": "unknown",
+            "systems": [
+              "Outros / a classificar"
+            ],
+            "classification": "suggested",
+            "caseKey": "auvo:9004",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha completa ainda não consultada",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": false,
+            "demandAt": null,
+            "firstServiceAt": null,
+            "startedAt": null,
+            "endedAt": null,
+            "timingVerified": false
+          }
+        ],
+        "totals": {
+          "count": 4,
+          "finished": 1,
+          "open": 2,
+          "future": 1,
+          "overdue": 1,
+          "reviewed": 1,
+          "normal": 0,
+          "partial": 0,
+          "pendingResult": 1,
+          "unknownResult": 3,
+          "missingOwner": 0,
+          "unclassified": 1
+        },
+        "typeCounts": {
+          "preventive": 1,
+          "corrective": 2,
+          "other": 0,
+          "unknown": 1
+        },
+        "systems": [
+          {
+            "system": "Facial / controle de acesso",
+            "count": 2,
+            "finished": 1,
+            "open": 1,
+            "overdue": 1,
+            "items": 2,
+            "suggested": 1,
+            "pending": 1
+          },
+          {
+            "system": "Cancela",
+            "count": 1,
+            "finished": 1,
+            "open": 0,
+            "overdue": 0,
+            "items": 1,
+            "suggested": 0,
+            "pending": 0
+          },
+          {
+            "system": "Outros / a classificar",
+            "count": 1,
+            "finished": 0,
+            "open": 0,
+            "overdue": 0,
+            "items": 1,
+            "suggested": 1,
+            "pending": 0
+          },
+          {
+            "system": "Portão",
+            "count": 1,
+            "finished": 0,
+            "open": 1,
+            "overdue": 0,
+            "items": 1,
+            "suggested": 1,
+            "pending": 0
+          }
+        ],
+        "locations": [
+          {
+            "label": "Local a confirmar · Equipamento não individualizado",
+            "operations": 3,
+            "count": 3,
+            "confirmed": false
+          },
+          {
+            "label": "Entrada · Cancela 01",
+            "operations": 1,
+            "count": 1,
+            "confirmed": true
+          },
+          {
+            "label": "Entrada · Facial 01",
+            "operations": 1,
+            "count": 1,
+            "confirmed": true
+          }
+        ],
+        "occurrences": [
+          {
+            "operationId": "auvo:9001",
+            "system": "Cancela",
+            "location": "Entrada",
+            "equipment": "Cancela 01",
+            "problem": "Falha de acionamento",
+            "diagnosis": "Conector avariado",
+            "service": "Substituição",
+            "tests": "Ciclos de abertura",
+            "result": "normalized",
+            "method": "reviewed",
+            "type": "corrective",
+            "future": false,
+            "overdue": false
+          },
+          {
+            "operationId": "auvo:9001",
+            "system": "Facial / controle de acesso",
+            "location": "Entrada",
+            "equipment": "Facial 01",
+            "problem": "Áudio intermitente",
+            "diagnosis": "",
+            "service": "Teste",
+            "tests": "",
+            "result": "pending",
+            "method": "reviewed",
+            "type": "corrective",
+            "future": false,
+            "overdue": false
+          },
+          {
+            "operationId": "auvo:9002",
+            "system": "Facial / controle de acesso",
+            "location": "Local a confirmar",
+            "equipment": "Equipamento não individualizado",
+            "problem": "Ajustar leitor de acesso",
+            "diagnosis": "",
+            "service": "",
+            "tests": "",
+            "result": "unknown",
+            "method": "suggested",
+            "type": "corrective",
+            "future": false,
+            "overdue": true
+          },
+          {
+            "operationId": "auvo:9003",
+            "system": "Portão",
+            "location": "Local a confirmar",
+            "equipment": "Equipamento não individualizado",
+            "problem": "Inspeção programada do portão",
+            "diagnosis": "",
+            "service": "",
+            "tests": "",
+            "result": "unknown",
+            "method": "suggested",
+            "type": "preventive",
+            "future": true,
+            "overdue": false
+          },
+          {
+            "operationId": "auvo:9004",
+            "system": "Outros / a classificar",
+            "location": "Local a confirmar",
+            "equipment": "Equipamento não individualizado",
+            "problem": "Atividade sem data reconhecida",
+            "diagnosis": "",
+            "service": "",
+            "tests": "",
+            "result": "unknown",
+            "method": "suggested",
+            "type": "unknown",
+            "future": false,
+            "overdue": false
+          }
+        ],
+        "actions": [
+          {
+            "operationId": "auvo:9001",
+            "description": "Substituir componente",
+            "reason": "",
+            "owner": "Coordenação fictícia",
+            "dueAt": "2026-10-25T15:00:00.000Z",
+            "status": "open",
+            "priority": "normal",
+            "overdue": true,
+            "carry": false,
+            "suggested": false
+          }
+        ],
+        "issues": [
+          {
+            "operationId": "auvo:9001",
+            "severity": "red",
+            "title": "Ação de continuidade vencida",
+            "detail": "Substituir componente"
+          },
+          {
+            "operationId": "auvo:9001",
+            "severity": "yellow",
+            "title": "Resultado técnico exige continuidade",
+            "detail": "Há item pendente ou parcialmente normalizado na ficha."
+          },
+          {
+            "operationId": "auvo:9002",
+            "severity": "red",
+            "title": "OS aberta com programação passada",
+            "detail": "Confirmar a execução, registrar impedimento e definir retorno. Não é uma medição de SLA contratual."
+          }
+        ],
+        "cases": [
+          {
+            "key": "auvo:9001",
+            "operationIds": [
+              "auvo:9001"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": 557
+          },
+          {
+            "key": "auvo:9002",
+            "operationIds": [
+              "auvo:9002"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": null
+          },
+          {
+            "key": "auvo:9003",
+            "operationIds": [
+              "auvo:9003"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": null
+          },
+          {
+            "key": "auvo:9004",
+            "operationIds": [
+              "auvo:9004"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": null
+          }
+        ],
+        "timing": {
+          "firstResponse": [
+            {
+              "operationId": "auvo:9001",
+              "hours": 1
+            }
+          ],
+          "duration": [
+            {
+              "operationId": "auvo:9001",
+              "hours": 1.5
+            }
+          ],
+          "averageFirstHours": 1,
+          "averageDurationHours": 1.5,
+          "sla": [
+            {
+              "operationId": "auvo:9001",
+              "deadline": "2026-10-03T16:00:00.000Z",
+              "onTime": true
+            }
+          ],
+          "slaPercent": 100
+        },
+        "quality": {
+          "missingTiming": 3,
+          "missingDuration": 3,
+          "missingResult": 3,
+          "unreviewed": 3,
+          "undated": 1
+        }
+      }
+    },
+    {
+      "name": "report-2026-09-10",
+      "fixture": "report.json",
+      "injectReview": true,
+      "now": "2026-10-26T17:00:00Z",
+      "from": "2026-09-01",
+      "to": "2026-10-31",
+      "coverage": {
+        "tasks": {
+          "available": true,
+          "status": "succeeded",
+          "count": 7,
+          "error": null,
+          "upstreamStatus": null,
+          "missingMonths": [],
+          "updatedAt": null
+        },
+        "tickets": {
+          "available": true,
+          "status": "succeeded",
+          "count": 0,
+          "error": null,
+          "upstreamStatus": null,
+          "missingMonths": [],
+          "updatedAt": null
+        }
+      },
+      "analysis": {
+        "period": {
+          "from": "2026-09-01",
+          "to": "2026-10-31",
+          "months": [
+            "2026-09",
+            "2026-10"
+          ],
+          "start": "2026-09-01T03:00:00.000Z",
+          "end": "2026-11-01T03:00:00.000Z"
+        },
+        "cutoff": "2026-10-26T17:00:00.000Z",
+        "future": false,
+        "partial": true,
+        "tickets": {
+          "opened": [],
+          "closed": [],
+          "carry": [],
+          "pending": [],
+          "relevant": [],
+          "unknown": [],
+          "categories": [],
+          "onTime": 0,
+          "late": 0,
+          "awaiting": 0,
+          "missing": 0,
+          "slaDenominator": 0,
+          "slaPercent": null,
+          "averageFirstHours": null
+        },
+        "visits": {
+          "all": [
+            "auvo:9006",
+            "auvo:9001",
+            "auvo:9002",
+            "auvo:9003",
+            "auvo:9004"
+          ],
+          "done": [
+            "auvo:9001",
+            "auvo:9002",
+            "auvo:9006"
+          ],
+          "planned": [
+            "auvo:9003"
+          ],
+          "undated": [
+            "auvo:9004"
+          ]
+        },
+        "tasks": [
+          {
+            "operationId": "auvo:9006",
+            "type": "unknown",
+            "systems": [
+              "Outros / a classificar"
+            ],
+            "classification": "suggested",
+            "caseKey": "auvo:9006",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha completa ainda não consultada",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": false,
+            "demandAt": null,
+            "firstServiceAt": null,
+            "startedAt": null,
+            "endedAt": null,
+            "timingVerified": false
+          },
+          {
+            "operationId": "auvo:9001",
+            "type": "corrective",
+            "systems": [
+              "Cancela",
+              "Facial / controle de acesso"
+            ],
+            "classification": "reviewed",
+            "caseKey": "auvo:9001",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha conferida",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": false,
+            "demandAt": "2026-10-03T12:00:00.000Z",
+            "firstServiceAt": "2026-10-03T13:00:00.000Z",
+            "startedAt": "2026-10-03T13:00:00.000Z",
+            "endedAt": "2026-10-03T14:30:00.000Z",
+            "timingVerified": true
+          },
+          {
+            "operationId": "auvo:9002",
+            "type": "corrective",
+            "systems": [
+              "Facial / controle de acesso"
+            ],
+            "classification": "suggested",
+            "caseKey": "auvo:9002",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha completa ainda não consultada",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": true,
+            "demandAt": null,
+            "firstServiceAt": null,
+            "startedAt": null,
+            "endedAt": null,
+            "timingVerified": false
+          },
+          {
+            "operationId": "auvo:9003",
+            "type": "preventive",
+            "systems": [
+              "Portão"
+            ],
+            "classification": "suggested",
+            "caseKey": "auvo:9003",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha completa ainda não consultada",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": true,
+            "overdue": false,
+            "demandAt": null,
+            "firstServiceAt": null,
+            "startedAt": null,
+            "endedAt": null,
+            "timingVerified": false
+          },
+          {
+            "operationId": "auvo:9004",
+            "type": "unknown",
+            "systems": [
+              "Outros / a classificar"
+            ],
+            "classification": "suggested",
+            "caseKey": "auvo:9004",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha completa ainda não consultada",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": false,
+            "demandAt": null,
+            "firstServiceAt": null,
+            "startedAt": null,
+            "endedAt": null,
+            "timingVerified": false
+          }
+        ],
+        "totals": {
+          "count": 5,
+          "finished": 2,
+          "open": 2,
+          "future": 1,
+          "overdue": 1,
+          "reviewed": 1,
+          "normal": 0,
+          "partial": 0,
+          "pendingResult": 1,
+          "unknownResult": 4,
+          "missingOwner": 0,
+          "unclassified": 2
+        },
+        "typeCounts": {
+          "preventive": 1,
+          "corrective": 2,
+          "other": 0,
+          "unknown": 2
+        },
+        "systems": [
+          {
+            "system": "Facial / controle de acesso",
+            "count": 2,
+            "finished": 1,
+            "open": 1,
+            "overdue": 1,
+            "items": 2,
+            "suggested": 1,
+            "pending": 1
+          },
+          {
+            "system": "Outros / a classificar",
+            "count": 2,
+            "finished": 1,
+            "open": 0,
+            "overdue": 0,
+            "items": 2,
+            "suggested": 2,
+            "pending": 0
+          },
+          {
+            "system": "Cancela",
+            "count": 1,
+            "finished": 1,
+            "open": 0,
+            "overdue": 0,
+            "items": 1,
+            "suggested": 0,
+            "pending": 0
+          },
+          {
+            "system": "Portão",
+            "count": 1,
+            "finished": 0,
+            "open": 1,
+            "overdue": 0,
+            "items": 1,
+            "suggested": 1,
+            "pending": 0
+          }
+        ],
+        "locations": [
+          {
+            "label": "Local a confirmar · Equipamento não individualizado",
+            "operations": 4,
+            "count": 4,
+            "confirmed": false
+          },
+          {
+            "label": "Entrada · Cancela 01",
+            "operations": 1,
+            "count": 1,
+            "confirmed": true
+          },
+          {
+            "label": "Entrada · Facial 01",
+            "operations": 1,
+            "count": 1,
+            "confirmed": true
+          }
+        ],
+        "occurrences": [
+          {
+            "operationId": "auvo:9006",
+            "system": "Outros / a classificar",
+            "location": "Local a confirmar",
+            "equipment": "Equipamento não individualizado",
+            "problem": "Revisão de setembro",
+            "diagnosis": "",
+            "service": "",
+            "tests": "",
+            "result": "unknown",
+            "method": "suggested",
+            "type": "unknown",
+            "future": false,
+            "overdue": false
+          },
+          {
+            "operationId": "auvo:9001",
+            "system": "Cancela",
+            "location": "Entrada",
+            "equipment": "Cancela 01",
+            "problem": "Falha de acionamento",
+            "diagnosis": "Conector avariado",
+            "service": "Substituição",
+            "tests": "Ciclos de abertura",
+            "result": "normalized",
+            "method": "reviewed",
+            "type": "corrective",
+            "future": false,
+            "overdue": false
+          },
+          {
+            "operationId": "auvo:9001",
+            "system": "Facial / controle de acesso",
+            "location": "Entrada",
+            "equipment": "Facial 01",
+            "problem": "Áudio intermitente",
+            "diagnosis": "",
+            "service": "Teste",
+            "tests": "",
+            "result": "pending",
+            "method": "reviewed",
+            "type": "corrective",
+            "future": false,
+            "overdue": false
+          },
+          {
+            "operationId": "auvo:9002",
+            "system": "Facial / controle de acesso",
+            "location": "Local a confirmar",
+            "equipment": "Equipamento não individualizado",
+            "problem": "Ajustar leitor de acesso",
+            "diagnosis": "",
+            "service": "",
+            "tests": "",
+            "result": "unknown",
+            "method": "suggested",
+            "type": "corrective",
+            "future": false,
+            "overdue": true
+          },
+          {
+            "operationId": "auvo:9003",
+            "system": "Portão",
+            "location": "Local a confirmar",
+            "equipment": "Equipamento não individualizado",
+            "problem": "Inspeção programada do portão",
+            "diagnosis": "",
+            "service": "",
+            "tests": "",
+            "result": "unknown",
+            "method": "suggested",
+            "type": "preventive",
+            "future": true,
+            "overdue": false
+          },
+          {
+            "operationId": "auvo:9004",
+            "system": "Outros / a classificar",
+            "location": "Local a confirmar",
+            "equipment": "Equipamento não individualizado",
+            "problem": "Atividade sem data reconhecida",
+            "diagnosis": "",
+            "service": "",
+            "tests": "",
+            "result": "unknown",
+            "method": "suggested",
+            "type": "unknown",
+            "future": false,
+            "overdue": false
+          }
+        ],
+        "actions": [
+          {
+            "operationId": "auvo:9001",
+            "description": "Substituir componente",
+            "reason": "",
+            "owner": "Coordenação fictícia",
+            "dueAt": "2026-10-25T15:00:00.000Z",
+            "status": "open",
+            "priority": "normal",
+            "overdue": true,
+            "carry": false,
+            "suggested": false
+          }
+        ],
+        "issues": [
+          {
+            "operationId": "auvo:9001",
+            "severity": "red",
+            "title": "Ação de continuidade vencida",
+            "detail": "Substituir componente"
+          },
+          {
+            "operationId": "auvo:9001",
+            "severity": "yellow",
+            "title": "Resultado técnico exige continuidade",
+            "detail": "Há item pendente ou parcialmente normalizado na ficha."
+          },
+          {
+            "operationId": "auvo:9002",
+            "severity": "red",
+            "title": "OS aberta com programação passada",
+            "detail": "Confirmar a execução, registrar impedimento e definir retorno. Não é uma medição de SLA contratual."
+          }
+        ],
+        "cases": [
+          {
+            "key": "auvo:9001",
+            "operationIds": [
+              "auvo:9001"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": 557
+          },
+          {
+            "key": "auvo:9002",
+            "operationIds": [
+              "auvo:9002"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": null
+          },
+          {
+            "key": "auvo:9003",
+            "operationIds": [
+              "auvo:9003"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": null
+          },
+          {
+            "key": "auvo:9004",
+            "operationIds": [
+              "auvo:9004"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": null
+          },
+          {
+            "key": "auvo:9006",
+            "operationIds": [
+              "auvo:9006"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": null
+          }
+        ],
+        "timing": {
+          "firstResponse": [
+            {
+              "operationId": "auvo:9001",
+              "hours": 1
+            }
+          ],
+          "duration": [
+            {
+              "operationId": "auvo:9001",
+              "hours": 1.5
+            }
+          ],
+          "averageFirstHours": 1,
+          "averageDurationHours": 1.5,
+          "sla": [
+            {
+              "operationId": "auvo:9001",
+              "deadline": "2026-10-03T16:00:00.000Z",
+              "onTime": true
+            }
+          ],
+          "slaPercent": 100
+        },
+        "quality": {
+          "missingTiming": 4,
+          "missingDuration": 4,
+          "missingResult": 4,
+          "unreviewed": 4,
+          "undated": 1
+        }
+      }
+    },
+    {
+      "name": "report360-2026-10",
+      "fixture": "report360.json",
+      "injectReview": false,
+      "now": "2026-10-26T17:00:00Z",
+      "from": "2026-10-01",
+      "to": "2026-10-31",
+      "coverage": {
+        "tasks": {
+          "available": true,
+          "status": "succeeded",
+          "count": 6,
+          "error": null,
+          "upstreamStatus": null,
+          "missingMonths": [],
+          "updatedAt": "2026-10-26T14:00:00Z"
+        },
+        "tickets": {
+          "available": true,
+          "status": "succeeded",
+          "count": 0,
+          "error": null,
+          "upstreamStatus": null,
+          "missingMonths": [],
+          "updatedAt": "2026-10-26T14:00:00Z"
+        }
+      },
+      "analysis": {
+        "period": {
+          "from": "2026-10-01",
+          "to": "2026-10-31",
+          "months": [
+            "2026-10"
+          ],
+          "start": "2026-10-01T03:00:00.000Z",
+          "end": "2026-11-01T03:00:00.000Z"
+        },
+        "cutoff": "2026-10-26T17:00:00.000Z",
+        "future": false,
+        "partial": true,
+        "tickets": {
+          "opened": [],
+          "closed": [],
+          "carry": [],
+          "pending": [],
+          "relevant": [],
+          "unknown": [],
+          "categories": [],
+          "onTime": 0,
+          "late": 0,
+          "awaiting": 0,
+          "missing": 0,
+          "slaDenominator": 0,
+          "slaPercent": null,
+          "averageFirstHours": null
+        },
+        "visits": {
+          "all": [
+            "auvo:9001",
+            "auvo:9002",
+            "auvo:9003",
+            "auvo:9004"
+          ],
+          "done": [
+            "auvo:9001",
+            "auvo:9002"
+          ],
+          "planned": [
+            "auvo:9003"
+          ],
+          "undated": [
+            "auvo:9004"
+          ]
+        },
+        "tasks": [
+          {
+            "operationId": "auvo:9001",
+            "type": "preventive",
+            "systems": [
+              "Câmeras / CFTV"
+            ],
+            "classification": "reviewed",
+            "caseKey": "auvo:9001",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha conferida",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": false,
+            "demandAt": "2026-10-03T10:30:00.000Z",
+            "firstServiceAt": "2026-10-03T11:30:00.000Z",
+            "startedAt": "2026-10-03T11:30:00.000Z",
+            "endedAt": "2026-10-03T12:30:00.000Z",
+            "timingVerified": true
+          },
+          {
+            "operationId": "auvo:9002",
+            "type": "corrective",
+            "systems": [
+              "Facial / controle de acesso",
+              "Porta"
+            ],
+            "classification": "reviewed",
+            "caseKey": "auvo:9002",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha conferida",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": true,
+            "demandAt": "2026-10-22T11:00:00.000Z",
+            "firstServiceAt": "2026-10-22T12:30:00.000Z",
+            "startedAt": "2026-10-22T12:30:00.000Z",
+            "endedAt": "2026-10-22T13:00:00.000Z",
+            "timingVerified": true
+          },
+          {
+            "operationId": "auvo:9003",
+            "type": "preventive",
+            "systems": [
+              "Portão"
+            ],
+            "classification": "suggested",
+            "caseKey": "auvo:9003",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha completa ainda não consultada",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": true,
+            "overdue": false,
+            "demandAt": null,
+            "firstServiceAt": null,
+            "startedAt": null,
+            "endedAt": null,
+            "timingVerified": false
+          },
+          {
+            "operationId": "auvo:9004",
+            "type": "unknown",
+            "systems": [
+              "Outros / a classificar"
+            ],
+            "classification": "suggested",
+            "caseKey": "auvo:9004",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha completa ainda não consultada",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": false,
+            "demandAt": null,
+            "firstServiceAt": null,
+            "startedAt": null,
+            "endedAt": null,
+            "timingVerified": false
+          }
+        ],
+        "totals": {
+          "count": 4,
+          "finished": 1,
+          "open": 2,
+          "future": 1,
+          "overdue": 1,
+          "reviewed": 2,
+          "normal": 1,
+          "partial": 1,
+          "pendingResult": 0,
+          "unknownResult": 2,
+          "missingOwner": 0,
+          "unclassified": 1
+        },
+        "typeCounts": {
+          "preventive": 2,
+          "corrective": 1,
+          "other": 0,
+          "unknown": 1
+        },
+        "systems": [
+          {
+            "system": "Câmeras / CFTV",
+            "count": 1,
+            "finished": 1,
+            "open": 0,
+            "overdue": 0,
+            "items": 1,
+            "suggested": 0,
+            "pending": 0
+          },
+          {
+            "system": "Facial / controle de acesso",
+            "count": 1,
+            "finished": 0,
+            "open": 1,
+            "overdue": 1,
+            "items": 1,
+            "suggested": 0,
+            "pending": 1
+          },
+          {
+            "system": "Outros / a classificar",
+            "count": 1,
+            "finished": 0,
+            "open": 0,
+            "overdue": 0,
+            "items": 1,
+            "suggested": 1,
+            "pending": 0
+          },
+          {
+            "system": "Porta",
+            "count": 1,
+            "finished": 0,
+            "open": 1,
+            "overdue": 1,
+            "items": 1,
+            "suggested": 0,
+            "pending": 0
+          },
+          {
+            "system": "Portão",
+            "count": 1,
+            "finished": 0,
+            "open": 1,
+            "overdue": 0,
+            "items": 1,
+            "suggested": 1,
+            "pending": 0
+          }
+        ],
+        "locations": [
+          {
+            "label": "Local a confirmar · Equipamento não individualizado",
+            "operations": 2,
+            "count": 2,
+            "confirmed": false
+          },
+          {
+            "label": "Garagem · Câmera G1",
+            "operations": 1,
+            "count": 1,
+            "confirmed": true
+          },
+          {
+            "label": "Portaria · Facial de pedestres",
+            "operations": 1,
+            "count": 1,
+            "confirmed": true
+          },
+          {
+            "label": "Portaria · Porta de pedestres",
+            "operations": 1,
+            "count": 1,
+            "confirmed": true
+          }
+        ],
+        "occurrences": [
+          {
+            "operationId": "auvo:9001",
+            "system": "Câmeras / CFTV",
+            "location": "Garagem",
+            "equipment": "Câmera G1",
+            "problem": "Imagem intermitente durante inspeção",
+            "diagnosis": "Conector com oxidação (exemplo fictício)",
+            "service": "Substituição do conector e reorganização do ponto",
+            "tests": "Imagem, gravação e alimentação verificadas",
+            "result": "normalized",
+            "method": "reviewed",
+            "type": "preventive",
+            "future": false,
+            "overdue": false
+          },
+          {
+            "operationId": "auvo:9002",
+            "system": "Facial / controle de acesso",
+            "location": "Portaria",
+            "equipment": "Facial de pedestres",
+            "problem": "Falha intermitente de leitura",
+            "diagnosis": "Leitor com funcionamento intermitente",
+            "service": "Configuração e testes de comunicação",
+            "tests": "Leituras repetidas",
+            "result": "partial",
+            "method": "reviewed",
+            "type": "corrective",
+            "future": false,
+            "overdue": true
+          },
+          {
+            "operationId": "auvo:9002",
+            "system": "Porta",
+            "location": "Portaria",
+            "equipment": "Porta de pedestres",
+            "problem": "Fechamento irregular",
+            "diagnosis": "Ajuste mecânico necessário",
+            "service": "Regulagem do fechamento",
+            "tests": "Ciclos de abertura e fechamento",
+            "result": "normalized",
+            "method": "reviewed",
+            "type": "corrective",
+            "future": false,
+            "overdue": true
+          },
+          {
+            "operationId": "auvo:9003",
+            "system": "Portão",
+            "location": "Local a confirmar",
+            "equipment": "Equipamento não individualizado",
+            "problem": "Inspeção programada do portão",
+            "diagnosis": "",
+            "service": "",
+            "tests": "",
+            "result": "unknown",
+            "method": "suggested",
+            "type": "preventive",
+            "future": true,
+            "overdue": false
+          },
+          {
+            "operationId": "auvo:9004",
+            "system": "Outros / a classificar",
+            "location": "Local a confirmar",
+            "equipment": "Equipamento não individualizado",
+            "problem": "Atividade sem data reconhecida",
+            "diagnosis": "",
+            "service": "",
+            "tests": "",
+            "result": "unknown",
+            "method": "suggested",
+            "type": "unknown",
+            "future": false,
+            "overdue": false
+          }
+        ],
+        "actions": [
+          {
+            "operationId": "auvo:9002",
+            "description": "Apresentar orçamento de substituição do leitor",
+            "reason": "Depende de aprovação do cliente",
+            "owner": "Coordenação de demonstração",
+            "dueAt": "2026-10-25T18:00:00.000Z",
+            "status": "open",
+            "priority": "high",
+            "overdue": true,
+            "carry": false,
+            "suggested": false
+          }
+        ],
+        "issues": [
+          {
+            "operationId": "auvo:9002",
+            "severity": "red",
+            "title": "OS aberta com programação passada",
+            "detail": "Confirmar a execução, registrar impedimento e definir retorno. Não é uma medição de SLA contratual."
+          },
+          {
+            "operationId": "auvo:9002",
+            "severity": "red",
+            "title": "Ação de continuidade vencida",
+            "detail": "Apresentar orçamento de substituição do leitor"
+          },
+          {
+            "operationId": "auvo:9002",
+            "severity": "yellow",
+            "title": "Resultado técnico exige continuidade",
+            "detail": "Há item pendente ou parcialmente normalizado na ficha."
+          }
+        ],
+        "cases": [
+          {
+            "key": "auvo:9001",
+            "operationIds": [
+              "auvo:9001"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": true,
+            "totalHours": 2,
+            "openHours": null
+          },
+          {
+            "key": "auvo:9002",
+            "operationIds": [
+              "auvo:9002"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": 102
+          },
+          {
+            "key": "auvo:9003",
+            "operationIds": [
+              "auvo:9003"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": null
+          },
+          {
+            "key": "auvo:9004",
+            "operationIds": [
+              "auvo:9004"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": null
+          }
+        ],
+        "timing": {
+          "firstResponse": [
+            {
+              "operationId": "auvo:9001",
+              "hours": 1
+            },
+            {
+              "operationId": "auvo:9002",
+              "hours": 1.5
+            }
+          ],
+          "duration": [
+            {
+              "operationId": "auvo:9001",
+              "hours": 1
+            },
+            {
+              "operationId": "auvo:9002",
+              "hours": 0.5
+            }
+          ],
+          "averageFirstHours": 1.25,
+          "averageDurationHours": 0.75,
+          "sla": [
+            {
+              "operationId": "auvo:9001",
+              "deadline": "2026-10-05T10:30:00.000Z",
+              "onTime": true
+            },
+            {
+              "operationId": "auvo:9002",
+              "deadline": "2026-10-22T15:00:00.000Z",
+              "onTime": true
+            }
+          ],
+          "slaPercent": 100
+        },
+        "quality": {
+          "missingTiming": 2,
+          "missingDuration": 2,
+          "missingResult": 2,
+          "unreviewed": 2,
+          "undated": 1
+        }
+      }
+    },
+    {
+      "name": "report360-2026-10-closed",
+      "fixture": "report360.json",
+      "injectReview": false,
+      "now": "2026-11-05T15:00:00Z",
+      "from": "2026-10-01",
+      "to": "2026-10-31",
+      "coverage": {
+        "tasks": {
+          "available": true,
+          "status": "succeeded",
+          "count": 6,
+          "error": null,
+          "upstreamStatus": null,
+          "missingMonths": [],
+          "updatedAt": "2026-10-26T14:00:00Z"
+        },
+        "tickets": {
+          "available": true,
+          "status": "succeeded",
+          "count": 0,
+          "error": null,
+          "upstreamStatus": null,
+          "missingMonths": [],
+          "updatedAt": "2026-10-26T14:00:00Z"
+        }
+      },
+      "analysis": {
+        "period": {
+          "from": "2026-10-01",
+          "to": "2026-10-31",
+          "months": [
+            "2026-10"
+          ],
+          "start": "2026-10-01T03:00:00.000Z",
+          "end": "2026-11-01T03:00:00.000Z"
+        },
+        "cutoff": "2026-11-01T03:00:00.000Z",
+        "future": false,
+        "partial": false,
+        "tickets": {
+          "opened": [],
+          "closed": [],
+          "carry": [],
+          "pending": [],
+          "relevant": [],
+          "unknown": [],
+          "categories": [],
+          "onTime": 0,
+          "late": 0,
+          "awaiting": 0,
+          "missing": 0,
+          "slaDenominator": 0,
+          "slaPercent": null,
+          "averageFirstHours": null
+        },
+        "visits": {
+          "all": [
+            "auvo:9001",
+            "auvo:9002",
+            "auvo:9003",
+            "auvo:9004"
+          ],
+          "done": [
+            "auvo:9001",
+            "auvo:9002",
+            "auvo:9003"
+          ],
+          "planned": [],
+          "undated": [
+            "auvo:9004"
+          ]
+        },
+        "tasks": [
+          {
+            "operationId": "auvo:9001",
+            "type": "preventive",
+            "systems": [
+              "Câmeras / CFTV"
+            ],
+            "classification": "reviewed",
+            "caseKey": "auvo:9001",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha conferida",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": false,
+            "demandAt": "2026-10-03T10:30:00.000Z",
+            "firstServiceAt": "2026-10-03T11:30:00.000Z",
+            "startedAt": "2026-10-03T11:30:00.000Z",
+            "endedAt": "2026-10-03T12:30:00.000Z",
+            "timingVerified": true
+          },
+          {
+            "operationId": "auvo:9002",
+            "type": "corrective",
+            "systems": [
+              "Facial / controle de acesso",
+              "Porta"
+            ],
+            "classification": "reviewed",
+            "caseKey": "auvo:9002",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha conferida",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": true,
+            "demandAt": "2026-10-22T11:00:00.000Z",
+            "firstServiceAt": "2026-10-22T12:30:00.000Z",
+            "startedAt": "2026-10-22T12:30:00.000Z",
+            "endedAt": "2026-10-22T13:00:00.000Z",
+            "timingVerified": true
+          },
+          {
+            "operationId": "auvo:9003",
+            "type": "preventive",
+            "systems": [
+              "Portão"
+            ],
+            "classification": "suggested",
+            "caseKey": "auvo:9003",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha completa ainda não consultada",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": true,
+            "demandAt": null,
+            "firstServiceAt": null,
+            "startedAt": null,
+            "endedAt": null,
+            "timingVerified": false
+          },
+          {
+            "operationId": "auvo:9004",
+            "type": "unknown",
+            "systems": [
+              "Outros / a classificar"
+            ],
+            "classification": "suggested",
+            "caseKey": "auvo:9004",
+            "linkMethod": "OS independente",
+            "linkSuggested": false,
+            "parentId": null,
+            "linkedTicketId": null,
+            "analysisOrigin": "Ficha completa ainda não consultada",
+            "pendingEvidence": "",
+            "pendingSuggested": false,
+            "future": false,
+            "overdue": false,
+            "demandAt": null,
+            "firstServiceAt": null,
+            "startedAt": null,
+            "endedAt": null,
+            "timingVerified": false
+          }
+        ],
+        "totals": {
+          "count": 4,
+          "finished": 1,
+          "open": 2,
+          "future": 0,
+          "overdue": 2,
+          "reviewed": 2,
+          "normal": 1,
+          "partial": 1,
+          "pendingResult": 0,
+          "unknownResult": 2,
+          "missingOwner": 0,
+          "unclassified": 1
+        },
+        "typeCounts": {
+          "preventive": 2,
+          "corrective": 1,
+          "other": 0,
+          "unknown": 1
+        },
+        "systems": [
+          {
+            "system": "Câmeras / CFTV",
+            "count": 1,
+            "finished": 1,
+            "open": 0,
+            "overdue": 0,
+            "items": 1,
+            "suggested": 0,
+            "pending": 0
+          },
+          {
+            "system": "Facial / controle de acesso",
+            "count": 1,
+            "finished": 0,
+            "open": 1,
+            "overdue": 1,
+            "items": 1,
+            "suggested": 0,
+            "pending": 1
+          },
+          {
+            "system": "Outros / a classificar",
+            "count": 1,
+            "finished": 0,
+            "open": 0,
+            "overdue": 0,
+            "items": 1,
+            "suggested": 1,
+            "pending": 0
+          },
+          {
+            "system": "Porta",
+            "count": 1,
+            "finished": 0,
+            "open": 1,
+            "overdue": 1,
+            "items": 1,
+            "suggested": 0,
+            "pending": 0
+          },
+          {
+            "system": "Portão",
+            "count": 1,
+            "finished": 0,
+            "open": 1,
+            "overdue": 1,
+            "items": 1,
+            "suggested": 1,
+            "pending": 0
+          }
+        ],
+        "locations": [
+          {
+            "label": "Local a confirmar · Equipamento não individualizado",
+            "operations": 2,
+            "count": 2,
+            "confirmed": false
+          },
+          {
+            "label": "Garagem · Câmera G1",
+            "operations": 1,
+            "count": 1,
+            "confirmed": true
+          },
+          {
+            "label": "Portaria · Facial de pedestres",
+            "operations": 1,
+            "count": 1,
+            "confirmed": true
+          },
+          {
+            "label": "Portaria · Porta de pedestres",
+            "operations": 1,
+            "count": 1,
+            "confirmed": true
+          }
+        ],
+        "occurrences": [
+          {
+            "operationId": "auvo:9001",
+            "system": "Câmeras / CFTV",
+            "location": "Garagem",
+            "equipment": "Câmera G1",
+            "problem": "Imagem intermitente durante inspeção",
+            "diagnosis": "Conector com oxidação (exemplo fictício)",
+            "service": "Substituição do conector e reorganização do ponto",
+            "tests": "Imagem, gravação e alimentação verificadas",
+            "result": "normalized",
+            "method": "reviewed",
+            "type": "preventive",
+            "future": false,
+            "overdue": false
+          },
+          {
+            "operationId": "auvo:9002",
+            "system": "Facial / controle de acesso",
+            "location": "Portaria",
+            "equipment": "Facial de pedestres",
+            "problem": "Falha intermitente de leitura",
+            "diagnosis": "Leitor com funcionamento intermitente",
+            "service": "Configuração e testes de comunicação",
+            "tests": "Leituras repetidas",
+            "result": "partial",
+            "method": "reviewed",
+            "type": "corrective",
+            "future": false,
+            "overdue": true
+          },
+          {
+            "operationId": "auvo:9002",
+            "system": "Porta",
+            "location": "Portaria",
+            "equipment": "Porta de pedestres",
+            "problem": "Fechamento irregular",
+            "diagnosis": "Ajuste mecânico necessário",
+            "service": "Regulagem do fechamento",
+            "tests": "Ciclos de abertura e fechamento",
+            "result": "normalized",
+            "method": "reviewed",
+            "type": "corrective",
+            "future": false,
+            "overdue": true
+          },
+          {
+            "operationId": "auvo:9003",
+            "system": "Portão",
+            "location": "Local a confirmar",
+            "equipment": "Equipamento não individualizado",
+            "problem": "Inspeção programada do portão",
+            "diagnosis": "",
+            "service": "",
+            "tests": "",
+            "result": "unknown",
+            "method": "suggested",
+            "type": "preventive",
+            "future": false,
+            "overdue": true
+          },
+          {
+            "operationId": "auvo:9004",
+            "system": "Outros / a classificar",
+            "location": "Local a confirmar",
+            "equipment": "Equipamento não individualizado",
+            "problem": "Atividade sem data reconhecida",
+            "diagnosis": "",
+            "service": "",
+            "tests": "",
+            "result": "unknown",
+            "method": "suggested",
+            "type": "unknown",
+            "future": false,
+            "overdue": false
+          }
+        ],
+        "actions": [
+          {
+            "operationId": "auvo:9002",
+            "description": "Apresentar orçamento de substituição do leitor",
+            "reason": "Depende de aprovação do cliente",
+            "owner": "Coordenação de demonstração",
+            "dueAt": "2026-10-25T18:00:00.000Z",
+            "status": "open",
+            "priority": "high",
+            "overdue": true,
+            "carry": false,
+            "suggested": false
+          }
+        ],
+        "issues": [
+          {
+            "operationId": "auvo:9002",
+            "severity": "red",
+            "title": "OS aberta com programação passada",
+            "detail": "Confirmar a execução, registrar impedimento e definir retorno. Não é uma medição de SLA contratual."
+          },
+          {
+            "operationId": "auvo:9002",
+            "severity": "red",
+            "title": "Ação de continuidade vencida",
+            "detail": "Apresentar orçamento de substituição do leitor"
+          },
+          {
+            "operationId": "auvo:9002",
+            "severity": "yellow",
+            "title": "Resultado técnico exige continuidade",
+            "detail": "Há item pendente ou parcialmente normalizado na ficha."
+          },
+          {
+            "operationId": "auvo:9003",
+            "severity": "red",
+            "title": "OS aberta com programação passada",
+            "detail": "Confirmar a execução, registrar impedimento e definir retorno. Não é uma medição de SLA contratual."
+          }
+        ],
+        "cases": [
+          {
+            "key": "auvo:9001",
+            "operationIds": [
+              "auvo:9001"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": true,
+            "totalHours": 2,
+            "openHours": null
+          },
+          {
+            "key": "auvo:9002",
+            "operationIds": [
+              "auvo:9002"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": 232
+          },
+          {
+            "key": "auvo:9003",
+            "operationIds": [
+              "auvo:9003"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": null
+          },
+          {
+            "key": "auvo:9004",
+            "operationIds": [
+              "auvo:9004"
+            ],
+            "gaps": [],
+            "confirmed": true,
+            "resolved": false,
+            "totalHours": null,
+            "openHours": null
+          }
+        ],
+        "timing": {
+          "firstResponse": [
+            {
+              "operationId": "auvo:9001",
+              "hours": 1
+            },
+            {
+              "operationId": "auvo:9002",
+              "hours": 1.5
+            }
+          ],
+          "duration": [
+            {
+              "operationId": "auvo:9001",
+              "hours": 1
+            },
+            {
+              "operationId": "auvo:9002",
+              "hours": 0.5
+            }
+          ],
+          "averageFirstHours": 1.25,
+          "averageDurationHours": 0.75,
+          "sla": [
+            {
+              "operationId": "auvo:9001",
+              "deadline": "2026-10-05T10:30:00.000Z",
+              "onTime": true
+            },
+            {
+              "operationId": "auvo:9002",
+              "deadline": "2026-10-22T15:00:00.000Z",
+              "onTime": true
+            }
+          ],
+          "slaPercent": 100
+        },
+        "quality": {
+          "missingTiming": 2,
+          "missingDuration": 2,
+          "missingResult": 2,
+          "unreviewed": 2,
+          "undated": 1
+        }
+      }
+    }
+  ]
+}

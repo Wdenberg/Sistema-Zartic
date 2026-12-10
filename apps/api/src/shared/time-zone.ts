@@ -100,3 +100,13 @@ export function startOfNextDay(date: string, timeZone: string): Date {
   const next = new Date(Date.UTC(year, month - 1, day + 1));
   return wallTimeToUtc({ year: next.getUTCFullYear(), month: next.getUTCMonth() + 1, day: next.getUTCDate() }, timeZone);
 }
+
+/** Data e hora locais do instante no fuso, com o dia da semana (0 = domingo). */
+export function zonedWallTime(epochMs: number, timeZone: string): Required<Omit<WallTime, 'millisecond'>> & { weekday: number } {
+  const parts: Record<string, number> = {};
+  for (const part of formatterFor(timeZone).formatToParts(new Date(epochMs))) parts[part.type] = Number(part.value);
+  const year = parts.year ?? 0;
+  const month = parts.month ?? 1;
+  const day = parts.day ?? 1;
+  return { year, month, day, hour: parts.hour ?? 0, minute: parts.minute ?? 0, second: parts.second ?? 0, weekday: new Date(Date.UTC(year, month - 1, day)).getUTCDay() };
+}
