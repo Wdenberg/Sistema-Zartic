@@ -1,10 +1,11 @@
+import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import type { LightMyRequestResponse } from 'fastify';
+import { inject } from 'vitest';
 import { createApp, type App } from '../../src/app.js';
 import { loadEnv, type Env } from '../../src/config/env.js';
 import { MemoryCache } from '../../src/infra/cache/cache.js';
-import { createArgon2Hasher } from '../../src/infra/crypto/password.js';
 import type { Database, DatabaseHandle } from '../../src/infra/db/client.js';
 import { runMigrations } from '../../src/infra/db/migrate.js';
 import * as schema from '../../src/infra/db/schema/index.js';
@@ -14,6 +15,7 @@ import { BootstrapService } from '../../src/modules/bootstrap/bootstrap.service.
 import { createServiceAccountsUnitOfWork } from '../../src/modules/service-accounts/service-accounts.repository.js';
 import { ServiceAccountsService } from '../../src/modules/service-accounts/service-accounts.service.js';
 import { fakeClock, type FakeClock } from '../fakes/clock.js';
+import { testPasswordHasher } from '../fakes/hasher.js';
 
 export const ORIGIN = 'http://app.zartic.invalid';
 
@@ -32,11 +34,25 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
   });
 }
 
-/** PostgreSQL real em memória com as migrations do repositório aplicadas. Um banco novo por chamada. */
+let snapshot: Promise<Blob> | undefined;
+
+/** Banco já migrado gravado pelo `global-setup.ts`, lido uma vez por arquivo de teste. */
+function migratedSnapshot(): Promise<Blob> | undefined {
+  const file = inject('migratedDatabaseSnapshot');
+  if (!file) return undefined;
+  snapshot ??= readFile(file).then((bytes) => new Blob([new Uint8Array(bytes)]));
+  return snapshot;
+}
+
+/**
+ * PostgreSQL real em memória com as migrations do repositório aplicadas. Um banco novo por chamada.
+ * Copia o snapshot do `global-setup.ts`; sem ele (arquivo rodado fora do projeto `integration`), migra do zero.
+ */
 export async function createTestDatabase(): Promise<DatabaseHandle & { client: PGlite; failPing: boolean }> {
-  const client = new PGlite();
+  const migrated = migratedSnapshot();
+  const client = migrated ? new PGlite({ loadDataDir: await migrated }) : new PGlite();
   const db = drizzle(client, { schema, casing: 'snake_case' }) as unknown as Database;
-  await runMigrations(db);
+  if (!migrated) await runMigrations(db);
   const handle = {
     db,
     client,
@@ -101,7 +117,7 @@ export async function createTestContext(
     cache,
     storage,
     clock,
-    hasher: createArgon2Hasher({ memoryCost: 1024, timeCost: 1 }),
+    hasher: testPasswordHasher(),
     auvoFetch: opts.auvoFetch ?? blockedFetch,
   });
   await opts.beforeReady?.(app);
