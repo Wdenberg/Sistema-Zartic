@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { rawAuvoTask, rawAuvoTicket } from '../../../../test/fakes/auvo.js';
+import { AuvoError } from './auvo.client.js';
+import { kindOf, normalizeOperation, technicalDetail } from './auvo.operations.js';
+
+const opts = { timeZone: 'America/Sao_Paulo', now: new Date('2026-12-02T12:00:00.000Z') };
+
+describe('normalizeOperation', () => {
+  it('tarefa: colunas e payload da versão Sites, datas em UTC pelo fuso', () => {
+    const op = normalizeOperation('task', rawAuvoTask(501), opts);
+    expect(op).toEqual({
+      kind: 'task',
+      sourceId: '501',
+      customerSourceId: '10',
+      status: '5',
+      scheduledAt: new Date('2026-10-03T11:00:00.000Z'),
+      closedAt: null,
+      payload: {
+        title: 'Visita técnica fictícia 501',
+        openedAt: '2026-10-01T12:30:00.000Z',
+        owner: 'Técnico Fictício',
+        finished: true,
+        firstAt: null,
+        slaDue: null,
+        priority: null,
+        system: 'Preventiva',
+        linkedTaskIds: [],
+        ticketId: null,
+        customerSourceId: '10',
+        needsMapping: true,
+      },
+      technicalDetail: null,
+    });
+  });
+
+  it('chamado: abertura vira a data de referência; vínculos com tarefas preservados', () => {
+    const op = normalizeOperation('ticket', rawAuvoTicket(77, { tasks: [{ taskID: 501 }, { id: 502 }, { taskID: '' }, 'x'] }), opts);
+    expect(op).toMatchObject({
+      kind: 'ticket',
+      sourceId: '77',
+      status: 'Aberto',
+      scheduledAt: new Date('2026-10-05T17:00:00.000Z'),
+      closedAt: null,
+      technicalDetail: null,
+      payload: { title: 'Chamado fictício 77', openedAt: '2026-10-05T17:00:00.000Z', owner: 'Atendente Fictícia', finished: null, system: 'A classificar', linkedTaskIds: ['501', '502'] },
+    });
+  });
+
+  it('RN-27: tarefa finalizada com check-out não preenche primeiro atendimento nem encerramento', () => {
+    const op = normalizeOperation('task', rawAuvoTask(9, { finished: true, checkInDate: '2026-10-03T08:10:00', checkOutDate: '2026-10-03T09:00:00' }), opts);
+    expect(op.closedAt).toBeNull();
+    expect(op.payload.firstAt).toBeNull();
+    expect(op.payload.needsMapping).toBe(true);
+    // A listagem que já traz check-in/out gera a ficha inicial.
+    expect(op.technicalDetail?.times).toEqual([
+      { label: 'Check-in da visita', value: '2026-10-03T11:10:00.000Z' },
+      { label: 'Check-out da visita', value: '2026-10-03T12:00:00.000Z' },
+    ]);
+  });
+
+  it('padrões da versão Sites quando faltam campos', () => {
+    const task = normalizeOperation('task', { taskID: 3, finished: 'sim' }, opts);
+    expect(task).toMatchObject({ customerSourceId: null, status: null, scheduledAt: null });
+    expect(task.payload).toMatchObject({ title: 'Tarefa Auvo 3', owner: 'Não informado', system: 'A classificar', finished: null, openedAt: null });
+    const ticket = normalizeOperation('ticket', { id: 4, description: 'Pela descrição', taskStatus: 'x'.repeat(120) }, opts);
+    expect(ticket.payload.title).toBe('Pela descrição');
+    expect(ticket.status).toHaveLength(60);
+  });
+
+  it('data em formato desconhecido fica nula', () => {
+    expect(normalizeOperation('task', rawAuvoTask(1, { taskDate: '03/10/2026', creationDate: 'ontem' }), opts)).toMatchObject({ scheduledAt: null, payload: { openedAt: null } });
+  });
+
+  it('registro sem ID → erro do Auvo', () => {
+    expect(() => normalizeOperation('task', { id: 5 }, opts)).toThrow(AuvoError);
+    expect(() => normalizeOperation('ticket', { taskID: 5 }, opts)).toThrow('Há registros sem identificador reconhecido.');
+  });
+
+  it('kindOf', () => {
+    expect(kindOf('tasks')).toBe('task');
+    expect(kindOf('tickets')).toBe('ticket');
+  });
+});
+
+describe('technicalDetail', () => {
+  it('extrai perguntas e respostas aninhadas, sem repetir, com relatório e data de coleta', () => {
+    const detail = technicalDetail(
+      {
+        report: 'Relatório fictício',
+        questionnaires: [
+          {
+            description: 'Checklist',
+            answers: [
+              { question: { description: 'Equipamento ligado?' }, answer: 'Sim' },
+              { questionDescription: 'Fotos', reply: ['foto-1', 'foto-2'] },
+              { question: 'Equipamento ligado?', answer: 'Sim' },
+              { question: 'Observação', response: { text: 'Sem falhas' } },
+              { question: 'Vazio', answer: '' },
+            ],
+          },
+        ],
+      },
+      opts,
+    );
+    expect(detail).toEqual({
+      collectedAt: '2026-12-02T12:00:00.000Z',
+      report: 'Relatório fictício',
+      answers: [
+        { question: 'Equipamento ligado?', answer: 'Sim' },
+        { question: 'Fotos', answer: 'foto-1; foto-2' },
+        { question: 'Observação', answer: 'Sem falhas' },
+      ],
+      times: [],
+    });
+  });
+
+  it('limites da versão Sites: 100 respostas, relatório até 6000 e resposta até 4000 caracteres', () => {
+    const many = Array.from({ length: 150 }, (_, i) => ({ question: `Pergunta ${i}`, answer: 'x'.repeat(5000) }));
+    const detail = technicalDetail({ report: 'r'.repeat(7000), questionnaireAnswers: many }, opts);
+    expect(detail.answers).toHaveLength(100);
+    expect(detail.answers[0]?.answer).toHaveLength(4000);
+    expect(detail.report).toHaveLength(6000);
+  });
+
+  it('entrada que não é objeto → ficha vazia', () => {
+    expect(technicalDetail(null, opts)).toEqual({ collectedAt: '2026-12-02T12:00:00.000Z', report: '', answers: [], times: [] });
+  });
+});

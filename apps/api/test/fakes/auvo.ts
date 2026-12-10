@@ -27,6 +27,11 @@ export interface FakeAuvo {
   tokenTtlMs: number;
   /** Clientes servidos por `/v2/customers`, paginados conforme `page`/`pageSize` da URL. */
   customers: unknown[];
+  /** Tarefas e chamados servidos por `/v2/tasks` e `/v2/tickets` (o filtro `paramFilter` não é aplicado). */
+  tasks: unknown[];
+  tickets: unknown[];
+  /** Fichas de `GET /v2/tasks/{id}`; id ausente → 404. */
+  taskDetails: Map<string, unknown>;
   /** JWTs aceitos nos GETs. Limpe para simular token invalidado do lado do Auvo. */
   validTokens: Set<string>;
   /** Responde antes do comportamento padrão; `undefined` segue o padrão. */
@@ -46,6 +51,9 @@ export function fakeAuvo(opts: { clock?: () => Date } = {}): FakeAuvo {
     credentials: { ...FAKE_CREDENTIALS },
     tokenTtlMs: 30 * 60_000,
     customers: [],
+    tasks: [],
+    tickets: [],
+    taskDetails: new Map(),
     validTokens: new Set<string>(),
     intercept: undefined,
 
@@ -74,14 +82,17 @@ export function fakeAuvo(opts: { clock?: () => Date } = {}): FakeAuvo {
       const bearer = headers.authorization?.replace(/^Bearer /, '');
       if (!bearer || !auvo.validTokens.has(bearer)) return jsonResponse({ message: 'unauthorized' }, 401);
 
-      if (url.pathname === '/v2/customers') {
-        const page = Number(url.searchParams.get('page') ?? '1');
-        const pageSize = Number(url.searchParams.get('pageSize') ?? '100');
-        const list = auvo.customers.slice((page - 1) * pageSize, page * pageSize);
-        const totalItems = auvo.customers.length;
-        return auvoPage(list, { totalItems, pageSize, totalPages: Math.max(1, Math.ceil(totalItems / pageSize)) });
+      const detail = /^\/v2\/tasks\/(\d+)$/.exec(url.pathname);
+      if (detail) {
+        const result = auvo.taskDetails.get(detail[1] ?? '');
+        return result === undefined ? jsonResponse({ result: null }, 404) : jsonResponse({ result });
       }
-      return auvoPage([]);
+      const all = { '/v2/customers': auvo.customers, '/v2/tasks': auvo.tasks, '/v2/tickets': auvo.tickets }[url.pathname];
+      if (!all) return jsonResponse({}, 404);
+      const page = Number(url.searchParams.get('page') ?? '1');
+      const pageSize = Number(url.searchParams.get('pageSize') ?? '100');
+      const totalItems = all.length;
+      return auvoPage(all.slice((page - 1) * pageSize, page * pageSize), { totalItems, pageSize, totalPages: Math.max(1, Math.ceil(totalItems / pageSize)) });
     }) as typeof fetch,
   };
   return auvo;
@@ -99,5 +110,31 @@ export const rawAuvoCustomer = (id: number, extra: Record<string, unknown> = {})
   email: [`contato${id}@cliente.invalid`],
   phoneNumber: ['(00) 0000-0000'],
   externalId: `EXT-${id}`,
+  ...extra,
+});
+
+/** Tarefa (OS) fictícia no formato cru da API: finalizada, com data local sem fuso. */
+export const rawAuvoTask = (taskID: number, extra: Record<string, unknown> = {}) => ({
+  taskID,
+  customerId: 10,
+  taskDate: '2026-10-03T08:00:00',
+  creationDate: '2026-10-01T09:30:00',
+  orientation: `Visita técnica fictícia ${taskID}`,
+  userToName: 'Técnico Fictício',
+  taskTypeDescription: 'Preventiva',
+  taskStatus: 5,
+  finished: true,
+  ...extra,
+});
+
+/** Chamado fictício no formato cru da API. */
+export const rawAuvoTicket = (id: number, extra: Record<string, unknown> = {}) => ({
+  id,
+  customerId: 10,
+  title: `Chamado fictício ${id}`,
+  creationDate: '2026-10-05T14:00:00',
+  status: 'Aberto',
+  responsableUserName: 'Atendente Fictícia',
+  tasks: [{ taskID: 501 }],
   ...extra,
 });

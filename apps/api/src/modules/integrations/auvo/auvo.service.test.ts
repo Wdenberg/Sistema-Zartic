@@ -50,7 +50,7 @@ describe('AuvoService', () => {
     const forgotten: string[] = [];
     gateway = { ...real, forget: (org) => (forgotten.push(org), real.forget(org)), forgotten };
     logs = [];
-    service = new AuvoService(uow, gateway, vault, { error: (obj, msg) => logs.push({ obj, msg }) }, clock);
+    service = new AuvoService(uow, gateway, vault, { error: (obj, msg) => logs.push({ obj, msg }) }, clock, 'America/Sao_Paulo');
   });
 
   describe('configureCredentials (RF-30)', () => {

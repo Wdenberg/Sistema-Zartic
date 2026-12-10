@@ -137,6 +137,7 @@ Definidas e validadas em `apps/api/src/config/env.ts`. **A API não inicia** se 
 | `INVITE_TTL_SECONDS` | não | `259200` | Validade do convite (72 h) |
 | `COOKIE_SECURE` | não | `true` em produção | Força `Secure` nos cookies. Produção recusa `false` |
 | `INTEGRATION_VAULT_KEY` | **sim** | — | Base64 de 32 bytes para o cofre AES-256-GCM. **Nunca rotacionar sem recriptografar** `connection_secrets` |
+| `AUVO_TIMEZONE` | não | `America/Sao_Paulo` | Fuso IANA das datas que o Auvo devolve sem fuso (agendamento, abertura, check-in) e dos filtros por dia de `GET /api/operations` |
 | `STORAGE_DRIVER` | não | `local` | Onde ficam os arquivos (ADR-015): `local` (disco) ou `s3` (S3 compatível, para a nuvem) |
 | `STORAGE_LOCAL_ROOT` | **sim com `local`** | — | Pasta raiz dos arquivos, criada se faltar. Dev: `./uploads`. Produção: caminho absoluto. No container, o `docker-compose.yml` força `/data/uploads` (volume `uploads-data`) |
 | `S3_ENDPOINT` | não* | — | SeaweedFS (profile `s3`): `http://localhost:8333` (Compose: `http://seaweedfs:8333`). R2: `https://<conta>.r2.cloudflarestorage.com` |
