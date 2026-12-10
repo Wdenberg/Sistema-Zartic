@@ -51,6 +51,7 @@ Se uma tarefa exigir violar uma regra deste arquivo, **pare e pergunte**. Não c
 ### 2.4 Processo
 - **MUST** escrever ou atualizar testes no mesmo PR da mudança de comportamento.
 - **MUST** atualizar `SPEC.md` quando mudar requisito, regra de negócio, modelo ou contrato, e criar um ADR quando mudar uma decisão arquitetural.
+- **MUST NOT** alterar o número de versão do `SPEC.md` numa branch. A branch registra a mudança na seção "Não lançado" do changelog, no topo do `SPEC.md`, e o número é definido no merge para a `main` (`DEVELOPER.md` §7.4).
 - **MUST NOT** adicionar dependência sem justificar no PR (o que resolve, alternativa nativa, licença, manutenção).
 - **MUST NOT** commitar `.env`, credenciais, dumps de banco ou dados reais de clientes. Testes usam dados fictícios (`*.invalid`, nomes genéricos).
 

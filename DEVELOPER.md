@@ -304,6 +304,7 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 
 ### 7.4 Versões e implantação
 - Tags SemVer em `main` (`api-v0.2.0`). Changelog gerado a partir dos commits.
+- **Versão do `SPEC.md`** (`AGENTS.md` §2.4): a branch descreve a mudança em "Não lançado", no changelog do topo do `SPEC.md`, sem tocar no número. No merge, com a branch já atualizada com a `main`, quem faz o merge transforma "Não lançado" na próxima versão (minor quando muda requisito, regra, modelo ou contrato; patch para correção de texto), atualiza a linha "Versão da spec" e deixa "Não lançado" vazia. Assim duas branches nunca disputam o mesmo número.
 - Implantação no servidor (sempre com `-f docker-compose.yml`, para não carregar o override de desenvolvimento): `docker compose -f docker-compose.yml --profile app pull && docker compose -f docker-compose.yml --profile app run --rm api node dist/cli/migrate.js && docker compose -f docker-compose.yml --profile app up -d api`. As migrations rodam **antes** de subir a nova versão, nunca no boot das réplicas.
 - Backup do PostgreSQL antes de toda migration em produção.
 
