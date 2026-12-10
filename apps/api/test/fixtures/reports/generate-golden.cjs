@@ -11,6 +11,7 @@
 // As cópias report.json e report360.json desta pasta precisam continuar idênticas às do front.
 // Só regenere quando a referência mudar de propósito; diferenças de cálculo aceitas (ex.: RN-31) ficam nos
 // testes, não aqui.
+/* global __dirname, process, console -- script CommonJS do Node, fora do TypeScript */
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(__dirname, '../../../../..');
 const [web = path.join(root, 'apps/web'), out = path.join(__dirname, 'golden.json')] = process.argv.slice(2);
@@ -33,7 +34,7 @@ function dto(a) {
       future: s !== null && s > a.s.cutoff, overdue: t.finished === false && s !== null && s < a.s.cutoff,
       demandAt: at(t.review?.demandAt), firstServiceAt: at(t.review?.firstServiceAt), startedAt: at(t.review?.startedAt), endedAt: at(t.review?.endedAt), timingVerified: t.review?.timingVerified === true }; }),
     totals: a.totals, typeCounts: a.typeCounts,
-    systems: a.systemRows.map(({ ids, ...r }) => r),
+    systems: a.systemRows.map((r) => Object.fromEntries(Object.entries(r).filter(([key]) => key !== 'ids'))),
     locations: a.locations.map((l) => ({ label: l.label, operations: l.ids.size, count: l.count, confirmed: l.confirmed })),
     occurrences: a.occurrences.map((o) => ({ operationId: o.record.id, system: o.system, location: o.location ?? '', equipment: o.equipment ?? '', problem: o.problem ?? '', diagnosis: o.diagnosis ?? '', service: o.service ?? '',
       tests: o.tests ?? '', result: o.result ?? 'unknown', method: o.method, type: o.type, future: o.future, overdue: o.overdue })),
