@@ -3,7 +3,7 @@ import { cursorSchema, limitSchema } from '../../shared/pagination.js';
 
 export const auditActorTypes = ['user', 'service', 'system', 'anonymous'] as const;
 
-/** `AuditEntry` do SPEC §6/§8.5. `before`/`after` já foram redigidos na gravação. */
+/** `AuditEntry` de docs/spec/identidade.md. `before`/`after` já foram redigidos na gravação. */
 export const auditEntrySchema = z
   .object({
     id: z.uuid(),

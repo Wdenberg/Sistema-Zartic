@@ -6,7 +6,7 @@ import { monthsBetween, OTHER_SYSTEM, SYSTEMS, type OccurrenceResult, type Revie
  * `public/report360.js` (`enrich`, `classify`, `caseAnalysis`, `analyze`) da versão Sites.
  * Funções puras: sem I/O, relógio e fuso entram por parâmetro.
  *
- * Diferenças em relação à versão Sites (SPEC §5.3):
+ * Diferenças em relação à versão Sites (docs/spec/relatorios.md, regras de negócio):
  * - RN-31: tempos médios e amostra de SLA usam só horários com `timingVerified`. A versão Sites também contava
  *   check-in/check-out da ficha Auvo (`sourceTiming`).
  * - Datas sem fuso são lidas no fuso configurado (era −03:00 fixo); o expediente do prazo emergencial também.

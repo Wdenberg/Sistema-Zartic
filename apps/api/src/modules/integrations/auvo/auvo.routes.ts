@@ -16,7 +16,7 @@ const tags = ['Integrações'];
 const auvoRateLimit = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 const upstreamErrors = { 502: errorResponseSchema.describe('Falha do Auvo: `details.resource` e `details.upstreamStatus`.') };
 
-/** `/api/integrations/auvo` — SPEC §8.6, RF-23 e RF-30. */
+/** `/api/integrations/auvo` — docs/spec/auvo-atendimentos.md, RF-23 e RF-30. */
 export const auvoRoutes: FastifyPluginAsyncZod<AuvoRoutesOptions> = async (app, { auvo }) => {
   app.get(
     '',

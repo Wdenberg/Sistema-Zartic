@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const count = z.number().int().nonnegative();
 
-/** `GET /api/overview` (SPEC §8.6): só agregados, nunca registros. */
+/** `GET /api/overview` (docs/spec/artigos-visao-geral.md): só agregados, nunca registros. */
 export const overviewSchema = z
   .object({
     generatedAt: z.iso.datetime().describe('Momento do cálculo. Os números ficam em cache por até 60 s.'),

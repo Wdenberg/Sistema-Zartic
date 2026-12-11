@@ -74,7 +74,7 @@ export function findDuplicateExternalIds(items: readonly { id: string }[]): stri
   return [...duplicates];
 }
 
-/** Casos de uso do recrutamento (SPEC §8.6, RF-60/61, RN-50–53). */
+/** Casos de uso do recrutamento (docs/spec/recrutamento.md, RF-60/61, RN-50–53). */
 export class RecruitmentService {
   constructor(
     private readonly uow: RecruitmentUnitOfWork,

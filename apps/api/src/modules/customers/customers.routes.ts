@@ -20,7 +20,7 @@ export const IMPORT_BODY_LIMIT_BYTES = 4 * 1024 * 1024;
 
 const tags = ['Clientes'];
 
-/** `/api/customers` — SPEC §8.6, RF-20–22. */
+/** `/api/customers` — docs/spec/clientes.md, RF-20–22. */
 export const customersRoutes: FastifyPluginAsyncZod<CustomersRoutesOptions> = async (app, { customers }) => {
   app.get(
     '',

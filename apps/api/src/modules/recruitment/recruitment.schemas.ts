@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { cursorSchema, limitSchema } from '../../shared/pagination.js';
 
 /**
- * Contratos do recrutamento (SPEC §8.6, RF-60/61, RN-50–53). Portados de `lib/recruitment.ts` da versão Sites.
+ * Contratos do recrutamento (docs/spec/recrutamento.md, RF-60/61, RN-50–53). Portados de `lib/recruitment.ts` da versão Sites.
  * Diferença deliberada, como nos outros módulos: texto acima do limite é recusado (400), nunca cortado em silêncio.
  */
 

@@ -48,7 +48,7 @@ async function readUpload(request: FastifyRequest): Promise<UploadedFile> {
   }
 }
 
-/** `/api/processes` — SPEC §8.6, RF-50 a RF-52, RN-40 a RN-48. */
+/** `/api/processes` — docs/spec/processos.md, RF-50 a RF-52, RN-40 a RN-48. */
 export const processesRoutes: FastifyPluginAsyncZod<ProcessesRoutesOptions> = async (app, { processes }) => {
   // Só as rotas deste módulo aceitam multipart (o plugin fica encapsulado aqui).
   await app.register(fastifyMultipart, { throwFileSizeLimit: true, limits: { fileSize: MAX_FILE_BYTES, files: 1 } });

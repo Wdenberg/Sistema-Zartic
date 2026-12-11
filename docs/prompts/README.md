@@ -4,17 +4,17 @@ Sequência de tarefas para construir o backend (`apps/api`) e refatorar o front 
 
 ## Como usar
 
-1. Abra uma sessão nova do agente na raiz do repositório (ele precisa ler `AGENTS.md`, `SPEC.md` e `docs/ADR/`).
+1. Abra uma sessão nova do agente na raiz do repositório (ele precisa ler `AGENTS.md`, `SPEC.md`, `docs/spec/` e `docs/ADR/`).
 2. Cole o **Bloco de contexto** abaixo e, em seguida, a seção **Prompt** do arquivo da tarefa.
 3. Nas tarefas parametrizadas (F04, F06), troque `MÓDULO = <...>` por um único módulo.
 4. Revise a entrega pelo checklist que o agente devolve, abra o PR (`DEVELOPER.md` §7) e só então passe à próxima tarefa.
-5. Se o agente parar para perguntar, responda na mesma sessão. Se a resposta mudar requisito, o agente atualiza o `SPEC.md` no mesmo PR.
+5. Se o agente parar para perguntar, responda na mesma sessão. Se a resposta mudar requisito, o agente atualiza a especificação (`docs/spec/` ou `SPEC.md`) no mesmo PR.
 
 ### Bloco de contexto (cole antes de todo prompt)
 
 ```text
 Você está trabalhando no repositório Zartic 360° (monorepo pnpm: apps/api = backend Node.js/TypeScript/Fastify/Zod/PostgreSQL; apps/web = front).
-Antes de qualquer alteração, leia por inteiro: AGENTS.md, SPEC.md e os ADRs em docs/ADR/ citados na tarefa. Eles são normativos.
+Antes de qualquer alteração, leia por inteiro: AGENTS.md, SPEC.md, o arquivo do módulo em docs/spec/ e os ADRs em docs/ADR/ citados na tarefa. Eles são normativos.
 Regras desta sessão:
 - Execute somente a tarefa abaixo. Não antecipe tarefas futuras nem refatore fora do escopo.
 - Trabalhe numa branch própria (prefixos de DEVELOPER.md §7.1) com commits no padrão Conventional Commits.
@@ -90,4 +90,4 @@ Backend e front andam em paralelo a partir do B00. Cada execução do **F04** de
 - Confira se cada rota nova aparece em `/docs` com os escopos corretos.
 - Peça a saída dos comandos de verificação, não só a afirmação de que passaram.
 - Desconfie de testes que só cobrem o caminho feliz: o prompt exige as rejeições.
-- Se o agente mudou o `SPEC.md`, leia o diff da spec antes do diff do código.
+- Se o agente mudou a especificação (`SPEC.md` ou `docs/spec/`), leia o diff da spec antes do diff do código.

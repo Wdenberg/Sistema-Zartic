@@ -1,7 +1,7 @@
 # F07 — Suíte E2E e acessibilidade
 
 **Pré-requisitos:** F03 e ao menos dois módulos em F04
-**Leitura obrigatória do agente:** `SPEC.md` §3; ADR-013
+**Leitura obrigatória do agente:** requisitos de cada módulo em `docs/spec/` e `SPEC.md` §3.7; ADR-013
 
 ---
 
@@ -23,7 +23,7 @@
 ## Formato da entrega (obrigatório)
 1. Resumo em até 10 linhas: o que mudou e por quê.
 2. Lista de arquivos criados/alterados.
-3. Decisões tomadas que não estavam na documentação. Se alguma mudou requisito ou contrato, o `SPEC.md` já deve estar atualizado no mesmo trabalho.
+3. Decisões tomadas que não estavam na documentação. Se alguma mudou requisito ou contrato, a especificação (`docs/spec/` ou `SPEC.md`) já deve estar atualizada no mesmo trabalho.
 4. Checklist do `AGENTS.md` §6, item a item (✅ / N/A com motivo).
 5. Pendências e riscos para a próxima tarefa.
 

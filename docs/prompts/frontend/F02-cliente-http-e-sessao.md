@@ -1,7 +1,7 @@
 # F02 — Cliente HTTP único, tipos do OpenAPI e sessão
 
 **Pré-requisitos:** F01
-**Leitura obrigatória do agente:** `SPEC.md` §8.1–8.4; ADR-004, 005, 012, 013
+**Leitura obrigatória do agente:** `SPEC.md` §8.1–8.3 e os endpoints de autenticação em `docs/spec/identidade.md`; ADR-004, 005, 012, 013
 
 ---
 
@@ -32,7 +32,7 @@ Crie a camada única de acesso à API em `apps/web/src/api/` e faça os três `a
 ## Formato da entrega (obrigatório)
 1. Resumo em até 10 linhas: o que mudou e por quê.
 2. Lista de arquivos criados/alterados.
-3. Decisões tomadas que não estavam na documentação. Se alguma mudou requisito ou contrato, o `SPEC.md` já deve estar atualizado no mesmo trabalho.
+3. Decisões tomadas que não estavam na documentação. Se alguma mudou requisito ou contrato, a especificação (`docs/spec/` ou `SPEC.md`) já deve estar atualizada no mesmo trabalho.
 4. Checklist do `AGENTS.md` §6, item a item (✅ / N/A com motivo).
 5. Pendências e riscos para a próxima tarefa.
 
