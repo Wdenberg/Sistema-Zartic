@@ -88,7 +88,7 @@ export const metricsRoutes: FastifyPluginAsyncZod<{ metrics: Metrics; token: str
   app.get(
     '/metrics',
     {
-      config: { access: publicAccess, rateLimit: false },
+      config: { access: publicAccess, ipRateLimit: false },
       schema: {
         tags: ['Plataforma'],
         summary: 'Métricas no formato Prometheus',

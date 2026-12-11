@@ -29,7 +29,7 @@ const tags = ['Processos'];
 const PEOPLE_RULE = 'Processos do setor "DP e RH" exigem também `peopleProcesses:view` (sem ele → 404) e, para alterar, `peopleProcesses:edit` (RN-47).';
 const FILE_FIELD = 'file';
 /** Cada envio grava até 10 MB no disco do servidor: limite próprio, abaixo do global. */
-const uploadRateLimit = { rateLimit: { max: 30, timeWindow: '1 minute' } };
+const uploadRateLimit = { ipRateLimit: { max: 30, timeWindow: '1 minute' } };
 
 const fileFieldError = (message: string) => Errors.validation(message, { fields: [{ field: `body.${FILE_FIELD}`, message }] });
 
@@ -150,6 +150,8 @@ export const processesRoutes: FastifyPluginAsyncZod<ProcessesRoutesOptions> = as
     '/:id/steps/:stepId/files',
     {
       config: { access: can('processes:edit'), ...uploadRateLimit },
+      // Explícito para a tabela rota × escopo e para qualquer parser que respeite o limite; o multipart confere o arquivo.
+      bodyLimit: MAX_UPLOAD_BODY_BYTES,
       // Antes de ler o corpo (e depois do guard): tipo de conteúdo e tamanho declarado.
       onRequest: async (request) => {
         if (!request.headers['content-type']?.toLowerCase().startsWith('multipart/form-data')) {
