@@ -63,7 +63,7 @@ Se uma tarefa exigir violar uma regra deste arquivo, **pare e pergunte**. Não c
 ```
 apps/api/src/
 ├─ main.ts              # bootstrap: loadEnv() → createApp() → listen; shutdown gracioso
-├─ app.ts               # createApp(deps) — monta plugins e módulos; usado também nos testes
+├─ app.ts               # createApp(deps) — monta o núcleo (plugins, guard, health, métricas) e registra os módulos de modules/index.ts; usado também nos testes
 ├─ config/env.ts        # schema Zod do ambiente (fail-fast)
 ├─ shared/              # AppError/Errors, envelope de erro, helpers Zod, paginação
 ├─ infra/               # adaptadores técnicos — NÃO contêm regra de negócio
@@ -73,12 +73,16 @@ apps/api/src/
 │  ├─ http/             # cookies, csrf, plugins (helmet, cors, rate-limit, swagger, error handler)
 │  ├─ observability/    # request-context (correlation id), logger, metrics, health
 │  └─ storage/          # porta ObjectStorage: disco local por padrão, S3 para a nuvem (STORAGE_DRIVER — ADR-015)
-└─ modules/<módulo>/    # um diretório por contexto de negócio
-   ├─ <m>.routes.ts     # HTTP: schema Zod + config.access; chama o service; nada de SQL
-   ├─ <m>.schemas.ts    # schemas Zod de entrada/saída (com .meta({ id }) para o OpenAPI)
-   ├─ <m>.service.ts    # casos de uso e regras de negócio; recebe dependências por construtor
-   ├─ <m>.repository.ts # interface + implementação Drizzle; único lugar com acesso ao banco
-   └─ <m>.test.ts       # testes unitários do service com fakes
+└─ modules/
+   ├─ index.ts          # lista dos módulos, um por linha, em ordem alfabética (ADR-017)
+   ├─ module.ts         # contrato AppModule, contexto (ctx) e registerModules
+   └─ <módulo>/         # um diretório por contexto de negócio
+      ├─ <m>.module.ts     # monta o módulo: repository e service com o ctx; registra as rotas com o prefixo
+      ├─ <m>.routes.ts     # HTTP: schema Zod + config.access; chama o service; nada de SQL
+      ├─ <m>.schemas.ts    # schemas Zod de entrada/saída (com .meta({ id }) para o OpenAPI)
+      ├─ <m>.service.ts    # casos de uso e regras de negócio; recebe dependências por construtor
+      ├─ <m>.repository.ts # interface + implementação Drizzle; único lugar com acesso ao banco
+      └─ <m>.test.ts       # testes unitários do service com fakes
 ```
 
 **Regras de dependência (direção única):**
@@ -89,6 +93,8 @@ apps/api/src/
 - `service` não importa Fastify (`FastifyRequest`, `reply`) e não conhece HTTP. Recebe o `Principal` e DTOs validados.
 - `infra` não importa `modules` (exceção: tipos).
 - Módulos não importam o `repository` de outro módulo; use o `service` público do outro módulo.
+- `<m>.module.ts` é o único arquivo que monta o módulo: cria repository e service com o que vem no `ctx` e registra as próprias rotas. Só `src/modules/index.ts` o importa, e o `app.ts` não registra rotas de módulo (ADR-017; o ESLint confere).
+- Serviço que um módulo usa de outro: o dono publica com `ctx.provide()` e quem usa lê com `ctx.service()` (nomes e tipos em `ModuleServices`). Quem usa vem depois na lista; senão, a API não sobe.
 - Dependências externas (Auvo, S3, relógio, cache, e-mail) entram por **porta/interface** injetada, nunca por import direto no service.
 
 **Unidade de trabalho:** operações que escrevem em mais de uma tabela (incluindo a auditoria) usam `uow.run(async ({ repo, audit }) => ...)`, que abre uma transação.
@@ -217,7 +223,7 @@ Copie no resumo final da tarefa e marque cada item. Item não aplicável = `N/A`
 
 1. Leia o arquivo do módulo em `docs/spec/` e as seções do `SPEC.md` que valem para todos os módulos. Se o requisito estiver ambíguo ou faltando, **proponha a alteração da spec antes de codar**.
 2. Planeje: arquivos afetados, migration necessária, escopos, eventos de auditoria, testes.
-3. Implemente na ordem schema/migration → repository → service + testes → routes + schemas → integração.
+3. Implemente na ordem schema/migration → repository → service + testes → routes + schemas → `<m>.module.ts` e a linha em `src/modules/index.ts` (só em módulo novo) → integração.
 4. Rode o checklist §6.
 5. Resuma: o que mudou, decisões tomadas, riscos, e o que ficou fora do escopo.
 

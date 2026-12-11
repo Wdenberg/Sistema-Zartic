@@ -22,6 +22,7 @@ Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alterna
 | [014](014-s3-local-seaweedfs.md) | S3 local com SeaweedFS no lugar do MinIO (produção segue no R2) | Aceito · parcialmente substituído pelo [015](015-armazenamento-disco-local.md) (SeaweedFS só no profile `s3`) | 2026-12-05 |
 | [015](015-armazenamento-disco-local.md) | Arquivos em disco local no servidor da empresa e em dev; S3 só na migração para a nuvem | Aceito | 2026-12-07 |
 | [016](016-recuperacao-de-acesso-pelo-operador.md) | Recuperação de acesso por link reemitido pelo operador (CLI `user:reinvite`) | Aceito | 2026-12-10 |
+| [017](017-registro-de-modulos.md) | Registro dos módulos da API por uma lista em `src/modules/index.ts` | Aceito | 2026-12-11 |
 
 ## Como propor um novo ADR
 

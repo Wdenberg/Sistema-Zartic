@@ -5,7 +5,6 @@ import type { Redis } from 'ioredis';
 import { parseTrustProxy, type Env } from './config/env.js';
 import type { Cache } from './infra/cache/cache.js';
 import { createArgon2Hasher, type PasswordHasher } from './infra/crypto/password.js';
-import { createSecretVault } from './infra/crypto/vault.js';
 import { createAccessTokenService } from './infra/crypto/tokens.js';
 import type { DatabaseHandle } from './infra/db/client.js';
 import { LogMailer, type Mailer } from './infra/mail/mailer.js';
@@ -19,46 +18,10 @@ import { createMetrics, httpMetricsPlugin, instrumentCache, instrumentStorage, m
 import { genReqId, requestContextPlugin } from './infra/observability/request-context.js';
 import type { ObjectStorage } from './infra/storage/object-storage.js';
 import guardPlugin from './modules/access/guard.plugin.js';
-import { articlesRoutes } from './modules/articles/articles.routes.js';
-import { ArticlesService, loadArticles } from './modules/articles/articles.service.js';
-import { DrizzleAuditRepository } from './modules/audit/audit.repository.js';
-import { auditRoutes } from './modules/audit/audit.routes.js';
-import { AuditQueryService } from './modules/audit/audit.service.js';
 import { createAuthUnitOfWork } from './modules/auth/auth.repository.js';
-import { authRoutes } from './modules/auth/auth.routes.js';
 import { AuthService, defaultAuthPolicy } from './modules/auth/auth.service.js';
-import { createCustomersUnitOfWork } from './modules/customers/customers.repository.js';
-import { customersRoutes } from './modules/customers/customers.routes.js';
-import { CustomersService } from './modules/customers/customers.service.js';
-import { createAuvoGateway } from './modules/integrations/auvo/auvo.gateway.js';
-import { createAuvoUnitOfWork } from './modules/integrations/auvo/auvo.repository.js';
-import { auvoRoutes } from './modules/integrations/auvo/auvo.routes.js';
-import { AuvoService } from './modules/integrations/auvo/auvo.service.js';
-import { createOperationsUnitOfWork } from './modules/operations/operations.repository.js';
-import { operationsRoutes } from './modules/operations/operations.routes.js';
-import { OperationsService } from './modules/operations/operations.service.js';
-import { loadProcessCatalog } from './modules/processes/process-catalog.js';
-import { createProcessesUnitOfWork } from './modules/processes/processes.repository.js';
-import { processesRoutes } from './modules/processes/processes.routes.js';
-import { ProcessesService } from './modules/processes/processes.service.js';
-import { syncRoutes } from './modules/operations/sync.routes.js';
-import { SyncService } from './modules/operations/sync.service.js';
-import { createOverviewRepository } from './modules/overview/overview.repository.js';
-import { overviewRoutes } from './modules/overview/overview.routes.js';
-import { OverviewService } from './modules/overview/overview.service.js';
-import { loadQuestionnaireCatalog } from './modules/recruitment/questionnaires.js';
-import { createRecruitmentUnitOfWork } from './modules/recruitment/recruitment.repository.js';
-import { recruitmentRoutes } from './modules/recruitment/recruitment.routes.js';
-import { RecruitmentService } from './modules/recruitment/recruitment.service.js';
-import { createReportsUnitOfWork } from './modules/reports/reports.repository.js';
-import { reportsRoutes } from './modules/reports/reports.routes.js';
-import { ReportsService } from './modules/reports/reports.service.js';
-import { createServiceAccountsUnitOfWork } from './modules/service-accounts/service-accounts.repository.js';
-import { serviceAccountsRoutes } from './modules/service-accounts/service-accounts.routes.js';
-import { ServiceAccountsService } from './modules/service-accounts/service-accounts.service.js';
-import { createUsersUnitOfWork } from './modules/users/users.repository.js';
-import { usersRoutes } from './modules/users/users.routes.js';
-import { UsersService } from './modules/users/users.service.js';
+import { appModules } from './modules/index.js';
+import { registerModules } from './modules/module.js';
 import { configureZodLocale } from './shared/zod.js';
 
 /** Dependências externas injetáveis: os testes trocam banco, cache, storage, relógio e hasher. */
@@ -94,7 +57,8 @@ const packageVersion = (() => {
 
 /**
  * Monta a aplicação sem abrir a porta. A ordem de registro é parte do contrato de segurança:
- * request-context → logger → helmet → cookie → CORS → rate limit → Zod → Swagger → guard → error handler → rotas.
+ * request-context → logger → helmet → cookie → CORS → rate limit → Zod → Swagger → guard → error handler → health e métricas →
+ * módulos (`src/modules/index.ts`).
  */
 export async function createApp(deps: AppDeps): Promise<App> {
   const { env } = deps;
@@ -103,8 +67,6 @@ export async function createApp(deps: AppDeps): Promise<App> {
   const metrics = deps.metrics ?? createMetrics();
   const cache = instrumentCache(deps.cache, metrics);
   const storage = instrumentStorage(deps.storage, metrics);
-  // Catálogo de processos validado no boot: JSON inválido impede a API de subir (SPEC §9).
-  const processCatalog = loadProcessCatalog();
   const secureCookies = env.COOKIE_SECURE;
   const cookies = cookieNames(secureCookies);
   const allowedOrigins = new Set([new URL(env.PUBLIC_APP_URL).origin, ...env.CORS_ORIGINS]);
@@ -165,50 +127,27 @@ export async function createApp(deps: AppDeps): Promise<App> {
     ],
   });
   await app.register(metricsRoutes, { metrics, token: env.METRICS_TOKEN });
-  await app.register(authRoutes, { prefix: '/api/auth', auth, csrf, cookies, secureCookies, clock });
 
-  const users = new UsersService(
-    createUsersUnitOfWork(deps.db.db),
-    auth,
-    cache,
-    deps.mailer ?? new LogMailer(app.log),
-    { publicAppUrl: env.PUBLIC_APP_URL, inviteTtlSeconds: env.INVITE_TTL_SECONDS },
-    app.log,
-    clock,
+  // Módulos, na ordem de src/modules/index.ts (ADR-017). Módulo novo entra na lista, não aqui.
+  await registerModules(
+    app,
+    {
+      env,
+      db: deps.db.db,
+      cache,
+      storage,
+      clock,
+      log: app.log,
+      metrics,
+      mailer: deps.mailer ?? new LogMailer(app.log),
+      auvoFetch: deps.auvoFetch ?? globalThis.fetch.bind(globalThis),
+      auth,
+      csrf,
+      cookies,
+      secureCookies,
+    },
+    appModules,
   );
-  await app.register(usersRoutes, { prefix: '/api/admin/users', users });
-
-  const serviceAccounts = new ServiceAccountsService(createServiceAccountsUnitOfWork(deps.db.db), clock);
-  await app.register(serviceAccountsRoutes, { prefix: '/api/admin/service-accounts', serviceAccounts });
-
-  await app.register(auditRoutes, { prefix: '/api/admin/audit', audit: new AuditQueryService(new DrizzleAuditRepository(deps.db.db)) });
-
-  const customers = new CustomersService(createCustomersUnitOfWork(deps.db.db), cache, clock);
-  await app.register(customersRoutes, { prefix: '/api/customers', customers });
-
-  const auvoGateway = createAuvoGateway({
-    fetch: deps.auvoFetch ?? globalThis.fetch.bind(globalThis),
-    clock,
-    metrics: { requests: metrics.auvoRequests, duration: metrics.auvoDuration },
-  });
-  const auvo = new AuvoService(createAuvoUnitOfWork(deps.db.db), auvoGateway, createSecretVault(env.INTEGRATION_VAULT_KEY), app.log, clock, env.AUVO_TIMEZONE);
-  await app.register(auvoRoutes, { prefix: '/api/integrations/auvo', auvo });
-
-  const operationsUow = createOperationsUnitOfWork(deps.db.db);
-  await app.register(syncRoutes, { prefix: '/api/integrations/auvo', sync: new SyncService(operationsUow, auvo, cache, app.log, clock) });
-  await app.register(operationsRoutes, { prefix: '/api/operations', operations: new OperationsService(operationsUow, auvo, cache, clock, env.AUVO_TIMEZONE) });
-  await app.register(reportsRoutes, { prefix: '/api/reports', reports: new ReportsService(createReportsUnitOfWork(deps.db.db), cache, app.log, clock, env.AUVO_TIMEZONE) });
-
-  const processes = new ProcessesService(createProcessesUnitOfWork(deps.db.db), storage, processCatalog, app.log, clock);
-  await app.register(processesRoutes, { prefix: '/api/processes', processes });
-
-  // Catálogo de questionários validado no boot: JSON inválido impede a API de subir.
-  const recruitment = new RecruitmentService(createRecruitmentUnitOfWork(deps.db.db), loadQuestionnaireCatalog(), app.log, clock);
-  await app.register(recruitmentRoutes, { prefix: '/api/recruitment', recruitment });
-
-  await app.register(overviewRoutes, { prefix: '/api/overview', overview: new OverviewService(createOverviewRepository(deps.db.db), cache, clock, env.AUVO_TIMEZONE) });
-  // Conteúdo validado no boot: arquivo inválido impede a API de subir.
-  await app.register(articlesRoutes, { prefix: '/api/articles', articles: new ArticlesService(loadArticles()) });
 
   return app;
 }
