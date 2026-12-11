@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from
 import fp from 'fastify-plugin';
 import type { CookieNames } from '../../infra/http/cookies.js';
 import { CSRF_HEADER, isAllowedOrigin, SAFE_METHODS, type CsrfService } from '../../infra/http/csrf.js';
+import type { RateLimitWindow } from '../../infra/http/rate-limit.js';
 import { Errors } from '../../shared/errors.js';
 import type { AuthService } from '../auth/auth.service.js';
 import { satisfies, type Scope, type ScopeRequirement } from './permissions.js';
@@ -69,6 +70,8 @@ async function guardPlugin(app: FastifyInstance, opts: GuardOptions) {
     if (EXEMPT_PREFIXES.some((p) => route.url === p || route.url.startsWith(`${p}/`))) return;
     const access = (route.config as { access?: RouteAccess } | undefined)?.access;
     if (!access) throw new Error(`Rota ${String(route.method)} ${route.url} sem declaração de acesso (config.access).`);
+    // `x-access` no OpenAPI: a tabela rota × escopo (docs/security/rotas-escopos.md) é gerada dele.
+    if (route.schema) route.schema = { ...route.schema, 'x-access': describeAccess(access, route) } as typeof route.schema;
     // Documenta no OpenAPI a autenticação e os escopos exigidos.
     if (route.schema && !('public' in access)) {
       const kinds = access.principals ?? ['user'];
@@ -134,6 +137,38 @@ async function guardPlugin(app: FastifyInstance, opts: GuardOptions) {
     request.principal = principal;
     request.log = request.log.child({ actor: describe(principal) });
   });
+}
+
+/** Declaração de acesso legível por máquina: quem entra, com que escopo, corpo máximo e limites de taxa. */
+export interface AccessDescription {
+  public: boolean;
+  /** Exige `X-CSRF-Token` (usuário com cookie em método não seguro, ou rota pública com `csrf: true`). */
+  csrf: boolean;
+  principals: PrincipalKind[];
+  mode: 'allOf' | 'anyOf' | null;
+  scopes: Scope[];
+  /** Bytes; `null` = padrão da API (`BODY_LIMIT_BYTES`). */
+  bodyLimit: number | null;
+  /** Limite por IP: próprio da rota (`config.ipRateLimit`), `false` = fora do rate limit, `null` = limite global. */
+  rateLimit: RateLimitWindow | false | null;
+  /** Limite por principal autenticado (`config.principalRateLimit`), somado ao limite por IP. */
+  principalRateLimit: RateLimitWindow | null;
+}
+
+function describeAccess(access: RouteAccess, route: RouteOptions): AccessDescription {
+  const config = route.config;
+  const window = (w: RateLimitWindow) => ({ max: w.max, timeWindow: w.timeWindow });
+  const rateLimit = config?.ipRateLimit === false ? false : config?.ipRateLimit ? window(config.ipRateLimit) : null;
+  const principalRateLimit = config?.principalRateLimit ? window(config.principalRateLimit) : null;
+  const bodyLimit = route.bodyLimit ?? null;
+  const unsafe = (Array.isArray(route.method) ? route.method : [route.method]).some((m) => !SAFE_METHODS.has(m));
+  if ('public' in access) {
+    return { public: true, csrf: access.csrf === true && unsafe, principals: [], mode: null, scopes: [], bodyLimit, rateLimit, principalRateLimit };
+  }
+  const principals = access.principals ?? ['user'];
+  const mode = 'allOf' in access.scopes ? 'allOf' : 'anyOf';
+  const scopes = 'allOf' in access.scopes ? access.scopes.allOf : access.scopes.anyOf;
+  return { public: false, csrf: principals.includes('user') && unsafe, principals, mode, scopes: [...scopes], bodyLimit, rateLimit, principalRateLimit };
 }
 
 function parseBearer(value: string | undefined): string | null {
