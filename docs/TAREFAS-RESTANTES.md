@@ -28,17 +28,19 @@
 | B05 Sincronização e atendimentos | ✅ | `feat/auvo-sync` | Na `main`, SPEC 0.11.0 |
 | B06 Relatórios | ✅ | `feat/reports` | Na `main`, SPEC 0.12.0 |
 | H01 Organização do repositório | ✅ | `chore/repo-organization` | Na `Developer`; vai para a `main` na próxima release. Branches de trabalho saem da `Developer` |
-| B07 Processos e anexos | 🔀 | `feat/processes` · `dacd718`, `08e1363` | **PR 1.** 644 testes verdes (seção 2) |
-| B08 Recrutamento | 🔀 | `feat/recruitment` · `a3c215e`, `7f7f975` (local) | **PR 2**, depois do merge do PR 1. Rebaseada sobre o B07; 707 testes verdes. No GitHub ainda está a versão antiga (`a271ffe`) |
-| B09 Artigos e visão geral | 🔀 | `feat/articles-overview` · `1649263`, `1b72d31`, `dd4b4fd` | **PR 3**, depois do merge do PR 2. Rebaseada sobre o B08 e já no GitHub. Inclui a classificação das leituras de B07/B08 e o teto de 500 dos responsáveis; 737 testes verdes |
-| B10 Migração D1 → PostgreSQL | ⏳ | — | Depende do merge de B07 e B08. D6 com regra provisória no prompt |
+| B07 Processos e anexos | ✅ | PR #2 | Na `Developer` |
+| B08 Recrutamento | ✅ | PR #4 | Na `Developer` |
+| B09 Artigos e visão geral | ✅ | PR #5 | Na `Developer`. Inclui a classificação das leituras de B07/B08 e o teto de 500 dos responsáveis. 737 testes verdes; smoke test no Docker OK (seção 5) |
+| H02 Reduzir conflitos (SPEC por módulo, registro de módulos) | ⚠️ | — | **Proposta, aguardando sua aprovação** (seção 2). Melhor momento: agora, sem branch aberta |
+| B10 Migração D1 → PostgreSQL | ⏳ | — | Pré-requisitos no código prontos (B07, B08). Falta confirmar a lista de seleções ativas (D6) |
 | B11 Endurecimento e release | ⏳ | — | Depende de B10 |
 
 ### Documentação
 | Tarefa | Status | Branch / commit | Observação |
 |---|---|---|---|
-| Regra de aprovação com mantenedor único | 🔀 | `docs/solo-review-policy` · `29c9cc6` | `DEVELOPER.md` §7.3: 1 aprovação humana + revisão independente do agente nas áreas sensíveis. Fazer o merge **antes** dos PRs 1–3, que mexem em autorização |
-| Painel e README no git | 🔀 | `docs/task-panel` | Este arquivo, README, relatórios do `Registro.md` nos prompts e D6 no prompt do B10 |
+| Regra de aprovação com mantenedor único | ✅ | PR #1 | `DEVELOPER.md` §7.3: 1 aprovação humana + revisão independente do agente nas áreas sensíveis |
+| Painel e README no git | ✅ | PR #3 | Este arquivo, README, relatórios do `Registro.md` nos prompts e D6 no prompt do B10 |
+| Limpeza de branches | ✅ | — | 2026-12-11: todas as branches de trabalho já mescladas foram apagadas (GitHub e local); restam `main` e `Developer` |
 
 ### Front-end
 | Tarefa | Status | Observação |
@@ -47,7 +49,7 @@
 | F01 Build próprio, sair dos Sites | ⏳ | Front já está em `apps/web`: pular o passo de mover a pasta |
 | F02 Cliente HTTP e sessão | ⏳ | Ver contratos novos na seção 3 |
 | F03 Login, convite, autorização na UI | ⏳ | Backend pronto (B01) |
-| F04 Migrar telas, por módulo | ⏳ | Já liberados pelo backend: `admin`, `clientes`, `atendimentos-integracoes`, `relatorios`. Depois do merge de B07–B09: `processos`, `recrutamento`, `artigos`, `visão geral` |
+| F04 Migrar telas, por módulo | ⏳ | Todos os módulos já liberados pelo backend: `admin`, `clientes`, `atendimentos-integracoes`, `relatorios`, `processos`, `recrutamento`, `artigos`, `visão geral` |
 | F05 XSS e CSP | ⏳ | Depois do primeiro F04 |
 | F06 Modularizar, por módulo | ⏳ | Depois do F04 do mesmo módulo |
 | F07 E2E e acessibilidade | ⏳ | |
@@ -55,29 +57,24 @@
 
 ---
 
-## 2. Próximo passo: PRs de B07, B08 e B09 para a `Developer`
+## 2. Próximo passo: H02 — reduzir conflitos (proposta, aguardando aprovação)
 
-As três branches saíam da mesma `Developer` (`e4fa113`) e conflitavam entre si em `SPEC.md` e `apps/api/src/app.ts`. Em 2026-12-11 elas foram empilhadas: B08 sobre B07, B09 sobre B08. Os conflitos foram resolvidos assim:
-- "Não lançado", regras e modelos de cada módulo no SPEC, e imports e registro dos módulos no `app.ts`: os dois lados.
-- Tabela de requisitos (RF-50 a RF-71) e tabela de endpoints do §8.6: cada linha vem da branch dona do módulo, sem duplicar.
-- O teste de contrato do B09 (`list-routes.test.ts`) falhava com as 8 leituras novas de B07 e B08. O commit `1b72d31` as classifica: as listas de processos e de recrutamento são paginadas; o resto é limitado.
-- `GET /api/processes/assignees` não é paginada e passou a ter teto real de 500 no código, com teste (`dd4b4fd`, §8.1): o proprietário vem sempre primeiro, e o corte gera o log `process_assignees_truncated`.
-- Sem conflito de comportamento: a visão geral (B09) conta processos atrasados no mesmo formato que o B07 grava.
+**Por quê:** B07, B08 e B09 conflitaram entre si em `SPEC.md` (changelog "Não lançado", tabela de requisitos, tabela do §8.6 e regras) e em `apps/api/src/app.ts` (imports e registro dos módulos). Toda branch de módulo edita os mesmos trechos desses dois arquivos. **Melhor momento:** agora, sem nenhuma branch aberta, porque a divisão do SPEC conflita com qualquer branch que esteja em andamento.
 
-Verificado em cada estágio: typecheck, lint e testes (B07 com 644, B07+B08 com 707, os três com 737), `db:check`, o build com os 4 catálogos JSON no `dist` e a imagem Docker.
+**Proposta** (só depois da sua aprovação; dois PRs, sem mudar comportamento):
+1. **PR A — documentação**
+   - Um arquivo por módulo em `docs/spec/<módulo>.md` (auth, admin, clientes, Auvo e atendimentos, relatórios, processos, recrutamento, artigos e visão geral), com os requisitos, regras, auditoria, modelo, endpoints, contratos, cache e migração do módulo.
+   - O `SPEC.md` fica com o que é transversal (visão, atores e escopos, RNF, convenções da API §8.1–8.3, plataforma, observabilidade, glossário) e um índice dos módulos com a faixa de IDs de cada um (RF/RN). A faixa evita que duas branches usem o mesmo ID.
+   - Changelog por fragmentos: cada branch cria `docs/changelog/unreleased/<branch>.md`; a release junta os fragmentos no changelog do `SPEC.md` e apaga os arquivos. Muda o `AGENTS.md` §2.4 e o `DEVELOPER.md` §7.4.
+   - As referências do tipo "SPEC §8.6" (cerca de 40, em código, docs e prompts) passam a apontar para o arquivo do módulo.
+   - Verificação: um script confere que cada linha do `SPEC.md` antigo está em exatamente um arquivo novo e que cada RF/RN aparece uma vez.
+2. **PR B — código**
+   - Cada módulo ganha `<módulo>.module.ts` com `register(app, ctx)`, que monta o service e as rotas.
+   - `src/modules/index.ts` traz a lista dos módulos, uma linha por módulo, em ordem alfabética.
+   - O `app.ts` monta só o núcleo (plugins, auth, guard, cache, storage, métricas) e percorre a lista. As dependências entre módulos (usuários → auth; sincronização e atendimentos → Auvo) entram pelo `ctx`.
+   - Verificação: o OpenAPI (`/docs/json`) fica idêntico antes e depois, com as mesmas rotas e o mesmo `config.access`; um teste falha se um diretório de `modules/` com rotas ficar fora da lista; as regras de camadas do ESLint passam a cobrir `*.module.ts`; ADR-016 registra a decisão.
 
-**Ordem.** O merge na `Developer` é por squash (`DEVELOPER.md` §7.3), então cada branch é rebaseada com `--onto` depois do merge da anterior. Sem o `--onto`, o git tentaria reaplicar os commits da branch anterior.
-1. ✅ Envio de `feat/articles-overview` (envio normal, 2026-12-11).
-2. **Você:** merge do PR de docs `docs/solo-review-policy`, para os PRs 1–3 já seguirem a regra de revisão. Os três mexem em autorização: RN-47 no B07, `requireService` e a rota só de serviço no B08, e o filtro da visão geral pelos escopos de quem pede no B09.
-3. **Você:** PR 1, `feat/processes` → `Developer`. Justificar a dependência `@fastify/multipart` (o texto está no relatório do B07). Squash and merge.
-4. **Agente**, depois do merge do PR 1: `git fetch origin`, depois `git rebase --onto origin/Developer 08e1363 feat/recruitment`. Rodar typecheck, lint e testes e fazer `git push --force-with-lease origin feat/recruitment`. **Você:** PR 2, squash and merge.
-5. **Agente**, depois do merge do PR 2: `git fetch origin`, depois `git rebase --onto origin/Developer 7f7f975 feat/articles-overview`. Rodar typecheck, lint e testes e fazer `git push --force-with-lease origin feat/articles-overview`. **Você:** PR 3, squash and merge.
-6. **Depois dos três merges, antes de qualquer tarefa nova:**
-   - **Smoke test** com a API completa no Docker (PostgreSQL e Redis reais): login, processo com anexo, importação de questionário e visão geral. Relatar o resultado.
-   - **Plano (sem implementar)** de uma tarefa curta para reduzir conflitos: dividir o `SPEC.md` por módulo (`docs/spec/<módulo>.md`, com índice no `SPEC.md`) e registrar os módulos por uma lista em `modules/index.ts`, no lugar de editar o `app.ts`. Implementar só com sua aprovação.
-7. Marcar B07, B08 e B09 como ✅ neste painel e no README.
-
-Os SHAs `08e1363` e `7f7f975` são o topo atual do B07 e do B08. Abrir o PR 2 antes do merge do PR 1 mostra também os commits do B07 no diff.
+**Limite:** a lista de módulos e o índice do `SPEC.md` continuam compartilhados. Com uma linha por módulo, em ordem alfabética, os conflitos ficam raros e se resolvem numa linha. Descobrir os módulos automaticamente eliminaria a lista, mas esconderia a ordem e as dependências; não recomendo.
 
 ---
 
@@ -151,6 +148,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 | D4 | **Ficha técnica:** o pedido manual substitui a ficha anterior sem auditoria. Deve ser auditado? | B05 | Baixo |
 | D5 | **Aprovar o ADR-013** (estratégia do front) quando o F00 terminar | F00 | Bloqueia todo o front |
 | D6 | ⚠️ **Seleções antigas do recrutamento: regra provisória** (prompt do B10). Encerradas mantêm o id. Ativas com id fora do padrão são renomeadas, com tabela de correspondência, e o id novo é comunicado ao operador do robô. **Falta você confirmar quais seleções estarão abertas no corte**: a lista vira o parâmetro `--active-selections` da migração | B08 | Sem a lista, a migração real para nas seleções fora do padrão |
+| D7 | **Como fazer o merge dos PRs na `Developer`:** o `DEVELOPER.md` §7.3 pede *Squash and merge* e apagar a branch depois, mas os PRs #1 a #5 entraram com *merge commit*. Seguir o documento ou ajustá-lo ao que está sendo feito? | PRs #1–#5 | Baixo: os dois funcionam, mas o documento e a prática divergem |
 
 ---
 
@@ -167,6 +165,14 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 
 **Armazenamento:**
 - [ ] Rodar o teste opcional dos anexos contra o bucket R2 de homologação: `pnpm --filter @zartic360/api test:s3-staging` (variáveis `S3_STAGING_*` no `DEVELOPER.md` §6.1). Não roda na CI (B07).
+
+**Smoke test da API completa no Docker** (2026-12-11, `Developer` em `c6a7839`): ✅
+- Pilha isolada (projeto, volumes e porta próprios), com a imagem da API, PostgreSQL 16 e Redis 7, nas mesmas condições do serviço de produção: `NODE_ENV=production`, sistema de arquivos só leitura e `cap_drop: ALL`. Migrations e proprietário criados pelos CLIs, como no `DEVELOPER.md` §7.4.
+- **Login:** aceite do convite, logout, login com e-mail e senha, `/api/auth/me`; senha errada → 401.
+- **Processo com anexo:** criar processo, enviar PDF, baixar com os mesmos bytes e concluir a etapa (RN-41).
+- **Questionário:** importação com análise (score 100% com o gabarito); reimportar não duplica.
+- **Visão geral:** agregados corretos; o segundo pedido vem do cache no Redis.
+- Conferido na infraestrutura: `/health/ready` com banco, cache e storage `ok`; chaves de cache, rate limit e revogação de sessão no Redis; dez tipos de evento na auditoria do PostgreSQL; anexo no volume com dono `node` e permissão `0600`; nenhum warn ou error no log da API. A pilha foi removida depois do teste.
 
 ---
 
@@ -192,4 +198,8 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 | `GET`/`PUT /api/recruitment/settings` no SPEC | B08 |
 | `POST /api/recruitment/import` só para conta de serviço | B08 |
 | Visão geral com invalidação de cache (`overview:v1`, limpa também na falha de sincronização) | B09 |
-| `Registro.md` consolidado: pendências neste painel, relatórios no fim de cada prompt | `docs/task-panel` |
+| `Registro.md` consolidado: pendências neste painel, relatórios no fim de cada prompt | PR #3 |
+| Conflitos entre B07, B08 e B09 (`SPEC.md`, `app.ts`), resolvidos empilhando as branches | PRs #2, #4, #5 |
+| Teto real de 500 em `GET /api/processes/assignees` (§8.1), com teste | B09 (PR #5) |
+| Regra de aprovação para mantenedor único (`DEVELOPER.md` §7.3) | PR #1 |
+| Smoke test da API completa no Docker com PostgreSQL e Redis reais | 2026-12-11 (seção 5) |
