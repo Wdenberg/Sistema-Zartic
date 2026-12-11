@@ -1,5 +1,5 @@
 # CI obrigatória do DEVELOPER.md §7.3: bloqueia o merge na main e na Developer (branch de integração, §7.1).
-# Marque os jobs "api" e "image" como obrigatórios na proteção das duas branches.
+# Marque os jobs "api", "image" e "deploy" como obrigatórios na proteção das duas branches.
 name: CI
 
 on:
@@ -45,6 +45,10 @@ jobs:
       - name: drizzle-kit check (migrations consistentes)
         run: pnpm --filter @zartic360/api db:check
 
+      # Dependências de produção da API. O front legado (apps/web) sai na F01 e fica fora até lá (DEVELOPER.md §7.3).
+      - name: Varredura de dependências (pnpm audit --prod)
+        run: pnpm --filter @zartic360/api audit --prod --audit-level moderate
+
   image:
     name: image
     runs-on: ubuntu-24.04
@@ -64,3 +68,41 @@ jobs:
           tags: zartic360-api:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Configuração de produção (B11): Compose, Caddyfile e scripts de operação em deploy/.
+  deploy:
+    name: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Valores fictícios: só para resolver a configuração, nada sobe.
+      POSTGRES_PASSWORD: ci-postgres
+      POSTGRES_APP_PASSWORD: ci-app
+      API_VERSION: ci
+      SITE_ADDRESS: zartic360.ci.invalid
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Compose de produção
+        run: |
+          cp apps/api/.env.example apps/api/.env
+          docker compose -f docker-compose.yml -f deploy/compose.prod.yml --profile app --profile tools config --quiet
+          # O volume de uploads só pode estar montado na API (nunca no proxy: DEVELOPER.md §7.4).
+          test "$(docker compose -f docker-compose.yml -f deploy/compose.prod.yml --profile app --profile tools config --format json \
+            | jq '[.services | to_entries[] | select(any(.value.volumes[]?; .source == "uploads-data")) | .key] | sort == ["api"]')" = true
+
+      - name: Caddyfile (TLS internal, acme e files)
+        run: |
+          mkdir -p "$RUNNER_TEMP/certs"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$SITE_ADDRESS" \
+            -keyout "$RUNNER_TEMP/certs/privkey.pem" -out "$RUNNER_TEMP/certs/fullchain.pem" 2>/dev/null
+          for mode in internal acme files; do
+            docker run --rm -e SITE_ADDRESS -e TLS_MODE=$mode -e ACME_EMAIL=ti@empresa.invalid \
+              -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$RUNNER_TEMP/certs:/etc/caddy/certs:ro" \
+              caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          done
+          # Regra: nenhum file_server/root aponta para os uploads.
+          ! grep -nE '^[^#]*(/data/uploads|uploads-data)' deploy/Caddyfile
+
+      - name: shellcheck dos scripts de operação
+        run: shellcheck -x --source-path=SCRIPTDIR deploy/*.sh deploy/db/*.sh deploy/lib/*.sh
