@@ -31,8 +31,8 @@
 | B07 Processos e anexos | ✅ | PR #2 | Na `Developer` |
 | B08 Recrutamento | ✅ | PR #4 | Na `Developer` |
 | B09 Artigos e visão geral | ✅ | PR #5 | Na `Developer`. Inclui a classificação das leituras de B07/B08 e o teto de 500 dos responsáveis. 737 testes verdes; smoke test no Docker OK (seção 5) |
-| H02 Reduzir conflitos (SPEC por módulo, registro de módulos) | 🔧 | PR #7 · `refactor/module-registry` | **PR A** (SPEC por módulo, changelog por fragmentos) na `Developer` (PR #7). **PR B** (registro de módulos, ADR-017) aguardando o PR (seção 2) |
-| B10 Migração D1 → PostgreSQL | ⏳ | — | Pré-requisitos no código prontos (B07, B08). Falta confirmar a lista de seleções ativas (D6) |
+| H02 Reduzir conflitos (SPEC por módulo, registro de módulos) | ✅ | PRs #7, #8 | Na `Developer`. Especificação por módulo em `docs/spec/`, changelog por fragmentos e registro de módulos em `src/modules/index.ts` (ADR-017) |
+| B10 Migração D1 → PostgreSQL | ⏳ | — | **Próximo** (seção 2). Pré-requisitos no código prontos (B07, B08). A lista de seleções ativas (D6) só é necessária na execução real |
 | B11 Endurecimento e release | ⏳ | — | Depende de B10 |
 
 ### Documentação
@@ -57,24 +57,13 @@
 
 ---
 
-## 2. Próximo passo: H02 — reduzir conflitos (aprovado em 2026-12-11)
+## 2. Próximo passo: B10 — migração D1 → PostgreSQL
 
-**Por quê:** B07, B08 e B09 conflitaram entre si em `SPEC.md` (changelog "Não lançado", tabela de requisitos, tabela do §8.6 e regras) e em `apps/api/src/app.ts` (imports e registro dos módulos). Toda branch de módulo edita os mesmos trechos desses dois arquivos. **Melhor momento:** agora, sem nenhuma branch aberta, porque a divisão do SPEC conflita com qualquer branch que esteja em andamento.
-
-**Proposta** (só depois da sua aprovação; dois PRs, sem mudar comportamento):
-1. **PR A — documentação** · ✅ PR #7
-   - Um arquivo por módulo em `docs/spec/<módulo>.md` (identidade, que junta autenticação e administração porque elas dividem as RN-01 a RN-10; clientes; Auvo e atendimentos; relatórios; processos; recrutamento; artigos e visão geral), com os requisitos, regras, auditoria, modelo, endpoints, contratos, cache e migração do módulo.
-   - O `SPEC.md` fica com o que é transversal (visão, atores e escopos, RNF, convenções da API §8.1–8.3, plataforma, observabilidade, glossário) e um índice dos módulos com a faixa de IDs de cada um (RF/RN). A faixa evita que duas branches usem o mesmo ID.
-   - Changelog por fragmentos: cada branch cria `docs/changelog/unreleased/<branch>.md`; a release junta os fragmentos no changelog do `SPEC.md` e apaga os arquivos. Muda o `AGENTS.md` §2.4 e o `DEVELOPER.md` §7.4.
-   - As referências do tipo "SPEC §8.6" (cerca de 40, em código, docs e prompts) passam a apontar para o arquivo do módulo.
-   - Verificação: um script confere que cada linha do `SPEC.md` antigo está em exatamente um arquivo novo e que cada RF/RN aparece uma vez.
-2. **PR B — código** · 🔀 `refactor/module-registry`, aguardando o PR
-   - Cada módulo ganha `<módulo>.module.ts` com `register(app, ctx)`, que monta o service e as rotas.
-   - `src/modules/index.ts` traz a lista dos módulos, uma linha por módulo, em ordem alfabética.
-   - O `app.ts` monta só o núcleo (plugins, auth, guard, cache, storage, métricas) e percorre a lista. As dependências entre módulos (usuários → auth; sincronização e atendimentos → Auvo) entram pelo `ctx`.
-   - Verificação: o OpenAPI (`/docs/json`) fica idêntico antes e depois, com as mesmas rotas e o mesmo `config.access`; um teste falha se um diretório de `modules/` com rotas ficar fora da lista; as regras de camadas do ESLint passam a cobrir `*.module.ts`; ADR-017 registra a decisão (o 016 já existe).
-
-**Limite:** a lista de módulos e o índice do `SPEC.md` continuam compartilhados. Com uma linha por módulo, em ordem alfabética, os conflitos ficam raros e se resolvem numa linha. Descobrir os módulos automaticamente eliminaria a lista, mas esconderia a ordem e as dependências; não recomendo.
+- **Tarefa:** `docs/prompts/backend/B10-migracao-d1.md`. Os pré-requisitos no código estão prontos (B07 e B08), e o CLI é testado com um export fictício do D1.
+- **D6 não bloqueia a implementação.** Sem a lista de seleções ativas (`--active-selections`), só a execução real para nas seleções com id fora do padrão.
+- **Primeira tarefa no fluxo do H02:** a especificação muda no arquivo do módulo em `docs/spec/` (ou no `SPEC.md` §11, que é transversal), com o fragmento `docs/changelog/unreleased/<branch>.md`. Módulo HTTP novo entra por `src/modules/index.ts`, nunca pelo `app.ts`.
+- **Em paralelo, sem conflito com o B10:** F00, a estratégia do front (ADR-013), que termina com a sua aprovação.
+- **Release `Developer` → `main`, quando você quiser:** leva H01, B07 a B09 e H02 para a `main`. Os fragmentos viram a versão 0.13.0 do SPEC (`DEVELOPER.md` §7.4).
 
 ---
 
@@ -203,3 +192,4 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 | Teto real de 500 em `GET /api/processes/assignees` (§8.1), com teste | B09 (PR #5) |
 | Regra de aprovação para mantenedor único (`DEVELOPER.md` §7.3) | PR #1 |
 | Smoke test da API completa no Docker com PostgreSQL e Redis reais | 2026-12-11 (seção 5) |
+| Conflitos de `SPEC.md` e `app.ts` entre branches de módulo: especificação por módulo, changelog por fragmentos e registro de módulos (ADR-017). OpenAPI idêntico antes e depois | H02 (PRs #7, #8) |
