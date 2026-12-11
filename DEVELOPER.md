@@ -26,6 +26,7 @@ Portas usadas localmente: **3333** (API), **5432** (PostgreSQL), **6379** (Redis
 zartic360/
 ├─ AGENTS.md · SPEC.md · DEVELOPER.md
 ├─ docs/spec/                # especificação de cada módulo (índice no SPEC.md)
+├─ docs/changelog/unreleased/  # fragmentos do changelog da spec, um por branch (§7.4)
 ├─ docs/ADR/                 # decisões arquiteturais
 ├─ docker-compose.yml        # postgres, redis (+ api no profile "app"; seaweedfs no profile "s3")
 ├─ docker-compose.override.yml  # só dev: publica as portas em 127.0.0.1
@@ -301,7 +302,7 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 - [ ] typecheck · lint · test verdes
 - [ ] config.access com menor escopo suficiente; consultas filtram organization_id
 - [ ] Auditoria das ações sensíveis; nenhum segredo em log/resposta
-- [ ] Especificação (docs/spec/ ou SPEC.md) e ADR atualizados quando aplicável
+- [ ] Especificação (docs/spec/ ou SPEC.md) e ADR atualizados quando aplicável; fragmento em docs/changelog/unreleased/
 - [ ] Área sensível (item 4)? Relatório da revisão independente anexado ao PR
 ```
 
@@ -320,7 +321,11 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 
 ### 7.4 Versões e implantação
 - Tags SemVer em `main` (`api-v0.2.0`). Changelog gerado a partir dos commits.
-- **Versão do `SPEC.md`** (`AGENTS.md` §2.4): a branch de trabalho descreve a mudança em "Não lançado", no changelog do topo do `SPEC.md`, sem tocar no número. Na release (PR `Developer` → `main`), o último commit na `Developer` transforma "Não lançado" na próxima versão (minor quando muda requisito, regra, modelo ou contrato; patch para correção de texto), atualiza a linha "Versão da spec" e deixa "Não lançado" vazia. Uma release pode reunir várias branches numa versão só. No hotfix, quem faz o merge define a versão no último commit do PR, já atualizado com a `main`. Assim duas branches nunca disputam o mesmo número.
+- **Versão do `SPEC.md`** (`AGENTS.md` §2.4): a branch de trabalho não toca no número nem no changelog do `SPEC.md`.
+  - **Fragmento:** a branch que muda a especificação descreve a mudança em `docs/changelog/unreleased/<branch>.md`, com o nome da branch trocando `/` por `-` (`feat/processes` → `feat-processes.md`). O arquivo tem só itens de lista, no estilo do changelog. Cada branch tem o seu arquivo, então duas branches nunca editam o mesmo trecho.
+  - **Release** (PR `Developer` → `main`): o último commit na `Developer` junta os fragmentos numa versão nova no changelog do `SPEC.md`, atualiza a linha "Versão da spec" e apaga os fragmentos. Minor quando algum fragmento muda requisito, regra, modelo ou contrato; patch para correção de texto. Os itens seguem a ordem em que as branches entraram na `Developer`, que este comando lista: `git log --first-parent --diff-merges=first-parent --diff-filter=A --reverse --format=%h --name-only origin/main..origin/Developer -- docs/changelog/unreleased/`. Uma release pode reunir várias branches numa versão só.
+  - **Hotfix:** quem faz o merge transforma o fragmento do hotfix na versão nova, no último commit do PR, já atualizado com a `main`.
+  - Assim duas branches nunca disputam o mesmo número.
 - Implantação no servidor (sempre com `-f docker-compose.yml`, para não carregar o override de desenvolvimento): `docker compose -f docker-compose.yml --profile app pull && docker compose -f docker-compose.yml --profile app run --rm api node dist/cli/migrate.js && docker compose -f docker-compose.yml --profile app up -d api`. As migrations rodam **antes** de subir a nova versão, nunca no boot das réplicas.
 - Backup do PostgreSQL antes de toda migration em produção.
 
