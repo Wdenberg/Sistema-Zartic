@@ -10,6 +10,7 @@ import type { ProcessCatalog } from './process-catalog.js';
 import { detectFileMime, MAX_FILE_BYTES, MAX_FILES_PER_STEP, processFileKey, sanitizeFileName } from './process-files.js';
 import type { ProcessesUnitOfWork, ProcessFileRecord, ProcessRunRecord } from './processes.repository.js';
 import {
+  ASSIGNEES_LIMIT,
   storedRunPayloadSchema,
   type AssigneeDto,
   type CreateProcessInput,
@@ -103,10 +104,17 @@ export class ProcessesService {
     return { templates: [...this.catalog.templates], indicators: [...this.catalog.indicators] };
   }
 
-  /** RN-48: quem pode ser responsável por uma etapa. */
+  /**
+   * RN-48: quem pode ser responsável por uma etapa. Até `ASSIGNEES_LIMIT` (§8.1), com o proprietário sempre primeiro.
+   * Busca um a mais para saber se cortou: o corte vai para o log (sem nomes), e a atribuição continua valendo para
+   * qualquer usuário elegível, porque o `PATCH` confere o responsável individualmente.
+   */
   async assignees(principal: UserPrincipal): Promise<{ items: AssigneeDto[] }> {
-    const rows = await this.uow.processes.listAssignees(principal.organizationId);
-    return { items: rows.map((r) => ({ id: r.id, name: r.name, role: r.role })) };
+    const rows = await this.uow.processes.listAssignees(principal.organizationId, ASSIGNEES_LIMIT + 1);
+    if (rows.length > ASSIGNEES_LIMIT) {
+      this.log.warn({ organizationId: principal.organizationId, limit: ASSIGNEES_LIMIT }, 'process_assignees_truncated');
+    }
+    return { items: rows.slice(0, ASSIGNEES_LIMIT).map((r) => ({ id: r.id, name: r.name, role: r.role })) };
   }
 
   // ───────────────────────────── processos ─────────────────────────────

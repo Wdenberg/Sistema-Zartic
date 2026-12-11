@@ -28,6 +28,7 @@
 - Novo RF-71 ✅: `GET /api/overview` só com agregados (clientes ativos, atendimentos da competência por tipo, sincronizações com falha e, com `processes:view`, processos atrasados). Contrato `Overview`; cache `overview:v1` de 60 s.
 - §8.1: nenhuma rota devolve a base inteira. Toda leitura de lista é paginada, e as exceções limitadas por natureza ficam listadas e testadas. O equivalente ao antigo `GET /api/internal/data` não existe na API.
 - A sync que falha também apaga `overview:v1:{orgId}` (antes, só a bem-sucedida), porque a visão geral conta as falhas (§9).
+- `GET /api/processes/assignees` passa a ter teto de 500 itens (§8.1), o proprietário sempre primeiro.
 
 ### 0.12.0 · 2026-12-10 · Relatórios (B06)
 - RF-40 a RF-43 ✅: relatório do cliente por período, revisão técnica do atendimento, notas do período e CSV de conferência.
@@ -347,7 +348,7 @@ erDiagram
 - Base: `/api`. JSON UTF-8. Datas ISO-8601 UTC (`2026-12-02T20:46:00.000Z`); datas sem hora `YYYY-MM-DD`; competência `YYYY-MM`.
 - IDs: UUID v4.
 - **Paginação** (listas): `?limit=1..100` (padrão 50) e `&cursor=<opaco>` → `{ "items": [...], "nextCursor": "…" | null }`.
-- **Nenhuma rota devolve a base inteira** (o antigo `GET /api/internal/data` não tem equivalente). Toda leitura de dados que crescem com o uso é paginada. Sem paginação, só o que é limitado por natureza: a sessão, agregados, conteúdo estático, um registro, um cliente num período de até 12 meses, tabelas de controle (estado da sync), o cadastro de contas de serviço e os responsáveis elegíveis de processos (usuários ativos, RN-48). A classificação de cada `GET` fica em `test/integration/list-routes.test.ts`: rota nova sem classificação falha no CI.
+- **Nenhuma rota devolve a base inteira** (o antigo `GET /api/internal/data` não tem equivalente). Toda leitura de dados que crescem com o uso é paginada. Sem paginação, só o que é limitado por natureza: a sessão, agregados, conteúdo estático, um registro, um cliente num período de até 12 meses, tabelas de controle (estado da sync), o cadastro de contas de serviço e os responsáveis elegíveis de processos (usuários ativos, RN-48), com teto de 500 no código: o proprietário vem sempre primeiro, e o corte gera o log `process_assignees_truncated`. A classificação de cada `GET` fica em `test/integration/list-routes.test.ts`: rota nova sem classificação falha no CI.
 - **Concorrência**: entidades com `revision` exigem `revision` no corpo de `PATCH`; divergência → `409 REVISION_CONFLICT`.
 - **Cabeçalhos**: `X-Request-Id` (aceito se válido, sempre devolvido); `X-CSRF-Token` em métodos não seguros com sessão; `Cache-Control: private, no-store` em respostas autenticadas.
 - **Corpo máximo**: 2 MB (JSON); 4 MB nos lotes de recrutamento; 11 MB no upload multipart.
@@ -499,7 +500,7 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
 | `GET /api/overview` ✅ | `home:view` | Só agregados → `Overview` (RF-71) |
 | `GET /api/processes` ✅ | `processes:view` | `?sector&limit&cursor` → `{ items: ProcessSummary[], nextCursor }`; sem DP para quem não tem `peopleProcesses:view` (RN-47) |
 | `GET /api/processes/catalog` ✅ | `processes:view` | `{ templates, indicators }` do `process-catalog.json` |
-| `GET /api/processes/assignees` ✅ | `processes:view` | `{ items: [{ id, name, role }] }`: usuários `active` e o proprietário (RN-48) |
+| `GET /api/processes/assignees` ✅ | `processes:view` | `{ items: [{ id, name, role }] }`: usuários `active` e o proprietário (RN-48), até 500 (§8.1) |
 | `POST /api/processes` ✅ | `processes:edit` | `{ templateId, title (1–180), reference? (≤ 200) }` → 201 `Process` (+ `peopleProcesses:edit` p/ DP) |
 | `GET /api/processes/{id}` ✅ | `processes:view` | `Process` (+ `peopleProcesses:view` p/ DP) |
 | `PATCH /api/processes/{id}/steps/{stepId}` ✅ | `processes:edit` | `{ revision, status?, assignee?, due?, hours?, notes?, reason? }` (RN-40–45, 48) → 200 `Process` |

@@ -19,7 +19,7 @@ const BOUNDED: Record<string, string> = {
   '/api/overview': 'Só agregados.',
   '/api/articles': 'Conteúdo estático versionado com a API.',
   '/api/processes/catalog': 'Catálogo de processos versionado com a API.',
-  '/api/processes/assignees': 'Responsáveis elegíveis (usuários ativos e o proprietário): cresce com a equipe, não com os dados.',
+  '/api/processes/assignees': 'Responsáveis elegíveis (usuários ativos e o proprietário), com teto de 500 no código.',
   '/api/processes/{id}': 'Um processo: histórico com as últimas 500 alterações e até 30 anexos por etapa.',
   '/api/processes/files/{fileId}': 'Um anexo, até 10 MB.',
   '/api/recruitment/questionnaires': 'Catálogo de questionários versionado com a API.',

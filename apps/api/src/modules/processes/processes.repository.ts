@@ -75,8 +75,8 @@ export interface ProcessesRepository {
   findFile(organizationId: string, fileId: string): Promise<ProcessFileRecord | null>;
   insertFile(row: NewFileRow): Promise<ProcessFileRecord>;
   deleteFile(organizationId: string, fileId: string): Promise<boolean>;
-  /** RN-48: usuários `active` e o proprietário da organização; o proprietário primeiro, depois por nome. */
-  listAssignees(organizationId: string): Promise<AssigneeRecord[]>;
+  /** RN-48: usuários `active` e o proprietário da organização; o proprietário primeiro, depois por nome. No máximo `limit`. */
+  listAssignees(organizationId: string, limit: number): Promise<AssigneeRecord[]>;
   findAssignee(organizationId: string, userId: string): Promise<AssigneeRecord | null>;
 }
 
@@ -236,12 +236,13 @@ class DrizzleProcessesRepository implements ProcessesRepository {
     return rows.length > 0;
   }
 
-  async listAssignees(organizationId: string) {
+  async listAssignees(organizationId: string, limit: number) {
     return this.db
       .select({ id: users.id, name: users.name, role: users.role })
       .from(users)
       .where(and(eq(users.organizationId, organizationId), eligibleAssignee))
-      .orderBy(sql`(${users.role} = 'owner') desc`, asc(users.name), asc(users.id));
+      .orderBy(sql`(${users.role} = 'owner') desc`, asc(users.name), asc(users.id))
+      .limit(limit);
   }
 
   async findAssignee(organizationId: string, userId: string) {
