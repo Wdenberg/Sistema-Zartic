@@ -299,14 +299,21 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 - [ ] config.access com menor escopo suficiente; consultas filtram organization_id
 - [ ] Auditoria das ações sensíveis; nenhum segredo em log/resposta
 - [ ] SPEC.md / ADR atualizados quando aplicável
+- [ ] Área sensível (item 4)? Relatório da revisão independente anexado ao PR
 ```
 
 3. **CI obrigatório** (bloqueia o merge): install com lockfile congelado, `typecheck`, `lint`, `test`, `drizzle-kit check` (migrations consistentes) e build da imagem Docker. Pipeline: `.github/workflows/ci.yml` (jobs `api` e `image`). Roda em todo PR e nos pushes para a `main` e a `Developer`; na proteção das duas, marque os dois jobs como obrigatórios.
-4. **Revisão:** 1 aprovação. **2 aprovações** quando tocar em autenticação, autorização, criptografia, migrations destrutivas ou dados de produção.
+4. **Revisão:** todo PR precisa de 1 aprovação humana. Se tocar em **área sensível** (autenticação, autorização, criptografia, migrations destrutivas ou dados de produção), precisa também de uma **revisão independente** feita por uma sessão nova do agente de IA, com o relatório anexado ao PR **antes** da aprovação humana.
+   - **Sessão nova:** sem o histórico da sessão que escreveu o código. Ela recebe só o diff do PR (`git diff origin/Developer...HEAD`; no hotfix, `origin/main`), o `AGENTS.md`, o `SPEC.md` e os ADRs que o diff toca.
+   - **O que ela confere:** defeitos de correção e de segurança, com atenção à área sensível tocada, e o checklist do `AGENTS.md` §6 item a item.
+   - **Relatório:** comentário no PR com o commit revisado, cada achado com arquivo, linha e gravidade, e o que ficou fora da revisão. Sem achados, o relatório diz isso.
+   - **Achados:** cada um é corrigido num commit novo ou justificado em resposta ao comentário. Se a correção mexer na área sensível, uma nova sessão revisa de novo o último commit.
+   - **Aprovação humana:** vem depois do relatório e confere que cada achado foi corrigido ou justificado.
+   - **Mantenedor único:** o GitHub não aceita a aprovação de quem abriu o PR. Por isso a proteção da `Developer` e da `main` exige a CI (item 3), mas não um número de aprovações. A aprovação humana é uma revisão do mantenedor no PR, do tipo *Comment*, que diz "Aprovado" e o commit aprovado. O merge só acontece depois dela. Se entrar uma segunda pessoa no projeto, volta a valer a aprovação pelo GitHub, e a revisão independente continua obrigatória nas áreas sensíveis.
 5. **Merge:**
    - branch de trabalho → `Developer`: *squash and merge*. A mensagem final segue Conventional Commits. A branch é apagada após o merge;
    - `Developer` → `main` (release) e `main` → `Developer` (depois de hotfix): *merge commit*, nunca squash. Com squash, as duas branches divergem e cada release volta a dar conflito.
-6. Código gerado por agente de IA passa pelo mesmo fluxo e pela mesma revisão humana.
+6. Código gerado por agente de IA passa pelo mesmo fluxo e pela mesma revisão humana. A revisão independente do item 4 complementa a aprovação humana, nunca a substitui, e a sessão que escreveu o código não revisa o próprio PR.
 
 ### 7.4 Versões e implantação
 - Tags SemVer em `main` (`api-v0.2.0`). Changelog gerado a partir dos commits.
