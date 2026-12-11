@@ -89,7 +89,7 @@ export const processesRoutes: FastifyPluginAsyncZod<ProcessesRoutesOptions> = as
       schema: {
         tags,
         summary: 'Responsáveis possíveis',
-        description: 'Usuários `active` da organização e o proprietário (RN-48): o proprietário primeiro, depois por nome.',
+        description: 'Usuários `active` da organização e o proprietário (RN-48): o proprietário primeiro, depois por nome. No máximo 500 (§8.1).',
         response: { 200: assigneesResponseSchema, ...stdErrors },
       },
     },

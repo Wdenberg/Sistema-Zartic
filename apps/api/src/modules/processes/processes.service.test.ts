@@ -9,7 +9,7 @@ import type { Scope } from '../access/permissions.js';
 import type { UserPrincipal } from '../access/principal.js';
 import { loadProcessCatalog } from './process-catalog.js';
 import { MAX_FILE_BYTES } from './process-files.js';
-import { listProcessesQuerySchema, updateStepBodySchema, type ProcessDetailDto } from './processes.schemas.js';
+import { ASSIGNEES_LIMIT, listProcessesQuerySchema, updateStepBodySchema, type ProcessDetailDto } from './processes.schemas.js';
 import { HISTORY_LIMIT, ProcessMessages, ProcessesService } from './processes.service.js';
 import { StepRuleMessages } from './step.rules.js';
 
@@ -95,6 +95,31 @@ describe('ProcessesService', () => {
         { id: ANA, name: 'Ana Fictícia', role: 'member' },
         { id: ME, name: 'Pessoa Teste', role: 'member' },
       ]);
+      expect(logs).toEqual([]);
+    });
+
+    /** Membros fictícios "Membro 000", "Membro 001"…: por nome, ficam entre "Ana Fictícia" e "Pessoa Teste". */
+    const addMembers = (count: number) => {
+      for (let i = 0; i < count; i++) {
+        uow.addUser(ORG_A, { id: `00000000-0000-4000-b000-${String(i).padStart(12, '0')}`, name: `Membro ${String(i).padStart(3, '0')}` });
+      }
+    };
+
+    it('§8.1: exatamente no teto, devolve todos sem aviso', async () => {
+      addMembers(ASSIGNEES_LIMIT - 3); // + proprietário, Ana e eu = 500
+      const { items } = await service.assignees(principal());
+      expect(items).toHaveLength(ASSIGNEES_LIMIT);
+      expect(items.at(-1)).toEqual({ id: ME, name: 'Pessoa Teste', role: 'member' });
+      expect(logs).toEqual([]);
+    });
+
+    it('§8.1: acima do teto, corta em 500 com o proprietário primeiro e avisa no log sem nomes', async () => {
+      addMembers(ASSIGNEES_LIMIT); // 503 elegíveis
+      const { items } = await service.assignees(principal());
+      expect(items).toHaveLength(ASSIGNEES_LIMIT);
+      expect(items[0]).toEqual({ id: OWNER, name: 'Dona Fictícia', role: 'owner' });
+      expect(items.at(-1)?.name).toBe('Membro 497');
+      expect(logs).toEqual([{ level: 'warn', msg: 'process_assignees_truncated', obj: { organizationId: ORG_A, limit: ASSIGNEES_LIMIT } }]);
     });
   });
 

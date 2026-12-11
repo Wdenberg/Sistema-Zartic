@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { and, asc, eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { auditLog, processFiles } from '../../src/infra/db/schema/index.js';
+import { auditLog, processFiles, users } from '../../src/infra/db/schema/index.js';
 import { createLocalFsStorage } from '../../src/infra/storage/local-fs-storage.js';
 import { MAX_FILE_BYTES, MAX_UPLOAD_BODY_BYTES } from '../../src/modules/processes/process-files.js';
+import { ASSIGNEES_LIMIT } from '../../src/modules/processes/processes.schemas.js';
 import { SAMPLE_FILES } from '../fixtures/processes/files.js';
 import { createTestContext, json, ORIGIN, seedOwner, storeCookies, type CookieJar, type TestContext } from './helpers.js';
 
@@ -357,6 +358,26 @@ describe('processos (integração)', () => {
     expect(json<ErrorBody>(invited).error.details?.fields).toEqual([{ field: 'body.assignee', message: 'Selecione um usuário ativo ou deixe em aberto.' }]);
     const toOwner = json<Run>(await patchStep(owner, run, 'P14-1', { revision: 1, assignee: owner.userId }));
     expect(toOwner.steps[0]).toMatchObject({ assignee: owner.userId, assigneeName: 'Dona Teste' });
+  });
+
+  it('§8.1: a lista de responsáveis para em 500, com o proprietário primeiro (consulta real)', async () => {
+    // Organização própria, para não mudar o que os outros testes veem.
+    const thirdOwner = await accept((await seedOwner(ctx, 'dona-c@empresa.invalid')).token);
+    const [ownerRow] = await ctx.db.db.select({ permissions: users.permissions, passwordHash: users.passwordHash }).from(users).where(eq(users.id, thirdOwner.userId));
+    await ctx.db.db.insert(users).values(
+      Array.from({ length: ASSIGNEES_LIMIT }, (_, i) => ({
+        organizationId: thirdOwner.organizationId,
+        name: `Membro ${String(i).padStart(3, '0')}`,
+        email: `membro-${i}@lote.invalid`,
+        status: 'active' as const,
+        permissions: ownerRow!.permissions,
+        passwordHash: ownerRow!.passwordHash, // ck_users__active_has_password
+      })),
+    );
+    const { items } = await ok<{ items: { id: string; name: string; role: string }[] }>(thirdOwner, 'GET', '/api/processes/assignees');
+    expect(items).toHaveLength(ASSIGNEES_LIMIT);
+    expect(items[0]).toMatchObject({ id: thirdOwner.userId, role: 'owner' });
+    expect(items.at(-1)?.name).toBe('Membro 498');
   });
 
   it('concorrência: revision antiga → 409 REVISION_CONFLICT, sem gravar', async () => {

@@ -32,7 +32,10 @@ export const CacheKeys = {
   reportSummary: (orgId: string, customerId: string, start: string, end: string, versions: string) => `report:v1:${orgId}:${customerId}:${start}:${end}:${versions}`,
   /** Versão das revisões e notas de um cliente: trocada ao salvar revisão de atendimento dele ou notas de relatório. */
   reportCustomerVersion: (orgId: string, customerId: string) => `report-customer:v1:${orgId}:${customerId}`,
-  /** Contadores da visão geral. Invalidado em importação de clientes e sync. */
+  /**
+   * Agregados da visão geral da organização (sem filtro por escopo; o serviço filtra na resposta).
+   * Invalidado no cadastro e na importação de clientes e no fim da sync (sucesso ou falha). Processos só pelo TTL.
+   */
   overview: (orgId: string) => `overview:v1:${orgId}`,
   /**
    * Versão dos dados de uma competência (`YYYY-MM`). A chave do relatório inclui a versão de cada competência

@@ -122,10 +122,11 @@ class FakeProcessesRepository implements ProcessesRepository {
     return this.state().files.delete(fileId);
   }
 
-  async listAssignees(organizationId: string) {
+  async listAssignees(organizationId: string, limit: number) {
     return this.state()
       .users.filter((u) => u.organizationId === organizationId && eligible(u))
       .sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner') || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+      .slice(0, limit)
       .map(({ id, name, role }) => ({ id, name, role }));
   }
 

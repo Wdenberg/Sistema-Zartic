@@ -176,7 +176,9 @@ export const assigneeSchema = z
   .object({ id: z.uuid(), name: z.string(), role: z.enum(['owner', 'member']) })
   .meta({ id: 'ProcessAssignee' });
 export type AssigneeDto = z.infer<typeof assigneeSchema>;
-export const assigneesResponseSchema = z.object({ items: z.array(assigneeSchema) }).meta({ id: 'ProcessAssignees' });
+/** Teto da lista de responsáveis (§8.1): a rota não é paginada, então o limite é real e não cresce com a base. */
+export const ASSIGNEES_LIMIT = 500;
+export const assigneesResponseSchema = z.object({ items: z.array(assigneeSchema).max(ASSIGNEES_LIMIT) }).meta({ id: 'ProcessAssignees' });
 
 /**
  * Download: o corpo é o próprio arquivo (stream), com o `Content-Type` gravado em `process_files.mime`.
