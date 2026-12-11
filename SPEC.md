@@ -194,6 +194,12 @@ erDiagram
 
 As tabelas de cada módulo, com colunas, restrições e origem no D1, ficam no arquivo dele, na seção **Modelo de dados** (antes, §7.1 Identidade e §7.2 Negócio).
 
+Tabela transversal da migração (§11), fora do diagrama e removível depois do aceite:
+
+| Tabela | Colunas | Restrições |
+|---|---|---|
+| `legacy_id_map` | `organization_id`, `entity` (`organization`, `user`, `customer`, `operation`, `process_run`, `process_file`, `recruitment_selection`), `legacy_id` (≤ 300), `new_id` (≤ 120), `created_at` | `pk_legacy_id_map` (`organization_id`, `entity`, `legacy_id`), `ck_legacy_id_map__entity`, `fk_legacy_id_map__organization_id` (cascade) |
+
 ---
 
 ## 8. Contratos de API
@@ -288,13 +294,35 @@ Redis é obrigatório em produção. Falhas de cache são logadas e ignoradas (R
 
 ## 11. Migração da versão Sites (D1 → PostgreSQL)
 
-1. Exportar o D1 (`wrangler d1 export`) para SQL/JSON.
-2. Criar a organização preservando o `owner_id` antigo como `organizations.id` quando for UUID; caso contrário, gerar um novo e **recriptografar** `connection_secrets` (o AAD muda).
-3. Proprietário: criar `users` com `role=owner`, `status=invited` e emitir convite via CLI (`owner:create`).
-4. Membros (`system_members`): criar como `invited` com a mesma matriz; enviar convites.
-5. Converter os `payload` em colunas + jsonb conforme o modelo de dados de cada módulo (`docs/spec/`); mapear `customer_id` texto (`auvo:123`) → UUID novo via tabela de correspondência.
-6. Validar: contagem por tabela, amostra de 22 tarefas com vínculo de cliente (mesma checagem da versão atual), relatório de um mês comparado lado a lado.
-7. D1 fica somente leitura até o aceite.
+CLI `import:d1` (`apps/api/src/cli/import-d1.ts`; roteiro em `DEVELOPER.md` §7.6). Migra **um** proprietário do D1 (um `system_workspaces`) para uma organização.
+
+1. **Exportar** o D1 (`wrangler d1 export --output d1.sql`). O CLI lê o SQL do export ou JSON (`{ "<tabela>": [linhas] }`, ou a saída de `wrangler d1 execute --json`).
+2. **Transação única.** Tudo roda numa transação: converter, gravar, reler o destino e conferir. Com `--dry-run`, faz tudo e desfaz no fim, e nenhum link de convite vale. Se um registro gravado nesta execução não bater com a origem na releitura, tudo é desfeito (defeito de conversão).
+3. **Idempotente.** A tabela `legacy_id_map(organization_id, entity, legacy_id, new_id)` guarda os ids novos: organização, usuários, clientes, atendimentos, processos e anexos sem UUID, e seleções renomeadas. Rodar de novo reaproveita os ids e não duplica nada (`ON CONFLICT DO NOTHING`). O que já estava no destino é comparado com a origem, e a diferença entra no relatório. A tabela pode ser removida por uma migration depois do aceite.
+4. **Organização.** O `owner_id` antigo vira `organizations.id` quando é UUID. Senão, um UUID novo, registrado no `legacy_id_map`. O nome vem de `--org-name`.
+5. **Credenciais.** `connection_secrets` é aberto com o AAD antigo (`<owner_id>:<provider>:v1`) e, se o id mudou, fechado de novo com o id novo. O conteúdo aberto só existe em memória: não vai para disco, log, relatório ou auditoria. Envelope que não abre com a `INTEGRATION_VAULT_KEY` atual é rejeitado, e a credencial é configurada de novo pela tela (RF-30).
+6. **Usuários.** Proprietário (`system_workspaces`) e membros (`system_members`) entram como `invited`, com a mesma matriz de permissões. RN-06 é aplicada, e o ajuste é listado. O nome e o e-mail do proprietário podem ser trocados por `--owner-name`/`--owner-email`.
+   - Membro **suspenso** no D1 entra como `invited` **sem link**. O relatório lista esses membros, e a Administração decide: reenviar (RF-07) ou cancelar (RF-09) o convite.
+   - Os links de uso único dos usuários criados na execução vão para `convites.csv` (nome, e-mail, link) na pasta `--out-dir`, com permissão 600. O CLI avisa que o arquivo é sensível, e nunca sobrescreve um arquivo existente. Link vencido ou perdido: `user:reinvite`.
+   - Membro com e-mail inválido, repetido, igual ao do proprietário ou já usado por outro usuário é rejeitado.
+7. **Dados de negócio.** O `payload` texto vira colunas + jsonb, conforme o modelo de dados de cada módulo (`docs/spec/`). Inteiros 0/1 viram `boolean`, e texto vazio vira `null` onde a coluna é opcional.
+   - Datas texto viram `timestamptz`. As colunas do D1 já são UTC (ISO com `Z`). As datas do Auvo gravadas sem fuso (`2026-11-03 08:30:00`) são lidas no `AUVO_TIMEZONE`, o mesmo fuso da sincronização (RF-31, "Datas do Auvo" em `docs/spec/auvo-atendimentos.md`). Data vazia (`''`) vira `null`.
+   - Atendimentos: id `auvo:123` → `source_id = 123`. Competência ausente é deduzida da data de referência. `customer_id` texto → UUID do cliente migrado; sem cliente migrado, fica `null`, com `customerSourceId`, para a próxima sincronização vincular.
+   - Revisões: do par tipo + id antigo para o UUID do atendimento. Notas do relatório: do `customer_id` antigo para o UUID do cliente.
+   - Processos, anexos e recrutamento: regras em "Migração (B10)" de `docs/spec/processos.md` e `docs/spec/recrutamento.md`.
+   - `system_access_audit` vai para `audit_log`, com a data, o id e o nome do ator originais. As ações são mapeadas: cadastro → `user.invited`, permissões/cadastro → `user.updated`, suspensão → `user.suspended`, reativação → `user.reactivated`. O `after` leva `source: "d1"`.
+   - `import_history` não é migrada (não tem destino) e aparece no relatório como "não migrada". Linhas de outro proprietário e tabelas fora da versão Sites também são só contadas.
+   - Os arquivos dos anexos não passam pelo CLI. Eles são copiados do R2 com as mesmas chaves pelo `storage:migrate` (ADR-015), e `process_files.object_key` mantém a chave antiga.
+8. **Rejeição e descarte.** Registro que não converte é **rejeitado** com o motivo e não entra. Campo que não cabe no formato novo é **descartado** e listado, e o registro entra sem ele. Nenhum dos dois aparece só no log.
+9. **Relatório de validação** (saída do CLI; e-mails mascarados, sem links nem segredos):
+   - contagem por tabela: origem, rejeitados, convertidos, inseridos, já existentes, destino e divergentes;
+   - checksum SHA-256 por tabela, dos registros convertidos e dos mesmos registros relidos do destino;
+   - rejeitados com o motivo, e descartes agrupados por campo e motivo, com as chaves;
+   - amostra de 22 tarefas com cliente vinculado (a mesma checagem da versão atual): sorteio determinístico entre as tarefas cujo cliente foi migrado, conferindo `customer_id` e `customerSourceId` no destino. Com menos de 22 elegíveis, confere todas e informa "N de 22";
+   - seleções renomeadas, encerradas fora do padrão e sem decisão, usuários sem link e o que não foi migrado.
+   - **Código de saída ≠ 0** em qualquer divergência: rejeição, registro divergente ou ausente, checksum diferente, falha na amostra de tarefas ou seleção sem decisão.
+10. **Auditoria da execução** (mesma transação): `organization.created` (quando cria), `user.invited` de cada usuário criado (`after.source = "d1"`) e `migration.d1_imported` (`entityType = migration`; contagens por tabela, descartes, seleções renomeadas e o resultado da amostra).
+11. Comparar um relatório mensal lado a lado com a versão Sites. O D1 fica somente leitura até o aceite.
 
 ---
 

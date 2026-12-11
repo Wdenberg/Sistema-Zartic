@@ -43,6 +43,13 @@
       "when": 1796932062116,
       "tag": "0005_process_runs_updated_at_index",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797015594329,
+      "tag": "0006_legacy_id_map",
+      "breakpoints": true
     }
   ]
 }
