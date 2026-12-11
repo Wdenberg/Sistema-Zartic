@@ -32,7 +32,7 @@
 | B08 Recrutamento | ✅ | PR #4 | Na `Developer` |
 | B09 Artigos e visão geral | ✅ | PR #5 | Na `Developer`. Inclui a classificação das leituras de B07/B08 e o teto de 500 dos responsáveis. 737 testes verdes; smoke test no Docker OK (seção 5) |
 | H02 Reduzir conflitos (SPEC por módulo, registro de módulos) | ✅ | PRs #7, #8 | Na `Developer`. Especificação por módulo em `docs/spec/`, changelog por fragmentos e registro de módulos em `src/modules/index.ts` (ADR-017) |
-| B10 Migração D1 → PostgreSQL | ⏳ | — | **Próximo** (seção 2). Pré-requisitos no código prontos (B07, B08). A lista de seleções ativas (D6) só é necessária na execução real |
+| B10 Migração D1 → PostgreSQL | 🔀 | `feat/d1-migration` | CLI `import:d1` testado com um export fictício. Falta a execução com o export real (seção 5) e a lista D6 (seção 4) |
 | B11 Endurecimento e release | ⏳ | — | Depende de B10 |
 
 ### Documentação
@@ -57,13 +57,12 @@
 
 ---
 
-## 2. Próximo passo: B10 — migração D1 → PostgreSQL
+## 2. Próximo passo: merge do B10, depois B11
 
-- **Tarefa:** `docs/prompts/backend/B10-migracao-d1.md`. Os pré-requisitos no código estão prontos (B07 e B08), e o CLI é testado com um export fictício do D1.
-- **D6 não bloqueia a implementação.** Sem a lista de seleções ativas (`--active-selections`), só a execução real para nas seleções com id fora do padrão.
-- **Primeira tarefa no fluxo do H02:** a especificação muda no arquivo do módulo em `docs/spec/` (ou no `SPEC.md` §11, que é transversal), com o fragmento `docs/changelog/unreleased/<branch>.md`. Módulo HTTP novo entra por `src/modules/index.ts`, nunca pelo `app.ts`.
-- **Em paralelo, sem conflito com o B10:** F00, a estratégia do front (ADR-013), que termina com a sua aprovação.
-- **Release `Developer` → `main`, quando você quiser:** leva H01, B07 a B09 e H02 para a `main`. Os fragmentos viram a versão 0.13.0 do SPEC (`DEVELOPER.md` §7.4).
+- **B10 entregue** na branch `feat/d1-migration`: CLI `import:d1` (SPEC §11, roteiro no `DEVELOPER.md` §7.6), migration `0006_legacy_id_map` e testes com um export fictício do D1.
+- **Antes da execução real:** a lista das seleções abertas no corte (D6, seção 4) e o ensaio em homologação com o export real (seção 5).
+- **Depois do merge:** B11 (endurecimento e release). Em paralelo, F00, a estratégia do front (ADR-013).
+- **Release `Developer` → `main`, quando você quiser:** leva H01, B07 a B10 e H02 para a `main`. Os fragmentos viram a próxima versão do SPEC (`DEVELOPER.md` §7.4).
 
 ---
 
@@ -82,14 +81,9 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [ ] **Resposta:** `{ saved, added, existing }` → `{ selection, selectionCreated, added, existing, total, runId }`.
 - [ ] **Seleções antigas (D6):** depois da migração, usar os ids novos do `selecoes-renomeadas.csv` nas seleções ativas renomeadas.
 
-### B10 — Migração D1 → PostgreSQL
-- [ ] **Recifrar as credenciais Auvo:** o legado usa o `owner_id` antigo no AAD (B04).
-- [ ] **Revisões:** remapear do par tipo + id legado para o UUID do atendimento (B06).
-- [ ] **Payloads antigos:** datas locais sem fuso (ler em `AUVO_TIMEZONE`), ids com prefixo `auvo:`, datas vazias `''` → `null` (B05, B06).
-- [ ] A leitura atual descarta campos fora do formato em vez de falhar: o relatório de validação da migração precisa **contar e listar** o que foi descartado.
-- [ ] **Processos (B07):** converter os payloads para `storedRunPayloadSchema`. O responsável `owner`, gravado como texto, vira o UUID do proprietário. Payload ilegível responde 500.
-- [ ] **Candidatos (B08):** o id antigo `{seleção}:{idExterno}` vira o UUID derivado (`importedCandidateId`, com o UUID novo da organização), e `externalId` = a parte depois de `{seleção}:`. A regra está no SPEC, em "Migração (B10)" do recrutamento.
-- [ ] **Seleções antigas fora do novo padrão (D6):** regra provisória já registrada no prompt do B10. Encerradas mantêm o id; ativas fora do padrão são renomeadas, com `legacy_id_map`, UUID dos candidatos calculado com o id novo e o CSV para o operador do robô.
+### Depois do aceite da migração (B10)
+- [ ] **Remover a tabela `legacy_id_map`** por uma migration nova, depois do aceite e do desligamento do D1 (SPEC §11). Até lá, ela garante que rodar de novo não duplica nada.
+- [ ] **Apagar os arquivos sensíveis da migração:** o export do D1, o `convites.csv` (depois de enviar os links) e o `selecoes-renomeadas.csv` (depois de passá-lo ao operador do robô).
 
 ### B11 — Endurecimento e release
 - [ ] **Retenção de logs de 30 dias (RNF-14):** coletor com retenção ou logrotate. Hoje há só limite por tamanho.
@@ -136,7 +130,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 | D3 | **Chamados (needsMapping):** qual campo do AuvoDesk é o primeiro atendimento, qual é o encerramento, e qual é a regra de SLA por prioridade? Enquanto não houver definição, o SLA de chamados fica "A conferir" | B05, B06 | Relatório sem SLA de chamados |
 | D4 | **Ficha técnica:** o pedido manual substitui a ficha anterior sem auditoria. Deve ser auditado? | B05 | Baixo |
 | D5 | **Aprovar o ADR-013** (estratégia do front) quando o F00 terminar | F00 | Bloqueia todo o front |
-| D6 | ⚠️ **Seleções antigas do recrutamento: regra provisória** (prompt do B10). Encerradas mantêm o id. Ativas com id fora do padrão são renomeadas, com tabela de correspondência, e o id novo é comunicado ao operador do robô. **Falta você confirmar quais seleções estarão abertas no corte**: a lista vira o parâmetro `--active-selections` da migração | B08 | Sem a lista, a migração real para nas seleções fora do padrão |
+| D6 | ⚠️ **Seleções antigas do recrutamento: regra provisória** (implementada no B10; `docs/spec/recrutamento.md`, "Migração (B10)"). Encerradas mantêm o id. Ativas com id fora do padrão são renomeadas, com tabela de correspondência, e o id novo é comunicado ao operador do robô. **Falta você confirmar quais seleções estarão abertas no corte**: a lista vira o parâmetro `--active-selections` da migração | B08 | Sem a lista, a migração real para nas seleções fora do padrão |
 | D7 | **Como fazer o merge dos PRs na `Developer`:** o `DEVELOPER.md` §7.3 pede *Squash and merge* e apagar a branch depois, mas os PRs #1 a #5 entraram com *merge commit*. Seguir o documento ou ajustá-lo ao que está sendo feito? | PRs #1–#5 | Baixo: os dois funcionam, mas o documento e a prática divergem |
 
 ---
@@ -151,6 +145,13 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 - [ ] **Formato das datas:** existe conta que manda `dd/MM/yyyy` ou outro formato? Hoje um formato desconhecido vira `null` silenciosamente.
 - [ ] Sincronizar um mês real de tarefas e chamados e comparar contagens com o painel do Auvo.
 - [ ] Gerar o relatório de um cliente e comparar com o relatório da versão Sites do mesmo mês.
+
+**Migração do D1 (B10)**, com o export real, num banco de homologação (`DEVELOPER.md` §7.6):
+- [ ] `import:d1 --dry-run`: ler o relatório inteiro. Rejeitados, descartes e a amostra de 22 tarefas fazem sentido? O teste automatizado usa só um D1 fictício.
+- [ ] Execução real: conferir o código de saída 0, ou registrar o aceite de cada divergência. Rodar de novo e confirmar que nada é inserido.
+- [ ] Credencial do Auvo: abrir a tela de integrações e testar a conexão (confirma a recriptografia com a chave de produção).
+- [ ] Anexos: `storage:migrate --from s3 --to local` a partir do R2 da versão Sites, com `Divergências: 0`; baixar um anexo de processo pela API.
+- [ ] Comparar o relatório mensal de um cliente lado a lado com a versão Sites.
 
 **Armazenamento:**
 - [ ] Rodar o teste opcional dos anexos contra o bucket R2 de homologação: `pnpm --filter @zartic360/api test:s3-staging` (variáveis `S3_STAGING_*` no `DEVELOPER.md` §6.1). Não roda na CI (B07).
@@ -193,3 +194,4 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 | Regra de aprovação para mantenedor único (`DEVELOPER.md` §7.3) | PR #1 |
 | Smoke test da API completa no Docker com PostgreSQL e Redis reais | 2026-12-11 (seção 5) |
 | Conflitos de `SPEC.md` e `app.ts` entre branches de módulo: especificação por módulo, changelog por fragmentos e registro de módulos (ADR-017). OpenAPI idêntico antes e depois | H02 (PRs #7, #8) |
+| Pendências do B10: recriptografia das credenciais do Auvo, revisões pelo UUID do atendimento, payloads antigos (datas sem fuso no `AUVO_TIMEZONE`, prefixo `auvo:`, `''` → `null`), relatório que conta e lista descartes, processos no `storedRunPayloadSchema`, candidatos com `importedCandidateId` e a regra D6 das seleções | B10 (`feat/d1-migration`) |

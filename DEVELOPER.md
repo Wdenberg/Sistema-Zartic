@@ -178,6 +178,7 @@ Execute na raiz com `pnpm --filter @zartic360/api <script>` ou dentro de `apps/a
 | `user:reinvite` | Reemite o link de acesso de um usuário (`-- --email <e-mail>`) e revoga os anteriores (RF-15, ADR-016). Para convidado com link vencido (inclusive o proprietário) ou usuário ativo que esqueceu a senha: o link define uma senha nova e encerra todas as sessões. Usuário suspenso precisa ser reativado antes |
 | `service-account:create` | Cria uma conta de serviço com escopos e imprime a chave **uma única vez**. Mesmo caso de uso de `POST /api/admin/service-accounts`, que é o caminho normal depois da implantação |
 | `storage:migrate` | Copia todos os arquivos entre drivers, mantendo as chaves, e confere tamanho e SHA-256 (`-- --from local --to s3 [--dry-run]`). Não apaga nem sobrescreve: relata divergências e sai com código 1. Roteiro no §7.5 |
+| `import:d1` | Migra o export do D1 da versão Sites para o PostgreSQL (SPEC §11): `-- --file <export> --org-name "<nome>" --out-dir <pasta> [--active-selections <arquivo>] [--dry-run]`. Idempotente; imprime o relatório de validação e sai com código 1 em qualquer divergência. Roteiro no §7.6 |
 
 ### 5.1 Fluxo para mudar o banco
 1. Edite `apps/api/src/infra/db/schema/*.ts` seguindo as convenções de `AGENTS.md §4.3`.
@@ -337,6 +338,18 @@ Gatilhos: mais de uma réplica da API, migração para a nuvem ou arquivos acima
 4. Numa janela curta sem uploads (`stop api`), rode de novo e confirme `Divergências: 0`.
 5. Troque para `STORAGE_DRIVER=s3`, suba a API (`up -d api`) e confira `/health/ready`.
 6. Guarde o volume `uploads-data` até um ciclo de backup validado no S3; só então remova-o.
+
+### 7.6 Migrar os dados da versão Sites (D1 → PostgreSQL, B10)
+Regras no SPEC §11. O banco de destino já tem as migrations aplicadas, e o `.env` da API tem a mesma `INTEGRATION_VAULT_KEY` da versão Sites (sem ela, a credencial do Auvo é rejeitada e precisa ser configurada de novo) e o `AUVO_TIMEZONE` das datas antigas (ex.: `America/Fortaleza`).
+1. Congele a versão Sites (somente leitura) e exporte o D1: `npx wrangler d1 export <banco> --remote --output d1.sql`. O arquivo tem dados pessoais e a credencial cifrada: guarde-o fora do repositório e apague-o depois do aceite.
+2. Escreva a lista das seleções do recrutamento abertas no corte (D6), um id antigo por linha, em `ativas.txt`.
+3. Simule: `pnpm --filter @zartic360/api import:d1 -- --file d1.sql --org-name "<nome>" --active-selections ativas.txt --dry-run` (no servidor, o mesmo comando do passo 4 com `--dry-run`). Nada é gravado. Corrija o que o relatório apontar (rejeitados, seleções sem decisão) ou registre o aceite de cada item.
+4. Faça backup do PostgreSQL e rode sem `--dry-run`, com `--out-dir <pasta fora do repositório>`. No servidor, pela imagem da API, com uma pasta montada que o usuário `node` do contêiner consiga gravar: `docker compose -f docker-compose.yml --profile app run --rm -v "$PWD/migracao:/migracao" api node dist/cli/import-d1.js --file /migracao/d1.sql --org-name "<nome>" --active-selections /migracao/ativas.txt --out-dir /migracao/saida`.
+5. Confira o relatório (código de saída 0 = sem divergência). Rodar de novo é seguro: não duplica nada nem gera convite novo.
+6. Envie a cada pessoa o próprio link do `convites.csv`, por canal seguro, e apague o arquivo. Link vencido: `user:reinvite`. Membros suspensos no D1 ficam convidados sem link; decida pela Administração se reenvia ou cancela o convite.
+7. Passe o `selecoes-renomeadas.csv` ao operador do robô de recrutamento: ele usa os ids novos nas seleções ativas renomeadas.
+8. Copie os anexos do R2 com as mesmas chaves: aponte as `S3_*` para o bucket da versão Sites e rode `storage:migrate -- --from s3 --to local` (ou `--to s3` para outro bucket), como no §7.5. As chaves ficam iguais, então o banco não muda.
+9. Compare um relatório mensal lado a lado com a versão Sites antes do aceite.
 
 ---
 
