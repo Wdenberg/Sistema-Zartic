@@ -8,7 +8,7 @@ export interface OverviewRoutesOptions {
   overview: OverviewService;
 }
 
-/** `/api/overview` — SPEC §8.6. Substitui o `overview` do antigo `GET /api/internal/data`, sem devolver registros. */
+/** `/api/overview` — docs/spec/artigos-visao-geral.md. Substitui o `overview` do antigo `GET /api/internal/data`, sem devolver registros. */
 export const overviewRoutes: FastifyPluginAsyncZod<OverviewRoutesOptions> = async (app, { overview }) => {
   app.get(
     '',

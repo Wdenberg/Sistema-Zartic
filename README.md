@@ -4,7 +4,7 @@ Sistema interno de gestão da Zartic para centralizar clientes, atendimentos do 
 
 Este repositório é um monorepo pnpm com uma API própria e o front atual em transição da versão Sites para uma aplicação Next/vinext.
 
-> Documento funcional: [SPEC.md](SPEC.md)  
+> Documento funcional: [SPEC.md](SPEC.md) e [docs/spec/](docs/spec/), um arquivo por módulo  
 > Guia de desenvolvimento e implantação: [DEVELOPER.md](DEVELOPER.md)  
 > Regras para agentes e contribuidores: [AGENTS.md](AGENTS.md)  
 > Decisões arquiteturais: [docs/ADR/README.md](docs/ADR/README.md)
@@ -266,7 +266,8 @@ A política do repositório exige branches a partir da `Developer` e entrega na 
 
 ## Documentação de referência
 
-- [SPEC.md](SPEC.md): requisitos, regras de negócio e contratos.
+- [SPEC.md](SPEC.md): o que vale para todos os módulos e o índice deles.
+- [docs/spec/](docs/spec/): requisitos, regras de negócio e contratos de cada módulo.
 - [AGENTS.md](AGENTS.md): padrões obrigatórios de arquitetura, segurança e testes.
 - [DEVELOPER.md](DEVELOPER.md): setup, scripts, variáveis e implantação.
 - [docs/ADR/](docs/ADR/): decisões arquiteturais.

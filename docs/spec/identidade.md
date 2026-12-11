@@ -137,7 +137,7 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
 | `user_invitations` | `id`, `user_id`, `token_hash` (sha256), `expires_at`, `accepted_at?`, `revoked_at?`, `created_by?` | `uq_user_invitations__token_hash` |
 | `refresh_tokens` | `id`, `user_id`, `family_id`, `token_hash`, `expires_at`, `session_expires_at`, `revoked_at?`, `revoked_reason?`, `replaced_by_id?`, `ip?`, `user_agent?` | `uq_refresh_tokens__token_hash`; `ix_refresh_tokens__family_id`; índice parcial de ativos por usuário |
 | `service_accounts` | `id`, `organization_id`, `name`, `key_prefix`, `key_hash`, `scopes text[]`, `status`, `expires_at?`, `last_used_at?` | `uq_service_accounts__key_prefix`; `ck_service_accounts__has_scopes` |
-| `audit_log` | ver §6 | `ix_audit_log__organization_id_created_at`, `ix_audit_log__entity`, `ix_audit_log__actor_id` |
+| `audit_log` | ver SPEC §6 | `ix_audit_log__organization_id_created_at`, `ix_audit_log__entity`, `ix_audit_log__actor_id` |
 
 ## Auditoria
 

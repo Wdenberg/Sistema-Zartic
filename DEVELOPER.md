@@ -1,6 +1,6 @@
 # DEVELOPER.md — Guia do desenvolvedor · Zartic 360°
 
-Como preparar a máquina, rodar o projeto, configurar o ambiente e entregar mudanças. Regras de código: [`AGENTS.md`](AGENTS.md). O que construir: [`SPEC.md`](SPEC.md). Por que foi construído assim: [`docs/ADR/`](docs/ADR/).
+Como preparar a máquina, rodar o projeto, configurar o ambiente e entregar mudanças. Regras de código: [`AGENTS.md`](AGENTS.md). O que construir: [`SPEC.md`](SPEC.md) e [`docs/spec/`](docs/spec/). Por que foi construído assim: [`docs/ADR/`](docs/ADR/).
 
 ---
 
@@ -25,6 +25,7 @@ Portas usadas localmente: **3333** (API), **5432** (PostgreSQL), **6379** (Redis
 ```
 zartic360/
 ├─ AGENTS.md · SPEC.md · DEVELOPER.md
+├─ docs/spec/                # especificação de cada módulo (índice no SPEC.md)
 ├─ docs/ADR/                 # decisões arquiteturais
 ├─ docker-compose.yml        # postgres, redis (+ api no profile "app"; seaweedfs no profile "s3")
 ├─ docker-compose.override.yml  # só dev: publica as portas em 127.0.0.1
@@ -285,7 +286,7 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 
 ```markdown
 ## O que muda
-<resumo e motivação; link para RF/RN do SPEC.md>
+<resumo e motivação; link para RF/RN em docs/spec/ ou no SPEC.md>
 
 ## Como testar
 <passos ou testes automatizados que cobrem>
@@ -300,13 +301,13 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 - [ ] typecheck · lint · test verdes
 - [ ] config.access com menor escopo suficiente; consultas filtram organization_id
 - [ ] Auditoria das ações sensíveis; nenhum segredo em log/resposta
-- [ ] SPEC.md / ADR atualizados quando aplicável
+- [ ] Especificação (docs/spec/ ou SPEC.md) e ADR atualizados quando aplicável
 - [ ] Área sensível (item 4)? Relatório da revisão independente anexado ao PR
 ```
 
 3. **CI obrigatório** (bloqueia o merge): install com lockfile congelado, `typecheck`, `lint`, `test`, `drizzle-kit check` (migrations consistentes) e build da imagem Docker. Pipeline: `.github/workflows/ci.yml` (jobs `api` e `image`). Roda em todo PR e nos pushes para a `main` e a `Developer`; na proteção das duas, marque os dois jobs como obrigatórios.
 4. **Revisão:** todo PR precisa de 1 aprovação humana. Se tocar em **área sensível** (autenticação, autorização, criptografia, migrations destrutivas ou dados de produção), precisa também de uma **revisão independente** feita por uma sessão nova do agente de IA, com o relatório anexado ao PR **antes** da aprovação humana.
-   - **Sessão nova:** sem o histórico da sessão que escreveu o código. Ela recebe só o diff do PR (`git diff origin/Developer...HEAD`; no hotfix, `origin/main`), o `AGENTS.md`, o `SPEC.md` e os ADRs que o diff toca.
+   - **Sessão nova:** sem o histórico da sessão que escreveu o código. Ela recebe só o diff do PR (`git diff origin/Developer...HEAD`; no hotfix, `origin/main`), o `AGENTS.md`, o `SPEC.md`, os arquivos de `docs/spec/` dos módulos tocados e os ADRs que o diff toca.
    - **O que ela confere:** defeitos de correção e de segurança, com atenção à área sensível tocada, e o checklist do `AGENTS.md` §6 item a item.
    - **Relatório:** comentário no PR com o commit revisado, cada achado com arquivo, linha e gravidade, e o que ficou fora da revisão. Sem achados, o relatório diz isso.
    - **Achados:** cada um é corrigido num commit novo ou justificado em resposta ao comentário. Se a correção mexer na área sensível, uma nova sessão revisa de novo o último commit.

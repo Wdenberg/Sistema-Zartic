@@ -29,7 +29,7 @@ Sem regras numeradas. As regras dos dois estão em Contratos e regras.
 `Article` = `{ id, title, category, icon, color: "gold"|"mint"|null, minutes, summary, intro, sections: ({ title, text } | { title, items: string[] })[] }`.
 
 **Regras dos artigos e da visão geral (B09):**
-- **Artigos (RF-70):** porte de `lib/articles.ts` da versão Sites, com o mesmo texto, para `src/modules/articles/content/articles.json`. A seção em tupla vira objeto: `{ title, text }` (parágrafo) ou `{ title, items }` (lista). A cor vazia vira `null`. O arquivo é validado por Zod no boot: campo desconhecido, texto vazio ou longo demais e id repetido impedem a API de subir. Fica em memória e muda só com deploy (§9). A resposta traz todos os artigos, na ordem do arquivo.
+- **Artigos (RF-70):** porte de `lib/articles.ts` da versão Sites, com o mesmo texto, para `src/modules/articles/content/articles.json`. A seção em tupla vira objeto: `{ title, text }` (parágrafo) ou `{ title, items }` (lista). A cor vazia vira `null`. O arquivo é validado por Zod no boot: campo desconhecido, texto vazio ou longo demais e id repetido impedem a API de subir. Fica em memória e muda só com deploy (SPEC §9). A resposta traz todos os artigos, na ordem do arquivo.
 - **Visão geral (RF-71):** só para usuários (`home:view`). Só números, nunca registros, nomes ou ids:
   - `customers.active`: clientes com `active = true`;
   - `operations`: tarefas e chamados com `source_period` = competência atual (`period`, no fuso `AUVO_TIMEZONE`);

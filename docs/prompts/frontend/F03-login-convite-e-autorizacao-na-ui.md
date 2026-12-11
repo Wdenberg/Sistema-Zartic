@@ -1,7 +1,7 @@
 # F03 — Telas de login e convite, logout e autorização na interface
 
 **Pré-requisitos:** F02 e B01
-**Leitura obrigatória do agente:** `SPEC.md` RF-01–06, RN-09, §8.2, §8.4; ADR-003
+**Leitura obrigatória do agente:** `docs/spec/identidade.md` (RF-01–06, RN-09 e endpoints de autenticação), `SPEC.md` §8.2; ADR-003
 
 ---
 
@@ -33,7 +33,7 @@ Playwright contra a API local com seed:
 ## Formato da entrega (obrigatório)
 1. Resumo em até 10 linhas: o que mudou e por quê.
 2. Lista de arquivos criados/alterados.
-3. Decisões tomadas que não estavam na documentação. Se alguma mudou requisito ou contrato, o `SPEC.md` já deve estar atualizado no mesmo trabalho.
+3. Decisões tomadas que não estavam na documentação. Se alguma mudou requisito ou contrato, a especificação (`docs/spec/` ou `SPEC.md`) já deve estar atualizada no mesmo trabalho.
 4. Checklist do `AGENTS.md` §6, item a item (✅ / N/A com motivo).
 5. Pendências e riscos para a próxima tarefa.
 

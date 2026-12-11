@@ -8,7 +8,7 @@ export interface ArticlesRoutesOptions {
   articles: ArticlesService;
 }
 
-/** `/api/articles` — SPEC §8.6, RF-70. */
+/** `/api/articles` — docs/spec/artigos-visao-geral.md, RF-70. */
 export const articlesRoutes: FastifyPluginAsyncZod<ArticlesRoutesOptions> = async (app, { articles }) => {
   app.get(
     '',

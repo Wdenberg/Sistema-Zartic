@@ -32,7 +32,7 @@
 |---|---|---|
 | `GET /api/processes` ✅ | `processes:view` | `?sector&limit&cursor` → `{ items: ProcessSummary[], nextCursor }`; sem DP para quem não tem `peopleProcesses:view` (RN-47) |
 | `GET /api/processes/catalog` ✅ | `processes:view` | `{ templates, indicators }` do `process-catalog.json` |
-| `GET /api/processes/assignees` ✅ | `processes:view` | `{ items: [{ id, name, role }] }`: usuários `active` e o proprietário (RN-48), até 500 (§8.1) |
+| `GET /api/processes/assignees` ✅ | `processes:view` | `{ items: [{ id, name, role }] }`: usuários `active` e o proprietário (RN-48), até 500 (SPEC §8.1) |
 | `POST /api/processes` ✅ | `processes:edit` | `{ templateId, title (1–180), reference? (≤ 200) }` → 201 `Process` (+ `peopleProcesses:edit` p/ DP) |
 | `GET /api/processes/{id}` ✅ | `processes:view` | `Process` (+ `peopleProcesses:view` p/ DP) |
 | `PATCH /api/processes/{id}/steps/{stepId}` ✅ | `processes:edit` | `{ revision, status?, assignee?, due?, hours?, notes?, reason? }` (RN-40–45, 48) → 200 `Process` |
@@ -48,7 +48,7 @@
 `ProcessFile` = `{ id, stepId, name, mime, sizeBytes, uploadedBy, uploadedByName, createdAt }`.
 
 **Regras de processos e anexos (B07):**
-- **Catálogo (RF-50):** `process-catalog.json` da versão Sites, sem mudanças, validado por Zod no boot (JSON inválido impede a API de subir) e mantido em memória (§9). Ids de modelo e de etapa são únicos no catálogo. As etapas são copiadas para o processo na criação: mudar o catálogo não altera processos já iniciados. `templateId` inexistente → `400` "Modelo não encontrado.".
+- **Catálogo (RF-50):** `process-catalog.json` da versão Sites, sem mudanças, validado por Zod no boot (JSON inválido impede a API de subir) e mantido em memória (SPEC §9). Ids de modelo e de etapa são únicos no catálogo. As etapas são copiadas para o processo na criação: mudar o catálogo não altera processos já iniciados. `templateId` inexistente → `400` "Modelo não encontrado.".
 - **Criação:** `title` 1–180 e `reference` até 200 caracteres, aparados; texto acima do limite → `400` (a versão Sites cortava). Todas as etapas nascem "Não iniciada", sem responsável, prazo ou horas. O histórico começa com "Processo criado com responsáveis em aberto.".
 - **Listagem:** ordem `(updatedAt desc, id desc)`; `limit` 1–100 (padrão 50); cursor opaco (adulterado → `400`); `sector` filtra por igualdade. Os itens trazem as etapas; histórico e anexos ficam no detalhe.
 - **Acesso (RN-47):** o guard exige `processes:view`/`:edit`; o service confere o setor do registro. Sem `peopleProcesses:view`, os processos de DP ficam fora da lista e respondem `404` com a mesma mensagem de inexistente, inclusive nos anexos. Com `view` e sem `edit`, alterar etapa, anexar e remover → `403`. Criar processo de DP exige `peopleProcesses:edit` (`403`).

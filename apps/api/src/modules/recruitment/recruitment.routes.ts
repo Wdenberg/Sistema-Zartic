@@ -34,7 +34,7 @@ export const importAccess: RouteAccess = { scopes: { allOf: ['recruitment:import
 
 const tags = ['Recrutamento'];
 
-/** `/api/recruitment` — SPEC §8.6, RF-60/61. */
+/** `/api/recruitment` — docs/spec/recrutamento.md, RF-60/61. */
 export const recruitmentRoutes: FastifyPluginAsyncZod<RecruitmentRoutesOptions> = async (app, { recruitment }) => {
   app.get(
     '',

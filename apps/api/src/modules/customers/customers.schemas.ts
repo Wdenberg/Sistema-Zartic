@@ -78,7 +78,7 @@ export const importCustomersResponseSchema = z
   .meta({ id: 'ImportCustomersResult' });
 export type ImportCustomersResult = z.infer<typeof importCustomersResponseSchema>;
 
-/** `Customer` do SPEC §8.6. */
+/** `Customer` de docs/spec/clientes.md. */
 export const customerSchema = z
   .object({
     id: z.uuid(),

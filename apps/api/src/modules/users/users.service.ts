@@ -66,7 +66,7 @@ function permissionChanges(before: PermissionMatrix, after: PermissionMatrix) {
 
 const uuidSchema = z.uuid();
 
-/** Casos de uso da administração de usuários e convites (SPEC §8.5, RF-05/07/10–12, RN-01–07). */
+/** Casos de uso da administração de usuários e convites (docs/spec/identidade.md, RF-05/07/10–12, RN-01–07). */
 export class UsersService {
   constructor(
     private readonly uow: UsersUnitOfWork,

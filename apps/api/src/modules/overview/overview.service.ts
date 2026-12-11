@@ -42,7 +42,7 @@ export class OverviewService {
     private readonly timeZone: string,
   ) {}
 
-  /** `GET /api/overview`: agregados em cache por 60 s (SPEC §9), filtrados pelos escopos de quem pede. */
+  /** `GET /api/overview`: agregados em cache por 60 s (docs/spec/artigos-visao-geral.md), filtrados pelos escopos de quem pede. */
   async get(principal: UserPrincipal): Promise<OverviewDto> {
     const { organizationId } = principal;
     const snapshot = await getOrSet(this.cache, CacheKeys.overview(organizationId), CacheTtl.overview, () => this.load(organizationId));

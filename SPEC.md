@@ -1,6 +1,6 @@
 # SPEC.md — Especificação funcional e técnica · Zartic 360°
 
-> **Spec-Driven Development.** Este documento é a fonte da verdade do **que** o sistema faz. Código, testes e OpenAPI derivam dele. Mudou um requisito, regra, modelo ou contrato? Atualize este arquivo **no mesmo PR**.
+> **Spec-Driven Development.** Este documento e os arquivos de módulo em [`docs/spec/`](docs/spec/) são a fonte da verdade do **que** o sistema faz. Código, testes e OpenAPI derivam deles. Mudou um requisito, regra, modelo ou contrato? Atualize o arquivo do módulo (ou este, no que vale para todos os módulos) **no mesmo PR**.
 >
 > Termos normativos: **DEVE** (obrigatório), **NÃO DEVE** (proibido), **PODE** (opcional).
 > Identificadores: `RF-xx` requisito funcional · `RNF-xx` não funcional · `RN-xx` regra de negócio. IDs nunca são reutilizados.
@@ -305,7 +305,7 @@ Redis é obrigatório em produção. Falhas de cache são logadas e ignoradas (R
 2. Criar a organização preservando o `owner_id` antigo como `organizations.id` quando for UUID; caso contrário, gerar um novo e **recriptografar** `connection_secrets` (o AAD muda).
 3. Proprietário: criar `users` com `role=owner`, `status=invited` e emitir convite via CLI (`owner:create`).
 4. Membros (`system_members`): criar como `invited` com a mesma matriz; enviar convites.
-5. Converter os `payload` em colunas + jsonb conforme §7.2; mapear `customer_id` texto (`auvo:123`) → UUID novo via tabela de correspondência.
+5. Converter os `payload` em colunas + jsonb conforme o modelo de dados de cada módulo (`docs/spec/`); mapear `customer_id` texto (`auvo:123`) → UUID novo via tabela de correspondência.
 6. Validar: contagem por tabela, amostra de 22 tarefas com vínculo de cliente (mesma checagem da versão atual), relatório de um mês comparado lado a lado.
 7. D1 fica somente leitura até o aceite.
 

@@ -12,7 +12,7 @@ const tags = ['Integrações'];
 /** Cada sincronização faz até 41 chamadas ao Auvo (login + 40 páginas). */
 const syncRateLimit = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 
-/** `/api/integrations/auvo/sync*` — SPEC §8.6, RF-31 e RF-32. */
+/** `/api/integrations/auvo/sync*` — docs/spec/auvo-atendimentos.md, RF-31 e RF-32. */
 export const syncRoutes: FastifyPluginAsyncZod<SyncRoutesOptions> = async (app, { sync }) => {
   app.post(
     '/sync',

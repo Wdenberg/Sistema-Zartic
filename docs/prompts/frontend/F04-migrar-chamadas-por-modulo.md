@@ -1,7 +1,7 @@
 # F04 — Migrar as telas para os endpoints novos (rodar uma vez por módulo)
 
 **Pré-requisitos:** F02, F03 e o módulo correspondente do backend concluído
-**Leitura obrigatória do agente:** `SPEC.md` §8.5–8.6; esta tabela de correspondência
+**Leitura obrigatória do agente:** endpoints e contratos de cada módulo em `docs/spec/`; esta tabela de correspondência
 
 ---
 
@@ -39,7 +39,7 @@ Migre **somente o módulo indicado** em `MÓDULO = <admin | clientes | atendimen
 ## Formato da entrega (obrigatório)
 1. Resumo em até 10 linhas: o que mudou e por quê.
 2. Lista de arquivos criados/alterados.
-3. Decisões tomadas que não estavam na documentação. Se alguma mudou requisito ou contrato, o `SPEC.md` já deve estar atualizado no mesmo trabalho.
+3. Decisões tomadas que não estavam na documentação. Se alguma mudou requisito ou contrato, a especificação (`docs/spec/` ou `SPEC.md`) já deve estar atualizada no mesmo trabalho.
 4. Checklist do `AGENTS.md` §6, item a item (✅ / N/A com motivo).
 5. Pendências e riscos para a próxima tarefa.
 

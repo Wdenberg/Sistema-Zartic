@@ -57,7 +57,7 @@ export class AuvoService {
     const sealed = await this.vault.seal(organizationId, AUVO_PROVIDER, credentials);
     await this.uow.run(async ({ repo, audit }) => {
       const { replaced } = await repo.upsert(organizationId, AUVO_PROVIDER, sealed, testedAt);
-      // Sem valores (SPEC §6): só o fato, o momento do teste e se substituiu uma credencial anterior.
+      // Sem valores (auditoria em docs/spec/auvo-atendimentos.md): só o fato, o momento do teste e se substituiu uma credencial anterior.
       await audit(principal, {
         action: 'auvo.credentials_configured',
         entityType: 'integration',
