@@ -54,4 +54,9 @@ Decisão do proprietário: front e backend rodam no servidor da empresa e, no fu
 
 ## 5. Implementação e verificação
 - `docker-compose.yml`, `apps/api/Dockerfile`, configuração do proxy versionada em `deploy/`.
+- **B11 (2026-12-11):** `deploy/Caddyfile` e `deploy/compose.prod.yml`, com roteiro no `DEVELOPER.md` §7.4 a §7.9. Detalhes da implementação, sem mudar a decisão:
+  - o front é um build estático (F01) servido pelo próprio Caddy (`file_server`, pasta `WEB_ROOT` somente leitura), sem um serviço `web` separado;
+  - o proxy fala com a API numa rede própria (`edge`), com IP fixo, e esse IP é o `TRUST_PROXY`. Só o proxy publica portas;
+  - a API conecta ao banco com um papel sem DDL e sem `UPDATE`/`DELETE` na auditoria; as migrations rodam com o dono das tabelas, num serviço `migrate` à parte;
+  - o backup copia o banco e o volume de uploads juntos (ADR-015), e os logs ficam 30 dias no journald (RNF-14).
 - **Reavaliar** ao exigir alta disponibilidade, expor o sistema na internet ou migrar para a nuvem.

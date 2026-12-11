@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-11 · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-11 (B11) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -32,8 +32,8 @@
 | B08 Recrutamento | ✅ | PR #4 | Na `Developer` |
 | B09 Artigos e visão geral | ✅ | PR #5 | Na `Developer`. Inclui a classificação das leituras de B07/B08 e o teto de 500 dos responsáveis. 737 testes verdes; smoke test no Docker OK (seção 5) |
 | H02 Reduzir conflitos (SPEC por módulo, registro de módulos) | ✅ | PRs #7, #8 | Na `Developer`. Especificação por módulo em `docs/spec/`, changelog por fragmentos e registro de módulos em `src/modules/index.ts` (ADR-017) |
-| B10 Migração D1 → PostgreSQL | 🔀 | `feat/d1-migration` | CLI `import:d1` testado com um export fictício. Falta a execução com o export real (seção 5) e a lista D6 (seção 4) |
-| B11 Endurecimento e release | ⏳ | — | Depende de B10 |
+| B10 Migração D1 → PostgreSQL | ✅ | PR #10 | Na `Developer`. CLI `import:d1` testado com um export fictício. Falta a execução com o export real (seção 5) e a lista D6 (seção 4) |
+| B11 Endurecimento e release | 🔀 | `chore/hardening-release` | Revisão de segurança (`docs/security/`), rate limit antes do guard e por principal, papel `zartic_app`, `deploy/` (Caddy, Compose de produção, backup, restauração, alerta de disco, journald), CI e teste de carga (`docs/perf/`). Ensaio de ponta a ponta local; falta o ensaio no servidor (seção 5). 807 testes verdes |
 
 ### Documentação
 | Tarefa | Status | Branch / commit | Observação |
@@ -57,12 +57,13 @@
 
 ---
 
-## 2. Próximo passo: merge do B10, depois B11
+## 2. Próximo passo: PR do B11, decisão do relatório (D2) e front
 
-- **B10 entregue** na branch `feat/d1-migration`: CLI `import:d1` (SPEC §11, roteiro no `DEVELOPER.md` §7.6), migration `0006_legacy_id_map` e testes com um export fictício do D1.
-- **Antes da execução real:** a lista das seleções abertas no corte (D6, seção 4) e o ensaio em homologação com o export real (seção 5).
-- **Depois do merge:** B11 (endurecimento e release). Em paralelo, F00, a estratégia do front (ADR-013).
-- **Release `Developer` → `main`, quando você quiser:** leva H01, B07 a B10 e H02 para a `main`. Os fragmentos viram a próxima versão do SPEC (`DEVELOPER.md` §7.4).
+- **B11 entregue** na branch `chore/hardening-release`. Toca área sensível (rate limit, papel do banco): revisão independente antes da aprovação (`DEVELOPER.md` §7.3). Depois do merge, marque o job `deploy` da CI como obrigatório na proteção da `Developer` e da `main`.
+- **Decisão D2 (seção 4), agora com medição:** o relatório sem cache de um cliente com 5 anos de histórico leva 4,4 s (p95).
+- **Ensaio no servidor real** (seção 5), antes do corte.
+- **Front:** F00, a estratégia (ADR-013), pode começar já.
+- **Release `Developer` → `main`, quando você quiser:** leva H01, B07 a B11 e H02 para a `main`. Os fragmentos viram a próxima versão do SPEC (`DEVELOPER.md` §7.4).
 
 ---
 
@@ -85,18 +86,18 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [ ] **Remover a tabela `legacy_id_map`** por uma migration nova, depois do aceite e do desligamento do D1 (SPEC §11). Até lá, ela garante que rodar de novo não duplica nada.
 - [ ] **Apagar os arquivos sensíveis da migração:** o export do D1, o `convites.csv` (depois de enviar os links) e o `selecoes-renomeadas.csv` (depois de passá-lo ao operador do robô).
 
-### B11 — Endurecimento e release
-- [ ] **Retenção de logs de 30 dias (RNF-14):** coletor com retenção ou logrotate. Hoje há só limite por tamanho.
-- [ ] **Timeout do proxy:** a sincronização é síncrona (até 41 chamadas ao Auvo), então o Caddy precisa tolerar respostas de alguns minutos em `/api/integrations/auvo/sync` até existir a fila (RF-34).
-- [ ] **`TRUST_PROXY`** correto: o rate limit por IP (credenciais, preview, sync, ficha, anexos de processo) depende dele. O envio de anexo lê o arquivo inteiro na memória (até 10 MB), e o limite de 30 envios por minuto é o que segura isso (B07).
-- [ ] **Rate limit das rotas de lote por principal, não por IP (B08):** hoje `POST /api/recruitment/questionnaires/import` e `POST /api/recruitment/import` só têm limite de corpo (4 MiB) e ficam no global (300/min por IP).
-  - A contagem é por principal autenticado (id do usuário ou da conta de serviço). Vários usuários atrás do mesmo IP não dividem a cota, e trocar de IP não renova a cota.
-  - Sugestão: importação de questionários, 10/min por usuário; importação do robô, 60/min por conta de serviço.
-  - Conferir a ordem dos hooks: a chave depende do principal, então a contagem precisa acontecer depois da autenticação.
-- [ ] **Anexos órfãos (B07):** se apagar o arquivo do armazenamento falhar, a remoção vale e o arquivo fica no disco, só com o log `process_file_object_delete_failed`. Não há rotina de limpeza.
-- [ ] **Desempenho do relatório:** sem cache, cada relatório lê todo o histórico do cliente. Medir o p95 com um cliente antigo e, se passar da meta (RNF-07), limitar o histórico (depende da decisão D2).
-- [ ] Backup conjunto banco + volume de uploads e alerta de disco (ADR-015).
-- [ ] Testar `docker compose up -d --build api` com o `depends_on` atual (não testado desde a troca para o storage local).
+### Desempenho do relatório (depois da decisão D2)
+- [ ] **Relatório sem cache de cliente antigo: p95 4,4 s** (5 anos, 3.540 atendimentos; `docs/perf/2026-12-11-ensaio-local.md`). A consulta leva 38 ms. O custo é o laço quadrático do vínculo das OS em `report.calculator.ts`: para cada tarefa, ele percorre todas as tarefas e todos os chamados do histórico. Caminhos possíveis, combináveis:
+  - tirar o laço quadrático (chamados indexados por id e tarefas por data, calculados uma vez), sem mudar o resultado, com os testes do calculador como rede;
+  - limitar o histórico (D2).
+
+### F01 / F05 — Front (herdado do B11)
+- [ ] **Vulnerabilidades do front legado:** `pnpm audit --prod` na raiz acha 18, todas na pilha Next/vinext de `apps/web`. A CI audita só a API até a F01.
+- [ ] **Build estático no proxy:** `WEB_ROOT=./apps/web/dist` no `.env` de produção (hoje, a página provisória de `deploy/web-placeholder`).
+- [ ] **Cabeçalhos do front (F05):** pelo proxy, o front sai só com HSTS e `nosniff`. Falta a CSP e o `frame-ancestors`.
+
+### Anexos órfãos (B07, sem tarefa definida)
+- [ ] Se apagar o arquivo do armazenamento falhar, a remoção vale e o arquivo fica no disco, só com o log `process_file_object_delete_failed`. Não há rotina de limpeza, e o backup também copia esses arquivos.
 
 ### F02 / F04 — Front (contratos que mudaram)
 - [ ] Credencial Auvo ausente → **422**. Falhas do Auvo → **502** com `details: { resource, upstreamStatus }`.
@@ -126,7 +127,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 | # | Decisão | Origem | Impacto se adiar |
 |---|---|---|---|
 | D1 | **CSV do relatório (RNF-11):** o motivo do plano sugerido inclui trecho do relato do Auvo, e há campos extraídos do questionário. Isso pode expor dados de moradores? Manter, resumir ou remover? | B06 | Risco de privacidade em arquivo enviado a clientes |
-| D2 | **Histórico do relatório:** carregar todo o histórico do cliente (como o legado) ou limitar o período anterior (ex.: 24 meses)? | B06 | Desempenho em clientes antigos |
+| D2 | **Histórico do relatório:** carregar todo o histórico do cliente (como o legado) ou limitar o período anterior (ex.: 24 meses)? **Medido no B11:** sem cache, 4,4 s (p95) para um cliente com 5 anos e 3.540 atendimentos, e 11 a 31 ms para um cliente comum. Dá para tirar a maior parte do custo sem mudar o resultado (seção 3, "Desempenho do relatório") | B06, B11 | Primeira abertura de cada período lenta em clientes antigos (depois, cache de 10 min) |
 | D3 | **Chamados (needsMapping):** qual campo do AuvoDesk é o primeiro atendimento, qual é o encerramento, e qual é a regra de SLA por prioridade? Enquanto não houver definição, o SLA de chamados fica "A conferir" | B05, B06 | Relatório sem SLA de chamados |
 | D4 | **Ficha técnica:** o pedido manual substitui a ficha anterior sem auditoria. Deve ser auditado? | B05 | Baixo |
 | D5 | **Aprovar o ADR-013** (estratégia do front) quando o F00 terminar | F00 | Bloqueia todo o front |
@@ -155,6 +156,18 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 
 **Armazenamento:**
 - [ ] Rodar o teste opcional dos anexos contra o bucket R2 de homologação: `pnpm --filter @zartic360/api test:s3-staging` (variáveis `S3_STAGING_*` no `DEVELOPER.md` §6.1). Não roda na CI (B07).
+
+**Implantação no servidor real (B11)**, roteiro no `DEVELOPER.md` §7.4. O ensaio local de 2026-12-11 passou; no servidor falta:
+- [ ] Confirmar o SO com systemd (journald) e o Docker Engine com Compose v2; definir `SITE_ADDRESS`, `TLS_MODE` (certificado da CA da empresa ou `internal`) e `INTERNAL_NETWORKS`.
+- [ ] `deploy/deploy.sh --first-install` e o smoke test com uma chave real de anexo.
+- [ ] De **fora** da rede interna: `/docs` e `/metrics` → 404.
+- [ ] Nos logs da API, o `remoteAddress` é o IP real do cliente, e não o do proxy nem o do gateway.
+- [ ] **Canal de alerta real:** `ALERT_WEBHOOK_URL` (ou `ALERT_EMAIL`) em `deploy/ops.env`, testado com um aviso forçado (`DISK_WARN_PERCENT=1 deploy/disk-alert.sh`).
+- [ ] **Cópia fora do servidor:** `BACKUP_REMOTE` configurado e o primeiro `backup.sh` com saída 0. O `rsync` não foi exercitado no ensaio local, que roda no Windows.
+- [ ] Primeiro `restore-test.sh` em outra máquina, registrado no `DEVELOPER.md` §7.7.
+- [ ] `journalctl --disk-usage` depois de uma semana, para ajustar o `SystemMaxUse`.
+- [ ] Com `TLS_MODE=files` (certificado da CA da empresa), anotar a validade do certificado e criar o lembrete de renovação. O Caddy só renova sozinho com `internal` e `acme` (ADR-011, risco "certificado expirado").
+- [ ] Repetir o teste de carga (`docs/perf/`) no servidor, com a massa fictícia num projeto separado.
 
 **Smoke test da API completa no Docker** (2026-12-11, `Developer` em `c6a7839`): ✅
 - Pilha isolada (projeto, volumes e porta próprios), com a imagem da API, PostgreSQL 16 e Redis 7, nas mesmas condições do serviço de produção: `NODE_ENV=production`, sistema de arquivos só leitura e `cap_drop: ALL`. Migrations e proprietário criados pelos CLIs, como no `DEVELOPER.md` §7.4.
@@ -194,4 +207,10 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 | Regra de aprovação para mantenedor único (`DEVELOPER.md` §7.3) | PR #1 |
 | Smoke test da API completa no Docker com PostgreSQL e Redis reais | 2026-12-11 (seção 5) |
 | Conflitos de `SPEC.md` e `app.ts` entre branches de módulo: especificação por módulo, changelog por fragmentos e registro de módulos (ADR-017). OpenAPI idêntico antes e depois | H02 (PRs #7, #8) |
+| Rate limit por IP antes do guard (as recusas contam), limite por principal nas rotas de lote (10/min por usuário, 60/min por conta de serviço), `TRUST_PROXY` = IP fixo do proxy | B11 |
+| Timeout do proxy de 15 min só na sincronização do Auvo (`deploy/Caddyfile`) | B11 |
+| Retenção de logs de 30 dias (RNF-14): driver journald com `MaxRetentionSec=30day` | B11 |
+| Backup conjunto banco + uploads, teste de restauração e alerta de disco (ADR-015, RNF-09) | B11 |
+| `docker compose up -d --build api` com o `depends_on` opcional do `seaweedfs-init`, testado em projeto separado | B11 |
+| Papel `zartic_app` sem `UPDATE`/`DELETE` em `audit_log`; tabela rota × escopo gerada do OpenAPI; `pnpm audit` na CI | B11 |
 | Pendências do B10: recriptografia das credenciais do Auvo, revisões pelo UUID do atendimento, payloads antigos (datas sem fuso no `AUVO_TIMEZONE`, prefixo `auvo:`, `''` → `null`), relatório que conta e lista descartes, processos no `storedRunPayloadSchema`, candidatos com `importedCandidateId` e a regra D6 das seleções | B10 (`feat/d1-migration`) |
