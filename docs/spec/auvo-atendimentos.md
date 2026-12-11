@@ -1,0 +1,110 @@
+# Auvo e atendimentos
+
+> Parte da especificação do Zartic 360°. O [`SPEC.md`](../../SPEC.md) traz o que vale para todos os módulos: atores e escopos (§2), requisitos não funcionais (§4), auditoria (§6), modelo geral de dados (§7), convenções da API (§8.1 a §8.3), cache (§9) e o índice dos módulos.
+>
+> **Código:** `apps/api/src/modules/integrations/auvo` e `operations` (sincronização e atendimentos). **IDs:** RF-30 a RF-39 e RN-22 a RN-29.
+
+## Requisitos funcionais
+
+| ID | Requisito | Status |
+|---|---|---|
+| RF-30 | Configurar credenciais Auvo (API Key + API Token): testa login e consulta de clientes **antes** de salvar | ✅ |
+| RF-31 | Sincronizar por competência (`YYYY-MM`) e recurso (`tasks` ou `tickets`) de forma independente | ✅ |
+| RF-32 | Registrar o estado de cada sincronização (`pending`, `running`, `succeeded`, `failed`) com contagem, HTTP de origem e mensagem | ✅ |
+| RF-33 | Consultar a ficha técnica individual (`GET /v2/tasks/{id}`) de uma OS do cliente e anexá-la ao atendimento | ✅ |
+| RF-34 | (v2) Sincronização em segundo plano via fila, sem o limite de 40 páginas | 📋 |
+| RF-35 | Listar atendimentos por cliente e período com paginação | ✅ |
+
+## Regras de negócio
+
+| ID | Regra |
+|---|---|
+| RN-22 | A integração Auvo é somente leitura. A única chamada não-GET é `POST /v2/login`. Apenas os caminhos `/v2/customers`, `/v2/tickets`, `/v2/tasks` e `/v2/tasks/{id}` são permitidos |
+| RN-23 | O JWT do Auvo é renovado 2 min antes de expirar; em 401 renova e repete **uma** vez |
+| RN-24 | Tarefas e chamados são sincronizados independentemente: a falha de um não bloqueia o outro |
+| RN-25 | Sincronização pendente ou com falha **não** significa zero registros. Relatórios exibem a cobertura de cada mês |
+| RN-26 | Sincronização é idempotente por (`kind`, `source`, `source_id`) e **preserva** revisões e fichas técnicas já salvas |
+| RN-27 | Uma tarefa não é um chamado. Campos de primeiro atendimento/encerramento não são inferidos de check-out ou `finished` da tarefa |
+| RN-28 | Credenciais Auvo são criptografadas (AES-256-GCM, AAD = organização + provedor) e nunca retornadas ao navegador |
+
+## Endpoints
+
+| Método e caminho | Escopo | Observações |
+|---|---|---|
+| `POST /api/integrations/auvo/customers-preview` ✅ | `integrations:edit` ∧ `customers:edit` | Somente leitura no Auvo → 200 `{ customers: ImportCustomerItem[], count }` (RF-23) |
+| `GET /api/integrations/auvo` ✅ | `integrations:view` | `{ configured, testedAt }` (nunca credenciais) |
+| `PUT /api/integrations/auvo/credentials` ✅ | `integrations:edit` | `{ apiKey, apiToken }` → testa e salva → 200 `{ configured, testedAt }` (RF-30) |
+| `POST /api/integrations/auvo/sync` ✅ | `integrations:edit` | `{ resource: "tasks"\|"tickets", period: "YYYY-MM" }` → 200 `SyncState` (síncrono) |
+| `GET /api/integrations/auvo/sync-state` ✅ | `integrations:view` ∨ `records:view` | `?from=YYYY-MM&to=YYYY-MM` → `{ items: SyncState[] }` |
+| `GET /api/operations` ✅ | `records:view` ∨ `reports:view` | `?customerId&from&to&kind&limit&cursor` (`from`/`to` = `YYYY-MM-DD`) → `{ items: Operation[], nextCursor }` |
+| `POST /api/operations/{id}/technical-detail` ✅ | `records:edit` ∨ `reports:edit` | Consulta `GET /v2/tasks/{id}` e grava a ficha → 200 `Operation` |
+
+## Contratos e regras
+
+**Regras da integração Auvo — credenciais e pré-visualização (B04):**
+- **Cliente HTTP** (RN-22/23), portado da versão Sites:
+  - caminho fora da allowlist é recusado antes de qualquer chamada de rede (erro de programação → `500`);
+  - timeout de 15 s por chamada; `X-Request-Id` da requisição vai em toda chamada ao Auvo;
+  - o JWT fica em memória do processo, por organização (ADR-009), e é descartado quando a credencial muda;
+  - paginação de 100 itens por página (chamados: 10), até **40 páginas** por leitura. Página repetida, lista vazia antes do total informado ou volume acima do limite interrompem a leitura com `502`.
+- **Credenciais (RF-30):**
+  - `apiKey` e `apiToken` obrigatórios, aparados, até 2000 caracteres; campo ausente ou vazio → `400` "Preencha a API Key e o API Token.". Campo desconhecido → `400`;
+  - o teste usa uma sessão nova (login + `GET /v2/customers?page=1&pageSize=1`), sem reaproveitar o JWT guardado. Falhou → `502`, e nada é gravado nem auditado;
+  - passou → cifra com AAD `{organizationId}:auvo:v1` e grava em `connection_secrets` (substitui a anterior; última gravação vence). `testedAt` = momento do teste;
+  - auditoria `auvo.credentials_configured`, `entityType = integration`, `entityId = auvo`, `after` = `{ testedAt, replaced }`. Nunca as credenciais nem o envelope cifrado.
+- **Pré-visualização (RF-23):**
+  - lê todas as páginas de `/v2/customers` e devolve itens no formato de `POST /api/customers/import` (`source: "auvo"`). O front importa em lotes de até 1000 (RN-20);
+  - mapeamento: `id` → `sourceId`; `name` (ou `description`) → `name`; `cpfCnpj` → `document`; `manager` → `contact`; listas de `email` e `phoneNumber` juntadas com ", "; `active` ≠ `false` → ativo; `externalId` → `attributes.externalId`. Campos sem valor ficam de fora;
+  - textos do Auvo acima do limite do cadastro são **cortados** (como na versão Sites), para a importação aceitar o item;
+  - cadastro sem ID ou nome, ou `sourceId` repetido → `502` com a mensagem da versão Sites. Nada é gravado.
+- **Erros próprios:**
+  - sem credencial configurada → `422` "Configure a API Key e o API Token para conectar o Auvo.";
+  - credencial gravada que não abre (chave do cofre trocada, registro adulterado) → `503` "A configuração segura da conexão está indisponível.", com log `auvo_credentials_unseal_failed` sem conteúdo.
+- **Limite:** `PUT .../credentials` e `POST .../customers-preview` aceitam 10 requisições por minuto por IP (cada uma chama o Auvo).
+
+`SyncState` = `{ resource, period, status, count, upstreamStatus, errorMessage, startedAt, finishedAt, updatedAt }`.
+`Operation` = `{ id, kind: "task"|"ticket", source, sourceId, sourcePeriod, customerId, customerSourceId, title, status, scheduledAt, openedAt, firstAt, closedAt, slaDue, priority, owner, system, finished, linkedTaskIds, ticketId, needsMapping, technicalDetail, createdAt, updatedAt }`. `technicalDetail` = `{ collectedAt, report, answers: [{ question, answer }], times: [{ label, value }] }` ou `null`.
+**Regras de sincronização e atendimentos (B05):**
+- **Datas do Auvo:** o Auvo devolve datas sem fuso (`2026-10-03T08:00:00`). Elas são lidas como hora local de `AUVO_TIMEZONE` (padrão `America/Sao_Paulo`) e gravadas/respondidas em UTC. Data com fuso explícito é respeitada; data em outro formato fica `null`.
+- **Normalização** (portada da versão Sites, mesma semântica):
+  - tarefa: `taskID` → `sourceId`; `taskDate` → `scheduled_at`; `orientation` → `title`; `taskTypeDescription` → `system`; `finished`; `userToName` → `owner`;
+  - chamado: `id` → `sourceId`; `title`/`description` → `title`; `tasks[].taskID` → `linkedTaskIds`; `responsableUserName` → `owner`. A abertura (`creationDate`) também vai para `scheduled_at`, como **data de referência** para filtrar e ordenar; na resposta, `scheduledAt` do chamado é sempre `null`;
+  - ambos: `creationDate` → `openedAt`; `taskStatus`/`status` → `status` (até 60 caracteres); `customerId` → `customerSourceId`; `ticketId`. Sem ID → `502`;
+  - RN-27: `firstAt`, `closedAt`, `slaDue` e `priority` ficam `null` e `needsMapping = true` até o mapeamento do chamado ser conferido. Nada disso é derivado de check-out ou `finished` da tarefa.
+- **Execução (RF-31/32):**
+  - grava `running` (auditoria `auvo.sync_started`), lê até 40 páginas da competência e faz o upsert. Termina `succeeded` com `count` = registros lidos e `upstreamStatus = 200` (auditoria `auvo.sync_finished`, `after` = `{ resource, period, count, created, updated }`);
+  - qualquer falha grava `failed` com `count = null`, o HTTP do Auvo (ou `null`) e a mensagem do erro, ou "Falha ao consultar ou salvar esta etapa. A sincronização precisa ser repetida." para erro inesperado (auditoria `auvo.sync_failed`, `after` = `{ resource, period, upstreamStatus, code }`). A resposta é o próprio erro (`502`, `422` sem credencial...);
+  - RN-24: cada recurso tem seu estado. A falha de um não toca o estado nem os atendimentos do outro;
+  - mesma organização, recurso e competência já `running` → `409`. Execução `running` iniciada há mais de 15 min é considerada abandonada e pode ser refeita;
+  - competência fora de `20YY-MM` → `400` "Selecione uma competência válida."; recurso inválido → `400` "Atualize a página e escolha a competência para sincronizar os atendimentos.";
+  - limite de 10 sincronizações por minuto por IP.
+- **Upsert (RN-26):**
+  - chave (`organization_id`, `kind`, `source`, `source_id`): tarefa e chamado com o mesmo número são registros distintos. O `id` não muda, então revisões (`record_reviews`) continuam ligadas;
+  - cliente vinculado por `customers.source = 'auvo'` e `source_id` = `customerId` do Auvo, na mesma organização. Cliente ainda não importado → `customer_id = null` (o `customerSourceId` fica guardado e a próxima sync vincula);
+  - `payload` é mesclado (chaves novas substituem as antigas), `source_period` passa a ser a última competência sincronizada, e `technical_detail` já gravado **nunca** é sobrescrito. Tarefa sem ficha recebe a que vier na listagem.
+- **Listagem (RF-35):** ordem `(scheduled_at desc, id desc)`, sem data por último; `from`/`to` são dias inclusivos no fuso `AUVO_TIMEZONE` e filtram `scheduled_at`; `limit` 1–100 (padrão 50); cursor opaco; cursor adulterado ou `from` > `to` → `400`. `customerId` de outra organização devolve lista vazia.
+- **Ficha técnica (RF-33):**
+  - só para tarefa com `sourceId` numérico: chamado → `422` "A ficha técnica só existe para OS (tarefas) do Auvo."; ID inválido → `422`. Atendimento de outra organização → `404`;
+  - ficha cujo `taskID` ou `customerId` não confere com o atendimento → `502` "A ficha retornada não corresponde à OS / cliente solicitado.". Auvo sem a ficha → `502`;
+  - substitui a ficha anterior (é um pedido explícito) e atualiza `ticketId` quando a ficha traz um. Sem auditoria (não está na lista do §6);
+  - limite de 30 pedidos por minuto por IP.
+- **Cache:** a sync apaga `overview:v1:{orgId}` ao terminar, com sucesso ou falha (a visão geral conta as falhas). A bem-sucedida também troca a versão `report-period:v1:{orgId}:{period}`; a ficha técnica troca a versão da competência do atendimento (§9).
+
+## Modelo de dados
+
+| Tabela | Colunas principais | Restrições/índices | Origem no D1 |
+|---|---|---|---|
+| `operations` | `customer_id?`, `kind` (`task`/`ticket`), `source`, `source_id`, `source_period` (`YYYY-MM`), `status`, `scheduled_at` (tarefa: agendamento; chamado: abertura), `closed_at`, `payload` jsonb, `technical_detail` jsonb | `uq_operations__organization_id_kind_source_source_id`, `uq_operations__organization_id_id`, `fk_operations__organization_id_customer_id` (SET NULL só em `customer_id`), `ix_operations__organization_id_customer_id_scheduled_at`, `ix_operations__organization_id_source_period` | `integration_records` |
+| `sync_state` | PK (`organization_id`, `resource`, `period`), `status`, `count`, `upstream_status`, `error_message`, `started_at`, `finished_at` | `ck_sync_state__status` | `sync_state` |
+| `connection_secrets` | PK (`organization_id`, `provider`), `sealed`, `key_version`, `tested_at` | — | `connection_secrets` |
+
+## Auditoria
+
+| Ação | Quando |
+|---|---|
+| `auvo.credentials_configured` | RF-30 (sem valores) |
+| `auvo.sync_started` · `auvo.sync_finished` · `auvo.sync_failed` | RF-31 |
+
+## Cache
+
+Sem chaves próprias no Redis. O JWT do Auvo fica na memória do processo, por organização (ADR-009). A sincronização e a ficha técnica invalidam chaves de outros módulos: `overview:v1` ([artigos e visão geral](artigos-visao-geral.md)) e `report-period:v1` ([relatórios](relatorios.md)).
