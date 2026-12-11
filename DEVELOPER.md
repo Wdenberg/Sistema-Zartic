@@ -154,6 +154,21 @@ Definidas e validadas em `apps/api/src/config/env.ts`. **A API não inicia** se 
 
 **Segredos em produção:** ficam fora do repositório e da imagem Docker, em arquivo `.env` com permissão `600` no servidor ou num gerenciador de segredos quando migrar para a nuvem.
 
+**`.env` da raiz em produção** (lido pelo Compose; modelo na seção "Produção" do `.env.example`; roteiro no §7.4):
+
+| Variável | Obrigatória | Padrão | Descrição |
+|---|---|---|---|
+| `POSTGRES_PASSWORD` | **sim** | — | Senha do dono das tabelas (migrations e backup). Só letras e números (`openssl rand -hex 32`) |
+| `POSTGRES_APP_PASSWORD` | **sim** | — | Senha do papel `zartic_app`, com que a API conecta. Só letras e números |
+| `API_VERSION` | **sim** | — | Tag da imagem `zartic360-api` (a versão da release) |
+| `SITE_ADDRESS` | **sim** | — | Nome do site no certificado (ex.: `zartic360.empresa.local`) |
+| `TLS_MODE` | não | `internal` | `internal` (CA própria do Caddy), `acme` (Let's Encrypt, exige o site acessível da internet) ou `files` (`deploy/certs/fullchain.pem` e `privkey.pem`) |
+| `ACME_EMAIL` | com `acme` | — | Contato do certificado |
+| `INTERNAL_NETWORKS` | não | `private_ranges` | CIDRs que acessam `/docs` e `/metrics` pelo proxy |
+| `WEB_ROOT` | não | `./deploy/web-placeholder` | Build estático do front (F01: `./apps/web/dist`) |
+| `EDGE_SUBNET` / `EDGE_PROXY_IP` / `EDGE_IP_RANGE` | não | `172.31.250.0/29` / `.2` / `.4/30` | Rede proxy ↔ API, IP fixo do proxy (vira o `TRUST_PROXY`) e a faixa dos IPs automáticos. Troque se colidir com uma rede da empresa |
+| `HTTP_PORT` / `HTTPS_PORT` | não | `80` / `443` | Portas publicadas pelo proxy (as únicas da pilha) |
+
 ---
 
 ## 5. Scripts principais
@@ -307,7 +322,7 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 - [ ] Área sensível (item 4)? Relatório da revisão independente anexado ao PR
 ```
 
-3. **CI obrigatório** (bloqueia o merge): install com lockfile congelado, `typecheck`, `lint`, `test`, `drizzle-kit check` (migrations consistentes) e build da imagem Docker. Pipeline: `.github/workflows/ci.yml` (jobs `api` e `image`). Roda em todo PR e nos pushes para a `main` e a `Developer`; na proteção das duas, marque os dois jobs como obrigatórios.
+3. **CI obrigatório** (bloqueia o merge): install com lockfile congelado, `typecheck`, `lint`, `test`, `drizzle-kit check` (migrations consistentes), varredura das dependências de produção da API (`pnpm --filter @zartic360/api audit --prod --audit-level moderate`), build da imagem Docker e a configuração de produção (`docker compose config` do `compose.prod.yml`, `caddy validate` nos três modos de TLS, uploads montados só na API e `shellcheck` dos scripts de `deploy/`). Pipeline: `.github/workflows/ci.yml` (jobs `api`, `image` e `deploy`). Roda em todo PR e nos pushes para a `main` e a `Developer`; na proteção das duas, marque os três jobs como obrigatórios. O front legado (`apps/web`) fica fora da varredura até a F01, que o substitui.
 4. **Revisão:** todo PR precisa de 1 aprovação humana. Se tocar em **área sensível** (autenticação, autorização, criptografia, migrations destrutivas ou dados de produção), precisa também de uma **revisão independente** feita por uma sessão nova do agente de IA, com o relatório anexado ao PR **antes** da aprovação humana.
    - **Sessão nova:** sem o histórico da sessão que escreveu o código. Ela recebe só o diff do PR (`git diff origin/Developer...HEAD`; no hotfix, `origin/main`), o `AGENTS.md`, o `SPEC.md`, os arquivos de `docs/spec/` dos módulos tocados e os ADRs que o diff toca.
    - **O que ela confere:** defeitos de correção e de segurança, com atenção à área sensível tocada, e o checklist do `AGENTS.md` §6 item a item.
@@ -327,15 +342,40 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
   - **Release** (PR `Developer` → `main`): o último commit na `Developer` junta os fragmentos numa versão nova no changelog do `SPEC.md`, atualiza a linha "Versão da spec" e apaga os fragmentos. Minor quando algum fragmento muda requisito, regra, modelo ou contrato; patch para correção de texto. Os itens seguem a ordem em que as branches entraram na `Developer`, que este comando lista: `git log --first-parent --diff-merges=first-parent --diff-filter=A --reverse --format=%h --name-only origin/main..origin/Developer -- docs/changelog/unreleased/`. Uma release pode reunir várias branches numa versão só.
   - **Hotfix:** quem faz o merge transforma o fragmento do hotfix na versão nova, no último commit do PR, já atualizado com a `main`.
   - Assim duas branches nunca disputam o mesmo número.
-- Implantação no servidor (sempre com `-f docker-compose.yml`, para não carregar o override de desenvolvimento): `docker compose -f docker-compose.yml --profile app pull && docker compose -f docker-compose.yml --profile app run --rm api node dist/cli/migrate.js && docker compose -f docker-compose.yml --profile app up -d api`. As migrations rodam **antes** de subir a nova versão, nunca no boot das réplicas.
-- Backup do PostgreSQL antes de toda migration em produção.
+#### Implantação no servidor (B11)
+A produção usa `docker-compose.yml` + `deploy/compose.prod.yml`, nunca o override de desenvolvimento. `deploy/compose.sh <args>` é o atalho com os dois arquivos (ex.: `deploy/compose.sh ps`). Peças:
+
+| Peça | Arquivo | O que faz |
+|---|---|---|
+| Proxy | `deploy/Caddyfile` (serviço `caddy`) | TLS, HSTS, `/api`, `/health` e `/docs` para a API; o resto para o front estático. `/docs` e `/metrics` só da rede interna (`INTERNAL_NETWORKS`); de fora, 404. Timeout de 15 min só na sincronização do Auvo (`/api/integrations/auvo/sync`, síncrona até a fila do RF-34); 2 min nas demais |
+| API | `compose.prod.yml` (serviço `api`) | Imagem `zartic360-api:<API_VERSION>`, conecta como `zartic_app` (sem DDL e sem `UPDATE`/`DELETE` em `audit_log`). `TRUST_PROXY` = IP fixo do proxy na rede `edge` (`EDGE_PROXY_IP`): só o Caddy define o IP do cliente, que é a chave do rate limit |
+| Migrations | serviço `migrate` (profile `tools`) | Roda com o dono das tabelas (`POSTGRES_USER`), antes da nova versão, nunca no boot das réplicas |
+| Papel do banco | `deploy/db/app-role.sql` + `deploy/db/provision-app-role.sh` | Cria/atualiza `zartic_app` e define a senha (`POSTGRES_APP_PASSWORD`). Idempotente; roda depois de toda migration (tabelas novas recebem os privilégios padrão, e o script reaplica a restrição da auditoria) |
+| Implantação | `deploy/deploy.sh` | Confere `.env` (600) → build da imagem → backup → migrations → papel → sobe → espera o health → smoke test |
+| Smoke test | `deploy/smoke-test.sh` | HTTP→HTTPS, health, HSTS, `/api/auth/me` 401 com `no-store`, `/uploads/…`, `/data/uploads/…` e uma chave real de `process_files` fora de `/api` → 404 do front, nunca o arquivo; `/docs` e `/metrics` da rede interna |
+
+**Regra: nunca servir `/data/uploads` pelo proxy.** O volume `uploads-data` é montado **só** no serviço `api`; nem o proxy nem o front o montam, e o Caddyfile não tem `file_server`/`root` apontando para ele (a CI confere as duas coisas). Todo download passa por `GET /api/processes/files/{fileId}`, com escopo e organização.
+
+**Primeira instalação** (servidor Linux com systemd, Docker Engine e Compose v2; ensaiada de ponta a ponta em 2026-12-11, ver o fim desta seção):
+1. Clone o repositório no servidor (ex.: `/opt/zartic360`) e faça checkout da tag da release.
+2. `.env` da raiz a partir do `.env.example` (seção "Produção"): senhas com `openssl rand -hex 32` (`POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`), `API_VERSION` = versão da tag, `SITE_ADDRESS`, `TLS_MODE` (`internal`, `acme` ou `files` com o certificado da CA da empresa em `deploy/certs/`) e `INTERNAL_NETWORKS`. `apps/api/.env` a partir do `apps/api/.env.example`, com `NODE_ENV=production`, `PUBLIC_APP_URL=https://<SITE_ADDRESS>`, `JWT_SECRET` e `INTEGRATION_VAULT_KEY` novos. `chmod 600` nos dois. `DATABASE_URL`, `REDIS_URL`, `TRUST_PROXY` e `STORAGE_LOCAL_ROOT` vêm do Compose.
+3. `deploy/ops.env` a partir do `deploy/ops.env.example` (backup, cópia externa e canal de alerta), também com `chmod 600`.
+4. Logs (§7.9): `cp deploy/logging/journald-zartic360.conf /etc/systemd/journald.conf.d/zartic360.conf && systemctl restart systemd-journald`.
+5. `deploy/deploy.sh --first-install` (sem backup prévio, porque ainda não há dados).
+6. Proprietário: `deploy/compose.sh exec api node dist/cli/create-owner.js --org "<organização>" --name "<nome>" --email <e-mail>` e envie o link por canal seguro.
+7. Rotinas: `cp deploy/cron/zartic360 /etc/cron.d/zartic360` (troque `/opt/zartic360` se o caminho for outro): backup diário (§7.7), alerta de disco a cada 15 min (§7.8) e lembrete mensal do teste de restauração.
+8. De uma máquina **fora** da rede interna: `curl -sk -o /dev/null -w '%{http_code}' https://<SITE_ADDRESS>/docs` e `/metrics` → `404`.
+
+**Atualização:** checkout da nova tag, `API_VERSION` nova no `.env` e `deploy/deploy.sh`. O backup antes da migration faz parte do script; se ele falhar, nada é implantado. **Rollback:** volte o `API_VERSION` e rode `deploy/compose.sh --profile app up -d api`; as migrations são compatíveis com a versão anterior (ADR-002). Restaure o backup (§7.7) só se a migration estragar dados.
+
+**Ensaio de ponta a ponta (2026-12-11, Docker Desktop, projeto `zartic360-b11`, portas 8080/8443, `TLS_MODE=internal`):** `deploy.sh --first-install` OK; proprietário criado e convite aceito; processo com um PDF anexado e baixado pela API (200, `no-store`); smoke test OK, inclusive com a chave real; `X-Forwarded-For` forjado pelo cliente ignorado (o 11º login no mesmo minuto deu 429); de fora de `INTERNAL_NETWORKS`, `/docs`, `/docs/json` e `/metrics` deram 404; só o Caddy publica portas. No Docker Desktop, o driver de log foi trocado por `local` (lá não há journald) e o IP do cliente visto pelo proxy é o gateway da rede Docker; no Linux, a porta publicada preserva o IP real.
 
 ### 7.5 Migrar os arquivos para S3 (nuvem, ADR-015)
 Gatilhos: mais de uma réplica da API, migração para a nuvem ou arquivos acima da capacidade do servidor. As chaves não mudam, então o banco não muda.
 1. Inclua as `S3_*` do destino no `.env` da API, sem mudar o `STORAGE_DRIVER`: com `local`, elas são ignoradas pela API.
-2. Simule: `docker compose -f docker-compose.yml --profile app run --rm api node dist/cli/storage-migrate.js --from local --to s3 --dry-run`.
+2. Simule: `deploy/compose.sh --profile app run --rm api node dist/cli/storage-migrate.js --from local --to s3 --dry-run`.
 3. Copie, com a API no ar, rodando o mesmo comando sem `--dry-run`. Repetir é seguro, porque o que já está idêntico é pulado.
-4. Numa janela curta sem uploads (`stop api`), rode de novo e confirme `Divergências: 0`.
+4. Numa janela curta sem uploads (`deploy/compose.sh stop api`), rode de novo e confirme `Divergências: 0`.
 5. Troque para `STORAGE_DRIVER=s3`, suba a API (`up -d api`) e confira `/health/ready`.
 6. Guarde o volume `uploads-data` até um ciclo de backup validado no S3; só então remova-o.
 
@@ -344,12 +384,49 @@ Regras no SPEC §11. O banco de destino já tem as migrations aplicadas, e o `.e
 1. Congele a versão Sites (somente leitura) e exporte o D1: `npx wrangler d1 export <banco> --remote --output d1.sql`. O arquivo tem dados pessoais e a credencial cifrada: guarde-o fora do repositório e apague-o depois do aceite.
 2. Escreva a lista das seleções do recrutamento abertas no corte (D6), um id antigo por linha, em `ativas.txt`.
 3. Simule: `pnpm --filter @zartic360/api import:d1 -- --file d1.sql --org-name "<nome>" --active-selections ativas.txt --dry-run` (no servidor, o mesmo comando do passo 4 com `--dry-run`). Nada é gravado. Corrija o que o relatório apontar (rejeitados, seleções sem decisão) ou registre o aceite de cada item.
-4. Faça backup do PostgreSQL e rode sem `--dry-run`, com `--out-dir <pasta fora do repositório>`. No servidor, pela imagem da API, com uma pasta montada que o usuário `node` do contêiner consiga gravar: `docker compose -f docker-compose.yml --profile app run --rm -v "$PWD/migracao:/migracao" api node dist/cli/import-d1.js --file /migracao/d1.sql --org-name "<nome>" --active-selections /migracao/ativas.txt --out-dir /migracao/saida`.
+4. Faça backup do PostgreSQL e rode sem `--dry-run`, com `--out-dir <pasta fora do repositório>`. No servidor, pela imagem da API, com uma pasta montada que o usuário `node` do contêiner consiga gravar: `deploy/compose.sh --profile app run --rm -v "$PWD/migracao:/migracao" api node dist/cli/import-d1.js --file /migracao/d1.sql --org-name "<nome>" --active-selections /migracao/ativas.txt --out-dir /migracao/saida`.
 5. Confira o relatório (código de saída 0 = sem divergência). Rodar de novo é seguro: não duplica nada nem gera convite novo.
 6. Envie a cada pessoa o próprio link do `convites.csv`, por canal seguro, e apague o arquivo. Link vencido: `user:reinvite`. Membros suspensos no D1 ficam convidados sem link; decida pela Administração se reenvia ou cancela o convite.
 7. Passe o `selecoes-renomeadas.csv` ao operador do robô de recrutamento: ele usa os ids novos nas seleções ativas renomeadas.
 8. Copie os anexos do R2 com as mesmas chaves: aponte as `S3_*` para o bucket da versão Sites e rode `storage:migrate -- --from s3 --to local` (ou `--to s3` para outro bucket), como no §7.5. As chaves ficam iguais, então o banco não muda.
 9. Compare um relatório mensal lado a lado com a versão Sites antes do aceite.
+
+### 7.7 Backup e restauração (RNF-09, ADR-015)
+`deploy/backup.sh` (cron diário às 03:15, `deploy/cron/zartic360`), configurado em `deploy/ops.env`:
+1. `pg_dump` (formato custom) e, **logo depois**, o `tar` do volume `uploads-data`, montado **somente leitura** num container temporário sem rede, preservando dono e permissões (`node`, `0700`/`0600`). Nessa ordem, todo registro do dump tem o arquivo na cópia, porque o arquivo é gravado antes da linha em `process_files`.
+2. Os dois artefatos ficam na mesma pasta `BACKUP_DIR/<carimbo UTC>/` (`db.dump`, `uploads.tar.gz`, `SHA256SUMS`). A pasta só aparece completa: o backup é escrito numa `.parcial-*` e renomeado no fim.
+3. Retenção de 14 dias (`RETENTION_DAYS`) e cópia fora do servidor por `rsync` para `BACKUP_REMOTE` (outro host por SSH ou um NAS montado), com a mesma retenção.
+4. Saída 0 = ok; 2 = backup local feito, mas sem cópia externa (alerta de aviso); 1 = falhou (alerta crítico). A saída vai para o journald (`journalctl -t zartic360-cron`).
+
+**Restauração em produção** (desastre ou migration que estragou dados), com a API parada (`deploy/compose.sh stop api`):
+1. Confira o backup: `cd <pasta> && sha256sum -c SHA256SUMS`.
+2. Banco: `deploy/compose.sh exec -T postgres sh -c 'pg_restore --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --clean --if-exists --no-owner --no-privileges --exit-on-error' < <pasta>/db.dump`, depois `deploy/db/provision-app-role.sh` (os privilégios não vêm no dump).
+3. Arquivos: `docker run --rm --network none -v zartic360_uploads-data:/data/uploads -v <pasta>:/backup:ro node:22-slim sh -c 'find /data/uploads -mindepth 1 -delete && tar --numeric-owner -xpzf /backup/uploads.tar.gz -C /data'`.
+4. `deploy/compose.sh --profile app up -d api` e confira `/health/ready`.
+
+**Teste de restauração mensal** (lembrete no dia 1, pelo cron): `deploy/restore-test.sh <pasta do backup>`, de preferência em outra máquina com Docker e a imagem da API (`RESTORE_API_IMAGE=zartic360-api:<versão>`). Ele sobe um PostgreSQL, um Redis e a API **isolados** (rede interna própria, segredos descartáveis, nada da produção), restaura o dump e o volume, espera o `/health/ready` 200 e confere que **todo** `process_files.object_key` existe no volume restaurado, com dono e modo. Tudo é removido no fim. Registre o resultado na tabela:
+
+| Data | Backup | Onde | Ready | Anexos (registros / sem arquivo) | Permissões (raiz / arquivo) | Duração | Resultado |
+|---|---|---|---|---|---|---|---|
+| 2026-12-11 | `20261211T231803Z` (ensaio B11, dados fictícios) | Docker Desktop, máquina de desenvolvimento | 200 | 1 / 0 | `1000:1000 700` / `1000:1000 600` | 17 s | OK |
+
+### 7.8 Alerta de disco e crescimento
+`deploy/disk-alert.sh` (cron a cada 15 min) mede o disco onde o Docker guarda os volumes `uploads-data` e `postgres-data` (de dentro de um container que os monta somente leitura) e o disco de `BACKUP_DIR`. **Aviso em 80%, crítico em 90%** (`DISK_WARN_PERCENT`, `DISK_CRIT_PERCENT`). Alerta só quando o nível muda (e na volta ao normal) e repete o crítico a cada 6 h.
+
+- **Canal:** sempre o journald (`journalctl -t zartic360`) e, quando configurados em `deploy/ops.env`, o webhook da empresa (`ALERT_WEBHOOK_URL`, JSON com `text` e `content`) e o e-mail (`ALERT_EMAIL`, pelo `mail` do servidor). As falhas de backup e do teste de restauração usam o mesmo canal.
+- **Crescimento:** uma linha por dia em `STATE_DIR/disk-usage.csv` (disco dos volumes, uploads, PostgreSQL e backups, em KiB). Atualize a tabela abaixo uma vez por mês. Arquivos acima da capacidade do servidor são gatilho para o S3 (§7.5, ADR-015).
+
+| Mês | Uploads | PostgreSQL | Backups (14 dias) | Disco dos volumes | Observação |
+|---|---|---|---|---|---|
+| 2026-12 (linha de base) | 20 KiB | 48 MiB | 58 KiB | — | Ensaio local com dados fictícios; a primeira medição real vem depois da migração do D1 (§7.6) |
+
+### 7.9 Logs: retenção de 30 dias (RNF-14)
+Em produção, todos os containers usam o driver **journald** (`deploy/compose.prod.yml`). Os logs ficam no journal do servidor, sobrevivem à recriação dos containers e saem com **30 dias** (`MaxRetentionSec=30day` em `deploy/logging/journald-zartic360.conf`, um arquivo por dia para o descarte acontecer no dia certo). `docker logs`/`deploy/compose.sh logs` continuam funcionando.
+
+- **Consulta:** `journalctl CONTAINER_NAME=zartic360-api-1 --since "1 hour ago" -o cat`; só os avisos e erros da API: `journalctl CONTAINER_NAME=zartic360-api-1 -o cat | grep -E '"level":"(warn|error|fatal)"'`. O filtro `CONTAINER_NAME` usa o nome do container (projeto `zartic360`, padrão do `COMPOSE_PROJECT_NAME`).
+- **Espaço:** `journalctl --disk-usage`. O `SystemMaxUse` (4G) é teto de segurança: se ele for atingido antes dos 30 dias, os logs mais velhos saem antes. Ajuste pelo uso observado e pelo alerta de disco.
+- **Conferência:** `grep -c` de um e-mail inteiro no journal deve dar 0. Os logs só têm e-mail mascarado (`a***@dominio`), coberto pelo teste `log-secrets`.
+- Por que journald e não Loki ou logrotate: retenção por idade sem serviço novo, sem perder os logs quando o container é recriado (no driver `local`/`json-file`, recriar apaga os logs) e com o mesmo `docker logs`. Exige servidor com systemd. Se um coletor central entrar (ex.: o agente de logs da nuvem), ele lê do journald.
 
 ---
 
@@ -369,3 +446,7 @@ Regras no SPEC §11. O banco de destino já tem as migrations aplicadas, e o `.e
 | API encerra com `boot_failed` e `EACCES`/`EROFS` em `/data/uploads` | Pasta montada sem permissão para o usuário `node` (ex.: *bind mount* no lugar do volume nomeado) | Use o volume `uploads-data` do Compose, que herda o dono certo; com *bind mount*, `chown -R 1000:1000 <pasta> && chmod 700 <pasta>` |
 | `Bind for 127.0.0.1:5432 failed: port is already allocated` | Outro projeto usa a porta | Mude `POSTGRES_PORT` (ou `REDIS_PORT`/`S3_PORT`) no `.env` da raiz e a URL correspondente no `apps/api/.env` |
 | `400 VALIDATION_ERROR` com `details.reason = "empty_json_body"` | `Content-Type: application/json` enviado sem corpo | Não envie `Content-Type` em requisições sem corpo (ou envie `{}`) |
+| Produção: `logging driver journald not supported` ao subir | Docker sem journald (Docker Desktop, servidor sem systemd) | No servidor, use uma distribuição com systemd (§7.9). Num ensaio local, um override com `logging: !override { driver: local }` |
+| Produção: `failed to set up container networking: Address already in use` | A `EDGE_SUBNET` colide com outra rede, ou um IP automático pegou o `EDGE_PROXY_IP` | Troque `EDGE_SUBNET`, `EDGE_PROXY_IP` e `EDGE_IP_RANGE` juntos (o IP do proxy fica fora da faixa automática) |
+| Produção: todo mundo recebe 429 ao mesmo tempo | A API não vê o IP do cliente: o `TRUST_PROXY` não é o IP do Caddy, ou o tráfego chega ao servidor por um NAT que troca o IP de origem | Confira `EDGE_PROXY_IP` × `docker inspect zartic360-caddy-1`; o campo `remoteAddress` do log da API deve ser o IP do cliente |
+| `deploy/restore-test.sh` dá `storage: error` ou "sem arquivo no volume" | Backup incompleto ou volume extraído fora da raiz | Confira `sha256sum -c SHA256SUMS` e `tar -tzf uploads.tar.gz \| head` (as entradas começam com `uploads/`) |

@@ -10,3 +10,8 @@ coverage/
 # Arquivos do driver de armazenamento local em dev (STORAGE_LOCAL_ROOT=./uploads, ADR-015)
 /uploads/
 /apps/api/uploads/
+
+# Implantação (B11): configuração do servidor, certificados e saídas locais nunca são versionados
+/deploy/ops.env
+/deploy/certs/*
+!/deploy/certs/README.md

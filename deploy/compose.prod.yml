@@ -1,0 +1,127 @@
+# Produção do Zartic 360° (ADR-011, B11): sobreposição do docker-compose.yml da raiz.
+#
+#   docker compose -f docker-compose.yml -f deploy/compose.prod.yml --profile app <comando>
+#
+# Sempre com os dois -f: assim o docker-compose.override.yml (portas de desenvolvimento) NUNCA entra. Os caminhos
+# relativos abaixo partem da raiz do repositório (a pasta do primeiro -f). Roteiro completo no DEVELOPER.md §7.4.
+#
+# Variáveis do .env da raiz (modelo em .env.example, seção "Produção"):
+#   POSTGRES_PASSWORD, POSTGRES_APP_PASSWORD   senhas do dono das tabelas (migrations) e do papel da API
+#   API_VERSION                                tag da imagem implantada (ex.: 1.0.0)
+#   SITE_ADDRESS, TLS_MODE, ACME_EMAIL         site e certificado do Caddy (deploy/Caddyfile)
+#   INTERNAL_NETWORKS                          redes que veem /docs e /metrics
+#   WEB_ROOT                                   build estático do front (F01); até lá, a página provisória
+#   EDGE_SUBNET, EDGE_PROXY_IP, EDGE_IP_RANGE  rede proxy ↔ API, o IP fixo do proxy (TRUST_PROXY) e a faixa dos IPs automáticos
+#   HTTP_PORT, HTTPS_PORT                      portas publicadas no host (padrão 80 e 443)
+#
+# Logs: driver journald com retenção de 30 dias no próprio journald do servidor (RNF-14,
+# deploy/logging/journald-zartic360.conf). Os logs sobrevivem à recriação dos containers a cada implantação.
+
+x-journald: &journald
+  logging:
+    driver: journald
+    options:
+      tag: "{{.Name}}"
+
+services:
+  postgres:
+    <<: *journald
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env da raiz}
+      # Lida só pelo deploy/db/provision-app-role.sh (psql \getenv): define a senha do papel zartic_app.
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?defina POSTGRES_APP_PASSWORD no .env da raiz}
+
+  redis:
+    <<: *journald
+
+  api:
+    <<: *journald
+    image: zartic360-api:${API_VERSION:?defina API_VERSION no .env da raiz}
+    environment:
+      # A API usa o papel de aplicação: sem UPDATE/DELETE na auditoria, sem DDL (deploy/db/app-role.sql).
+      DATABASE_URL: postgres://zartic_app:${POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-zartic360}
+      # Só o proxy é confiável para X-Forwarded-For (ADR-011): o rate limit por IP depende disso (RNF-04).
+      TRUST_PROXY: ${EDGE_PROXY_IP:-172.31.250.2}
+    networks:
+      default: {}
+      edge: {}
+
+  # Tarefa única: aplica as migrations com o dono das tabelas, antes de subir a nova versão (ADR-002).
+  #   docker compose -f docker-compose.yml -f deploy/compose.prod.yml run --rm migrate
+  migrate:
+    <<: *journald
+    profiles: ["tools"]
+    image: zartic360-api:${API_VERSION:?defina API_VERSION no .env da raiz}
+    env_file:
+      - path: apps/api/.env
+        required: true
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-zartic}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-zartic360}
+      # Exigidas pela validação do ambiente em produção; a migration não usa Redis nem arquivos.
+      REDIS_URL: redis://redis:6379
+      STORAGE_LOCAL_ROOT: /data/uploads
+    command: ["node", "dist/cli/migrate.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
+  caddy:
+    <<: *journald
+    profiles: ["app"]
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    cap_add: ["NET_BIND_SERVICE"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?defina SITE_ADDRESS no .env da raiz}
+      TLS_MODE: ${TLS_MODE:-internal}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      INTERNAL_NETWORKS: ${INTERNAL_NETWORKS:-private_ranges}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Só o build do front, somente leitura. O volume uploads-data NÃO é montado aqui (nem em nenhum serviço além da api).
+      - ${WEB_ROOT:-./deploy/web-placeholder}:/srv/web:ro
+      # Certificado da CA da empresa (TLS_MODE=files); vazio nos outros modos.
+      - ./deploy/certs:/etc/caddy/certs:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      edge:
+        ipv4_address: ${EDGE_PROXY_IP:-172.31.250.2}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      # Endpoint de administração do Caddy, só dentro do container.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+
+networks:
+  # Proxy ↔ API. PostgreSQL e Redis não estão nesta rede: o proxy não os alcança.
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:-172.31.250.0/29}
+          # IPs automáticos (API e outros) só nesta faixa: o IP fixo do proxy (EDGE_PROXY_IP) fica fora dela.
+          ip_range: ${EDGE_IP_RANGE:-172.31.250.4/30}
+
+volumes:
+  caddy-data:
+  caddy-config:

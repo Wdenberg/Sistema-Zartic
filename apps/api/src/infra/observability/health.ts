@@ -51,7 +51,7 @@ export const healthRoutes: FastifyPluginAsyncZod<{ checks: HealthCheck[]; timeou
   app.get(
     '/health/live',
     {
-      config: { access: publicAccess, rateLimit: false },
+      config: { access: publicAccess, ipRateLimit: false },
       schema: {
         tags: ['Plataforma'],
         summary: 'Processo no ar (liveness)',
@@ -67,7 +67,7 @@ export const healthRoutes: FastifyPluginAsyncZod<{ checks: HealthCheck[]; timeou
   app.get(
     '/health/ready',
     {
-      config: { access: publicAccess, rateLimit: false },
+      config: { access: publicAccess, ipRateLimit: false },
       schema: {
         tags: ['Plataforma'],
         summary: 'Dependências prontas (readiness)',

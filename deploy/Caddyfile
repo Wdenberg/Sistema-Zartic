@@ -1,0 +1,88 @@
+# Proxy reverso de produção do Zartic 360° (ADR-011, B11). Montado pelo deploy/compose.prod.yml.
+#
+# - TLS e HSTS no proxy (RNF-01). HTTP na porta 80 só redireciona para HTTPS.
+# - /api/*, /health/* vão para a API. /docs e /metrics só a partir da rede interna (INTERNAL_NETWORKS).
+# - O resto é o front estático (WEB_ROOT, montado em /srv/web).
+# - NUNCA servir /data/uploads: o volume uploads-data é montado só no serviço api. Nenhum file_server, root ou
+#   alias aponta para ele; todo download passa por GET /api/processes/files/{fileId}, com escopo e organização.
+#
+# Variáveis (do .env da raiz, repassadas pelo compose):
+#   SITE_ADDRESS       nome do site, ex.: zartic360.empresa.local
+#   TLS_MODE           internal (CA própria do Caddy) | acme (Let's Encrypt, exige DNS público) | files (certificado
+#                      da CA da empresa em deploy/certs/fullchain.pem e privkey.pem)
+#   ACME_EMAIL         e-mail da conta ACME (só com TLS_MODE=acme)
+#   INTERNAL_NETWORKS  redes que acessam /docs e /metrics (CIDRs separados por espaço). Padrão: private_ranges
+
+{
+	servers {
+		# Cabeçalhos lentos não seguram conexões (slowloris). O corpo e a resposta têm limites próprios abaixo.
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+(tls-internal) {
+	tls internal
+}
+
+(tls-acme) {
+	tls {$ACME_EMAIL}
+}
+
+(tls-files) {
+	tls /etc/caddy/certs/fullchain.pem /etc/caddy/certs/privkey.pem
+}
+
+{$SITE_ADDRESS:localhost} {
+	import tls-{$TLS_MODE:internal}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	encode zstd gzip
+
+	# `route` executa na ordem escrita: a primeira regra que responder encerra a requisição.
+	route {
+		# /docs e /metrics fora da rede interna → 404 (não revela que existem).
+		@restricted {
+			path /docs /docs/* /metrics
+			not remote_ip {$INTERNAL_NETWORKS:private_ranges}
+		}
+		respond @restricted 404
+
+		@api path /api/* /health/* /docs /docs/* /metrics
+
+		# Corpo máximo antes de chegar à API: o maior aceito é o upload de anexo (11 MB, SPEC §8.1).
+		request_body @api {
+			max_size 12MB
+		}
+
+		# Sincronização com o Auvo: síncrona, pode levar minutos (até 41 chamadas de até 15 s) até existir a fila (RF-34).
+		@sync path /api/integrations/auvo/sync
+		reverse_proxy @sync api:3333 {
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 15m
+			}
+		}
+
+		reverse_proxy @api api:3333 {
+			# O Caddy sobrescreve X-Forwarded-For com o IP real do cliente; a API confia só no IP deste proxy
+			# (TRUST_PROXY). X-Request-Id do cliente segue como veio; sem ele, a API gera um.
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 2m
+			}
+		}
+
+		# Front estático. Caminho sem arquivo → 404 do front (nunca um arquivo de /data/uploads, que não está aqui).
+		root * /srv/web
+		try_files {path} {path}/index.html
+		file_server
+	}
+}

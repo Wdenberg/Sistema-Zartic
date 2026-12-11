@@ -1,0 +1,4 @@
+- RNF-04: o limite por IP passa a valer antes da autenticação, então as requisições recusadas também contam. As rotas de lote do recrutamento ganham limite por principal autenticado, independente do IP: 10/min por usuário na importação de questionários e 60/min por conta de serviço na importação do robô. Tabela rota × escopo gerada do OpenAPI em `docs/security/rotas-escopos.md`.
+- §6: o append-only da auditoria passa a ser garantido no banco. O papel `zartic_app` não tem `UPDATE`, `DELETE` nem `TRUNCATE` em `audit_log` e não tem DDL.
+- RNF-01, RNF-09 e RNF-14 ✅: proxy Caddy com TLS e HSTS, backup conjunto de banco e uploads com teste de restauração, e retenção de logs de 30 dias no journald. Os RNF passam a ter coluna de status.
+- RNF-07 medido (`docs/perf/`): leituras paginadas e login dentro da meta. O relatório sem cache de cliente com histórico longo fica fora da referência; a pendência está no painel.

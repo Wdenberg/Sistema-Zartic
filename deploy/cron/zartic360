@@ -1,0 +1,14 @@
+# /etc/cron.d/zartic360 — rotinas do servidor do Zartic 360° (B11). Copie para /etc/cron.d/zartic360 (dono root,
+# permissão 644) e troque /opt/zartic360 pelo caminho do checkout. A saída vai para o journald (tag zartic360-cron),
+# que guarda 30 dias (RNF-14).
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Backup diário do banco + uploads (RNF-09), às 03:15 do horário do servidor.
+15 3 * * * root /opt/zartic360/deploy/backup.sh 2>&1 | logger -t zartic360-cron
+
+# Alerta de disco a cada 15 minutos (aviso 80%, crítico 90%).
+*/15 * * * * root /opt/zartic360/deploy/disk-alert.sh 2>&1 | logger -t zartic360-cron
+
+# Lembrete do teste de restauração mensal (RNF-09), no dia 1 às 09:00: o teste é manual, num ambiente separado.
+0 9 1 * * root /opt/zartic360/deploy/lib/remind-restore-test.sh 2>&1 | logger -t zartic360-cron

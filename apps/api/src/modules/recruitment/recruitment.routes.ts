@@ -29,6 +29,10 @@ export interface RecruitmentRoutesOptions {
 /** RN-50 e SPEC §8.1: lotes de recrutamento até 4 MiB (o padrão da API é 2 MiB). */
 export const RECRUITMENT_BATCH_LIMIT_BYTES = 4 * 1024 * 1024;
 
+/** RNF-04: lotes contados por principal, além do limite global por IP. Usuário importa questionários; o robô, candidatos. */
+export const QUESTIONNAIRE_IMPORT_RATE_LIMIT = { max: 10, timeWindow: '1 minute' };
+export const CANDIDATE_IMPORT_RATE_LIMIT = { max: 60, timeWindow: '1 minute' };
+
 /** RF-61: só contas de serviço com `recruitment:import`. Usuário, mesmo com `recruitment:edit`, recebe 403. */
 export const importAccess: RouteAccess = { scopes: { allOf: ['recruitment:import'] }, principals: ['service'] };
 
@@ -104,7 +108,7 @@ export const recruitmentRoutes: FastifyPluginAsyncZod<RecruitmentRoutesOptions> 
   app.post(
     '/questionnaires/import',
     {
-      config: { access: can('recruitment:edit') },
+      config: { access: can('recruitment:edit'), principalRateLimit: QUESTIONNAIRE_IMPORT_RATE_LIMIT },
       bodyLimit: RECRUITMENT_BATCH_LIMIT_BYTES,
       schema: {
         tags,
@@ -167,7 +171,7 @@ export const recruitmentRoutes: FastifyPluginAsyncZod<RecruitmentRoutesOptions> 
   app.post(
     '/import',
     {
-      config: { access: importAccess },
+      config: { access: importAccess, principalRateLimit: CANDIDATE_IMPORT_RATE_LIMIT },
       bodyLimit: RECRUITMENT_BATCH_LIMIT_BYTES,
       schema: {
         tags,

@@ -1,13 +1,10 @@
 import fastifyCookie from '@fastify/cookie';
 import fastifyCors from '@fastify/cors';
 import fastifyHelmet from '@fastify/helmet';
-import fastifyRateLimit from '@fastify/rate-limit';
 import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
 import type { FastifyInstance } from 'fastify';
 import { jsonSchemaTransform, jsonSchemaTransformObject } from 'fastify-type-provider-zod';
-import type { Redis } from 'ioredis';
-import { Errors } from '../../shared/errors.js';
 import { REQUEST_ID_HEADER } from '../observability/request-context.js';
 import type { CookieNames } from './cookies.js';
 import { CSRF_HEADER } from './csrf.js';
@@ -35,22 +32,6 @@ export async function registerCors(app: FastifyInstance, origins: readonly strin
     allowedHeaders: ['content-type', CSRF_HEADER, REQUEST_ID_HEADER],
     exposedHeaders: [REQUEST_ID_HEADER],
     maxAge: 600,
-  });
-}
-
-/**
- * Limite global por IP (RNF-04). Com Redis o contador é compartilhado entre instâncias.
- * Rotas podem reduzir o limite (`config.rateLimit`) ou desligá-lo (`rateLimit: false`, só health/metrics).
- */
-export async function registerRateLimit(app: FastifyInstance, opts: { maxPerMinute: number; redis?: Redis | null }) {
-  await app.register(fastifyRateLimit, {
-    global: true,
-    max: opts.maxPerMinute,
-    timeWindow: '1 minute',
-    ...(opts.redis ? { redis: opts.redis, nameSpace: 'zartic360:rl:' } : {}),
-    // Falha do Redis não derruba a API (ADR-009).
-    skipOnError: true,
-    errorResponseBuilder: () => Errors.rateLimited(),
   });
 }
 

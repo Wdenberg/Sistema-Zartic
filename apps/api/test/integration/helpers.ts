@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import type { LightMyRequestResponse } from 'fastify';
+import type { DestinationStream } from 'pino';
 import { inject } from 'vitest';
 import { createApp, type App } from '../../src/app.js';
 import { loadEnv, type Env } from '../../src/config/env.js';
@@ -105,7 +106,14 @@ export interface TestContext {
  * para contas de serviço ou rota sem `config.access`) antes do boot.
  */
 export async function createTestContext(
-  opts: { env?: Record<string, string>; beforeReady?: (app: App) => void | Promise<void>; auvoFetch?: typeof fetch; storage?: ObjectStorage } = {},
+  opts: {
+    env?: Record<string, string>;
+    beforeReady?: (app: App) => void | Promise<void>;
+    auvoFetch?: typeof fetch;
+    storage?: ObjectStorage;
+    /** Captura o log da aplicação (varredura de segredos); com ele, use `env.LOG_LEVEL` para o nível. */
+    logDestination?: DestinationStream;
+  } = {},
 ): Promise<TestContext> {
   const env = testEnv(opts.env);
   const db = await createTestDatabase();
@@ -120,6 +128,7 @@ export async function createTestContext(
     clock,
     hasher: testPasswordHasher(),
     auvoFetch: opts.auvoFetch ?? blockedFetch,
+    ...(opts.logDestination ? { logDestination: opts.logDestination } : {}),
   });
   await opts.beforeReady?.(app);
   await app.ready();

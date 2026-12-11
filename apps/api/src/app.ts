@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import Fastify, { LogController, type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { Redis } from 'ioredis';
+import type { DestinationStream } from 'pino';
 import { parseTrustProxy, type Env } from './config/env.js';
 import type { Cache } from './infra/cache/cache.js';
 import { createArgon2Hasher, type PasswordHasher } from './infra/crypto/password.js';
@@ -11,7 +12,8 @@ import { LogMailer, type Mailer } from './infra/mail/mailer.js';
 import { cookieNames } from './infra/http/cookies.js';
 import { createCsrfService } from './infra/http/csrf.js';
 import { registerErrorHandlers } from './infra/http/error-handler.js';
-import { registerCookies, registerCors, registerHelmet, registerRateLimit, registerSwagger } from './infra/http/plugins.js';
+import { registerCookies, registerCors, registerHelmet, registerSwagger } from './infra/http/plugins.js';
+import { registerRateLimit } from './infra/http/rate-limit.js';
 import { healthRoutes } from './infra/observability/health.js';
 import { loggerOptions } from './infra/observability/logger.js';
 import { createMetrics, httpMetricsPlugin, instrumentCache, instrumentStorage, metricsRoutes, type Metrics } from './infra/observability/metrics.js';
@@ -39,6 +41,11 @@ export interface AppDeps {
   mailer?: Mailer;
   /** `fetch` usado nas chamadas ao Auvo. Padrão: o global. Os testes injetam um fake: nunca chamam a API real. */
   auvoFetch?: typeof fetch;
+  /**
+   * Destino dos logs (padrão: stdout). O teste de varredura de segredos captura aqui o log de uma sessão inteira;
+   * com destino próprio, o log de requisições fica ligado mesmo em `NODE_ENV=test`.
+   */
+  logDestination?: DestinationStream;
 }
 
 export type App = FastifyInstance;
@@ -57,7 +64,7 @@ const packageVersion = (() => {
 
 /**
  * Monta a aplicação sem abrir a porta. A ordem de registro é parte do contrato de segurança:
- * request-context → logger → helmet → cookie → CORS → rate limit → Zod → Swagger → guard → error handler → health e métricas →
+ * request-context → logger → helmet → cookie → CORS → rate limit (por IP antes do guard) → Zod → Swagger → guard → error handler → health e métricas →
  * módulos (`src/modules/index.ts`).
  */
 export async function createApp(deps: AppDeps): Promise<App> {
@@ -75,10 +82,10 @@ export async function createApp(deps: AppDeps): Promise<App> {
 
   // Logger pino com redação (SPEC §10); o id da requisição vira `reqId` em todas as linhas.
   const app = Fastify({
-    logger: loggerOptions(env),
+    logger: deps.logDestination ? { ...loggerOptions(env, { pretty: false }), stream: deps.logDestination } : loggerOptions(env),
     genReqId,
     requestIdHeader: false,
-    logController: new LogController({ requestIdLogLabel: 'reqId', disableRequestLogging: env.NODE_ENV === 'test' }),
+    logController: new LogController({ requestIdLogLabel: 'reqId', disableRequestLogging: env.NODE_ENV === 'test' && !deps.logDestination }),
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
     bodyLimit: BODY_LIMIT_BYTES,
   }).withTypeProvider<ZodTypeProvider>();
