@@ -19,6 +19,8 @@ import { createMetrics, httpMetricsPlugin, instrumentCache, instrumentStorage, m
 import { genReqId, requestContextPlugin } from './infra/observability/request-context.js';
 import type { ObjectStorage } from './infra/storage/object-storage.js';
 import guardPlugin from './modules/access/guard.plugin.js';
+import { articlesRoutes } from './modules/articles/articles.routes.js';
+import { ArticlesService, loadArticles } from './modules/articles/articles.service.js';
 import { DrizzleAuditRepository } from './modules/audit/audit.repository.js';
 import { auditRoutes } from './modules/audit/audit.routes.js';
 import { AuditQueryService } from './modules/audit/audit.service.js';
@@ -41,6 +43,9 @@ import { processesRoutes } from './modules/processes/processes.routes.js';
 import { ProcessesService } from './modules/processes/processes.service.js';
 import { syncRoutes } from './modules/operations/sync.routes.js';
 import { SyncService } from './modules/operations/sync.service.js';
+import { createOverviewRepository } from './modules/overview/overview.repository.js';
+import { overviewRoutes } from './modules/overview/overview.routes.js';
+import { OverviewService } from './modules/overview/overview.service.js';
 import { loadQuestionnaireCatalog } from './modules/recruitment/questionnaires.js';
 import { createRecruitmentUnitOfWork } from './modules/recruitment/recruitment.repository.js';
 import { recruitmentRoutes } from './modules/recruitment/recruitment.routes.js';
@@ -200,6 +205,10 @@ export async function createApp(deps: AppDeps): Promise<App> {
   // Catálogo de questionários validado no boot: JSON inválido impede a API de subir.
   const recruitment = new RecruitmentService(createRecruitmentUnitOfWork(deps.db.db), loadQuestionnaireCatalog(), app.log, clock);
   await app.register(recruitmentRoutes, { prefix: '/api/recruitment', recruitment });
+
+  await app.register(overviewRoutes, { prefix: '/api/overview', overview: new OverviewService(createOverviewRepository(deps.db.db), cache, clock, env.AUVO_TIMEZONE) });
+  // Conteúdo validado no boot: arquivo inválido impede a API de subir.
+  await app.register(articlesRoutes, { prefix: '/api/articles', articles: new ArticlesService(loadArticles()) });
 
   return app;
 }

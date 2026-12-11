@@ -120,6 +120,8 @@ export class SyncService {
           after: { resource: input.resource, period: input.period, upstreamStatus, code },
         });
       });
+      // Depois do commit: a visão geral conta as sincronizações com falha.
+      await this.cache.del(CacheKeys.overview(ctx.organizationId));
     } catch (recordErr) {
       // O erro original continua sendo o que volta ao cliente; o estado fica `running` até ficar velho.
       this.log.error({ err: recordErr, resource: input.resource, period: input.period }, 'auvo_sync_state_save_failed');

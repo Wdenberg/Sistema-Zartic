@@ -24,6 +24,10 @@
 - `POST /api/recruitment/import` substitui `/api/recruitment-service`. Usuário não importa lote de candidatos (a tela da versão Sites aceitava): só o robô.
 - RN-50 detalhada (reimportação idêntica não duplica). Novas RN-52 (decisões humanas com justificativa) e RN-53 (importação idempotente por seleção e id externo; id do candidato em UUID derivado).
 - Auditoria `recruitment.*` detalhada no §6.
+- Artigos e visão geral (B09). RF-70 ✅: `GET /api/articles` com o conteúdo da versão Sites, versionado com a API e validado no boot (contrato `Article`).
+- Novo RF-71 ✅: `GET /api/overview` só com agregados (clientes ativos, atendimentos da competência por tipo, sincronizações com falha e, com `processes:view`, processos atrasados). Contrato `Overview`; cache `overview:v1` de 60 s.
+- §8.1: nenhuma rota devolve a base inteira. Toda leitura de lista é paginada, e as exceções limitadas por natureza ficam listadas e testadas. O equivalente ao antigo `GET /api/internal/data` não existe na API.
+- A sync que falha também apaga `overview:v1:{orgId}` (antes, só a bem-sucedida), porque a visão geral conta as falhas (§9).
 
 ### 0.12.0 · 2026-12-10 · Relatórios (B06)
 - RF-40 a RF-43 ✅: relatório do cliente por período, revisão técnica do atendimento, notas do período e CSV de conferência.
@@ -157,7 +161,7 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | RF-42 | Salvar resumo, conclusão e escopo do relatório por cliente/período | ✅ |
 | RF-43 | Exportar o relatório em CSV de conferência. A impressão/PDF fica no front | ✅ |
 
-### 3.6 Processos, recrutamento, artigos
+### 3.6 Processos, recrutamento, artigos e visão geral
 | ID | Requisito | Status |
 |---|---|---|
 | RF-50 | Criar processo a partir do catálogo (`process-catalog.json`), listar e consultar | ✅ |
@@ -165,7 +169,8 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | RF-52 | Anexar, baixar e remover documentos por etapa (PDF/PNG/JPEG/WebP) | ✅ |
 | RF-60 | Recrutamento: listar itens, cadastrar/atualizar candidato, importar questionários (1–20 por lote), revisar avaliação | ✅ |
 | RF-61 | Importação por robô via conta de serviço com escopo `recruitment:import` | ✅ |
-| RF-70 | Artigos 360: leitura autorizada (conteúdo estático versionado) | 📋 |
+| RF-70 | Artigos 360: leitura autorizada (conteúdo estático versionado) | ✅ |
+| RF-71 | Visão geral: agregados da operação conforme as permissões de quem pede, sem devolver registros | ✅ |
 
 ### 3.7 Plataforma
 | ID | Requisito | Status |
@@ -342,6 +347,7 @@ erDiagram
 - Base: `/api`. JSON UTF-8. Datas ISO-8601 UTC (`2026-12-02T20:46:00.000Z`); datas sem hora `YYYY-MM-DD`; competência `YYYY-MM`.
 - IDs: UUID v4.
 - **Paginação** (listas): `?limit=1..100` (padrão 50) e `&cursor=<opaco>` → `{ "items": [...], "nextCursor": "…" | null }`.
+- **Nenhuma rota devolve a base inteira** (o antigo `GET /api/internal/data` não tem equivalente). Toda leitura de dados que crescem com o uso é paginada. Sem paginação, só o que é limitado por natureza: a sessão, agregados, conteúdo estático, um registro, um cliente num período de até 12 meses, tabelas de controle (estado da sync) e o cadastro de contas de serviço. A classificação de cada `GET` fica em `test/integration/list-routes.test.ts`: rota nova sem classificação falha no CI.
 - **Concorrência**: entidades com `revision` exigem `revision` no corpo de `PATCH`; divergência → `409 REVISION_CONFLICT`.
 - **Cabeçalhos**: `X-Request-Id` (aceito se válido, sempre devolvido); `X-CSRF-Token` em métodos não seguros com sessão; `Cache-Control: private, no-store` em respostas autenticadas.
 - **Corpo máximo**: 2 MB (JSON); 4 MB nos lotes de recrutamento; 11 MB no upload multipart.
@@ -490,7 +496,7 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
 | `PUT /api/reports/reviews/{operationId}` ✅ | `reports:edit` | `{ revision?, review }` (RN-30–34) → 200 `ReportReview` |
 | `PUT /api/reports/{customerId}/notes` ✅ | `reports:edit` | `{ startDate, endDate, revision?, notes }` → 200 `ReportNotes` |
 | `GET /api/reports/{customerId}/export.csv` ✅ | `reports:view` | `?from&to` → `text/csv; charset=utf-8`, anexo |
-| `GET /api/overview` | `home:view` | Somente agregados |
+| `GET /api/overview` ✅ | `home:view` | Só agregados → `Overview` (RF-71) |
 | `GET /api/processes` ✅ | `processes:view` | `?sector&limit&cursor` → `{ items: ProcessSummary[], nextCursor }`; sem DP para quem não tem `peopleProcesses:view` (RN-47) |
 | `GET /api/processes/catalog` ✅ | `processes:view` | `{ templates, indicators }` do `process-catalog.json` |
 | `GET /api/processes/assignees` ✅ | `processes:view` | `{ items: [{ id, name, role }] }`: usuários `active` e o proprietário (RN-48) |
@@ -509,7 +515,7 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
 | `GET /api/recruitment/settings` ✅ | `recruitment:view` | `RecruitmentSettings` |
 | `PUT /api/recruitment/settings` ✅ | `recruitment:edit` | `{ revision?, Olinda, Paiva }` → 200 `RecruitmentSettings` |
 | `POST /api/recruitment/import` ✅ | `recruitment:import` (**só serviço**) | Substitui `/api/recruitment-service`: `{ selection, candidates, source? }` (RN-53) → 200 `{ selection, selectionCreated, added, existing, total, runId }` |
-| `GET /api/articles` | `articles:view` | Conteúdo estático |
+| `GET /api/articles` ✅ | `articles:view` | Conteúdo estático → `{ items: Article[] }` (RF-70) |
 
 `Customer` = `{ id, source: "manual"|"csv"|"auvo", sourceId, name, document, active, address, city, contact, email, phone, attributes, revision, createdAt, updatedAt }`. Campos de texto sem valor vêm `null`; `document` sem valor vem `""`.
 **Regras de clientes (B03):**
@@ -577,7 +583,7 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
   - ficha cujo `taskID` ou `customerId` não confere com o atendimento → `502` "A ficha retornada não corresponde à OS / cliente solicitado.". Auvo sem a ficha → `502`;
   - substitui a ficha anterior (é um pedido explícito) e atualiza `ticketId` quando a ficha traz um. Sem auditoria (não está na lista do §6);
   - limite de 30 pedidos por minuto por IP.
-- **Cache:** a sync bem-sucedida apaga `overview:v1:{orgId}` e troca a versão `report-period:v1:{orgId}:{period}`; a ficha técnica troca a versão da competência do atendimento (§9).
+- **Cache:** a sync apaga `overview:v1:{orgId}` ao terminar, com sucesso ou falha (a visão geral conta as falhas). A bem-sucedida também troca a versão `report-period:v1:{orgId}:{period}`; a ficha técnica troca a versão da competência do atendimento (§9).
 
 `Report` = `{ customer: { id, name, source, sourceId }, from, to, months, generatedAt, coverage, notes, operations, analysis }`:
 - `coverage` = `{ tasks, tickets, months }`. Cada recurso: `{ available, status: "succeeded"|"failed"|"not_synced", count, error, upstreamStatus, missingMonths, updatedAt }`; disponível só se todas as competências do período tiverem sync `succeeded` (RN-25). `months` = `[{ period, tasks, tickets }]` com o status de cada competência;
@@ -655,6 +661,20 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
 - **Payload ilegível** (migração, edição manual) → `500`, com log `recruitment_payload_unreadable` (tipo, id e caminhos dos campos, sem o conteúdo).
 - **Migração (B10):** os itens da versão Sites mantêm o tipo e o payload, convertidos aos schemas de `recruitment.schemas.ts`: candidato com `origin = import`, `externalId` = parte do id antiga depois de `{seleção}:`, `id` = UUID derivado (`importedCandidateId`) e texto ausente como `""`; avaliações e seleções mantêm o id; execuções mantêm o UUID; `settings` mantém `Olinda` e `Paiva`.
 
+`Overview` = `{ generatedAt, customers: { active }, operations: { period, tasks, tickets }, sync: { failed }, processes: { late } | null }`.
+
+`Article` = `{ id, title, category, icon, color: "gold"|"mint"|null, minutes, summary, intro, sections: ({ title, text } | { title, items: string[] })[] }`.
+
+**Regras dos artigos e da visão geral (B09):**
+- **Artigos (RF-70):** porte de `lib/articles.ts` da versão Sites, com o mesmo texto, para `src/modules/articles/content/articles.json`. A seção em tupla vira objeto: `{ title, text }` (parágrafo) ou `{ title, items }` (lista). A cor vazia vira `null`. O arquivo é validado por Zod no boot: campo desconhecido, texto vazio ou longo demais e id repetido impedem a API de subir. Fica em memória e muda só com deploy (§9). A resposta traz todos os artigos, na ordem do arquivo.
+- **Visão geral (RF-71):** só para usuários (`home:view`). Só números, nunca registros, nomes ou ids:
+  - `customers.active`: clientes com `active = true`;
+  - `operations`: tarefas e chamados com `source_period` = competência atual (`period`, no fuso `AUVO_TIMEZONE`);
+  - `sync.failed`: pares (recurso, competência) cuja última sincronização falhou (`sync_state.status = failed`);
+  - `processes.late`: processos com ao menos uma etapa não "Concluída" e com prazo vencido (regra "Atrasado" da versão Sites). Prazo fora do formato ISO-8601 UTC gravado pela API (`toISOString()`) não conta e não derruba a consulta. `null` sem `processes:view`; os do setor "DP e RH" só entram com `peopleProcesses:view` (RN-47).
+- **Consulta:** uma só, com uma contagem por indicador, todas filtradas pela organização. O `EXPLAIN` (teste de integração) confere que cada tabela é lida por um índice que começa por `organization_id` (`ix_customers__organization_id_name`/`uq_customers__organization_id_id`, `ix_operations__organization_id_source_period`/`uq_operations__…`, `pk_sync_state`, `ix_process_runs__organization_id_sector`/`uq_process_runs__…`), com a organização na condição do índice e sem varredura completa. Nenhum índice novo.
+- **Cache:** `overview:v1:{orgId}` guarda os agregados da organização inteira por 60 s; cada resposta filtra pelos escopos de quem pede. `generatedAt` diz quando os números foram calculados. Processos atrasados mudam com o relógio e com as etapas (B07) sem invalidação: valem pelo TTL.
+
 ### 8.7 Plataforma (✅)
 | Caminho | Acesso | Resposta |
 |---|---|---|
@@ -673,7 +693,7 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
 |---|---|---|---|
 | `principal:v1:{userId}` | status, permissões, `permission_version` | 60 s | Salvar usuário, aceitar convite, suspender |
 | `session-revoked:v1:{familyId}` | marca de revogação | = TTL do access | Escrito em logout/reuso/suspensão |
-| `overview:v1:{orgId}` | contadores da visão geral | 60 s | Importação de clientes, sync |
+| `overview:v1:{orgId}` | agregados da visão geral da organização, sem filtro por escopo (cada resposta filtra) | 60 s | Cadastro e importação de clientes; fim da sync, com sucesso ou falha. Processos: só o TTL |
 | `report:v1:{orgId}:{customerId}:{from}:{to}:{versões}` | relatório completo (`Report`); `{versões}` = resumo (sha256) da versão do cliente e de cada competência coberta | 10 min | Troca de versão: revisão e notas (cliente); sync do período e ficha técnica (competência) |
 | `report-customer:v1:{orgId}:{customerId}` | versão (aleatória) das revisões e notas do cliente | 24 h | Trocada após salvar revisão de atendimento do cliente ou notas |
 | `report-period:v1:{orgId}:{period}` | versão (aleatória) dos dados da competência | 24 h (maior que a do relatório) | Trocada após sync do período e ficha técnica; relatórios com a versão antiga deixam de ser lidos, sem varrer chaves |
