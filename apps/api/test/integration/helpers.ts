@@ -27,7 +27,7 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     DATABASE_URL: 'postgres://pglite@memory/test',
     JWT_SECRET: 'segredo-de-teste-com-mais-de-32-caracteres-0123',
     INTEGRATION_VAULT_KEY: Buffer.alloc(32, 9).toString('base64'),
-    // Não é usada: `createTestContext` injeta o `fakeStorage`.
+    // Não é usada: `createTestContext` injeta o `fakeStorage` (ou o storage passado em `opts.storage`).
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_ROOT: 'uploads-nao-usado',
     ...overrides,
@@ -93,7 +93,8 @@ export interface TestContext {
   app: App;
   db: Awaited<ReturnType<typeof createTestDatabase>>;
   cache: MemoryCache;
-  storage: ReturnType<typeof fakeStorage>;
+  /** O `fakeStorage` (padrão) ou o storage passado em `opts.storage` (ex.: driver local numa pasta temporária). */
+  storage: ObjectStorage & { failPing?: boolean };
   clock: FakeClock;
   env: Env;
   close(): Promise<void>;
@@ -104,13 +105,13 @@ export interface TestContext {
  * para contas de serviço ou rota sem `config.access`) antes do boot.
  */
 export async function createTestContext(
-  opts: { env?: Record<string, string>; beforeReady?: (app: App) => void | Promise<void>; auvoFetch?: typeof fetch } = {},
+  opts: { env?: Record<string, string>; beforeReady?: (app: App) => void | Promise<void>; auvoFetch?: typeof fetch; storage?: ObjectStorage } = {},
 ): Promise<TestContext> {
   const env = testEnv(opts.env);
   const db = await createTestDatabase();
   const clock = fakeClock();
   const cache = new MemoryCache(() => clock().getTime());
-  const storage = fakeStorage();
+  const storage = opts.storage ?? fakeStorage();
   const app = await createApp({
     env,
     db,
