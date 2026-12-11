@@ -19,6 +19,11 @@
 - Contratos novos: `GET /api/processes/catalog` (modelos e indicadores, que a versão Sites devolvia junto com a lista), `GET /api/processes/assignees` (RN-48; o `members` da versão Sites) e `DELETE /api/processes/files/{fileId}`. Contratos `ProcessSummary`, `Process`, `ProcessStep` e `ProcessFile`.
 - RN-41 ampliada: o último anexo de uma etapa concluída não pode ser removido. RN-47 detalhada: sem `peopleProcesses:view` → 404; vê, mas não edita → 403.
 - Índice `ix_process_runs__organization_id_updated_at_id` e métrica `storage_operation_duration_seconds`.
+- Recrutamento (B08). RF-60 e RF-61 ✅: listagem paginada, cadastro e revisão de candidatos, importação e revisão de questionários (análise portada da versão Sites) e importação de candidatos pelo robô, só por conta de serviço.
+- Contratos novos: `PATCH /api/recruitment/candidates/{id}`, `GET`/`PUT /api/recruitment/settings` (bases da vaga; o `settings` da versão Sites) e `GET /api/recruitment/questionnaires` (catálogo, que a versão Sites devolvia junto com a lista). Contratos `RecruitmentItem` (`RecruitmentCandidate`, `RecruitmentAssessment`, `RecruitmentSelection`, `RecruitmentImportRun`) e `RecruitmentSettings`.
+- `POST /api/recruitment/import` substitui `/api/recruitment-service`. Usuário não importa lote de candidatos (a tela da versão Sites aceitava): só o robô.
+- RN-50 detalhada (reimportação idêntica não duplica). Novas RN-52 (decisões humanas com justificativa) e RN-53 (importação idempotente por seleção e id externo; id do candidato em UUID derivado).
+- Auditoria `recruitment.*` detalhada no §6.
 
 ### 0.12.0 · 2026-12-10 · Relatórios (B06)
 - RF-40 a RF-43 ✅: relatório do cliente por período, revisão técnica do atendimento, notas do período e CSV de conferência.
@@ -158,8 +163,8 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 | RF-50 | Criar processo a partir do catálogo (`process-catalog.json`), listar e consultar | ✅ |
 | RF-51 | Atualizar etapa (status, notas, prazo, horas, responsável) com as regras RN-40 a RN-46 | ✅ |
 | RF-52 | Anexar, baixar e remover documentos por etapa (PDF/PNG/JPEG/WebP) | ✅ |
-| RF-60 | Recrutamento: listar itens, cadastrar/atualizar candidato, importar questionários (1–20 por lote), revisar avaliação | 📋 |
-| RF-61 | Importação por robô via conta de serviço com escopo `recruitment:import` | 📋 |
+| RF-60 | Recrutamento: listar itens, cadastrar/atualizar candidato, importar questionários (1–20 por lote), revisar avaliação | ✅ |
+| RF-61 | Importação por robô via conta de serviço com escopo `recruitment:import` | ✅ |
 | RF-70 | Artigos 360: leitura autorizada (conteúdo estático versionado) | 📋 |
 
 ### 3.7 Plataforma
@@ -251,8 +256,10 @@ Perfis iniciais (atalhos na tela; a matriz final é o que vale): **Administrador
 ### 5.5 Recrutamento
 | ID | Regra |
 |---|---|
-| RN-50 | Importação de questionários: 1 a 20 arquivos, lote até 4 MB; todos validados antes de qualquer gravação |
+| RN-50 | Importação de questionários: 1 a 20 arquivos, lote até 4 MB; todos validados antes de qualquer gravação. O id da avaliação é o SHA-256 das respostas normalizadas: reimportar o mesmo arquivo não duplica e preserva a revisão |
 | RN-51 | Edições usam `revision`; conflito → 409 |
+| RN-52 | Nenhuma decisão é automática. Candidato em "Não avançar" ou "Contratado" exige justificativa; distância até uma base exige a fonte/rota e a data da medição; avaliação "Revisado" exige as evidências e a avaliação das respostas abertas |
+| RN-53 | Candidatos entram em lote só pelo robô (conta de serviço com `recruitment:import`). A importação é idempotente por (seleção, id externo): candidato já importado não muda, e a revisão humana fica. A seleção guarda os dados da primeira importação. O id do candidato é um UUID derivado de organização, seleção e id externo, que nunca vai para a URL |
 
 ---
 
@@ -274,7 +281,7 @@ Tabela `audit_log`, append-only, gravada **na mesma transação** da mudança. C
 | `customer.imported` · `customer.created` · `customer.updated` | RF-21/22 |
 | `report.review_saved` · `report.notes_saved` | RF-41/42 |
 | `process.created` · `process.step_updated` · `process.file_uploaded` · `process.file_deleted` | RF-50–52 |
-| `recruitment.*` | RF-60/61 |
+| `recruitment.candidate_created` · `recruitment.candidate_updated` · `recruitment.candidates_imported` · `recruitment.questionnaires_imported` · `recruitment.assessment_reviewed` · `recruitment.settings_updated` | RF-60/61. `candidates_imported` tem ator `service` (o robô). Sem nome, e-mail, texto do currículo ou observações do candidato (RNF-11) |
 
 Retenção: indefinida na v1. Consulta somente com `admin:view`.
 
@@ -325,7 +332,7 @@ erDiagram
 | `connection_secrets` | PK (`organization_id`, `provider`), `sealed`, `key_version`, `tested_at` | — | `connection_secrets` |
 | `process_runs` | `sector`, `template_id`, `title`, `payload` jsonb (`{ templateName, reference, steps[], history[] }`, formato em `storedRunPayloadSchema`), `revision` | `uq_process_runs__organization_id_id`, `ix_process_runs__organization_id_sector`, `ix_process_runs__organization_id_updated_at_id` | `process_runs` |
 | `process_files` | `run_id`, `step_id`, `object_key`, `name`, `mime`, `size_bytes`, `uploaded_by` | `ck_process_files__size` (≤10 MiB), `ck_process_files__mime`; `fk_process_files__organization_id_run_id` (cascade), `fk_process_files__organization_id_uploaded_by` (SET NULL só em `uploaded_by`); `fk_process_files__organization_id` | `process_files` |
-| `recruitment_items` | PK (`organization_id`, `kind`, `id`), `payload` jsonb, `revision` | `ix_recruitment_items__organization_id_updated_at` | `recruitment_items` |
+| `recruitment_items` | PK (`organization_id`, `kind`, `id`), `kind` (`candidate`, `assessment`, `selection`, `run`, `settings`), `payload` jsonb (formato por tipo nos schemas de `recruitment.schemas.ts`), `revision` | `ix_recruitment_items__organization_id_updated_at` | `recruitment_items` |
 
 ---
 
@@ -493,8 +500,15 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
 | `POST /api/processes/{id}/steps/{stepId}/files` ✅ | `processes:edit` | multipart, campo `file` (RN-46) → 201 `ProcessFile` |
 | `GET /api/processes/files/{fileId}` ✅ | `processes:view` | Stream pela API (porta `ObjectStorage`); `Content-Type` de `process_files.mime`, sempre como anexo |
 | `DELETE /api/processes/files/{fileId}` ✅ | `processes:edit` | 204 (RN-41: não remove o último anexo de etapa concluída) |
-| `GET /api/recruitment` · `POST /api/recruitment/candidates` · `POST /api/recruitment/questionnaires/import` · `POST /api/recruitment/assessments/{id}/review` | `recruitment:view` / `:edit` | RN-50/51 |
-| `POST /api/recruitment/import` | `recruitment:import` (**só serviço**) | Substitui `/api/recruitment-service` |
+| `GET /api/recruitment` ✅ | `recruitment:view` | `?kind&limit&cursor` → `{ items: RecruitmentItem[], nextCursor }` |
+| `GET /api/recruitment/questionnaires` ✅ | `recruitment:view` | `{ items: [{ id, title, version, count, url }] }` (catálogo da versão Sites) |
+| `POST /api/recruitment/candidates` ✅ | `recruitment:edit` | Cadastro manual → 201 `RecruitmentCandidate` |
+| `PATCH /api/recruitment/candidates/{id}` ✅ | `recruitment:edit` | `{ revision, reviewStatus?, notes?, distance?, distanceEvidence? }` (RN-51/52) → 200 `RecruitmentCandidate` |
+| `POST /api/recruitment/questionnaires/import` ✅ | `recruitment:edit` | `{ responses: [...] }` (RN-50) → 200 `{ added, existing, total, ids }` |
+| `POST /api/recruitment/assessments/{id}/review` ✅ | `recruitment:edit` | `{ revision, reviewStatus, notes }` (RN-52) → 200 `RecruitmentAssessment` |
+| `GET /api/recruitment/settings` ✅ | `recruitment:view` | `RecruitmentSettings` |
+| `PUT /api/recruitment/settings` ✅ | `recruitment:edit` | `{ revision?, Olinda, Paiva }` → 200 `RecruitmentSettings` |
+| `POST /api/recruitment/import` ✅ | `recruitment:import` (**só serviço**) | Substitui `/api/recruitment-service`: `{ selection, candidates, source? }` (RN-53) → 200 `{ selection, selectionCreated, added, existing, total, runId }` |
 | `GET /api/articles` | `articles:view` | Conteúdo estático |
 
 `Customer` = `{ id, source: "manual"|"csv"|"auvo", sourceId, name, document, active, address, city, contact, email, phone, attributes, revision, createdAt, updatedAt }`. Campos de texto sem valor vêm `null`; `document` sem valor vem `""`.
@@ -615,6 +629,31 @@ O link de convite é `${PUBLIC_APP_URL}/convite#token=<token>`. O token vai no f
   - remoção: registro e auditoria numa transação com o processo travado; depois do commit, o objeto. Se apagar o objeto falhar, a remoção vale e o órfão fica no log (`process_file_object_delete_failed`). O último anexo de etapa concluída → `422` (RN-41).
 - **Auditoria:** `process.created` (`entityType = process`; `after` = `templateId`, `sector`, `title`); `process.step_updated` (`before`/`after` com `stepId` e só o que mudou entre `status`, `due`, `assignee` e `hours`; notas e justificativas aparecem só como `notesChanged`/`reasonChanged`, RNF-11); `process.file_uploaded` e `process.file_deleted` (`entityType = process_file`; `runId`, `stepId`, `name`, `mime`, `sizeBytes`).
 - **Migração (B10):** os payloads da versão Sites são convertidos para o formato de `storedRunPayloadSchema` (o responsável `owner` vira o UUID do proprietário; histórico com `actorName`). Payload ilegível responde `500`, com log `process_payload_unreadable` sem o conteúdo.
+
+`RecruitmentItem` = um destes, pelo campo `kind`, todos com `{ kind, id, revision, createdAt, updatedAt }`:
+- `RecruitmentCandidate` (`kind = "candidate"`, `id` UUID) = `{ origin: "import"|"manual", externalId, selection, name, email, location, summary, stability: 0|1|null, operations: 0–3, education: 0|1|2|null, sources: [{ url, subject, received, files }], text, preference, reviewStatus, notes, distance: { Olinda, Paiva }, distanceEvidence: { Olinda, Paiva }, history: [{ at, actor, action, status?, notes?, distance? }] }`. Texto sem valor vem `""` (como na versão Sites); `externalId` e `selection` vêm `null` no cadastro manual sem seleção; distância sem medição vem `null`.
+- `RecruitmentAssessment` (`kind = "assessment"`, `id` = SHA-256 hex) = a análise da versão Sites: `{ response, name, role, title, schema, date, score, points, max, exact, totalQuestions, dimensions[], details[], open[], summary, notes, reviewStatus: "A revisar"|"Revisado", scope, importedAt, actor, reviewedBy, reviewedAt }`.
+- `RecruitmentSelection` (`kind = "selection"`, `id` enviado pelo robô) = `{ title, since, periodLabel, messageCount, notes }`.
+- `RecruitmentImportRun` (`kind = "run"`, `id` UUID) = `{ selection, added, existing, actor, at, source }`: o histórico de importações.
+
+`RecruitmentSettings` = `{ Olinda, Paiva, radiusKm: 10, revision, updatedAt }` (`revision` e `updatedAt` `null` antes do primeiro `PUT`).
+
+**Regras do recrutamento (B08):**
+- **Porte:** `lib/recruitment.ts` e `lib/questionnaires.ts` da versão Sites, com a mesma análise de questionários. Os catálogos `questionnaire-catalog.json` e `finance-questionnaire-banks.json` são copiados sem mudanças, validados por Zod no boot (JSON inválido impede a API de subir) e mantidos em memória (§9). Diferença deliberada, como nos outros módulos: texto acima do limite → `400`; a versão Sites cortava.
+- **Listagem (RF-60):** candidatos, avaliações, seleções e execuções, em ordem `(updatedAt desc, kind desc, id desc)`. As bases ficam fora (rota própria). `kind` filtra por tipo; `limit` 1–100 (padrão 50); cursor opaco; cursor adulterado → `400`.
+- **Cadastro manual:** `name` 1–200 (obrigatório), `email` válido ou vazio (até 254), `location` até 200, `summary` até 10000, `text` até 60000, `preference` até 30, critérios opcionais (ausentes: `stability` e `education` a confirmar, `operations = 0`). `selection`, se vier, precisa existir na organização (`400` "Seleção não encontrada."). Nasce "A revisar", com `origin = manual` e sem fontes. Campo desconhecido → `400`.
+- **Revisão do candidato (RN-51/52):** `PATCH` parcial, com a `revision` atual e ao menos um campo. Ordem: `404` → `409 REVISION_CONFLICT` → `400`. Etapas: "A revisar", "Solicitar informações", "Entrevistar", "Em entrevista", "Banco de talentos", "Não avançar", "Contratado". `notes` até 5000; distância em km de 0 a 20000 (`null` remove); evidência até 1000. As regras valem para o resultado (o que veio mais o que já estava): "Não avançar"/"Contratado" sem `notes` → `400` "Registre a justificativa da decisão humana."; distância sem evidência da mesma base → `400` "Informe a fonte/rota e a data da distância.". Cada revisão entra no histórico do candidato (últimas 100). Sem mudança efetiva → `200` sem gravar nem auditar. A revisão não muda os dados importados (nome, resumo, critérios).
+- **Questionários (RN-50):** `responses` com 1 a 20 arquivos JSON exportados pelos questionários (V7, ZARTIC-360-1, FIN-1, FIN-2), em lote de até 4 MiB (`413` acima). Arquivo inválido → `400` com a mensagem da versão Sites e o número do arquivo ("Arquivo 2: …"); `details.fields` traz cada arquivo recusado (`body.responses.<índice>`). Nada é gravado. O mesmo arquivo duas vezes no lote conta uma vez. `ids` traz o id de cada arquivo, na ordem enviada.
+- **Revisão da avaliação:** `reviewStatus` "A revisar" ou "Revisado", `notes` até 5000, `revision` atual. Ordem: `404` → `409` → `400` ("Revisado" sem `notes`: "Registre as evidências e a avaliação das respostas abertas."). Grava `reviewedBy` (nome) e `reviewedAt`. Sem mudança → `200` sem gravar.
+- **Bases (settings):** `Olinda` e `Paiva` até 500 caracteres cada (vazio aceito). Sem `revision` cria; já existe → `409`. Com `revision` atualiza se for a atual; senão, ou se ainda não existe, `409`. O raio é fixo em 10 km.
+- **Importação pelo robô (RF-61, RN-53):**
+  - `access = { scopes: { allOf: ["recruitment:import"] }, principals: ["service"] }`: usuário, mesmo com `recruitment:edit`, recebe `403`; a conta de serviço recebe `403` nas rotas de usuário, mesmo que tenha escopos `recruitment:view`/`:edit` (RN-10). Sem cookie, CSRF ou Origin.
+  - Corpo (estrito, até 4 MiB): `selection` = `{ id (letras sem acento, números, `.`, `:`, `-`, `_`; até 100), title (1–200), since (data `YYYY-MM-DD` ou data e hora com fuso), periodLabel? (≤ 120), messageCount? (≥ 0), notes? (≤ 2000) }`; `candidates` com 0 a 250 itens `{ id (`[-a-zA-Z0-9_:.@]`, até 200), name (1–200), email? (≤ 254), location? (≤ 200), summary (≤ 10000), stability (0, 1 ou null), operations (0–3), education (0, 1, 2 ou null), sources (1–40: `{ url (https://mail.google.com/…, ≤ 2000), subject? (≤ 300), received? (≤ 60), files? (até 20, ≤ 200 cada) }`), text? (≤ 60000), preference? (≤ 30) }`; `source?` (≤ 120, padrão "Importação assistida"). Mensagens da versão Sites ("Importe até 250 candidatos por lote.", "Seleção obrigatória.", "Nome e data inicial obrigatórios.", "Candidato inválido.", "Origem de e-mail inválida.", "Critérios inválidos.").
+  - Id externo repetido no lote → `400` "O lote contém candidatos repetidos. Corrija antes de importar." com `details` = `{ duplicates (até 50), duplicateCount }` (a versão Sites ignorava o segundo).
+  - O lote é validado inteiro antes de gravar e gravado numa transação: seleção (se nova), candidatos novos (os existentes ficam como estão) e uma execução no histórico (`kind = run`), mesmo sem candidato novo. O candidato nasce "A revisar", com o histórico "Análise importada" no nome da conta de serviço.
+- **Auditoria:** `recruitment.candidate_created` (`after` = `origin`, `selection`, `reviewStatus`); `recruitment.candidate_updated` (`revision` e `reviewStatus` antes/depois; `notesChanged`, `distanceChanged`, `distanceEvidenceChanged`); `recruitment.questionnaires_imported` (`added`, `existing`, `total` e os ids inseridos); `recruitment.assessment_reviewed` (`revision`, `reviewStatus`, `notesChanged`); `recruitment.settings_updated` (endereços das bases e `revision`); `recruitment.candidates_imported` (`entityType = recruitment_selection`, `entityId` = id da seleção; `selectionCreated`, `added`, `existing`, `total`, `runId`, `source`). Sem nome, e-mail, texto, observações ou distâncias do candidato (RNF-11).
+- **Payload ilegível** (migração, edição manual) → `500`, com log `recruitment_payload_unreadable` (tipo, id e caminhos dos campos, sem o conteúdo).
+- **Migração (B10):** os itens da versão Sites mantêm o tipo e o payload, convertidos aos schemas de `recruitment.schemas.ts`: candidato com `origin = import`, `externalId` = parte do id antiga depois de `{seleção}:`, `id` = UUID derivado (`importedCandidateId`) e texto ausente como `""`; avaliações e seleções mantêm o id; execuções mantêm o UUID; `settings` mantém `Olinda` e `Paiva`.
 
 ### 8.7 Plataforma (✅)
 | Caminho | Acesso | Resposta |

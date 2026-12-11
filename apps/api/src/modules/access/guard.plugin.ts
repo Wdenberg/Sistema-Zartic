@@ -49,6 +49,13 @@ export function requireUser(request: FastifyRequest) {
   return p;
 }
 
+/** Rotas com `principals: ['service']` apenas (ex.: importação do robô de recrutamento). */
+export function requireService(request: FastifyRequest) {
+  const p = request.principal;
+  if (!p || p.kind !== 'service') throw Errors.unauthenticated();
+  return p;
+}
+
 export function requirePrincipal(request: FastifyRequest) {
   if (!request.principal) throw Errors.unauthenticated();
   return request.principal;
