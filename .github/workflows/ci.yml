@@ -1,5 +1,5 @@
 # CI obrigatória do DEVELOPER.md §7.3: bloqueia o merge na main e na Developer (branch de integração, §7.1).
-# Marque os jobs "api", "image" e "deploy" como obrigatórios na proteção das duas branches.
+# Marque os jobs "api", "web", "image" e "deploy" como obrigatórios na proteção das duas branches.
 name: CI
 
 on:
@@ -45,9 +45,46 @@ jobs:
       - name: drizzle-kit check (migrations consistentes)
         run: pnpm --filter @zartic360/api db:check
 
-      # Dependências de produção da API. O front legado (apps/web) sai na F01 e fica fora até lá (DEVELOPER.md §7.3).
+      # Dependências de produção da API. As do front são varridas no job "web".
       - name: Varredura de dependências (pnpm audit --prod)
         run: pnpm --filter @zartic360/api audit --prod --audit-level moderate
+
+  # Front (ADR-013 §2.8 e §2.12): build estático servido pelo Caddy. O teste tests/caddy-routes.test.ts confere a lista
+  # de rotas do app contra o deploy/Caddyfile.
+  web:
+    name: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install (lockfile congelado)
+        run: pnpm install --frozen-lockfile --filter "web..."
+
+      - name: Typecheck
+        run: pnpm --filter web typecheck
+
+      - name: Lint
+        run: pnpm --filter web lint
+
+      - name: Test
+        run: pnpm --filter web test
+
+      - name: Build
+        run: pnpm --filter web build
+
+      - name: Orçamento de bundle
+        run: pnpm --filter web bundle:check
+
+      - name: Varredura de dependências (pnpm audit --prod)
+        run: pnpm --filter web audit --prod --audit-level moderate
 
   image:
     name: image
@@ -68,6 +105,14 @@ jobs:
           tags: zartic360-api:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # O mesmo build do front que o deploy/deploy.sh faz no servidor: só os arquivos estáticos, sem o manifesto.
+      - name: Build do front (como no deploy)
+        run: |
+          docker buildx build -f apps/web/Dockerfile --target dist --output "type=local,dest=$RUNNER_TEMP/web-dist" .
+          test -f "$RUNNER_TEMP/web-dist/index.html"
+          test -f "$RUNNER_TEMP/web-dist/questionarios/index.html"
+          test ! -e "$RUNNER_TEMP/web-dist/.vite"
 
   # Configuração de produção (B11): Compose, Caddyfile e scripts de operação em deploy/.
   deploy:

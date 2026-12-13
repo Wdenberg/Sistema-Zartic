@@ -1,5 +1,5 @@
 import vm from 'node:vm';import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';
-const source=readFileSync('public/internal.js','utf8');
+const source=readFileSync('public/legacy/internal.js','utf8');
 const names=['loadAccess','loadReal','setMode','switches','can'];
 const functions=source.split('\n').filter(line=>names.some(name=>line.startsWith('function '+name+'(')||line.startsWith('async function '+name+'('))).join('\n');
 async function scenario(stored,isOwner=false,failData=false){

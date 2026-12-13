@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const events={},elements={},timers=[];
 let members=[{id:'owner',name:'Owner'}],calls=[],renders=0;
 const context={window:{addEventListener(n,f){events[n]=f;}},document:{hidden:false,addEventListener(n,f){events[n]=f;},getElementById(id){return elements[id]||null;}},location:{hash:'#/processes'},setInterval(f){timers.push(f);},FormData,fetch:async(url)=>{calls.push(url);return {ok:true,json:async()=>({members:structuredClone(members),directory:structuredClone(members),runs:[],templates:[],indicators:[]})};}};
-vm.runInNewContext(readFileSync('public/processes.js','utf8'),context);
+vm.runInNewContext(readFileSync('public/legacy/processes.js','utf8'),context);
 const app=context.window.ZarticProcesses.create({esc:s=>s,render:()=>renders++,access:()=>({})});
 await app.load();
 const select={value:'owner',innerHTML:''};elements['p-owner']=select;elements['p-error']={textContent:''};elements['p-notes']={value:'Unsaved notes'};

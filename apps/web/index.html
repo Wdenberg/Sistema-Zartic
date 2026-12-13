@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Zartic 360° · Gestão interna</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/main.tsx"></script>
+  </head>
+  <body>
+    <!-- React (ADR-013). A partir da F03, ele monta o shell e entrega a área de conteúdo ao legado. -->
+    <div id="root"></div>
+
+    <!-- Contêineres do legado: saem com o último script legado. -->
+    <div id="app"><main>Carregando Zartic 360°…</main></div>
+    <dialog id="modal" aria-labelledby="modal-title"></dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <!--
+      Scripts legados (ADR-013 §2.2): clássicos, fora do bundler e nesta ordem, porque compartilham declarações de topo.
+      Cada F04 tira daqui o script do módulo que migrou.
+    -->
+    <script src="/legacy/core.js"></script>
+    <script src="/legacy/icons.js"></script>
+    <script src="/legacy/reporting.js"></script>
+    <script src="/legacy/report360.js"></script>
+    <script src="/legacy/report360-ui.js"></script>
+    <script src="/legacy/report360-forms.js"></script>
+    <script src="/legacy/admin.js"></script>
+    <script src="/legacy/processes.js"></script>
+    <script src="/legacy/recruitment-questionnaires.js"></script>
+    <script src="/legacy/recruitment.js"></script>
+    <script src="/legacy/internal.js"></script>
+  </body>
+</html>

@@ -10,7 +10,6 @@
 #   API_VERSION                                tag da imagem implantada (ex.: 1.0.0)
 #   SITE_ADDRESS, TLS_MODE, ACME_EMAIL         site e certificado do Caddy (deploy/Caddyfile)
 #   INTERNAL_NETWORKS                          redes que veem /docs e /metrics
-#   WEB_ROOT                                   build estático do front (F01); até lá, a página provisória
 #   EDGE_SUBNET, EDGE_PROXY_IP, EDGE_IP_RANGE  rede proxy ↔ API, o IP fixo do proxy (TRUST_PROXY) e a faixa dos IPs automáticos
 #   HTTP_PORT, HTTPS_PORT                      portas publicadas no host (padrão 80 e 443)
 #
@@ -93,8 +92,9 @@ services:
       INTERNAL_NETWORKS: ${INTERNAL_NETWORKS:-private_ranges}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      # Só o build do front, somente leitura. O volume uploads-data NÃO é montado aqui (nem em nenhum serviço além da api).
-      - ${WEB_ROOT:-./deploy/web-placeholder}:/srv/web:ro
+      # Só o build do front (gerado pelo deploy/deploy.sh, ADR-013 §2.2), somente leitura. O volume uploads-data NÃO é
+      # montado aqui (nem em nenhum serviço além da api).
+      - ./apps/web/dist:/srv/web:ro
       # Certificado da CA da empresa (TLS_MODE=files); vazio nos outros modos.
       - ./deploy/certs:/etc/caddy/certs:ro
       - caddy-data:/data

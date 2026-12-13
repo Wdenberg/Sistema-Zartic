@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const ctx={module:{exports:{}}};vm.runInNewContext(fs.readFileSync('public/reporting.js','utf8'),ctx);const R=ctx.module.exports;
+const ctx={module:{exports:{}}};vm.runInNewContext(fs.readFileSync('public/legacy/reporting.js','utf8'),ctx);const R=ctx.module.exports;
 const now=Date.parse('2026-11-01T03:00:00Z'),base={kind:'ticket',customerId:'a',slaVerified:true,needsMapping:false};
 const rs=[
  {...base,id:'carry',openedAt:'2026-09-30T10:00:00-03:00',firstAt:'2026-09-30T11:00:00-03:00',slaDue:'2026-09-30T14:00:00-03:00',closedAt:'2026-10-02T15:00:00-03:00'},
