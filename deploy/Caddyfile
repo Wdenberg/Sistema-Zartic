@@ -2,7 +2,8 @@
 #
 # - TLS e HSTS no proxy (RNF-01). HTTP na porta 80 só redireciona para HTTPS.
 # - /api/*, /health/* vão para a API. /docs e /metrics só a partir da rede interna (INTERNAL_NETWORKS).
-# - O resto é o front estático (WEB_ROOT, montado em /srv/web).
+# - O resto é o front estático (apps/web/dist, montado em /srv/web): index.html só nas rotas do app, /questionarios/*
+#   só com sessão (ADR-013).
 # - NUNCA servir /data/uploads: o volume uploads-data é montado só no serviço api. Nenhum file_server, root ou
 #   alias aponta para ele; todo download passa por GET /api/processes/files/{fileId}, com escopo e organização.
 #
@@ -80,9 +81,37 @@
 			}
 		}
 
-		# Front estático. Caminho sem arquivo → 404 do front (nunca um arquivo de /data/uploads, que não está aqui).
+		# ── Front estático (apps/web/dist, montado em /srv/web; ADR-013 §2.2) ──
+
+		# Cache: os arquivos de /assets/ têm hash no nome e nunca mudam; o resto (index.html, scripts legados,
+		# questionários, favicon) revalida a cada uso pelo ETag.
+		header Cache-Control "no-cache"
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+
+		# Questionários (ADR-013 §2.13): só com sessão. O Caddy pergunta à API com os cookies da própria requisição;
+		# 2xx segue para o arquivo, 401 vira redirecionamento para o login, que volta para a página depois de entrar.
+		@questionnaires path /questionarios /questionarios/*
+		forward_auth @questionnaires api:3333 {
+			uri /api/auth/me
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 10s
+			}
+			@unauthenticated status 401
+			handle_response @unauthenticated {
+				redir * /login?next={http.request.uri_escaped} 302
+			}
+		}
+
+		# Fallback de SPA só nas rotas do app (ADR-013 §2.6). Qualquer outro caminho é arquivo ou 404 do front, nunca um
+		# arquivo de /data/uploads, que não está aqui. A lista é conferida contra a do app por apps/web/tests/caddy-routes.test.ts.
+		@app path / /login /convite /customers /customers/* /records /records/* /reports /reports/* /processes /processes/* /recruitment /recruitment/* /articles /articles/* /integrations /integrations/* /admin /admin/*
+		rewrite @app /index.html
+
 		root * /srv/web
-		try_files {path} {path}/index.html
-		file_server
+		file_server {
+			# Arquivos e pastas que começam com ponto (ex.: .vite/, o manifesto do build) não existem para o cliente.
+			hide .*
+		}
 	}
 }

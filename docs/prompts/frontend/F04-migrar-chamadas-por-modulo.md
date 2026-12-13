@@ -1,13 +1,13 @@
-# F04 — Migrar as telas para os endpoints novos (rodar uma vez por módulo)
+# F04 — Reescrever as telas do módulo em React contra os endpoints novos (rodar uma vez por módulo)
 
 **Pré-requisitos:** F02, F03 e o módulo correspondente do backend concluído
-**Leitura obrigatória do agente:** endpoints e contratos de cada módulo em `docs/spec/`; esta tabela de correspondência
+**Leitura obrigatória do agente:** endpoints e contratos de cada módulo em `docs/spec/`; esta tabela de correspondência; ADR-013 (§2.2 a §2.9)
 
 ---
 
 ## Prompt
 
-Migre **somente o módulo indicado** em `MÓDULO = <admin | clientes | atendimentos-integracoes | relatorios | processos | recrutamento | artigos-visao-geral>` para os endpoints novos, usando os tipos gerados e o cliente do F02.
+Migre **somente o módulo indicado** em `MÓDULO = <admin | clientes | atendimentos-integracoes | relatorios | processos | recrutamento | artigos-visao-geral>`. Migrar é **reescrever as telas do módulo em React** contra os endpoints novos (ADR-013 §2.9), em `apps/web/src/modules/<diretório>/` (o diretório de cada módulo está no ADR-013 §2.2), usando os tipos gerados e o cliente do F02. Não adapte o script legado aos contratos novos: ele sai neste PR. A ordem dos módulos está no ADR-013 §2.10.
 
 | Chamada legada | Endpoint novo | Observação |
 |---|---|---|
@@ -26,15 +26,19 @@ Migre **somente o módulo indicado** em `MÓDULO = <admin | clientes | atendimen
 | recruitment `candidate` / `questionnaire-import` / `assessment-review` / `settings` | `/api/recruitment/candidates` · `/questionnaires/import` · `/assessments/{id}/review` · `/settings` | `import` passa a ser só da conta de serviço |
 
 ### Regras
+- `api.ts` do módulo com as funções tipadas e as chaves de consulta; os componentes usam só essas funções. Estado de servidor no TanStack Query, como no ADR-013 §2.5.
+- Rota `/<módulo>` (id do `SPEC.md` §2.1) carregada sob demanda, com o redirecionamento de `/#/<módulo>` e o menu do shell apontando para ela (ADR-013 §2.3 e §2.6). Busca livre e dado pessoal fora da URL.
 - Listas com paginação por cursor ("carregar mais" ou rolagem), filtros enviados à API e não aplicados no cliente sobre a base inteira.
 - Concorrência: guarde `revision` de cada entidade editável. Em `409 REVISION_CONFLICT`, mostre "Este registro mudou em outra sessão" com a opção de recarregar, sem perder o texto digitado.
 - Cálculos de relatório que passaram para o backend (B06) devem ser **removidos** do front, e a tela consome o resultado pronto. Não mantenha duas implementações.
 - Estados de carregamento, vazio e erro em toda tela migrada.
-- Ao terminar o módulo, apague o código legado que ele deixou de usar.
+- Só JSX: nada de `innerHTML` nem `dangerouslySetInnerHTML` (ADR-013 §2.7). URL vinda de dado só por `safeExternalUrl()`.
+- Ao terminar o módulo, tire do `index.html` o script legado dele e apague o código legado que ele deixou de usar, inclusive os dados fictícios do modo demonstração (ADR-013 §2.13).
 
 ### Testes
 - Playwright do fluxo principal do módulo.
 - Teste de 403 (usuário sem escopo não vê a ação; se forçar a chamada, recebe a mensagem correta).
+- Testes de componente (Vitest + Testing Library): estados de carregamento, vazio e erro, `400` virando erro de campo e `409` (ADR-013 §2.8).
 
 ## Formato da entrega (obrigatório)
 1. Resumo em até 10 linhas: o que mudou e por quê.

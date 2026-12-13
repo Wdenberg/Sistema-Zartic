@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const ctx={window:{}};vm.createContext(ctx);for(const f of ['core.js','reporting.js','report360.js','report360-ui.js'])vm.runInContext(fs.readFileSync('public/'+f,'utf8'),ctx);
+const ctx={window:{}};vm.createContext(ctx);for(const f of ['core.js','reporting.js','report360.js','report360-ui.js'])vm.runInContext(fs.readFileSync('public/legacy/'+f,'utf8'),ctx);
 const A=ctx.window.Zartic360;
 for(const name of ['MARIA DO CARMO VILAÇA','Cond. Edf. Maria do Carmo Vilaça'])assert.ok(A.matchesCustomer(name,'cond maria vilaca'));
 assert.ok(A.matchesCustomer('Cond. Edf. Maria do Carmo Vilaça','vil car'));

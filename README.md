@@ -2,7 +2,7 @@
 
 Sistema interno de gestão da Zartic para centralizar clientes, atendimentos do Auvo/AuvoDesk, revisões técnicas, relatórios mensais, processos internos e recrutamento.
 
-Este repositório é um monorepo pnpm com uma API própria e o front atual em transição da versão Sites para uma aplicação Next/vinext.
+Este repositório é um monorepo pnpm com uma API própria e o front em migração, módulo a módulo, do JavaScript legado para uma SPA Vite + React + TypeScript ([ADR-013](docs/ADR/013-estrategia-frontend.md)).
 
 > Documento funcional: [SPEC.md](SPEC.md) e [docs/spec/](docs/spec/), um arquivo por módulo  
 > Guia de desenvolvimento e implantação: [DEVELOPER.md](DEVELOPER.md)  
@@ -39,9 +39,10 @@ zartic360/
 │   │   ├── test/            # Integração, contratos e fixtures
 │   │   ├── uploads/         # Arquivos locais em desenvolvimento
 │   │   └── Dockerfile
-│   └── web/                 # Front atual em JavaScript/Next/vinext
-│       ├── app/             # Entrada da aplicação e proxies internos
-│       └── public/          # Telas, estilos e módulos legados em migração
+│   └── web/                 # Front: Vite + React + TypeScript, com o legado em public/legacy/
+│       ├── src/             # Código novo (React), estilos e rotas do app
+│       ├── public/          # Scripts legados, questionários e favicon (copiados sem build)
+│       └── tests/           # Testes dos scripts legados e das rotas do proxy
 ├── docs/
 │   ├── ADR/                 # Decisões arquiteturais
 │   ├── prompts/             # Planos de implementação por tarefa
@@ -58,7 +59,7 @@ zartic360/
 - **Cache:** Redis em produção; memória em desenvolvimento/testes.
 - **Segurança:** cookies HttpOnly, CSRF, RBAC por escopos, argon2id e AES-256-GCM.
 - **Arquivos:** disco local por padrão, com porta `ObjectStorage` preparada para S3 compatível.
-- **Front:** JavaScript legado sendo migrado para Next 16, React 19 e Vinext.
+- **Front:** Vite 8, React 19 e TypeScript, servido como arquivos estáticos pelo proxy; o JavaScript legado sai módulo a módulo.
 - **Testes:** Vitest, PGlite e contratos de armazenamento.
 
 ## Pré-requisitos
@@ -160,7 +161,7 @@ Em outro terminal:
 pnpm --filter web dev
 ```
 
-O front fica em `http://localhost:3000` e encaminha `/api` para a API em `localhost:3333`, mantendo a mesma origem em desenvolvimento e em produção.
+O front fica em `http://localhost:3000` e encaminha `/api` e `/health` para a API em `localhost:3333`, mantendo a mesma origem em desenvolvimento e em produção. `pnpm --filter web build` gera os arquivos estáticos em `apps/web/dist`; os demais scripts estão no [DEVELOPER.md](DEVELOPER.md) §3.
 
 ## API Docker
 

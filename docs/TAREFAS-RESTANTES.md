@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-13 (F00) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-13 (F01) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -45,8 +45,8 @@
 ### Front-end
 | Tarefa | Status | Observação |
 |---|---|---|
-| F00 Estratégia (ADR-013) | ⚠️ | ADR-013 **Proposto** na branch `docs/adr-013-frontend-strategy`: opção B (Vite + React + TypeScript, módulo a módulo). Aguarda a sua aprovação (D5) |
-| F01 Build próprio, sair dos Sites | ⏳ | Front já está em `apps/web`: pular o passo de mover a pasta |
+| F00 Estratégia (ADR-013) | 🔀 | `docs/adr-013-frontend-strategy`. ADR-013 **aceito** em 2026-12-13: Vite + React + TypeScript, módulo a módulo, corte único. Prompts F01 a F04, F06 e o README dos prompts ajustados a ele |
+| F01 Build próprio, sair dos Sites | 🔀 | `chore/web-vite-build`, empilhada sobre a F00. Vite + React + TS em `apps/web`; Next, vinext, wrangler, `app/api/*`, `components/ui` e `public/demo` fora; legado em `public/legacy/`. Caddy com *fallback* por lista, cache e questionários só com sessão (`forward_auth`); `deploy.sh` gera o `dist` num container. Job `web` na CI. Ensaio local do `deploy.sh` (duas implantações) com o smoke test verde. Toca o proxy e o acesso: revisão independente antes da aprovação |
 | F02 Cliente HTTP e sessão | ⏳ | Ver contratos novos na seção 3 |
 | F03 Login, convite, autorização na UI | ⏳ | Backend pronto (B01) |
 | F04 Migrar telas, por módulo | ⏳ | Todos os módulos já liberados pelo backend: `admin`, `clientes`, `atendimentos-integracoes`, `relatorios`, `processos`, `recrutamento`, `artigos`, `visão geral` |
@@ -62,7 +62,7 @@
 - **B11 entregue** na branch `chore/hardening-release`. Toca área sensível (rate limit, papel do banco): revisão independente antes da aprovação (`DEVELOPER.md` §7.3). Depois do merge, marque o job `deploy` da CI como obrigatório na proteção da `Developer` e da `main`.
 - **Decisão D2 (seção 4), agora com medição:** o relatório sem cache de um cliente com 5 anos de histórico leva 4,4 s (p95).
 - **Ensaio no servidor real** (seção 5), antes do corte.
-- **Front:** o ADR-013 (F00) está proposto. Aprove ou ajuste os itens do §2.14 dele (D5); a F01 começa depois.
+- **Front:** F01 entregue na branch `chore/web-vite-build`, empilhada sobre o commit de aceitação do ADR-013 (`654315b`), que ficou fora do PR #12. O PR da F01 leva os dois; a revisão independente vem antes da aprovação (`DEVELOPER.md` §7.3). Depois do merge, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`. A próxima é a F02.
 - **Release `Developer` → `main`, quando você quiser:** leva H01, B07 a B11 e H02 para a `main`. Os fragmentos viram a próxima versão do SPEC (`DEVELOPER.md` §7.4).
 
 ---
@@ -91,10 +91,16 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
   - tirar o laço quadrático (chamados indexados por id e tarefas por data, calculados uma vez), sem mudar o resultado, com os testes do calculador como rede;
   - limitar o histórico (D2).
 
-### F01 / F05 — Front (herdado do B11)
-- [ ] **Vulnerabilidades do front legado:** `pnpm audit --prod` na raiz acha 18, todas na pilha Next/vinext de `apps/web`. A CI audita só a API até a F01.
-- [ ] **Build estático no proxy:** `WEB_ROOT=./apps/web/dist` no `.env` de produção (hoje, a página provisória de `deploy/web-placeholder`).
-- [ ] **Cabeçalhos do front (F05):** pelo proxy, o front sai só com HSTS e `nosniff`. Falta a CSP e o `frame-ancestors`.
+### F05 — Front (herdado do B11 e da F01)
+- [ ] **Cabeçalhos do front:** pelo proxy, o front sai só com HSTS e `nosniff`. Falta a CSP e o `frame-ancestors`.
+- [ ] **Fontes:** o `src/styles/styles.css` ainda importa DM Sans e Manrope do Google Fonts (só a Manrope é usada). A CSP do ADR-013 §2.7 exige fontes servidas pelo próprio app.
+
+### F03 — Front (herdado da F01)
+- [ ] **Telas legadas sem sessão:** sem login, o legado mostra "Recurso não encontrado." (o `GET /api/internal/access` não existe na API nova) e o link "Entrar com o ChatGPT" (`/signin-with-chatgpt`), que agora responde 404. Saem com o bootstrap e o shell em React.
+- [ ] **`/login?next=`:** o proxy já redireciona os questionários sem sessão para `/login?next=%2Fquestionarios%2F…`. Até a F03, `/login` abre o app legado.
+
+### CI — job `deploy` (herdado do B11, visto na F01)
+- [ ] **`shellcheck` falha na base:** 1 erro em `deploy/lib/common.sh` (sem shebang nem diretiva `# shellcheck shell=bash`, SC2148) e notas SC2016/SC2015 em `backup.sh`, `restore-test.sh`, `smoke-test.sh` e `db/provision-app-role.sh`. Com a versão do Ubuntu 24.04 (0.9), o passo sai com 1, então o job fica vermelho em todo PR. Corrigir (diretiva no `common.sh` e ajuste ou `disable` comentado nas notas) antes de marcar o job como obrigatório.
 
 ### Anexos órfãos (B07, sem tarefa definida)
 - [ ] Se apagar o arquivo do armazenamento falhar, a remoção vale e o arquivo fica no disco, só com o log `process_file_object_delete_failed`. Não há rotina de limpeza, e o backup também copia esses arquivos.
@@ -130,7 +136,6 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 | D2 | **Histórico do relatório:** carregar todo o histórico do cliente (como o legado) ou limitar o período anterior (ex.: 24 meses)? **Medido no B11:** sem cache, 4,4 s (p95) para um cliente com 5 anos e 3.540 atendimentos, e 11 a 31 ms para um cliente comum. Dá para tirar a maior parte do custo sem mudar o resultado (seção 3, "Desempenho do relatório") | B06, B11 | Primeira abertura de cada período lenta em clientes antigos (depois, cache de 10 min) |
 | D3 | **Chamados (needsMapping):** qual campo do AuvoDesk é o primeiro atendimento, qual é o encerramento, e qual é a regra de SLA por prioridade? Enquanto não houver definição, o SLA de chamados fica "A conferir" | B05, B06 | Relatório sem SLA de chamados |
 | D4 | **Ficha técnica:** o pedido manual substitui a ficha anterior sem auditoria. Deve ser auditado? | B05 | Baixo |
-| D5 | **Aprovar o ADR-013** (estratégia do front), com os 6 pontos do §2.14: opção B; acesso aos questionários só com sessão (`forward_auth`) ou aberto na rede interna; fim do modo demonstração e de `public/demo`; F04 reescreve em React, F06 é o acabamento e o shell vai para React na F03; medição do limite de +15% da F06; ordem de migração | F00 | Bloqueia todo o front |
 | D6 | ⚠️ **Seleções antigas do recrutamento: regra provisória** (implementada no B10; `docs/spec/recrutamento.md`, "Migração (B10)"). Encerradas mantêm o id. Ativas com id fora do padrão são renomeadas, com tabela de correspondência, e o id novo é comunicado ao operador do robô. **Falta você confirmar quais seleções estarão abertas no corte**: a lista vira o parâmetro `--active-selections` da migração | B08 | Sem a lista, a migração real para nas seleções fora do padrão |
 | D7 | **Como fazer o merge dos PRs na `Developer`:** o `DEVELOPER.md` §7.3 pede *Squash and merge* e apagar a branch depois, mas os PRs #1 a #5 entraram com *merge commit*. Seguir o documento ou ajustá-lo ao que está sendo feito? | PRs #1–#5 | Baixo: os dois funcionam, mas o documento e a prática divergem |
 
@@ -214,3 +219,6 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 | `docker compose up -d --build api` com o `depends_on` opcional do `seaweedfs-init`, testado em projeto separado | B11 |
 | Papel `zartic_app` sem `UPDATE`/`DELETE` em `audit_log`; tabela rota × escopo gerada do OpenAPI; `pnpm audit` na CI | B11 |
 | Pendências do B10: recriptografia das credenciais do Auvo, revisões pelo UUID do atendimento, payloads antigos (datas sem fuso no `AUVO_TIMEZONE`, prefixo `auvo:`, `''` → `null`), relatório que conta e lista descartes, processos no `storedRunPayloadSchema`, candidatos com `importedCandidateId` e a regra D6 das seleções | B10 (`feat/d1-migration`) |
+| D5: ADR-013 aceito com os 6 pontos do §2.14 (opção B; questionários só com sessão, por `forward_auth`; fim do modo demonstração e de `public/demo`; F04 reescreve em React, F06 é o acabamento e o shell vai para React na F03; medição do limite de +15% da F06; ordem de migração) | F00 |
+| Vulnerabilidades do front legado (18, na pilha Next/vinext): saíram com ela; `pnpm audit --prod` limpo na raiz e no `apps/web`, e a CI audita o front (job `web`) | F01 |
+| Build estático no proxy: o `deploy.sh` gera e publica `apps/web/dist`, montado com caminho fixo. A variável `WEB_ROOT` e a página provisória (`deploy/web-placeholder`) saíram | F01 |

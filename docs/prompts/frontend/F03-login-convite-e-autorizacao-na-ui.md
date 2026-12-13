@@ -1,7 +1,7 @@
 # F03 — Telas de login e convite, logout e autorização na interface
 
 **Pré-requisitos:** F02 e B01
-**Leitura obrigatória do agente:** `docs/spec/identidade.md` (RF-01–06, RN-09 e endpoints de autenticação), `SPEC.md` §8.2; ADR-003
+**Leitura obrigatória do agente:** `docs/spec/identidade.md` (RF-01–06, RN-09 e endpoints de autenticação), `SPEC.md` §8.2; ADR-003, ADR-013 (§2.3, §2.5 e §2.6)
 
 ---
 
@@ -17,10 +17,16 @@
    - campo de nova senha + confirmação, com a política do `SPEC.md` RNF-02 exibida antes do envio;
    - envia `POST /api/auth/invitations/accept` e entra no sistema;
    - convite inválido ou expirado → orientação para pedir um novo convite.
-3. **Bootstrap:** ao abrir o app, `GET /api/auth/me`. Com 401, vai para `/login` preservando a rota desejada (só caminhos internos, sem open redirect).
-4. **Logout** no menu do usuário: `POST /api/auth/logout`, limpa o estado e volta ao login.
-5. **Autorização na UI:** use `scopes` do `/me` para mostrar ou ocultar menus e ações (`*:view` para ver e `*:edit` para ações). Isso é **só experiência**: a API continua sendo a autoridade. Em 403 da API, mostre "Você não tem permissão para esta operação." sem deslogar.
-6. Remova o modo de identidade ChatGPT e qualquer texto sobre "entrar com ChatGPT".
+3. **Bootstrap:** ao abrir o app, `GET /api/auth/me`. Com 401, vai para `/login?next=<rota desejada>`. O `next` segue o ADR-013 §2.6: só rotas do app ou `/questionarios/`, sem open redirect. Em `/login` com sessão válida (o `/me` renova o access se preciso), segue direto para o `next`, sem pedir senha: é o caminho de volta do `forward_auth` dos questionários.
+4. **Logout** no menu do usuário: `POST /api/auth/logout` e navegação completa para `/login`, que descarta o estado em memória, inclusive o do legado (ADR-013 §2.5). O fim de sessão (`session:ended`) faz o mesmo.
+5. **Shell em React** (ADR-013 §2.3):
+   - layout, menu por escopo e menu do usuário passam para React;
+   - o `shell()` do `internal.js` passa a desenhar só a área de conteúdo, num contêiner montado pelo React (`LegacyHost`);
+   - a ponte `window.ZarticSession` entrega ao `can()` do legado a sessão e os escopos do `/me`, no lugar de `api('access')`;
+   - as telas legadas continuam em `/#/<módulo>`, no caminho `/`. O fragmento só é lido como rota em `/`: em `/convite`, ele é o token;
+   - o seletor de modo demonstração sai (ADR-013 §2.13).
+6. **Autorização na UI:** use `scopes` do `/me` para mostrar ou ocultar menus e ações (`*:view` para ver e `*:edit` para ações). Isso é **só experiência**: a API continua sendo a autoridade. Em 403 da API, mostre "Você não tem permissão para esta operação." sem deslogar.
+7. Remova o modo de identidade ChatGPT e qualquer texto sobre "entrar com ChatGPT".
 
 ### Testes
 Playwright contra a API local com seed:

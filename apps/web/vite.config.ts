@@ -1,92 +1,32 @@
-import vinext from "vinext";
-import { defineConfig } from "vite";
-import hostingConfig from "./.openai/hosting.json";
-import { readExecutionProfile } from "./scripts/execution-profile.mjs";
-import { configureToolEnvironment } from "./scripts/tool-environment.mjs";
-import { sites } from "./scripts/vite/sites-vite-plugin";
-import { connectorPreview } from "./scripts/vite/connector-preview-plugin.mjs";
+import react from '@vitejs/plugin-react';
+import { defineConfig, type ProxyOptions } from 'vite';
 
-const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
-  "00000000-0000-4000-8000-000000000000";
-
-const { d1, r2 } = hostingConfig;
-
-// macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
-const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
-const managedLinux = readExecutionProfile() === "managed-linux";
-
-const localBindingConfig = {
-  main: "./worker/index.ts",
-  compatibility_flags: ["nodejs_compat"],
-  d1_databases: d1
-    ? [
-        {
-          binding: d1,
-          database_name: "site-creator-d1",
-          database_id: SITE_CREATOR_PLACEHOLDER_DATABASE_ID,
-        },
-      ]
-    : [],
-  r2_buckets: r2
-    ? [
-        {
-          binding: r2,
-          bucket_name: "site-creator-r2",
-        },
-      ]
-    : [],
+/**
+ * Front do Zartic 360° (ADR-013 §2.2).
+ * - Dev em :3000, a origem de PUBLIC_APP_URL no .env.example da API. /api e /health vão por proxy para a API local:
+ *   mesma origem, como em produção, sem CORS (ADR-005).
+ * - Build estático em dist/, com hash nos arquivos de dist/assets/. Em produção, o Caddy serve o dist (deploy/Caddyfile).
+ * - public/ é copiado sem build: favicon, questionarios/ e os scripts legados (public/legacy/, scripts clássicos).
+ */
+const api: Record<string, ProxyOptions> = {
+  '^/api/': { target: 'http://localhost:3333' },
+  '^/health/': { target: 'http://localhost:3333' },
 };
 
-export default defineConfig(async ({ command }) => {
-  configureToolEnvironment(process.cwd());
-
-  // Wrangler snapshots its log path while the Cloudflare plugin is imported.
-  const { cloudflare } = await import("@cloudflare/vite-plugin");
-
-  return {
-    server: {
-      ...(managedLinux
-        ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] }
-        : {}),
-      ...(isCodexSeatbeltSandbox
-        ? { watch: { useFsEvents: false, usePolling: true } }
-        : {}),
+export default defineConfig({
+  plugins: [react()],
+  server: { port: 3000, strictPort: true, proxy: api },
+  preview: { port: 3000, strictPort: true, proxy: api },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    // Lido por scripts/check-bundle.mjs (orçamento, ADR-013 §2.12). O deploy tira dist/.vite antes de publicar.
+    manifest: true,
+    rolldownOptions: {
+      output: {
+        // Bibliotecas num chunk próprio: tem orçamento separado e muda menos que o código do app.
+        codeSplitting: { groups: [{ name: 'vendor', test: /[\\/]node_modules[\\/]/ }] },
+      },
     },
-    plugins: [
-      vinext(),
-      sites({ mockAuth: !managedLinux }),
-      connectorPreview(),
-      cloudflare({
-        viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
-        inspectorPort: false,
-        config: {
-          ...localBindingConfig,
-          ...(command === "serve"
-            ? {
-                services: [
-                  {
-                    binding: "CONNECTORS",
-                    service: "sites-connector-preview",
-                    entrypoint: "ConnectorPreview",
-                  },
-                ],
-              }
-            : {}),
-        },
-        ...(command === "serve"
-          ? {
-              auxiliaryWorkers: [
-                {
-                  config: {
-                    name: "sites-connector-preview",
-                    main: "./scripts/connector-preview/worker.mjs",
-                    compatibility_date: "2026-05-15",
-                  },
-                },
-              ],
-            }
-          : {}),
-      }),
-    ],
-  };
+  },
 });
