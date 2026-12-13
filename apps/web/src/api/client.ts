@@ -27,14 +27,17 @@ export function createApiClient(deps: ApiClientDeps) {
 
   /**
    * Chamada sem tipos. Corpo JSON vira `application/json`; `FormData` segue sem `Content-Type` (o navegador põe o
-   * boundary). Devolve o JSON da resposta, ou `null` sem corpo. Erro → `ApiError`.
+   * boundary). `undefined` e `null` são "sem corpo", e GET/HEAD nunca levam corpo: o legado escolhe o método pelo
+   * corpo (`body ? 'POST' : 'GET'`) e repassa o corpo "falso" junto. Devolve o JSON da resposta, ou `null` sem corpo.
+   * Erro → `ApiError`.
    */
   async function request(method: string, path: string, body?: unknown): Promise<unknown> {
     // Só caminhos da própria API: `//outro.host` ou uma URL absoluta mandariam a sessão para outra origem.
     if (!path.startsWith('/api/')) throw new TypeError(`Caminho fora da API: ${path}`);
     const init: RequestInit = { method: method.toUpperCase() };
-    if (body instanceof FormData) init.body = body;
-    else if (body !== undefined) {
+    const withBody = body !== undefined && body !== null && init.method !== 'GET' && init.method !== 'HEAD';
+    if (withBody && body instanceof FormData) init.body = body;
+    else if (withBody) {
       init.body = JSON.stringify(body);
       init.headers = { 'Content-Type': 'application/json' };
     }
@@ -94,7 +97,7 @@ const browser = createApiClient({
   baseUrl: globalThis.location?.origin ?? '',
   // Chamado sem `this`: `fetch` solto de `window` falha com "Illegal invocation".
   fetch: (request) => globalThis.fetch(request),
-  readCsrfCookie: () => (typeof document === 'undefined' ? null : readCsrfCookie(document.cookie)),
+  readCsrfCookie: () => (typeof document === 'undefined' ? null : readCsrfCookie(document.cookie, globalThis.location?.protocol === 'https:')),
   newRequestId,
 });
 
@@ -102,11 +105,16 @@ export const { api, request, onSessionEnded, setCsrfToken } = browser;
 
 // Fim de sessão: navegação completa para o login, que descarta todo o estado em memória, inclusive o do legado
 // (ADR-013 §2.5). `replace`: voltar não reabre a tela sem sessão.
-let leaving = false;
-onSessionEnded(() => {
-  if (leaving || typeof window === 'undefined') return;
-  const target = loginRedirectUrl(window.location);
-  if (!target) return;
-  leaving = true;
-  window.location.replace(target);
-});
+if (typeof window !== 'undefined') onSessionEnded(redirectToLoginOnce(window.location));
+
+/** Listener de `session:ended`: navega uma única vez para o login (`loginRedirectUrl`), nunca a partir de /login. */
+export function redirectToLoginOnce(location: Pick<Location, 'pathname' | 'search' | 'hash' | 'replace'>): () => void {
+  let leaving = false;
+  return () => {
+    if (leaving) return;
+    const target = loginRedirectUrl(location);
+    if (!target) return;
+    leaving = true;
+    location.replace(target);
+  };
+}

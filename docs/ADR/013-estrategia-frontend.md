@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito · errata em §7 (E1 a E3) |
 | **Data** | 2026-12-13 |
 | **Decisores** | Mantenedor do repositório (tarefa F00, aprovada em 2026-12-13 com os 6 pontos de §2.14; decisão D5 de `docs/TAREFAS-RESTANTES.md`) |
 | **Relacionados** | [ADR-001](001-stack-e-arquitetura.md) (padrão *strangler*) · [ADR-004](004-sessao-jwt-refresh-cookies.md) · [ADR-005](005-csrf-cors-mesma-origem.md) · [ADR-011](011-implantacao-servidor-empresa.md) · [ADR-012](012-envelope-erros-contratos.md) · `SPEC.md` §2.1, §8.1–8.3 · `docs/spec/identidade.md` (link de convite) · `docs/prompts/frontend/` F01–F08 |
@@ -82,7 +82,7 @@ Todas têm manutenção ativa. Saem, na F01: `next`, `vinext`, `wrangler`, `@clo
 
 - **Dev:** `pnpm --filter web dev` em `:3000` (a origem de `PUBLIC_APP_URL` no `.env.example` da API), com proxy de `/api` e `/health` para `http://localhost:3333`. Mesma origem, sem CORS; em HTTP os cookies não têm prefixo (ADR-004).
 - **Build:** `pnpm --filter web build` gera `apps/web/dist`, com os arquivos do código em `dist/assets/` e hash no nome.
-- **Produção:** o Caddy monta `apps/web/dist` somente leitura, sem serviço `web` separado (ADR-011, nota do B11). O build roda num container Node no `deploy/deploy.sh`, sem Node no servidor. **Mecanismo (F01):** o `apps/web/Dockerfile` faz o build e exporta só os arquivos estáticos (`docker build --output type=local`) para `apps/web/dist.new`. Depois da API nova no ar, o `deploy.sh` troca as pastas (`dist` vira `dist.previous`, para o rollback) e recria o Caddy, que só enxerga a pasta nova ao subir de novo. A variável `WEB_ROOT` do B11 saiu: o caminho é fixo, e uma `.env` antiga não consegue apontar o proxy para a página provisória.
+- **Produção:** o Caddy monta `dist` somente leitura (`WEB_ROOT=./apps/web/dist`), sem serviço `web` separado (ADR-011, nota do B11). O build roda num container Node no `deploy/deploy.sh`, sem Node no servidor; a F01 define o mecanismo.
 - **Fallback de SPA por lista:** o Caddy entrega `/index.html` só nas rotas do app: `/`, `/login`, `/convite` e `/<módulo>` ou `/<módulo>/*`, para os módulos de §2.6. Qualquer outro caminho é arquivo ou `404`, e o smoke test continua valendo. Uma checagem na CI compara a lista do Caddyfile com as rotas de primeiro nível do router.
 - **Cache HTTP:** `/assets/*` com `public, max-age=31536000, immutable`; `index.html` e os arquivos sem hash com `no-cache` (revalidação por ETag).
 - **Scripts legados:** ficam como scripts clássicos em `public/legacy/`, carregados pelo `index.html` na ordem atual, sem passar pelo bundler. Eles compartilham declarações de topo (`const ICONS`, por exemplo), que deixariam de ser globais como módulos ES. Cada F04 tira do `index.html` o script do seu módulo.
@@ -131,13 +131,13 @@ Os diretórios de `src/modules/` usam os nomes dos módulos da API (`AGENTS.md` 
   - usa `credentials: 'include'` e `cache: 'no-store'`;
   - manda `X-CSRF-Token` nos métodos não seguros, com o valor do cookie (`__Host-zartic_csrf` ou `zartic_csrf`) ou do `csrfToken` guardado em memória no login;
   - gera um `X-Request-Id` por chamada;
-  - em `401 TOKEN_EXPIRED`, faz um único `POST /api/auth/refresh` compartilhado pelas chamadas pendentes e repete a original **uma** vez, a partir de uma cópia da requisição feita antes do envio. `409` com `details.reason = "refresh_race"` também repete a original. `401 UNAUTHENTICATED` com cookie CSRF segue o mesmo caminho (F02): o cookie do access vence junto com o token, e a API não recebe o token vencido (`SPEC.md` §8.2);
+  - em `401 TOKEN_EXPIRED`, faz um único `POST /api/auth/refresh` compartilhado pelas chamadas pendentes e repete a original **uma** vez, a partir de uma cópia da requisição feita antes do envio. `409` com `details.reason = "refresh_race"` também repete a original;
   - com `SESSION_REVOKED` ou `UNAUTHENTICATED` no refresh, emite `session:ended`;
   - não define `Content-Type` em `FormData` nem em `POST` sem corpo;
   - converte o envelope em `ApiError { status, code, message, details, requestId }`.
 - **Só `src/api/` chama `fetch`.** O ESLint recusa `fetch` no resto de `src/`, e o legado chama pela ponte.
 - **Cada módulo** tem `src/modules/<m>/api.ts`, com as funções tipadas e as chaves de consulta. Os componentes usam essas funções, nunca o cliente direto.
-- **Tipos:** a API versiona o próprio OpenAPI num arquivo (`apps/api/openapi.json`), gerado por teste a partir de `GET /docs/json`, como já faz com `docs/security/rotas-escopos.md`. O `gen:api` do front roda o `openapi-typescript` sobre esse arquivo e grava `src/api/schema.d.ts`, que é commitado. A CI falha se algum dos dois estiver desatualizado. Contrato que muda na API quebra o *typecheck* do front no mesmo PR (`AGENTS.md` §2.3).
+- **Tipos:** a API versiona o próprio OpenAPI num arquivo, gerado por teste a partir de `GET /docs/json`, como já faz com `docs/security/rotas-escopos.md`. O `gen:api` do front roda o `openapi-typescript` sobre esse arquivo e grava `src/api/schema.d.ts`, que é commitado. A CI falha se algum dos dois estiver desatualizado. Contrato que muda na API quebra o *typecheck* do front no mesmo PR (`AGENTS.md` §2.3).
 - **Mensagens:** a `message` da API aparece ao usuário; o `requestId` fica em "detalhes", para o suporte. Nunca stack ou dado técnico. `403` mostra "Você não tem permissão para esta operação." sem deslogar.
 
 ### 2.5 Estado
@@ -332,3 +332,47 @@ Escolhas dentro da opção B:
 - W3C: Content Security Policy Level 3; Trusted Types.
 - Martin Fowler, *StranglerFigApplication*.
 - Medições deste ADR (2026-12-13): arquivos de `apps/web/public` comprimidos com gzip nível 9; vendor medido num bundle mínimo com esbuild (`--minify`, ESM, `NODE_ENV=production`) com react 19.3.1, react-router 8.5.4, @tanstack/react-query 5.108.7 e openapi-fetch 0.17.0.
+
+## 7. Errata
+
+As seções 1 a 6 são o texto aceito em 2026-12-13 (`654315b`) e não mudam (`AGENTS.md` §2.4). Cada correção de texto fica nesta seção, com data, origem, o trecho como foi aceito ("Onde se lê"), a correção ("Leia-se") e o motivo de não ser mudança de decisão. Mudança de decisão vira um ADR novo.
+
+### E1 · 2026-12-13 · §2.2, Produção · F01 (`3ab250a`)
+
+O texto aceito deixava o mecanismo do build para a F01. A F01 escreveu esse mecanismo direto no §2.2. Esta errata o registra, e o §2.2 voltou ao texto aceito.
+
+- **Onde se lê:** "o Caddy monta `dist` somente leitura (`WEB_ROOT=./apps/web/dist`), sem serviço `web` separado (ADR-011, nota do B11). O build roda num container Node no `deploy/deploy.sh`, sem Node no servidor; a F01 define o mecanismo."
+- **Leia-se:** "o Caddy monta `apps/web/dist` somente leitura, sem serviço `web` separado (ADR-011, nota do B11). O build roda num container Node no `deploy/deploy.sh`, sem Node no servidor. O `apps/web/Dockerfile` faz o build e exporta só os arquivos estáticos (`docker build --output type=local`) para `apps/web/dist.new`. Depois da API nova no ar, o `deploy.sh` troca as pastas (`dist` vira `dist.previous`, para o rollback) e recria o Caddy, que só enxerga a pasta nova ao subir de novo. A variável `WEB_ROOT` do B11 saiu: o caminho é fixo, e uma `.env` antiga não consegue apontar o proxy para a página provisória."
+- **Por que não muda a decisão:** o mecanismo foi delegado à F01 pelo próprio texto. O Caddy continua montando o `dist` estático, sem serviço `web`.
+
+### E2 · 2026-12-13 · §2.4 (e a menção em §1.2) · F02 (`40b2a6c`)
+
+A F02 corrigiu o §2.4 direto no texto. Esta errata registra a correção, e o §2.4 voltou ao texto aceito.
+
+- **Renovação.**
+  - **Onde se lê:** "em `401 TOKEN_EXPIRED`, faz um único `POST /api/auth/refresh` compartilhado pelas chamadas pendentes e repete a original **uma** vez, a partir de uma cópia da requisição feita antes do envio. `409` com `details.reason = "refresh_race"` também repete a original;"
+  - **Leia-se:** o mesmo, seguido de "`401 UNAUTHENTICATED` com cookie CSRF segue o mesmo caminho: o cookie do access vence junto com o token, e a API não recebe o token vencido (`SPEC.md` §8.2);".
+  - O mesmo vale para a "renovação em `401 TOKEN_EXPIRED`" citada no §1.2.
+- **Tipos.**
+  - **Onde se lê:** "a API versiona o próprio OpenAPI num arquivo,"
+  - **Leia-se:** "a API versiona o próprio OpenAPI num arquivo (`apps/api/openapi.json`),".
+- **Por que não muda a decisão:**
+  - o caminho do arquivo é detalhe de implementação;
+  - a renovação em `UNAUTHENTICATED` corrige uma premissa errada do texto: o cookie do access vence junto com o token, então a sessão vencida nunca chega à API como `TOKEN_EXPIRED`. A decisão continua a mesma: renovar o access vencido sem o usuário perceber (ADR-004). O mantenedor preferiu renovar também em `UNAUTHENTICATED` a mudar a API (`SPEC.md` §8.2).
+
+### E3 · 2026-12-13 · §2.4 · `fix/web-session-end`
+
+Nota 6 da [revisão independente do PR #14](../reviews/2026-12-13-pr14-f02.md): o fim da sessão no §2.4 omitia dois casos que o `SPEC.md` §8.2 já trazia.
+
+- **Cookie CSRF.**
+  - **Onde se lê:** "manda `X-CSRF-Token` nos métodos não seguros, com o valor do cookie (`__Host-zartic_csrf` ou `zartic_csrf`) ou do `csrfToken` guardado em memória no login;"
+  - **Leia-se:** "manda `X-CSRF-Token` nos métodos não seguros, com o valor do cookie do ambiente (`__Host-zartic_csrf` em HTTPS, `zartic_csrf` em HTTP local) ou, sem ele, do `csrfToken` guardado em memória no início da sessão e na renovação;".
+- **Fim da sessão.**
+  - **Onde se lê:** "com `SESSION_REVOKED` ou `UNAUTHENTICATED` no refresh, emite `session:ended`;"
+  - **Leia-se:** "emite `session:ended` nos casos do `SPEC.md` §8.2, passo 5: entre eles, `SESSION_REVOKED` ou `UNAUTHENTICATED` no refresh, `401 SESSION_REVOKED` em qualquer chamada e a falta do cookie CSRF, que encerra a sessão sem chamar o refresh (só o cookie indica sessão a renovar, não o `csrfToken` em memória);".
+- **O §2.4 resume, e o `SPEC.md` §8.2 é a lista completa do fluxo do front.** Inclui o `403 CSRF_INVALID` no refresh quando o cookie CSRF já sumiu e a recusa de requisições para outra origem. Quando os dois divergirem, vale o `SPEC.md` (`AGENTS.md`, ordem de precedência).
+- **Por que não muda a decisão:**
+  - "`SESSION_REVOKED` → login" já era contrato no `SPEC.md` §8.3 antes do aceite;
+  - "sem cookie CSRF" é o complemento da condição que o §2.4 já trazia para `UNAUTHENTICATED`;
+  - "conforme o ambiente" é o texto do prompt da F02;
+  - não mudam o cliente único, o refresh *single-flight*, a repetição única nem a navegação completa no fim da sessão (§2.5).

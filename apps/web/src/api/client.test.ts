@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { installLegacyApiBridge, type LegacyApi } from '../legacy/api-bridge.ts';
-import { createApiClient, loginRedirectUrl, unwrap } from './client.ts';
+import { createApiClient, loginRedirectUrl, redirectToLoginOnce, unwrap } from './client.ts';
 import { ApiError, GENERIC_MESSAGE, toApiError, UNAVAILABLE_MESSAGE, UNEXPECTED_MESSAGE, userMessage } from './errors.ts';
 
 const BASE = 'http://app.zartic.invalid';
@@ -120,6 +120,17 @@ describe('request (ponte do legado)', () => {
     expect(await sent[1]!.text()).toBe('{"customers":[]}');
   });
 
+  it('GET nunca leva corpo, e null é "sem corpo" (o legado passa o corpo "falso" junto com GET)', async () => {
+    const { client, sent } = setup(() => json(200, { ok: true }));
+
+    for (const body of [null, 0, '', false]) await expect(client.request('GET', '/api/recruitment/import', body)).resolves.toEqual({ ok: true });
+    await client.request('POST', '/api/auth/logout', null);
+
+    expect(sent.map((r) => r.method)).toEqual(['GET', 'GET', 'GET', 'GET', 'POST']);
+    expect(sent.every((r) => r.headers.get('Content-Type') === null)).toBe(true);
+    expect(await sent[4]!.text()).toBe('');
+  });
+
   it('FormData vai sem Content-Type JSON (o boundary é do navegador)', async () => {
     const { client, sent } = setup(() => json(200, { ok: true }));
     const form = new FormData();
@@ -159,13 +170,32 @@ describe('request (ponte do legado)', () => {
 
   it('a ponte window.ZarticApi delega ao cliente', async () => {
     const { client, sent } = setup(() => json(200, { ok: true }));
-    const target = {} as Window & { ZarticApi?: LegacyApi };
+    const target = {} as Window;
 
     installLegacyApiBridge(target, client);
 
     await expect(target.ZarticApi?.request('POST', '/api/recruitment/', { a: 1 })).resolves.toEqual({ ok: true });
     expect(sent[0]!.headers.get('X-CSRF-Token')).toBe('csrf-cookie');
     expect(Object.isFrozen(target.ZarticApi)).toBe(true);
+  });
+
+  it('a ponte não pode ser trocada nem apagada depois de instalada', () => {
+    const { client } = setup(() => json(200, { ok: true }));
+    const target = {} as Window;
+    installLegacyApiBridge(target, client);
+    const bridge = target.ZarticApi;
+    const fake: LegacyApi = { request: () => Promise.resolve('falso') };
+
+    expect(() => {
+      // @ts-expect-error -- a propriedade é somente leitura; o teste confere que a atribuição falha em tempo de execução.
+      target.ZarticApi = fake;
+    }).toThrow(TypeError);
+    expect(() => {
+      // @ts-expect-error -- idem, para `delete`.
+      delete target.ZarticApi;
+    }).toThrow(TypeError);
+    expect(() => Object.defineProperty(target, 'ZarticApi', { value: fake })).toThrow(TypeError);
+    expect(target.ZarticApi).toBe(bridge);
   });
 });
 
@@ -187,5 +217,23 @@ describe('redirecionamento ao fim da sessão', () => {
   it('fragmento que não é rota do legado não entra na URL', () => {
     expect(at('/customers', '', '#token=segredo')).toBe('/login?next=%2Fcustomers');
     expect(at('/', '', '#token=segredo')).toBe('/login');
+  });
+
+  it('session:ended navega uma única vez, com replace, e nunca a partir de /login', async () => {
+    const { client } = setup((request) =>
+      new URL(request.url).pathname === '/api/auth/refresh' ? json(401, envelope('SESSION_REVOKED', 'Sessão encerrada.')) : json(401, envelope('TOKEN_EXPIRED', 'Expirou.')),
+    );
+    const replaced: string[] = [];
+    const location = { pathname: '/customers', search: '', hash: '', replace: (url: string) => replaced.push(url) };
+    client.onSessionEnded(redirectToLoginOnce(location));
+
+    await client.request('GET', '/api/customers').catch(() => undefined);
+    await client.request('GET', '/api/customers').catch(() => undefined);
+
+    expect(replaced).toEqual(['/login?next=%2Fcustomers']);
+
+    const onLogin = { pathname: '/login', search: '', hash: '', replace: (url: string) => replaced.push(url) };
+    redirectToLoginOnce(onLogin)();
+    expect(replaced).toHaveLength(1);
   });
 });

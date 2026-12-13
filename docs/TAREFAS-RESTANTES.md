@@ -98,7 +98,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 ### F03 — Front (herdado da F01)
 - [ ] **Telas legadas sem sessão:** sem login, o legado mostra "Recurso não encontrado." (o `GET /api/internal/access` não existe na API nova) e o link "Entrar com o ChatGPT" (`/signin-with-chatgpt`), que agora responde 404. Saem com o bootstrap e o shell em React.
 - [ ] **`/login?next=`:** o proxy já redireciona os questionários sem sessão para `/login?next=%2Fquestionarios%2F…`, e o cliente da F02 manda para `/login?next=<tela atual>` quando a sessão acaba (inclusive `/%23%2F<módulo>` das telas legadas). Até a F03, `/login` abre o app legado. A F03 valida o `next` (ADR-013 §2.6).
-- [ ] **Avisos com "detalhes" (herdado da F02):** o aviso em React usa `userMessage(error)` de `src/api/errors.ts`, com a `message` da API e o `requestId` em "detalhes". O legado mostra só a `message` nos avisos dele.
+- [ ] **Avisos com "detalhes" (herdado da F02):** o aviso em React usa `userMessage(error)` de `src/api/errors.ts`, com a `message` da API e o `requestId` em "detalhes". O legado mostra só a `message` nos avisos dele. **Adiamento aceito pelo mantenedor em 2026-12-13:** a F02 não mostra o `requestId` em nenhum aviso (achado 2 da [revisão independente do PR #14](reviews/2026-12-13-pr14-f02.md)), e o item passou a ser critério de aceite da F03.
 - [ ] **Login e convite (herdado da F02):** chamar pelo cliente (`api.POST('/api/auth/login')`, `api.POST('/api/auth/invitations/accept')`), que já guarda o `csrfToken` da resposta. O fim de sessão já navega para o login (`onSessionEnded` em `src/api/client.ts`); não registrar outro redirecionamento.
 
 ### CI — job `deploy` (herdado do B11, visto na F01)
@@ -123,6 +123,10 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
   - remover o upload de lote de candidatos pelo usuário, em `recruitment.js` e em `recruitment-questionnaires.js`. Só o robô importa candidatos.
 
 ### Futuro (sem tarefa definida)
+- [ ] **API sem cookie de refresh, [ADR-018](ADR/018-csrf-refresh-logout-sem-sessao.md) (proposto, prioridade baixa):**
+  - a proposta: `POST /api/auth/refresh` responderia `401 UNAUTHENTICATED` e `POST /api/auth/logout` responderia `204`, em vez de `403 CSRF_INVALID`. Com cookie de refresh, o CSRF continua obrigatório;
+  - conflita com o ADR-005 §2.3, por isso espera a sua aprovação do ADR antes de qualquer código;
+  - o front já convive com a resposta atual: `SPEC.md` §8.2, e a F03 navega para o login no logout qualquer que seja a resposta.
 - [ ] **RF-34 — fila de sincronização** (BullMQ/Redis) para tirar a sync da requisição e o limite de 40 páginas.
 - [ ] Mais de uma réplica da API: rever o cache do token Auvo em memória (ADR-009) e o storage local (ADR-015 → S3).
 - [ ] Cache do relatório pode ficar defasado por até 10 min quando um mês **anterior** ao período é sincronizado. Aceito por ora; rever se incomodar.

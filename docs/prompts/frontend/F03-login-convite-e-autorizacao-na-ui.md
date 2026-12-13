@@ -18,7 +18,7 @@
    - envia `POST /api/auth/invitations/accept` e entra no sistema;
    - convite inválido ou expirado → orientação para pedir um novo convite.
 3. **Bootstrap:** ao abrir o app, `GET /api/auth/me`. Com 401, vai para `/login?next=<rota desejada>`. O `next` segue o ADR-013 §2.6: só rotas do app ou `/questionarios/`, sem open redirect. Em `/login` com sessão válida (o `/me` renova o access se preciso), segue direto para o `next`, sem pedir senha: é o caminho de volta do `forward_auth` dos questionários.
-4. **Logout** no menu do usuário: `POST /api/auth/logout` e navegação completa para `/login`, que descarta o estado em memória, inclusive o do legado (ADR-013 §2.5). O fim de sessão (`session:ended`) faz o mesmo.
+4. **Logout** no menu do usuário: `POST /api/auth/logout` e navegação completa para `/login`, que descarta o estado em memória, inclusive o do legado (ADR-013 §2.5). A navegação acontece qualquer que seja a resposta: se outra aba já saiu, hoje a API responde `403 CSRF_INVALID`, e o usuário não pode ficar preso na tela. O fim de sessão (`session:ended`) faz o mesmo.
 5. **Shell em React** (ADR-013 §2.3):
    - layout, menu por escopo e menu do usuário passam para React;
    - o `shell()` do `internal.js` passa a desenhar só a área de conteúdo, num contêiner montado pelo React (`LegacyHost`);
@@ -35,6 +35,13 @@ Playwright contra a API local com seed:
 - sessão que expira e renova de forma transparente (TTL de access curto no ambiente de teste);
 - menu oculto sem escopo;
 - logout.
+
+### Critérios de aceite
+- **`requestId` em "detalhes"** (ADR-013 §2.4; herdado da F02, adiamento aceito pelo mantenedor em 2026-12-13, achado 2 da [revisão independente do PR #14](../../reviews/2026-12-13-pr14-f02.md)):
+  - todo aviso de erro da API em React mostra a `message` e, em "detalhes", o `requestId`, com o texto de `userMessage(error)` (`src/api/errors.ts`). Inclui os avisos de login, convite, bootstrap, logout e `403`;
+  - nunca mostra stack, código interno ou corpo da resposta;
+  - teste de componente: o aviso mostra a `message` e o `requestId` de um `ApiError`, e a falha de rede (`NETWORK_ERROR`) mostra o id que o cliente enviou;
+  - as telas legadas que continuam depois da F03 mostram só a `message` até a F04 do módulo, que as reescreve em React. Registre no relatório quais ficaram assim.
 
 ## Formato da entrega (obrigatório)
 1. Resumo em até 10 linhas: o que mudou e por quê.
