@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-13 (F01) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-13 (F02) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -45,9 +45,9 @@
 ### Front-end
 | Tarefa | Status | Observação |
 |---|---|---|
-| F00 Estratégia (ADR-013) | 🔀 | `docs/adr-013-frontend-strategy`. ADR-013 **aceito** em 2026-12-13: Vite + React + TypeScript, módulo a módulo, corte único. Prompts F01 a F04, F06 e o README dos prompts ajustados a ele |
-| F01 Build próprio, sair dos Sites | 🔀 | `chore/web-vite-build`, empilhada sobre a F00. Vite + React + TS em `apps/web`; Next, vinext, wrangler, `app/api/*`, `components/ui` e `public/demo` fora; legado em `public/legacy/`. Caddy com *fallback* por lista, cache e questionários só com sessão (`forward_auth`); `deploy.sh` gera o `dist` num container. Job `web` na CI. Ensaio local do `deploy.sh` (duas implantações) com o smoke test verde. Toca o proxy e o acesso: revisão independente antes da aprovação |
-| F02 Cliente HTTP e sessão | ⏳ | Ver contratos novos na seção 3 |
+| F00 Estratégia (ADR-013) | ✅ | PR #13, com a F01. ADR-013 **aceito** em 2026-12-13: Vite + React + TypeScript, módulo a módulo, corte único. Prompts F01 a F04, F06 e o README dos prompts ajustados a ele |
+| F01 Build próprio, sair dos Sites | ✅ | PR #13 (`chore/web-vite-build`). Vite + React + TS em `apps/web`; Next, vinext, wrangler, `app/api/*`, `components/ui` e `public/demo` fora; legado em `public/legacy/`. Caddy com *fallback* por lista, cache e questionários só com sessão (`forward_auth`); `deploy.sh` gera o `dist` num container. Job `web` na CI. Ensaio local do `deploy.sh` (duas implantações) com o smoke test verde. Toca o proxy e o acesso: revisão independente antes da aprovação |
+| F02 Cliente HTTP e sessão | 🔀 | `feat/web-api-client`. Cliente único em `apps/web/src/api/` (`openapi-fetch` + `fetch` de sessão: CSRF, `X-Request-Id`, refresh *single-flight*, `ApiError`, `session:ended`). OpenAPI versionado em `apps/api/openapi.json` e tipos em `src/api/schema.d.ts`, conferidos na CI. Os três `api()` legados delegam à ponte `window.ZarticApi`. Renovação também em `401 UNAUTHENTICATED` com cookie CSRF (decisão do mantenedor; `SPEC.md` §8.2). Validado no navegador contra a API local |
 | F03 Login, convite, autorização na UI | ⏳ | Backend pronto (B01) |
 | F04 Migrar telas, por módulo | ⏳ | Todos os módulos já liberados pelo backend: `admin`, `clientes`, `atendimentos-integracoes`, `relatorios`, `processos`, `recrutamento`, `artigos`, `visão geral` |
 | F05 XSS e CSP | ⏳ | Depois do primeiro F04 |
@@ -62,7 +62,7 @@
 - **B11 entregue** na branch `chore/hardening-release`. Toca área sensível (rate limit, papel do banco): revisão independente antes da aprovação (`DEVELOPER.md` §7.3). Depois do merge, marque o job `deploy` da CI como obrigatório na proteção da `Developer` e da `main`.
 - **Decisão D2 (seção 4), agora com medição:** o relatório sem cache de um cliente com 5 anos de histórico leva 4,4 s (p95).
 - **Ensaio no servidor real** (seção 5), antes do corte.
-- **Front:** F01 entregue na branch `chore/web-vite-build`, empilhada sobre o commit de aceitação do ADR-013 (`654315b`), que ficou fora do PR #12. O PR da F01 leva os dois; a revisão independente vem antes da aprovação (`DEVELOPER.md` §7.3). Depois do merge, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`. A próxima é a F02.
+- **Front:** F02 entregue na branch `feat/web-api-client`. Toca a sessão no front (CSRF e renovação): revisão independente antes da aprovação (`DEVELOPER.md` §7.3). Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`. A próxima é a F03.
 - **Release `Developer` → `main`, quando você quiser:** leva H01, B07 a B11 e H02 para a `main`. Os fragmentos viram a próxima versão do SPEC (`DEVELOPER.md` §7.4).
 
 ---
@@ -97,7 +97,9 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 
 ### F03 — Front (herdado da F01)
 - [ ] **Telas legadas sem sessão:** sem login, o legado mostra "Recurso não encontrado." (o `GET /api/internal/access` não existe na API nova) e o link "Entrar com o ChatGPT" (`/signin-with-chatgpt`), que agora responde 404. Saem com o bootstrap e o shell em React.
-- [ ] **`/login?next=`:** o proxy já redireciona os questionários sem sessão para `/login?next=%2Fquestionarios%2F…`. Até a F03, `/login` abre o app legado.
+- [ ] **`/login?next=`:** o proxy já redireciona os questionários sem sessão para `/login?next=%2Fquestionarios%2F…`, e o cliente da F02 manda para `/login?next=<tela atual>` quando a sessão acaba (inclusive `/%23%2F<módulo>` das telas legadas). Até a F03, `/login` abre o app legado. A F03 valida o `next` (ADR-013 §2.6).
+- [ ] **Avisos com "detalhes" (herdado da F02):** o aviso em React usa `userMessage(error)` de `src/api/errors.ts`, com a `message` da API e o `requestId` em "detalhes". O legado mostra só a `message` nos avisos dele.
+- [ ] **Login e convite (herdado da F02):** chamar pelo cliente (`api.POST('/api/auth/login')`, `api.POST('/api/auth/invitations/accept')`), que já guarda o `csrfToken` da resposta. O fim de sessão já navega para o login (`onSessionEnded` em `src/api/client.ts`); não registrar outro redirecionamento.
 
 ### CI — job `deploy` (herdado do B11, visto na F01)
 - [ ] **`shellcheck` falha na base:** 1 erro em `deploy/lib/common.sh` (sem shebang nem diretiva `# shellcheck shell=bash`, SC2148) e notas SC2016/SC2015 em `backup.sh`, `restore-test.sh`, `smoke-test.sh` e `db/provision-app-role.sh`. Com a versão do Ubuntu 24.04 (0.9), o passo sai com 1, então o job fica vermelho em todo PR. Corrigir (diretiva no `common.sh` e ajuste ou `disable` comentado nas notas) antes de marcar o job como obrigatório.
@@ -111,7 +113,6 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [ ] IDs passam a ser **UUID**. Datas vêm em **UTC** (exibir no fuso local). O contrato de `Operation` é novo.
 - [ ] Relatório: **a análise vem pronta da API**. Remover `reporting.js`/`report360.js` do cálculo, sem manter duas implementações.
 - [ ] Revisão e notas: campos vazios são `null`, texto acima do limite dá 400 (o legado cortava em silêncio), `revision` é obrigatório ao editar e 409 indica conflito.
-- [ ] POST sem corpo (logout, refresh, reenvio de convite) **sem** `Content-Type`.
 - [ ] Sincronização pode levar minutos: mostrar progresso/estado e não disparar de novo (409 se já estiver em execução).
 - [ ] **Processos (B07):** `processes.js` usa o contrato antigo (lista com catálogo, `members`, gravação do processo inteiro). Agora: lista paginada, `GET /api/processes/catalog`, `GET /api/processes/assignees` (até 500), `PATCH` por etapa com `revision` e anexos por multipart.
 - [ ] **Recrutamento (B08):**
@@ -188,6 +189,8 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 
 | Pendência | Resolvida em |
 |---|---|
+| Cliente HTTP único do front: CSRF, `X-Request-Id`, refresh *single-flight* com uma repetição, `409 refresh_race`, `session:ended`, `ApiError`; POST sem corpo e upload `FormData` sem `Content-Type` JSON; só `src/api/` chama `fetch` (lint) | F02 |
+| Sessão de 15 min no front: o cookie do access vence com o token, e a API responde `UNAUTHENTICATED`, não `TOKEN_EXPIRED`. O cliente renova também nesse caso, quando há cookie CSRF (`SPEC.md` §8.2) | F02 |
 | MinIO sem imagem pública → SeaweedFS (ADR-014) → disco local com troca por variável (ADR-015) | B02 |
 | Portas do Compose parametrizadas | B02 |
 | Corpo JSON vazio sai no envelope padrão | B02 |

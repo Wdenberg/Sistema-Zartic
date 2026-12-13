@@ -19,18 +19,20 @@
 
     <!--
       Scripts legados (ADR-013 §2.2): clássicos, fora do bundler e nesta ordem, porque compartilham declarações de topo.
+      `defer`: scripts defer e módulos rodam na ordem do documento, então estes rodam depois do script do app (no
+      <head>), que instala a ponte window.ZarticApi usada pelos api() legados (F02).
       Cada F04 tira daqui o script do módulo que migrou.
     -->
-    <script src="/legacy/core.js"></script>
-    <script src="/legacy/icons.js"></script>
-    <script src="/legacy/reporting.js"></script>
-    <script src="/legacy/report360.js"></script>
-    <script src="/legacy/report360-ui.js"></script>
-    <script src="/legacy/report360-forms.js"></script>
-    <script src="/legacy/admin.js"></script>
-    <script src="/legacy/processes.js"></script>
-    <script src="/legacy/recruitment-questionnaires.js"></script>
-    <script src="/legacy/recruitment.js"></script>
-    <script src="/legacy/internal.js"></script>
+    <script defer src="/legacy/core.js"></script>
+    <script defer src="/legacy/icons.js"></script>
+    <script defer src="/legacy/reporting.js"></script>
+    <script defer src="/legacy/report360.js"></script>
+    <script defer src="/legacy/report360-ui.js"></script>
+    <script defer src="/legacy/report360-forms.js"></script>
+    <script defer src="/legacy/admin.js"></script>
+    <script defer src="/legacy/processes.js"></script>
+    <script defer src="/legacy/recruitment-questionnaires.js"></script>
+    <script defer src="/legacy/recruitment.js"></script>
+    <script defer src="/legacy/internal.js"></script>
   </body>
 </html>

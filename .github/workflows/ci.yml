@@ -39,6 +39,7 @@ jobs:
       - name: Lint
         run: pnpm --filter @zartic360/api lint
 
+      # Inclui o teste openapi-file, que falha se apps/api/openapi.json não for o OpenAPI do código.
       - name: Test
         run: pnpm --filter @zartic360/api test
 
@@ -67,6 +68,15 @@ jobs:
 
       - name: Install (lockfile congelado)
         run: pnpm install --frozen-lockfile --filter "web..."
+
+      # ADR-013 §2.4: tipos gerados de apps/api/openapi.json (que o job "api" confere contra o código da API).
+      - name: Tipos da API em dia (src/api/schema.d.ts)
+        run: |
+          pnpm --filter web gen:api
+          git diff --exit-code -- apps/web/src/api/schema.d.ts || {
+            echo "::error::apps/web/src/api/schema.d.ts desatualizado: rode 'pnpm --filter web gen:api' e comite o resultado."
+            exit 1
+          }
 
       - name: Typecheck
         run: pnpm --filter web typecheck

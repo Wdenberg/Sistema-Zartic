@@ -11,7 +11,8 @@ window.ZarticProcesses={create(ctx){
  const state=s=>closed(s)?{color:'green',label:'Concluída'}:s.due&&Date.parse(s.due)<Date.now()?{color:'red',label:'Atrasada'}:!assigned(s)||!s.due||['Bloqueada','Em validação'].includes(s.status)||Date.parse(s.due)-Date.now()<86400000?{color:'yellow',label:s.status==='Bloqueada'?'Bloqueada':!assigned(s)?'Sem responsável':!s.due?'Sem prazo':s.status==='Em validação'?'Em validação':'Prazo próximo'}:{color:'green',label:'Em dia'};
  const chip=s=>{const x=state(s);return `<span class="chip ${x.color}">${x.label}</span>`;};
  const summary=r=>{const active=r.steps.filter(s=>!closed(s));return !active.length?{color:'green',label:'Concluído'}:active.some(s=>state(s).color==='red')?{color:'red',label:'Atrasado'}:active.some(s=>state(s).color==='yellow')?{color:'yellow',label:'Atenção'}:{color:'green',label:'Em dia'};};
- async function api(path='',body){const isFile=body instanceof FormData;const r=await fetch('/api/processes'+(path?'/'+path:''),{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:body&&!isFile?{'Content-Type':'application/json'}:{},body:body?(isFile?body:JSON.stringify(body)):undefined});const d=await r.json().catch(()=>null);if(!r.ok||!d)throw Error(d?.error?.message||d?.error||'Não foi possível concluir.');return d;}
+ // Cliente único da API pela ponte do app (src/legacy/api-bridge.ts). FormData segue sem Content-Type.
+ async function api(path='',body){return window.ZarticApi.request(body?'POST':'GET','/api/processes'+(path?'/'+path:''),body);}
  async function load(){if(loading)return;loading=true;error='';try{data=await api();}catch(e){error=e.message;}finally{loading=false;render();}}
  let memberRequest=null;
  const visible=()=>!document.hidden&&location.hash.replace(/^#\/?/,'').split('/')[0]==='processes';

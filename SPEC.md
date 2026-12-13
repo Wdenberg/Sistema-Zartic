@@ -214,6 +214,7 @@ Tabela transversal da migração (§11), fora do diagrama e removível depois do
 - **Corpo máximo**: 2 MB (JSON); 4 MB nos lotes de recrutamento; 11 MB no upload multipart. O proxy recusa corpo acima de 12 MB.
 - **Rota × escopo**: a tabela de todas as rotas, com quem acessa, escopos, CSRF, corpo máximo e limites de taxa, é gerada do OpenAPI em [`docs/security/rotas-escopos.md`](docs/security/rotas-escopos.md). O teste `route-access` falha se ela divergir do código ou se uma rota quebrar as regras de escopo.
 - O OpenAPI em `/docs/json` é gerado dos schemas Zod e é o contrato executável. Esta seção é o contrato de referência humano.
+- O mesmo OpenAPI fica versionado em `apps/api/openapi.json`, gravado pelo teste `openapi-file`, e o front gera dele os tipos (`apps/web/src/api/schema.d.ts`, `pnpm --filter web gen:api`). A CI falha se algum dos dois estiver desatualizado: contrato que muda na API quebra o *typecheck* do front no mesmo PR.
 
 ### 8.2 Autenticação nas requisições
 
@@ -226,12 +227,14 @@ Tabela transversal da migração (§11), fora do diagrama e removível depois do
 
 Em desenvolvimento HTTP os cookies perdem o prefixo (`zartic_at`, `zartic_rt`, `zartic_csrf`).
 
-**Fluxo do front:**
+**Fluxo do front** (cliente único em `apps/web/src/api/`, ADR-013 §2.4):
 1. `POST /api/auth/login` → guarda `csrfToken` em memória (também disponível no cookie).
-2. Requisições com `credentials: 'include'` e `X-CSRF-Token` nos métodos não seguros.
-3. Recebeu `401 TOKEN_EXPIRED` → `POST /api/auth/refresh` (uma vez, serializado entre chamadas) → repete a original.
+2. Requisições com `credentials: 'include'` e `X-CSRF-Token` nos métodos não seguros: o valor do cookie CSRF ou, sem ele, o guardado em memória.
+3. Recebeu `401 TOKEN_EXPIRED` → `POST /api/auth/refresh` (uma vez, serializado entre chamadas) → repete a original uma vez.
+   - `401 UNAUTHENTICATED` segue o mesmo caminho quando há cookie CSRF, exceto no login, no refresh, no logout e no aceite de convite. O cookie do access dura o mesmo que o token (15 min), e o navegador o apaga ao vencer: a API recebe a requisição sem o token e responde `UNAUTHENTICATED`, não `TOKEN_EXPIRED`.
+   - Sem cookie CSRF, não há sessão para renovar (ele dura o mesmo que o cookie de refresh e sai no logout): segue direto para o passo 5, sem chamar o refresh.
 4. Recebeu `409` com `details.reason = "refresh_race"` no refresh → repete a original (outra aba já renovou).
-5. Recebeu `401 SESSION_REVOKED`/`UNAUTHENTICATED` no refresh → tela de login.
+5. Recebeu `401 SESSION_REVOKED`/`UNAUTHENTICATED` no refresh, ou `401 SESSION_REVOKED` em qualquer chamada → evento `session:ended` e tela de login (`/login?next=<tela atual>`).
 
 ### 8.3 Erros
 
