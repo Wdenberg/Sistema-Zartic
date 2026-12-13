@@ -31,6 +31,7 @@
 
 - **Contratos** (`SPEC.md` §8, `docs/spec/`): listas paginadas por cursor, nenhuma rota que devolve a base inteira, relatório calculado na API, `revision` com `409 REVISION_CONFLICT`, IDs UUID, datas em UTC e o envelope único de erro. Cada tela muda o fluxo de dados, não só a URL.
 - **Sessão** (`SPEC.md` §8.2, ADR-004 e ADR-005): cookies `HttpOnly`, `X-CSRF-Token` nos métodos não seguros e renovação em `401 TOKEN_EXPIRED`, serializada entre chamadas.
+  *→ ver Errata E2 (§7)*
 - **XSS:** com os tokens em `HttpOnly`, um XSS não lê a sessão, mas age como o usuário de dentro da página: lê o cookie CSRF, que é legível de propósito, e chama a API. A defesa contra XSS passa a ser o principal controle de segurança do front.
 - **Implantação** (ADR-011, B11): o Caddy serve o build estático (`WEB_ROOT`) com `try_files {path} {path}/index.html`, sem *fallback* de SPA. O `deploy/smoke-test.sh` exige `404` em caminhos desconhecidos (`/uploads/<chave>`, `/<chave>`).
 - **Convite:** o link é `${PUBLIC_APP_URL}/convite#token=<token>` (`docs/spec/identidade.md`). `/convite` é um caminho, e o fragmento é o token.
@@ -83,6 +84,7 @@ Todas têm manutenção ativa. Saem, na F01: `next`, `vinext`, `wrangler`, `@clo
 - **Dev:** `pnpm --filter web dev` em `:3000` (a origem de `PUBLIC_APP_URL` no `.env.example` da API), com proxy de `/api` e `/health` para `http://localhost:3333`. Mesma origem, sem CORS; em HTTP os cookies não têm prefixo (ADR-004).
 - **Build:** `pnpm --filter web build` gera `apps/web/dist`, com os arquivos do código em `dist/assets/` e hash no nome.
 - **Produção:** o Caddy monta `dist` somente leitura (`WEB_ROOT=./apps/web/dist`), sem serviço `web` separado (ADR-011, nota do B11). O build roda num container Node no `deploy/deploy.sh`, sem Node no servidor; a F01 define o mecanismo.
+  *→ ver Errata E1 (§7)*
 - **Fallback de SPA por lista:** o Caddy entrega `/index.html` só nas rotas do app: `/`, `/login`, `/convite` e `/<módulo>` ou `/<módulo>/*`, para os módulos de §2.6. Qualquer outro caminho é arquivo ou `404`, e o smoke test continua valendo. Uma checagem na CI compara a lista do Caddyfile com as rotas de primeiro nível do router.
 - **Cache HTTP:** `/assets/*` com `public, max-age=31536000, immutable`; `index.html` e os arquivos sem hash com `no-cache` (revalidação por ETag).
 - **Scripts legados:** ficam como scripts clássicos em `public/legacy/`, carregados pelo `index.html` na ordem atual, sem passar pelo bundler. Eles compartilham declarações de topo (`const ICONS`, por exemplo), que deixariam de ser globais como módulos ES. Cada F04 tira do `index.html` o script do seu módulo.
@@ -130,14 +132,18 @@ Os diretórios de `src/modules/` usam os nomes dos módulos da API (`AGENTS.md` 
 - **`src/api/client.ts`:** um `openapi-fetch` criado com um `fetch` de sessão próprio, que:
   - usa `credentials: 'include'` e `cache: 'no-store'`;
   - manda `X-CSRF-Token` nos métodos não seguros, com o valor do cookie (`__Host-zartic_csrf` ou `zartic_csrf`) ou do `csrfToken` guardado em memória no login;
+    *→ ver Errata E3 (§7)*
   - gera um `X-Request-Id` por chamada;
   - em `401 TOKEN_EXPIRED`, faz um único `POST /api/auth/refresh` compartilhado pelas chamadas pendentes e repete a original **uma** vez, a partir de uma cópia da requisição feita antes do envio. `409` com `details.reason = "refresh_race"` também repete a original;
+    *→ ver Errata E2 (§7)*
   - com `SESSION_REVOKED` ou `UNAUTHENTICATED` no refresh, emite `session:ended`;
+    *→ ver Errata E3 (§7)*
   - não define `Content-Type` em `FormData` nem em `POST` sem corpo;
   - converte o envelope em `ApiError { status, code, message, details, requestId }`.
 - **Só `src/api/` chama `fetch`.** O ESLint recusa `fetch` no resto de `src/`, e o legado chama pela ponte.
 - **Cada módulo** tem `src/modules/<m>/api.ts`, com as funções tipadas e as chaves de consulta. Os componentes usam essas funções, nunca o cliente direto.
 - **Tipos:** a API versiona o próprio OpenAPI num arquivo, gerado por teste a partir de `GET /docs/json`, como já faz com `docs/security/rotas-escopos.md`. O `gen:api` do front roda o `openapi-typescript` sobre esse arquivo e grava `src/api/schema.d.ts`, que é commitado. A CI falha se algum dos dois estiver desatualizado. Contrato que muda na API quebra o *typecheck* do front no mesmo PR (`AGENTS.md` §2.3).
+  *→ ver Errata E2 (§7)*
 - **Mensagens:** a `message` da API aparece ao usuário; o `requestId` fica em "detalhes", para o suporte. Nunca stack ou dado técnico. `403` mostra "Você não tem permissão para esta operação." sem deslogar.
 
 ### 2.5 Estado
@@ -335,7 +341,7 @@ Escolhas dentro da opção B:
 
 ## 7. Errata
 
-As seções 1 a 6 são o texto aceito em 2026-12-13 (`654315b`) e não mudam (`AGENTS.md` §2.4). Cada correção de texto fica nesta seção, com data, origem, o trecho como foi aceito ("Onde se lê"), a correção ("Leia-se") e o motivo de não ser mudança de decisão. Mudança de decisão vira um ADR novo.
+As seções 1 a 6 são o texto aceito em 2026-12-13 (`654315b`) e não mudam (`AGENTS.md` §2.4). A única adição a elas é o marcador *→ ver Errata En (§7)*, numa linha própria logo depois de cada trecho corrigido. Cada correção de texto fica nesta seção, com data, origem, o trecho como foi aceito ("Onde se lê"), a correção ("Leia-se") e o motivo de não ser mudança de decisão. Mudança de decisão vira um ADR novo.
 
 ### E1 · 2026-12-13 · §2.2, Produção · F01 (`3ab250a`)
 

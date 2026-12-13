@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-13 (F02) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-13 (F02 concluída: PRs #14 e #15) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -33,7 +33,7 @@
 | B09 Artigos e visão geral | ✅ | PR #5 | Na `Developer`. Inclui a classificação das leituras de B07/B08 e o teto de 500 dos responsáveis. 737 testes verdes; smoke test no Docker OK (seção 5) |
 | H02 Reduzir conflitos (SPEC por módulo, registro de módulos) | ✅ | PRs #7, #8 | Na `Developer`. Especificação por módulo em `docs/spec/`, changelog por fragmentos e registro de módulos em `src/modules/index.ts` (ADR-017) |
 | B10 Migração D1 → PostgreSQL | ✅ | PR #10 | Na `Developer`. CLI `import:d1` testado com um export fictício. Falta a execução com o export real (seção 5) e a lista D6 (seção 4) |
-| B11 Endurecimento e release | 🔀 | `chore/hardening-release` | Revisão de segurança (`docs/security/`), rate limit antes do guard e por principal, papel `zartic_app`, `deploy/` (Caddy, Compose de produção, backup, restauração, alerta de disco, journald), CI e teste de carga (`docs/perf/`). Ensaio de ponta a ponta local; falta o ensaio no servidor (seção 5). 807 testes verdes |
+| B11 Endurecimento e release | ✅ | PR #11 | Na `Developer` (`3725791`, 2026-12-11). **Mesclado sem a revisão independente** do `DEVELOPER.md` §7.3, que ainda pode ser feita sobre `git diff dd33c28..3725791`. Revisão de segurança (`docs/security/`), rate limit antes do guard e por principal, papel `zartic_app`, `deploy/` (Caddy, Compose de produção, backup, restauração, alerta de disco, journald), CI e teste de carga (`docs/perf/`). Ensaio de ponta a ponta local; falta o ensaio no servidor (seção 5). 807 testes verdes |
 
 ### Documentação
 | Tarefa | Status | Branch / commit | Observação |
@@ -47,7 +47,7 @@
 |---|---|---|
 | F00 Estratégia (ADR-013) | ✅ | PR #13, com a F01. ADR-013 **aceito** em 2026-12-13: Vite + React + TypeScript, módulo a módulo, corte único. Prompts F01 a F04, F06 e o README dos prompts ajustados a ele |
 | F01 Build próprio, sair dos Sites | ✅ | PR #13 (`chore/web-vite-build`). Vite + React + TS em `apps/web`; Next, vinext, wrangler, `app/api/*`, `components/ui` e `public/demo` fora; legado em `public/legacy/`. Caddy com *fallback* por lista, cache e questionários só com sessão (`forward_auth`); `deploy.sh` gera o `dist` num container. Job `web` na CI. Ensaio local do `deploy.sh` (duas implantações) com o smoke test verde. Toca o proxy e o acesso: revisão independente antes da aprovação |
-| F02 Cliente HTTP e sessão | 🔀 | `feat/web-api-client`. Cliente único em `apps/web/src/api/` (`openapi-fetch` + `fetch` de sessão: CSRF, `X-Request-Id`, refresh *single-flight*, `ApiError`, `session:ended`). OpenAPI versionado em `apps/api/openapi.json` e tipos em `src/api/schema.d.ts`, conferidos na CI. Os três `api()` legados delegam à ponte `window.ZarticApi`. Renovação também em `401 UNAUTHENTICATED` com cookie CSRF (decisão do mantenedor; `SPEC.md` §8.2). Validado no navegador contra a API local |
+| F02 Cliente HTTP e sessão | ✅ | PR #14 (`feat/web-api-client`) e PR #15 (`fix/web-session-end`). **Revisão independente do #14**, feita depois do merge ([relatório](reviews/2026-12-13-pr14-f02.md)): um achado médio, a aba que já tinha renovado a sessão ficava presa em `403 CSRF_INVALID` quando o logout era feito em outra aba. O #15 corrige esse achado, os de gravidade baixa e as notas. A revisão da branch do #15 ([relatório](reviews/2026-12-13-fix-web-session-end.md)) não achou nada de gravidade alta ou média. O #15 também traz a errata do ADR-013 (§7), a regra de errata para ADR aceito (`AGENTS.md` §2.4) e o ADR-018 proposto. O `requestId` em "detalhes" ficou para a F03 (adiamento aceito pelo mantenedor). Cliente único em `apps/web/src/api/` (`openapi-fetch` + `fetch` de sessão: CSRF, `X-Request-Id`, refresh *single-flight*, `ApiError`, `session:ended`). OpenAPI versionado em `apps/api/openapi.json` e tipos em `src/api/schema.d.ts`, conferidos na CI. Os três `api()` legados delegam à ponte `window.ZarticApi`. Renovação também em `401 UNAUTHENTICATED` com cookie CSRF (decisão do mantenedor; `SPEC.md` §8.2). Validado no navegador contra a API local |
 | F03 Login, convite, autorização na UI | ⏳ | Backend pronto (B01) |
 | F04 Migrar telas, por módulo | ⏳ | Todos os módulos já liberados pelo backend: `admin`, `clientes`, `atendimentos-integracoes`, `relatorios`, `processos`, `recrutamento`, `artigos`, `visão geral` |
 | F05 XSS e CSP | ⏳ | Depois do primeiro F04 |
@@ -57,13 +57,13 @@
 
 ---
 
-## 2. Próximo passo: PR do B11, decisão do relatório (D2) e front
+## 2. Próximo passo: F03, decisão do relatório (D2) e ensaio no servidor
 
-- **B11 entregue** na branch `chore/hardening-release`. Toca área sensível (rate limit, papel do banco): revisão independente antes da aprovação (`DEVELOPER.md` §7.3). Depois do merge, marque o job `deploy` da CI como obrigatório na proteção da `Developer` e da `main`.
+- **Próxima tarefa: F03** (login, convite, logout e autorização na UI; `docs/prompts/frontend/F03-login-convite-e-autorizacao-na-ui.md`), a partir da `Developer` (`e62be0e` ou depois). Ela traz o critério de aceite herdado da F02: o `requestId` em "detalhes". Toca autenticação e sessão no front, então precisa da revisão independente (`DEVELOPER.md` §7.3). Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
+- **B11** está na `Developer` (PR #11) sem a revisão independente. Ela pode ser feita a qualquer momento sobre `git diff dd33c28..3725791`. Marque o job `deploy` como obrigatório depois de corrigir o `shellcheck` (seção 3).
 - **Decisão D2 (seção 4), agora com medição:** o relatório sem cache de um cliente com 5 anos de histórico leva 4,4 s (p95).
 - **Ensaio no servidor real** (seção 5), antes do corte.
-- **Front:** F02 entregue na branch `feat/web-api-client`. Toca a sessão no front (CSRF e renovação): revisão independente antes da aprovação (`DEVELOPER.md` §7.3). Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`. A próxima é a F03.
-- **Release `Developer` → `main`, quando você quiser:** leva H01, B07 a B11 e H02 para a `main`. Os fragmentos viram a próxima versão do SPEC (`DEVELOPER.md` §7.4).
+- **Release `Developer` → `main`, quando você quiser:** leva H01, B07 a B11, H02 e F00 a F02 (PRs #12 a #15) para a `main`. Os fragmentos viram a próxima versão do SPEC (`DEVELOPER.md` §7.4).
 
 ---
 
@@ -195,6 +195,8 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 |---|---|
 | Cliente HTTP único do front: CSRF, `X-Request-Id`, refresh *single-flight* com uma repetição, `409 refresh_race`, `session:ended`, `ApiError`; POST sem corpo e upload `FormData` sem `Content-Type` JSON; só `src/api/` chama `fetch` (lint) | F02 |
 | Sessão de 15 min no front: o cookie do access vence com o token, e a API responde `UNAUTHENTICATED`, não `TOKEN_EXPIRED`. O cliente renova também nesse caso, quando há cookie CSRF (`SPEC.md` §8.2) | F02 |
+| Fim de sessão numa aba que já renovou: logout em outra aba ou sessão vencida levam ao login, sem ficar preso em `403 CSRF_INVALID`. Também: GET sem corpo; `SESSION_REVOKED` na repetição; requisição para outra origem recusada; em HTTPS só o `__Host-zartic_csrf`; a ponte `window.ZarticApi` não pode ser trocada e, quando falta, os `api()` dão mensagem em PT-BR. Tudo da revisão independente do PR #14 | PR #15 |
+| O texto de ADR aceito não é editado: correção vai na "Errata", com marcador junto ao trecho, e mudança de decisão vai num ADR novo (`AGENTS.md` §2.4, `docs/ADR/README.md`). ADR-013 com errata E1 a E3 | PR #15 e `docs/f02-followups` |
 | MinIO sem imagem pública → SeaweedFS (ADR-014) → disco local com troca por variável (ADR-015) | B02 |
 | Portas do Compose parametrizadas | B02 |
 | Corpo JSON vazio sai no envelope padrão | B02 |

@@ -35,7 +35,7 @@ Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alterna
 
 ## Como corrigir o texto de um ADR aceito (errata)
 
-As seções de um ADR aceito ficam como foram aprovadas. Só mudam o campo **Status** e uma seção **Errata**, a última do arquivo.
+As seções de um ADR aceito ficam como foram aprovadas. Só mudam três coisas: o campo **Status**, uma seção **Errata** (a última do arquivo) e os marcadores que apontam para ela.
 
 1. **Confira se é correção de texto:** omissão, ambiguidade, erro de fato ou detalhe que o próprio ADR deixou para uma tarefa. Se a correção muda o que foi decidido (escolha, alternativa, regra), é um ADR novo. Na dúvida, pergunte ao mantenedor.
 2. **Acrescente uma entrada à seção Errata,** criando a seção se ela não existir. Cada entrada leva:
@@ -44,7 +44,10 @@ As seções de um ADR aceito ficam como foram aprovadas. Só mudam o campo **Sta
    - a correção ("Leia-se");
    - por que não muda a decisão.
 3. **Status:** "Aceito · errata em §N (E1 a En)", no ADR e no índice acima.
-4. **Não edite o corpo do ADR,** nem para pôr uma marca: o status já avisa quem lê que há errata.
+4. **Marcador junto ao trecho corrigido:**
+   - logo depois do parágrafo ou do item afetado, acrescente uma linha só com *→ ver Errata En (§N)*, com o recuo do item para continuar dentro dele na lista;
+   - o texto aceito não muda: nem uma palavra, nem a marca no fim da linha. Um `git diff <commit do aceite> -- <ADR>` mostra só linhas acrescentadas, fora a linha do status;
+   - um trecho corrigido por mais de uma entrada leva um marcador para cada uma.
 
 Exemplo: [ADR-013](013-estrategia-frontend.md) §7.
 
