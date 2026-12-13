@@ -36,6 +36,13 @@ Playwright contra a API local com seed:
 - menu oculto sem escopo;
 - logout.
 
+### Critérios de aceite
+- **`requestId` em "detalhes"** (ADR-013 §2.4; herdado da F02, adiamento aceito pelo mantenedor em 2026-12-13, achado 2 da [revisão independente do PR #14](../../reviews/2026-12-13-pr14-f02.md)):
+  - todo aviso de erro da API em React mostra a `message` e, em "detalhes", o `requestId`, com o texto de `userMessage(error)` (`src/api/errors.ts`). Inclui os avisos de login, convite, bootstrap, logout e `403`;
+  - nunca mostra stack, código interno ou corpo da resposta;
+  - teste de componente: o aviso mostra a `message` e o `requestId` de um `ApiError`, e a falha de rede (`NETWORK_ERROR`) mostra o id que o cliente enviou;
+  - as telas legadas que continuam depois da F03 mostram só a `message` até a F04 do módulo, que as reescreve em React. Registre no relatório quais ficaram assim.
+
 ## Formato da entrega (obrigatório)
 1. Resumo em até 10 linhas: o que mudou e por quê.
 2. Lista de arquivos criados/alterados.

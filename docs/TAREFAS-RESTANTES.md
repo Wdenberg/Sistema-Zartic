@@ -98,7 +98,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 ### F03 — Front (herdado da F01)
 - [ ] **Telas legadas sem sessão:** sem login, o legado mostra "Recurso não encontrado." (o `GET /api/internal/access` não existe na API nova) e o link "Entrar com o ChatGPT" (`/signin-with-chatgpt`), que agora responde 404. Saem com o bootstrap e o shell em React.
 - [ ] **`/login?next=`:** o proxy já redireciona os questionários sem sessão para `/login?next=%2Fquestionarios%2F…`, e o cliente da F02 manda para `/login?next=<tela atual>` quando a sessão acaba (inclusive `/%23%2F<módulo>` das telas legadas). Até a F03, `/login` abre o app legado. A F03 valida o `next` (ADR-013 §2.6).
-- [ ] **Avisos com "detalhes" (herdado da F02):** o aviso em React usa `userMessage(error)` de `src/api/errors.ts`, com a `message` da API e o `requestId` em "detalhes". O legado mostra só a `message` nos avisos dele.
+- [ ] **Avisos com "detalhes" (herdado da F02):** o aviso em React usa `userMessage(error)` de `src/api/errors.ts`, com a `message` da API e o `requestId` em "detalhes". O legado mostra só a `message` nos avisos dele. **Adiamento aceito pelo mantenedor em 2026-12-13:** a F02 não mostra o `requestId` em nenhum aviso (achado 2 da [revisão independente do PR #14](reviews/2026-12-13-pr14-f02.md)), e o item passou a ser critério de aceite da F03.
 - [ ] **Login e convite (herdado da F02):** chamar pelo cliente (`api.POST('/api/auth/login')`, `api.POST('/api/auth/invitations/accept')`), que já guarda o `csrfToken` da resposta. O fim de sessão já navega para o login (`onSessionEnded` em `src/api/client.ts`); não registrar outro redirecionamento.
 
 ### CI — job `deploy` (herdado do B11, visto na F01)
