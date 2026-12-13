@@ -324,24 +324,33 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 - [ ] Nova dependência (justificativa)
 
 ## Checklist (AGENTS.md §6)
+<!-- Item que não se aplica: troque "- [ ]" por "- N/A: <motivo>", sem marcar a caixa. -->
 - [ ] typecheck · lint · test verdes
 - [ ] config.access com menor escopo suficiente; consultas filtram organization_id
 - [ ] Auditoria das ações sensíveis; nenhum segredo em log/resposta
 - [ ] Especificação (docs/spec/ ou SPEC.md) e ADR atualizados quando aplicável; fragmento em docs/changelog/unreleased/
-- [ ] Área sensível (item 4)? Relatório da revisão independente anexado ao PR
+
+## Revisão independente
+Área sensível (item 4: autenticação, autorização, criptografia, sessão e cookies do front, migrations destrutivas, dados de produção)? sim / não
+Se sim, obrigatório antes do merge:
+- [ ] Relatório em `docs/reviews/<AAAA-MM-DD>-<branch>.md`, com link aqui e o commit revisado
+- [ ] Revisão da branch inteira (`origin/Developer...HEAD`; no hotfix, `origin/main...HEAD`), feita por uma sessão nova
+- [ ] Achados altos e médios corrigidos antes de abrir o PR; cada um dos outros corrigido ou justificado
+- [ ] Commits feitos depois do revisado listados, com o motivo de não precisarem de nova revisão
 ```
 
 3. **CI obrigatório** (bloqueia o merge): install com lockfile congelado, `typecheck`, `lint`, `test`, `drizzle-kit check` (migrations consistentes), varredura das dependências de produção da API e do front (`pnpm --filter <pacote> audit --prod --audit-level moderate`), no front também `build`, o orçamento de bundle (`bundle:check`, ADR-013 §2.12) e a lista de rotas do app contra o `deploy/Caddyfile` (no `test`), build da imagem Docker da API e do `dist` do front pelo mesmo Dockerfile do deploy, e a configuração de produção (`docker compose config` do `compose.prod.yml`, `caddy validate` nos três modos de TLS, uploads montados só na API e `shellcheck` dos scripts de `deploy/`). Pipeline: `.github/workflows/ci.yml` (jobs `api`, `web`, `image` e `deploy`). Roda em todo PR e nos pushes para a `main` e a `Developer`; na proteção das duas, marque os quatro jobs como obrigatórios.
-4. **Revisão:** todo PR precisa de 1 aprovação humana. Se tocar em **área sensível** (autenticação, autorização, criptografia, migrations destrutivas ou dados de produção), precisa também de uma **revisão independente** feita por uma sessão nova do agente de IA, com o relatório anexado ao PR **antes** da aprovação humana.
+4. **Revisão:** todo PR precisa de 1 aprovação humana. Se tocar em **área sensível** (autenticação, autorização, criptografia, sessão e cookies do front (cliente HTTP), migrations destrutivas ou dados de produção), precisa também de uma **revisão independente** feita por uma sessão nova do agente de IA, com o relatório anexado ao PR **antes** da aprovação humana.
    - **Sessão nova:** sem o histórico da sessão que escreveu o código. Ela recebe só o diff do PR (`git diff origin/Developer...HEAD`; no hotfix, `origin/main`), o `AGENTS.md`, o `SPEC.md`, os arquivos de `docs/spec/` dos módulos tocados e os ADRs que o diff toca.
    - **O que ela confere:** defeitos de correção e de segurança, com atenção à área sensível tocada, e o checklist do `AGENTS.md` §6 item a item.
-   - **Relatório:** comentário no PR com o commit revisado, cada achado com arquivo, linha e gravidade, e o que ficou fora da revisão. Sem achados, o relatório diz isso.
-   - **Achados:** cada um é corrigido num commit novo ou justificado em resposta ao comentário. Se a correção mexer na área sensível, uma nova sessão revisa de novo o último commit.
+   - **Relatório:** arquivo `docs/reviews/<AAAA-MM-DD>-<branch>.md`, commitado na própria branch, com link no PR (seção "Revisão independente" do modelo do item 2). Traz o commit revisado, cada achado com arquivo, linha e gravidade, e o que ficou fora da revisão. Sem achados, o relatório diz isso.
+   - **Achados:** os de gravidade alta ou média são corrigidos antes de abrir o PR. Cada um dos outros é corrigido num commit novo ou justificado, numa seção do autor no fim do relatório ou no PR. Se a correção mexer na área sensível, uma nova sessão revisa de novo o último commit.
    - **Aprovação humana:** vem depois do relatório e confere que cada achado foi corrigido ou justificado.
    - **Mantenedor único:** o GitHub não aceita a aprovação de quem abriu o PR. Por isso a proteção da `Developer` e da `main` exige a CI (item 3), mas não um número de aprovações. A aprovação humana é uma revisão do mantenedor no PR, do tipo *Comment*, que diz "Aprovado" e o commit aprovado. O merge só acontece depois dela. Se entrar uma segunda pessoa no projeto, volta a valer a aprovação pelo GitHub, e a revisão independente continua obrigatória nas áreas sensíveis.
 5. **Merge:**
    - branch de trabalho → `Developer`: *squash and merge*. A mensagem final segue Conventional Commits. A branch é apagada após o merge;
-   - `Developer` → `main` (release) e `main` → `Developer` (depois de hotfix): *merge commit*, nunca squash. Com squash, as duas branches divergem e cada release volta a dar conflito.
+   - `Developer` → `main` (release) e `main` → `Developer` (depois de hotfix): *merge commit*, nunca squash. Com squash, as duas branches divergem e cada release volta a dar conflito;
+   - nas áreas sensíveis (item 4), o merge só acontece com os quatro itens da seção "Revisão independente" do modelo marcados e com a aprovação humana registrada.
 6. Código gerado por agente de IA passa pelo mesmo fluxo e pela mesma revisão humana. A revisão independente do item 4 complementa a aprovação humana, nunca a substitui, e a sessão que escreveu o código não revisa o próprio PR.
 
 ### 7.4 Versões e implantação
