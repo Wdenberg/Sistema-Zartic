@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-13 (F00) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-13 (F01) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -46,7 +46,7 @@
 | Tarefa | Status | Observação |
 |---|---|---|
 | F00 Estratégia (ADR-013) | 🔀 | `docs/adr-013-frontend-strategy`. ADR-013 **aceito** em 2026-12-13: Vite + React + TypeScript, módulo a módulo, corte único. Prompts F01 a F04, F06 e o README dos prompts ajustados a ele |
-| F01 Build próprio, sair dos Sites | ⏳ | Front já está em `apps/web`: pular o passo de mover a pasta |
+| F01 Build próprio, sair dos Sites | 🔀 | `chore/web-vite-build`, empilhada sobre a F00. Vite + React + TS em `apps/web`; Next, vinext, wrangler, `app/api/*`, `components/ui` e `public/demo` fora; legado em `public/legacy/`. Caddy com *fallback* por lista, cache e questionários só com sessão (`forward_auth`); `deploy.sh` gera o `dist` num container. Job `web` na CI. Ensaio local do `deploy.sh` (duas implantações) com o smoke test verde. Toca o proxy e o acesso: revisão independente antes da aprovação |
 | F02 Cliente HTTP e sessão | ⏳ | Ver contratos novos na seção 3 |
 | F03 Login, convite, autorização na UI | ⏳ | Backend pronto (B01) |
 | F04 Migrar telas, por módulo | ⏳ | Todos os módulos já liberados pelo backend: `admin`, `clientes`, `atendimentos-integracoes`, `relatorios`, `processos`, `recrutamento`, `artigos`, `visão geral` |
@@ -62,7 +62,7 @@
 - **B11 entregue** na branch `chore/hardening-release`. Toca área sensível (rate limit, papel do banco): revisão independente antes da aprovação (`DEVELOPER.md` §7.3). Depois do merge, marque o job `deploy` da CI como obrigatório na proteção da `Developer` e da `main`.
 - **Decisão D2 (seção 4), agora com medição:** o relatório sem cache de um cliente com 5 anos de histórico leva 4,4 s (p95).
 - **Ensaio no servidor real** (seção 5), antes do corte.
-- **Front:** ADR-013 aceito (F00). Depois do merge do PR dele, a F01 pode começar.
+- **Front:** F01 entregue na branch `chore/web-vite-build`, empilhada sobre o commit de aceitação do ADR-013 (`654315b`), que ficou fora do PR #12. O PR da F01 leva os dois; a revisão independente vem antes da aprovação (`DEVELOPER.md` §7.3). Depois do merge, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`. A próxima é a F02.
 - **Release `Developer` → `main`, quando você quiser:** leva H01, B07 a B11 e H02 para a `main`. Os fragmentos viram a próxima versão do SPEC (`DEVELOPER.md` §7.4).
 
 ---
@@ -91,10 +91,13 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
   - tirar o laço quadrático (chamados indexados por id e tarefas por data, calculados uma vez), sem mudar o resultado, com os testes do calculador como rede;
   - limitar o histórico (D2).
 
-### F01 / F05 — Front (herdado do B11)
-- [ ] **Vulnerabilidades do front legado:** `pnpm audit --prod` na raiz acha 18, todas na pilha Next/vinext de `apps/web`. A CI audita só a API até a F01.
-- [ ] **Build estático no proxy:** `WEB_ROOT=./apps/web/dist` no `.env` de produção (hoje, a página provisória de `deploy/web-placeholder`).
-- [ ] **Cabeçalhos do front (F05):** pelo proxy, o front sai só com HSTS e `nosniff`. Falta a CSP e o `frame-ancestors`.
+### F05 — Front (herdado do B11 e da F01)
+- [ ] **Cabeçalhos do front:** pelo proxy, o front sai só com HSTS e `nosniff`. Falta a CSP e o `frame-ancestors`.
+- [ ] **Fontes:** o `src/styles/styles.css` ainda importa DM Sans e Manrope do Google Fonts (só a Manrope é usada). A CSP do ADR-013 §2.7 exige fontes servidas pelo próprio app.
+
+### F03 — Front (herdado da F01)
+- [ ] **Telas legadas sem sessão:** sem login, o legado mostra "Recurso não encontrado." (o `GET /api/internal/access` não existe na API nova) e o link "Entrar com o ChatGPT" (`/signin-with-chatgpt`), que agora responde 404. Saem com o bootstrap e o shell em React.
+- [ ] **`/login?next=`:** o proxy já redireciona os questionários sem sessão para `/login?next=%2Fquestionarios%2F…`. Até a F03, `/login` abre o app legado.
 
 ### Anexos órfãos (B07, sem tarefa definida)
 - [ ] Se apagar o arquivo do armazenamento falhar, a remoção vale e o arquivo fica no disco, só com o log `process_file_object_delete_failed`. Não há rotina de limpeza, e o backup também copia esses arquivos.
@@ -214,3 +217,5 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 | Papel `zartic_app` sem `UPDATE`/`DELETE` em `audit_log`; tabela rota × escopo gerada do OpenAPI; `pnpm audit` na CI | B11 |
 | Pendências do B10: recriptografia das credenciais do Auvo, revisões pelo UUID do atendimento, payloads antigos (datas sem fuso no `AUVO_TIMEZONE`, prefixo `auvo:`, `''` → `null`), relatório que conta e lista descartes, processos no `storedRunPayloadSchema`, candidatos com `importedCandidateId` e a regra D6 das seleções | B10 (`feat/d1-migration`) |
 | D5: ADR-013 aceito com os 6 pontos do §2.14 (opção B; questionários só com sessão, por `forward_auth`; fim do modo demonstração e de `public/demo`; F04 reescreve em React, F06 é o acabamento e o shell vai para React na F03; medição do limite de +15% da F06; ordem de migração) | F00 |
+| Vulnerabilidades do front legado (18, na pilha Next/vinext): saíram com ela; `pnpm audit --prod` limpo na raiz e no `apps/web`, e a CI audita o front (job `web`) | F01 |
+| Build estático no proxy: o `deploy.sh` gera e publica `apps/web/dist`, montado com caminho fixo. A variável `WEB_ROOT` e a página provisória (`deploy/web-placeholder`) saíram | F01 |

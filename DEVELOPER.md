@@ -33,7 +33,11 @@ zartic360/
 ├─ .env.example              # variáveis do Compose (copie para .env na raiz)
 ├─ pnpm-workspace.yaml
 └─ apps/
-   ├─ web/                   # front atual (consome /api)
+   ├─ web/                   # front: SPA Vite + React + TypeScript, com o legado em public/legacy/ (ADR-013)
+   │  ├─ src/                # código novo (React)
+   │  ├─ public/             # copiado sem build: legacy/ (scripts clássicos), questionarios/, favicon
+   │  ├─ tests/              # testes dos scripts legados (node --test) e a conferência das rotas do Caddyfile
+   │  └─ Dockerfile          # build do dist no deploy (sem Node no servidor)
    └─ api/                   # backend Node.js + TypeScript
       ├─ src/                # código (ver AGENTS.md §3)
       ├─ migrations/         # SQL versionado (drizzle-kit) — nunca editar à mão após merge
@@ -51,7 +55,7 @@ zartic360/
 # 1. Clonar e instalar
 git clone <url-do-repositorio> zartic360 && cd zartic360
 npm install -g pnpm@12.25.1   # ou corepack enable, no Node 22
-pnpm install --filter "@zartic360/api..."   # só a API e suas dependências
+pnpm install                  # API e front (para só a API: --filter "@zartic360/api...")
 
 # 2. Criar os .env a partir dos exemplos (raiz = Compose; apps/api = API)
 cp .env.example .env
@@ -107,7 +111,11 @@ Verificação:
 
 **pnpm 12:** dependências com script de instalação precisam estar em `allowBuilds` no `pnpm-workspace.yaml` (hoje `argon2` e `esbuild`). O pnpm também recusa versões publicadas há menos de 1 dia (`minimumReleaseAge`); prefira uma versão anterior a adicionar exceções.
 
-**Front:** em outro terminal, `pnpm --filter web dev`. Em desenvolvimento, o servidor do front faz proxy de `/api` para `http://localhost:3333`, mantendo **a mesma origem**, como em produção. Não habilite CORS para contornar isso.
+**Front** (`apps/web`, ADR-013): em outro terminal, `pnpm --filter web dev`, em `http://localhost:3000`. O Vite faz proxy de `/api` e `/health` para `http://localhost:3333`, mantendo **a mesma origem**, como em produção. Não habilite CORS para contornar isso.
+- **Scripts:** `typecheck`, `lint`, `test` (Vitest e, para os scripts legados, `node --test`), `build` (gera `apps/web/dist`, com hash nos arquivos de `dist/assets/`), `bundle:check` (orçamento do ADR-013 §2.12, sobre o `dist`) e `preview` (serve o `dist` em `:3000`, com o mesmo proxy).
+- **Legado:** os scripts de `public/legacy/` são carregados pelo `index.html` como scripts clássicos, nesta ordem, sem passar pelo bundler. Cada módulo reescrito em React (F04) tira o script dele dali. As telas legadas cujas chamadas ainda não existem na API nova mostram a mensagem de erro da API.
+- **Rotas do app:** ficam em `src/app/routes.ts`. O proxy de produção só entrega o `index.html` nelas (§7.4), e `tests/caddy-routes.test.ts` falha se o `deploy/Caddyfile` divergir. Rota nova de primeiro nível muda os dois no mesmo PR.
+- **Questionários** (`public/questionarios/`): em produção, só com sessão (§7.4). No dev server, abrem sem login.
 
 **API dentro do Docker** (opcional, mais próximo de produção): `docker compose up -d --build api`.
 
@@ -165,7 +173,6 @@ Definidas e validadas em `apps/api/src/config/env.ts`. **A API não inicia** se 
 | `TLS_MODE` | não | `internal` | `internal` (CA própria do Caddy), `acme` (Let's Encrypt, exige o site acessível da internet) ou `files` (`deploy/certs/fullchain.pem` e `privkey.pem`) |
 | `ACME_EMAIL` | com `acme` | — | Contato do certificado |
 | `INTERNAL_NETWORKS` | não | `private_ranges` | CIDRs que acessam `/docs` e `/metrics` pelo proxy |
-| `WEB_ROOT` | não | `./deploy/web-placeholder` | Build estático do front (F01: `./apps/web/dist`) |
 | `EDGE_SUBNET` / `EDGE_PROXY_IP` / `EDGE_IP_RANGE` | não | `172.31.250.0/29` / `.2` / `.4/30` | Rede proxy ↔ API, IP fixo do proxy (vira o `TRUST_PROXY`) e a faixa dos IPs automáticos. Troque se colidir com uma rede da empresa |
 | `HTTP_PORT` / `HTTPS_PORT` | não | `80` / `443` | Portas publicadas pelo proxy (as únicas da pilha) |
 
@@ -322,7 +329,7 @@ Exemplo: `feat(auth): rotate refresh token and revoke family on reuse`
 - [ ] Área sensível (item 4)? Relatório da revisão independente anexado ao PR
 ```
 
-3. **CI obrigatório** (bloqueia o merge): install com lockfile congelado, `typecheck`, `lint`, `test`, `drizzle-kit check` (migrations consistentes), varredura das dependências de produção da API (`pnpm --filter @zartic360/api audit --prod --audit-level moderate`), build da imagem Docker e a configuração de produção (`docker compose config` do `compose.prod.yml`, `caddy validate` nos três modos de TLS, uploads montados só na API e `shellcheck` dos scripts de `deploy/`). Pipeline: `.github/workflows/ci.yml` (jobs `api`, `image` e `deploy`). Roda em todo PR e nos pushes para a `main` e a `Developer`; na proteção das duas, marque os três jobs como obrigatórios. O front legado (`apps/web`) fica fora da varredura até a F01, que o substitui.
+3. **CI obrigatório** (bloqueia o merge): install com lockfile congelado, `typecheck`, `lint`, `test`, `drizzle-kit check` (migrations consistentes), varredura das dependências de produção da API e do front (`pnpm --filter <pacote> audit --prod --audit-level moderate`), no front também `build`, o orçamento de bundle (`bundle:check`, ADR-013 §2.12) e a lista de rotas do app contra o `deploy/Caddyfile` (no `test`), build da imagem Docker da API e do `dist` do front pelo mesmo Dockerfile do deploy, e a configuração de produção (`docker compose config` do `compose.prod.yml`, `caddy validate` nos três modos de TLS, uploads montados só na API e `shellcheck` dos scripts de `deploy/`). Pipeline: `.github/workflows/ci.yml` (jobs `api`, `web`, `image` e `deploy`). Roda em todo PR e nos pushes para a `main` e a `Developer`; na proteção das duas, marque os quatro jobs como obrigatórios.
 4. **Revisão:** todo PR precisa de 1 aprovação humana. Se tocar em **área sensível** (autenticação, autorização, criptografia, migrations destrutivas ou dados de produção), precisa também de uma **revisão independente** feita por uma sessão nova do agente de IA, com o relatório anexado ao PR **antes** da aprovação humana.
    - **Sessão nova:** sem o histórico da sessão que escreveu o código. Ela recebe só o diff do PR (`git diff origin/Developer...HEAD`; no hotfix, `origin/main`), o `AGENTS.md`, o `SPEC.md`, os arquivos de `docs/spec/` dos módulos tocados e os ADRs que o diff toca.
    - **O que ela confere:** defeitos de correção e de segurança, com atenção à área sensível tocada, e o checklist do `AGENTS.md` §6 item a item.
@@ -348,11 +355,12 @@ A produção usa `docker-compose.yml` + `deploy/compose.prod.yml`, nunca o overr
 | Peça | Arquivo | O que faz |
 |---|---|---|
 | Proxy | `deploy/Caddyfile` (serviço `caddy`) | TLS, HSTS, `/api`, `/health` e `/docs` para a API; o resto para o front estático. `/docs` e `/metrics` só da rede interna (`INTERNAL_NETWORKS`); de fora, 404. Timeout de 15 min só na sincronização do Auvo (`/api/integrations/auvo/sync`, síncrona até a fila do RF-34); 2 min nas demais |
+| Front | `apps/web/dist`, montado somente leitura no `caddy` | Build estático (ADR-013 §2.2), gerado pelo `deploy.sh`. O `index.html` só nas rotas do app (`/`, `/login`, `/convite`, `/<módulo>` e `/<módulo>/*`, lista em `apps/web/src/app/routes.ts`); qualquer outro caminho é arquivo ou 404. `/assets/*` com cache de um ano (`immutable`), o resto com `no-cache`. `/questionarios/*` só com sessão: o Caddy consulta `GET /api/auth/me` (`forward_auth`) e, sem sessão, redireciona para `/login?next=<página>` |
 | API | `compose.prod.yml` (serviço `api`) | Imagem `zartic360-api:<API_VERSION>`, conecta como `zartic_app` (sem DDL e sem `UPDATE`/`DELETE` em `audit_log`). `TRUST_PROXY` = IP fixo do proxy na rede `edge` (`EDGE_PROXY_IP`): só o Caddy define o IP do cliente, que é a chave do rate limit |
 | Migrations | serviço `migrate` (profile `tools`) | Roda com o dono das tabelas (`POSTGRES_USER`), antes da nova versão, nunca no boot das réplicas |
 | Papel do banco | `deploy/db/app-role.sql` + `deploy/db/provision-app-role.sh` | Cria/atualiza `zartic_app` e define a senha (`POSTGRES_APP_PASSWORD`). Idempotente; roda depois de toda migration (tabelas novas recebem os privilégios padrão, e o script reaplica a restrição da auditoria) |
-| Implantação | `deploy/deploy.sh` | Confere `.env` (600) → build da imagem → backup → migrations → papel → sobe → espera o health → smoke test |
-| Smoke test | `deploy/smoke-test.sh` | HTTP→HTTPS, health, HSTS, `/api/auth/me` 401 com `no-store`, `/uploads/…`, `/data/uploads/…` e uma chave real de `process_files` fora de `/api` → 404 do front, nunca o arquivo; `/docs` e `/metrics` da rede interna |
+| Implantação | `deploy/deploy.sh` | Confere `.env` (600) → build da imagem → build do front num container (`apps/web/Dockerfile`, para `apps/web/dist.new`; sem Node no servidor) → backup → migrations → papel → sobe → espera o health → publica o front (`dist` vira `dist.previous`, `dist.new` vira `dist`) e recria o proxy → smoke test |
+| Smoke test | `deploy/smoke-test.sh` | HTTP→HTTPS, health, HSTS, `/api/auth/me` 401 com `no-store`; rotas do app (`/`, `/login`, `/convite`, um módulo e uma sub-rota) com o `index.html` e `no-cache`, um arquivo de `/assets/` com `immutable`, caminho desconhecido e `/.vite/manifest.json` → 404; `/questionarios/…` sem sessão → 302 para `/login?next=…`; `/uploads/…`, `/data/uploads/…` → 404 e uma chave real de `process_files` fora de `/api` → `index.html` do app (a chave começa por `processes/`, rota do app), nunca o arquivo; `/docs` e `/metrics` da rede interna |
 
 **Regra: nunca servir `/data/uploads` pelo proxy.** O volume `uploads-data` é montado **só** no serviço `api`; nem o proxy nem o front o montam, e o Caddyfile não tem `file_server`/`root` apontando para ele (a CI confere as duas coisas). Todo download passa por `GET /api/processes/files/{fileId}`, com escopo e organização.
 
@@ -366,7 +374,8 @@ A produção usa `docker-compose.yml` + `deploy/compose.prod.yml`, nunca o overr
 7. Rotinas: `cp deploy/cron/zartic360 /etc/cron.d/zartic360` (troque `/opt/zartic360` se o caminho for outro): backup diário (§7.7), alerta de disco a cada 15 min (§7.8) e lembrete mensal do teste de restauração.
 8. De uma máquina **fora** da rede interna: `curl -sk -o /dev/null -w '%{http_code}' https://<SITE_ADDRESS>/docs` e `/metrics` → `404`.
 
-**Atualização:** checkout da nova tag, `API_VERSION` nova no `.env` e `deploy/deploy.sh`. O backup antes da migration faz parte do script; se ele falhar, nada é implantado. **Rollback:** volte o `API_VERSION` e rode `deploy/compose.sh --profile app up -d api`; as migrations são compatíveis com a versão anterior (ADR-002). Restaure o backup (§7.7) só se a migration estragar dados.
+**Atualização:** checkout da nova tag, `API_VERSION` nova no `.env` e `deploy/deploy.sh`. O backup antes da migration faz parte do script; se ele ou o build do front falharem, nada é implantado. **Rollback:** volte o `API_VERSION` e rode `deploy/compose.sh --profile app up -d api`; as migrations são compatíveis com a versão anterior (ADR-002). O front anterior fica em `apps/web/dist.previous`: `mv apps/web/dist apps/web/dist.failed && mv apps/web/dist.previous apps/web/dist && deploy/compose.sh --profile app up -d --wait --no-deps --force-recreate caddy`. Restaure o backup (§7.7) só se a migration estragar dados.
+- **Versões até a B11:** o Caddy montava `WEB_ROOT` (a página provisória de `deploy/web-placeholder`). A variável não existe mais; se ainda estiver no `.env` do servidor, apague a linha. Ela não tem efeito.
 
 **Ensaio de ponta a ponta (2026-12-11, Docker Desktop, projeto `zartic360-b11`, portas 8080/8443, `TLS_MODE=internal`):** `deploy.sh --first-install` OK; proprietário criado e convite aceito; processo com um PDF anexado e baixado pela API (200, `no-store`); smoke test OK, inclusive com a chave real; `X-Forwarded-For` forjado pelo cliente ignorado (o 11º login no mesmo minuto deu 429); de fora de `INTERNAL_NETWORKS`, `/docs`, `/docs/json` e `/metrics` deram 404; só o Caddy publica portas. No Docker Desktop, o driver de log foi trocado por `local` (lá não há journald) e o IP do cliente visto pelo proxy é o gateway da rede Docker; no Linux, a porta publicada preserva o IP real.
 
