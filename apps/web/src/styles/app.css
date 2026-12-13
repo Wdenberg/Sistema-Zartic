@@ -1,0 +1,38 @@
+/* Telas e peças do código novo em React (F03), com os tokens do styles.css (design.md). */
+
+/* Carregamento do app e avisos de página inteira. */
+.boot-status{min-height:60vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px 18px;color:var(--muted);text-align:center}
+.boot-status .notice{max-width:520px;text-align:left}
+
+/* Avisos de erro: mensagem e, em "detalhes", o código para o suporte. */
+.error-notice{background:#fff0f1;border-color:#f5d9dd;color:var(--red)}
+.error-notice>div{display:flex;flex-direction:column;gap:8px;min-width:0}
+.error-notice details{color:#8a5560}
+.error-notice summary{cursor:pointer;font-weight:600}
+.error-notice code{font-size:11px;word-break:break-all;user-select:all}
+.error-notice .button{align-self:flex-start;margin:0}
+
+/* Login e convite. */
+.auth-page{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:36px 16px;background:var(--navy)}
+.auth-card{width:100%;max-width:420px;padding:30px 28px;overflow:visible}
+.auth-card h1{font-size:24px;letter-spacing:-.6px;color:var(--navy)}
+.auth-subtitle{color:var(--muted);font-size:12px;margin-top:6px}
+.auth-form{display:flex;flex-direction:column;gap:16px;margin-top:22px}
+.auth-form .notice{margin:0}
+.auth-form .button{width:100%}
+.auth-form .form-error{margin:0}
+.auth-policy{font-size:11px;line-height:1.6;color:#5d6e86;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.auth-status{margin-top:18px;color:var(--muted);font-size:12px}
+.auth-card>.button{margin-top:18px}
+.auth-hint{margin-top:18px;font-size:11px;color:var(--muted)}
+.auth-footer{font-size:10px;letter-spacing:.3px;color:#8fa4c1}
+
+/* Shell: marca no topo no celular e menu do usuário. */
+.wordmark-accent{color:#b69227}
+.user-menu{position:relative}
+.user-menu-button{border:0;cursor:pointer}
+.user-menu-panel{position:absolute;right:0;top:calc(100% + 10px);min-width:230px;display:flex;flex-direction:column;gap:4px;padding:16px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);z-index:40}
+.user-menu-panel[hidden]{display:none}
+.user-menu-panel strong{font-size:13px;color:var(--ink)}
+.user-menu-panel span{font-size:11px;color:var(--muted);word-break:break-all}
+.user-menu-panel .button{margin-top:12px;width:100%}
