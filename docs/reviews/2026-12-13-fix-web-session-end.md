@@ -203,3 +203,20 @@
 - **Nota 10 da revisão do PR #14** (`refresh_race` repete na hora): continua aberta.
 
 **Recomendação:** nenhum achado bloqueia o merge. O achado 1 e a nota 4 cabem num commit pequeno nesta branch. O achado 2 é decisão do mantenedor, antes da aprovação humana.
+
+---
+
+## Tratamento dos achados (pelo autor da branch, depois da revisão)
+
+> Esta seção não é do revisor. Os commits abaixo vieram depois do commit revisado (`0fc3bd2`) e não passaram por nova revisão independente:
+> - `0406761` só acrescenta teste e corrige um comentário;
+> - `9e5550d`, `dad9336` e `0a1c705` são só documentação;
+> - nenhum muda comportamento na área sensível (`DEVELOPER.md` §7.3, "Achados").
+
+| Item | Tratamento |
+|---|---|
+| 1. Baixa: instância do navegador sem teste | Corrigido no `0406761`: `src/api/client.browser.test.ts` simula `location`, `document`, `window` e `fetch` e importa o `client.ts` de novo em HTTPS e em HTTP. As duas mutações da tabela (`'https'` sem os dois pontos e a l. 108 apagada) agora quebram a suíte |
+| 2. Baixa: errata reescrevia o texto aceito | Corrigido no `9e5550d`, com a regra pedida pelo mantenedor: ADR aceito não tem o texto editado (`AGENTS.md` §2.4; procedimento em `docs/ADR/README.md`, também no template). As seções 1 a 6 do ADR-013 voltaram ao texto aceito (`654315b`), e as correções ficaram só no §7, no formato "Onde se lê / Leia-se". O status e o índice apontam a errata. "Erro de fato" entrou entre os tipos de correção de texto, que é o caso do E2 |
+| 3. Nota: `COOKIE_SECURE` × protocolo da página | Linha na tabela de problemas do `DEVELOPER.md` (`0a1c705`). A leitura do `__Host-zartic_csrf` em HTTP não foi adotada: os ambientes documentados combinam, e o front fica com uma regra só por protocolo |
+| 4. Nota: textos que ficaram para trás | O E3 do ADR-013 remete ao `SPEC.md` §8.2 como lista completa (`9e5550d`). O comentário de `session-fetch.ts:38` foi corrigido (`0406761`) |
+| Nota 10 do PR #14 | Virou o cenário "corrida de renovação entre abas" do prompt da F07 (`0a1c705`) |
