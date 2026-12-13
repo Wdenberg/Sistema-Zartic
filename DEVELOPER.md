@@ -16,7 +16,7 @@ Como preparar a máquina, rodar o projeto, configurar o ambiente e entregar muda
 
 Opcionais: cliente `psql`, extensão ESLint e Vitest no editor.
 
-Portas usadas localmente: **3333** (API), **5432** (PostgreSQL), **6379** (Redis), **3000** (front) e, só com o S3 opcional (profile `s3`), **8333** (SeaweedFS). As portas do Compose são configuráveis no `.env` da raiz (`POSTGRES_PORT`, `REDIS_PORT`, `S3_PORT`, `API_PORT`), caso outro projeto já as use.
+Portas usadas localmente: **3333** (API), **5432** (PostgreSQL), **6379** (Redis), **3000** (front), **3100** (front do E2E, §6.3) e, só com o S3 opcional (profile `s3`), **8333** (SeaweedFS). As portas do Compose são configuráveis no `.env` da raiz (`POSTGRES_PORT`, `REDIS_PORT`, `S3_PORT`, `API_PORT`), caso outro projeto já as use.
 
 ---
 
@@ -82,14 +82,7 @@ pnpm --filter @zartic360/api dev
 Verificação:
 - `http://localhost:3333/health/ready` → `{"status":"ok", ...}` (`storage: ok` = `apps/api/uploads` criada e gravável)
 - `http://localhost:3333/docs` → Swagger UI
-- Abra o link de convite impresso no passo 6, defina a senha e faça login pelo front.
-
-**Aceitar o convite pelo `/docs` (enquanto as telas do F03 não existem):**
-1. No `apps/api/.env`, inclua `CORS_ORIGINS=http://localhost:3333` e reinicie a API. A checagem de Origin (ADR-005) só aceita `PUBLIC_APP_URL` e `CORS_ORIGINS`; o Swagger roda na origem da própria API.
-2. Copie o valor depois de `#token=` no link impresso pelo `owner:create`.
-3. Em `/docs`, execute `POST /api/auth/invitations/accept` com `{ "token": "<valor>", "password": "<nova senha>" }`. A resposta define os cookies de sessão.
-4. `GET /api/auth/me` deve responder `200` com o proprietário e todos os escopos.
-5. Remova `http://localhost:3333` de `CORS_ORIGINS` quando o front assumir o fluxo.
+- Com o front rodando (`pnpm --filter web dev`, abaixo), abra o link de convite impresso no passo 6 (`http://localhost:3000/convite#token=…`): a tela tira o token da barra, você define a senha e entra no sistema. Depois, o login é em `http://localhost:3000/login`.
 
 **Docker Compose:**
 - O `docker-compose.yml` é a base segura para produção (PostgreSQL, Redis e SeaweedFS sem porta publicada).
@@ -112,10 +105,11 @@ Verificação:
 **pnpm 12:** dependências com script de instalação precisam estar em `allowBuilds` no `pnpm-workspace.yaml` (hoje `argon2` e `esbuild`). O pnpm também recusa versões publicadas há menos de 1 dia (`minimumReleaseAge`); prefira uma versão anterior a adicionar exceções.
 
 **Front** (`apps/web`, ADR-013): em outro terminal, `pnpm --filter web dev`, em `http://localhost:3000`. O Vite faz proxy de `/api` e `/health` para `http://localhost:3333`, mantendo **a mesma origem**, como em produção. Não habilite CORS para contornar isso.
-- **Scripts:** `typecheck`, `lint`, `test` (Vitest e, para os scripts legados, `node --test`), `build` (gera `apps/web/dist`, com hash nos arquivos de `dist/assets/`), `bundle:check` (orçamento do ADR-013 §2.12, sobre o `dist`), `gen:api` (tipos da API, abaixo) e `preview` (serve o `dist` em `:3000`, com o mesmo proxy).
+- **Scripts:** `typecheck`, `lint`, `test` (Vitest, com testes de componente em jsdom, e, para os scripts legados, `node --test`), `e2e` (Playwright, §6.3), `build` (gera `apps/web/dist`, com hash nos arquivos de `dist/assets/`), `bundle:check` (orçamento do ADR-013 §2.12, sobre o `dist`), `gen:api` (tipos da API, abaixo) e `preview` (serve o `dist` em `:3000`, com o mesmo proxy).
 - **Chamadas à API** (ADR-013 §2.4): só pelo cliente de `src/api/client.ts`, que cuida de CSRF, `X-Request-Id`, renovação da sessão e erros (`ApiError`). O ESLint recusa `fetch` fora de `src/api/`.
 - **Contrato mudou na API** (rota, schema): rode `pnpm --filter @zartic360/api test openapi-file -u`, que regrava `apps/api/openapi.json`, depois `pnpm --filter web gen:api`, que regrava `apps/web/src/api/schema.d.ts`, e revise as duas diferenças no mesmo PR. A CI falha se algum dos dois estiver desatualizado.
-- **Legado:** os scripts de `public/legacy/` são carregados pelo `index.html` como scripts clássicos com `defer`, nesta ordem, sem passar pelo bundler. O `defer` os faz rodar depois do script do app, que instala a ponte `window.ZarticApi`: os `api()` legados chamam a API por ela, com o mesmo cliente. Cada módulo reescrito em React (F04) tira o script dele dali. As telas legadas cujas chamadas ainda não existem na API nova mostram a mensagem de erro da API.
+- **Sessão e shell (F03):** o React cuida de `/login`, `/convite`, do bootstrap pelo `GET /api/auth/me`, do menu por escopo e do logout (`apps/web/README.md`, "Sessão, login e shell"). As telas legadas são desenhadas na área de conteúdo do shell.
+- **Legado:** os scripts de `public/legacy/` são carregados pelo `index.html` como scripts clássicos com `defer`, nesta ordem, sem passar pelo bundler. O `defer` os faz rodar depois do script do app, que instala as pontes `window.ZarticApi` e `window.ZarticSession`: os `api()` legados chamam a API pelo mesmo cliente, e o `can()` legado lê os escopos do `/me`. Cada módulo reescrito em React (F04) tira o script dele dali. As telas legadas cujas chamadas ainda não existem na API nova mostram a mensagem de erro da API.
 - **Rotas do app:** ficam em `src/app/routes.ts`. O proxy de produção só entrega o `index.html` nelas (§7.4), e `tests/caddy-routes.test.ts` falha se o `deploy/Caddyfile` divergir. Rota nova de primeiro nível muda os dois no mesmo PR.
 - **Questionários** (`public/questionarios/`): em produção, só com sessão (§7.4). No dev server, abrem sem login.
 
@@ -228,6 +222,8 @@ Sem `--` antes do filtro: o pnpm 12 repassa o `--` ao Vitest, que então ignora 
 - **Contrato do armazenamento** (`test/contracts/`): a mesma suíte roda contra o driver local (pasta temporária) e, com `S3_TEST_*`, contra um S3 (§6.2). Inclui tentativas de *path traversal*.
 - Nunca use credenciais reais do Auvo em testes; o cliente Auvo recebe um `fetch` falso.
 
+Front: `pnpm --filter web test` (Vitest e os testes dos scripts legados) e `pnpm --filter web e2e` (§6.3).
+
 ### 6.1 Teste opcional de anexos contra o R2 de homologação (B07)
 
 Confere o armazenamento de anexos contra o Cloudflare R2 real: upload, download e remoção pela porta `ObjectStorage`. Dev e produção usam o disco (ADR-015), e o R2 é o destino provável da migração para a nuvem; o comportamento S3 dele pode diferir do SeaweedFS.
@@ -272,6 +268,10 @@ S3_TEST_ACCESS_KEY_ID=zartic S3_TEST_SECRET_ACCESS_KEY=zartic-s3-dev \
 | `S3_TEST_FORCE_PATH_STYLE` | `true` | Endereçamento por caminho (SeaweedFS) |
 
 Os objetos ficam sob `test/<id-aleatório>/` e são apagados no final.
+
+### 6.3 E2E do front (Playwright, F03)
+
+Login, convite, renovação da sessão, menu por escopo e logout num navegador real, contra a API local. O Playwright sobe a API (com as migrations) e o Vite (em `:3100`) e semeia um PostgreSQL **descartável e vazio**, indicado em `E2E_DATABASE_URL`. Passo a passo, portas e navegador: `apps/web/README.md`, seção "E2E". Nunca aponte `E2E_DATABASE_URL` para o banco de desenvolvimento: o seed cria uma organização e usuários nele.
 
 ---
 
