@@ -99,6 +99,9 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [ ] **Telas legadas sem sessão:** sem login, o legado mostra "Recurso não encontrado." (o `GET /api/internal/access` não existe na API nova) e o link "Entrar com o ChatGPT" (`/signin-with-chatgpt`), que agora responde 404. Saem com o bootstrap e o shell em React.
 - [ ] **`/login?next=`:** o proxy já redireciona os questionários sem sessão para `/login?next=%2Fquestionarios%2F…`. Até a F03, `/login` abre o app legado.
 
+### CI — job `deploy` (herdado do B11, visto na F01)
+- [ ] **`shellcheck` falha na base:** 1 erro em `deploy/lib/common.sh` (sem shebang nem diretiva `# shellcheck shell=bash`, SC2148) e notas SC2016/SC2015 em `backup.sh`, `restore-test.sh`, `smoke-test.sh` e `db/provision-app-role.sh`. Com a versão do Ubuntu 24.04 (0.9), o passo sai com 1, então o job fica vermelho em todo PR. Corrigir (diretiva no `common.sh` e ajuste ou `disable` comentado nas notas) antes de marcar o job como obrigatório.
+
 ### Anexos órfãos (B07, sem tarefa definida)
 - [ ] Se apagar o arquivo do armazenamento falhar, a remoção vale e o arquivo fica no disco, só com o log `process_file_object_delete_failed`. Não há rotina de limpeza, e o backup também copia esses arquivos.
 
