@@ -123,6 +123,10 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
   - remover o upload de lote de candidatos pelo usuário, em `recruitment.js` e em `recruitment-questionnaires.js`. Só o robô importa candidatos.
 
 ### Futuro (sem tarefa definida)
+- [ ] **API sem cookie de refresh, [ADR-018](ADR/018-csrf-refresh-logout-sem-sessao.md) (proposto, prioridade baixa):**
+  - a proposta: `POST /api/auth/refresh` responderia `401 UNAUTHENTICATED` e `POST /api/auth/logout` responderia `204`, em vez de `403 CSRF_INVALID`. Com cookie de refresh, o CSRF continua obrigatório;
+  - conflita com o ADR-005 §2.3, por isso espera a sua aprovação do ADR antes de qualquer código;
+  - o front já convive com a resposta atual: `SPEC.md` §8.2, e a F03 navega para o login no logout qualquer que seja a resposta.
 - [ ] **RF-34 — fila de sincronização** (BullMQ/Redis) para tirar a sync da requisição e o limite de 40 páginas.
 - [ ] Mais de uma réplica da API: rever o cache do token Auvo em memória (ADR-009) e o storage local (ADR-015 → S3).
 - [ ] Cache do relatório pode ficar defasado por até 10 min quando um mês **anterior** ao período é sincronizado. Aceito por ora; rever se incomodar.

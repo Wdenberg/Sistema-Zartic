@@ -24,6 +24,7 @@ Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alterna
 | [015](015-armazenamento-disco-local.md) | Arquivos em disco local no servidor da empresa e em dev; S3 só na migração para a nuvem | Aceito | 2026-12-07 |
 | [016](016-recuperacao-de-acesso-pelo-operador.md) | Recuperação de acesso por link reemitido pelo operador (CLI `user:reinvite`) | Aceito | 2026-12-10 |
 | [017](017-registro-de-modulos.md) | Registro dos módulos da API por uma lista em `src/modules/index.ts` | Aceito | 2026-12-11 |
+| [018](018-csrf-refresh-logout-sem-sessao.md) | Exigir o CSRF em refresh e logout só quando há cookie de refresh (altera o ADR-005 §2.3) | Proposto | 2026-12-13 |
 
 ## Como propor um novo ADR
 
