@@ -8,8 +8,9 @@
 ## Prompt
 
 Crie a camada única de acesso à API em `apps/web/src/api/` e faça os três `api()` legados usarem-na:
-1. **Tipos:** script `gen:api` que roda `openapi-typescript` contra `http://localhost:3333/docs/json` (ou um arquivo exportado no CI) e grava `src/api/schema.d.ts`. Comite o arquivo gerado. O CI falha se ele estiver desatualizado.
+1. **Tipos (ADR-013 §2.4):** a API versiona o próprio OpenAPI num arquivo gerado por teste a partir de `GET /docs/json`, como já faz com `docs/security/rotas-escopos.md`. O script `gen:api` do front roda `openapi-typescript` sobre esse arquivo e grava `src/api/schema.d.ts`. Comite os dois. A CI falha se algum deles estiver desatualizado.
 2. **`client.ts`:**
+   - um `openapi-fetch` criado com um `fetch` de sessão próprio, que faz tudo o que vem abaixo. Só `src/api/` chama `fetch` (regra de lint no resto de `src/`);
    - `credentials: 'include'` e `cache: 'no-store'`;
    - em métodos não seguros, header `X-CSRF-Token` com o valor do cookie CSRF (nome com e sem prefixo `__Host-`, conforme o ambiente) ou do `csrfToken` em memória;
    - `X-Request-Id` gerado por chamada;

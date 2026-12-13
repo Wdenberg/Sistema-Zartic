@@ -2,9 +2,9 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Proposto |
+| **Status** | Aceito |
 | **Data** | 2026-12-13 |
-| **Decisores** | Mantenedor do repositório (aprovação pendente: decisão D5 de `docs/TAREFAS-RESTANTES.md`) |
+| **Decisores** | Mantenedor do repositório (tarefa F00, aprovada em 2026-12-13 com os 6 pontos de §2.14; decisão D5 de `docs/TAREFAS-RESTANTES.md`) |
 | **Relacionados** | [ADR-001](001-stack-e-arquitetura.md) (padrão *strangler*) · [ADR-004](004-sessao-jwt-refresh-cookies.md) · [ADR-005](005-csrf-cors-mesma-origem.md) · [ADR-011](011-implantacao-servidor-empresa.md) · [ADR-012](012-envelope-erros-contratos.md) · `SPEC.md` §2.1, §8.1–8.3 · `docs/spec/identidade.md` (link de convite) · `docs/prompts/frontend/` F01–F08 |
 
 ## 1. Contexto
@@ -193,7 +193,7 @@ Reescrever é a migração. Adaptar os scripts legados aos contratos novos (pagi
 
 - **F04 (por módulo):** as telas do módulo são reescritas em React contra a API nova, com `api.ts` tipado, estados de carga, vazio e erro, paginação e `409`. O script legado do módulo sai do `index.html`, e o código dele é apagado no mesmo PR. Testes: E2E do fluxo principal e `403`.
 - **F06 (por módulo):** acabamento. Acessibilidade (rótulos, foco em `<dialog>`, teclado), testes unitários das funções puras, medição do bundle (§2.12) e remoção de pontes e globais que tenham sobrado.
-- O texto dos prompts se ajusta num PR de documentação, depois da aprovação: F04 e F06 a esta divisão, e F03 ao shell em React (§2.3).
+- Os prompts F04 e F06 seguem esta divisão, e o F03 inclui o shell em React (§2.3). Ajustados no mesmo PR deste ADR, junto com F01, F02 e o `docs/prompts/README.md`.
 
 ### 2.10 Ordem de migração
 
@@ -225,7 +225,7 @@ Reescrever é a migração. Adaptar os scripts legados aos contratos novos (pagi
 | F07 | Suíte E2E e axe no job `e2e`, obrigatório para merge quando o PR toca `apps/web` ou contratos da API |
 | F08 | Todos os módulos com F04 e F06; nenhum script legado nem ponte; runbook de corte e rollback ensaiado em homologação |
 
-A F08 exige a F06 de todos os módulos, como diz o cabeçalho do prompt dela; o grafo do `docs/prompts/README.md`, que não liga a F06 à F08, se ajusta junto com os prompts (§2.9).
+A F08 exige a F06 de todos os módulos, como diz o cabeçalho do prompt dela; o grafo do `docs/prompts/README.md` passou a ligar a F06 à F08.
 
 ### 2.12 Orçamento de bundle
 
@@ -247,21 +247,21 @@ Linha de base, medida em 2026-12-13 (gzip nível 9 dos arquivos atuais):
 
 ### 2.13 Subaplicações, modo demonstração e o que sai
 
-- **`public/questionarios/`:** continua estático, nas mesmas URLs, que são contrato da API (`GET /api/recruitment/questionnaires`). Os scripts e estilos inline vão para arquivos (F05). **Acesso, a confirmar (§2.14, item 2):** proposta de exigir sessão pelo `forward_auth` do Caddy contra `GET /api/auth/me`, redirecionando para `/login?next=<página>` sem sessão. Assim fica como hoje: na versão Sites, a hospedagem exigia login, e a própria página diz "Este acesso permanece privado".
+- **`public/questionarios/`:** continua estático, nas mesmas URLs, que são contrato da API (`GET /api/recruitment/questionnaires`). Os scripts e estilos inline vão para arquivos (F05). **Acesso só com sessão** (§2.14, item 2): o Caddy usa `forward_auth` contra `GET /api/auth/me` e, sem sessão, redireciona para `/login?next=<página>` (F01). Assim fica como hoje: na versão Sites, a hospedagem exigia login, e a própria página diz "Este acesso permanece privado".
 - **`public/demo/`:** sai do build na F01; o histórico fica no git. O portal do cliente está fora do escopo da v1 (`SPEC.md` §1.3), nada aponta para ele, e no servidor da empresa ele ficaria aberto sem login.
 - **Modo demonstração do app:** sai. O seletor some com o shell legado (F03), e os dados fictícios do `internal.js` saem com as telas que os usam (F04). Demonstração e treinamento passam a usar uma organização com dados fictícios na homologação (`owner:create` e o seed da F07).
 - **Sai na F01:** `worker/`, `.openai/`, `cloudflare-env.d.ts`, `app/` inteiro (`chatgpt-auth.ts`, rotas `app/api/*`, `page.tsx`, `layout.tsx`, `globals.css`), `db/`, `drizzle/`, `drizzle.config.ts`, `examples/`, `components/`, `components.json`, `hooks/`, `vendor/`, `next.config.ts`, `postcss.config.mjs`, o `pnpm-lock.yaml` e o `pnpm-workspace.yaml` próprios do `apps/web` (valem os da raiz) e os scripts da hospedagem Sites. Os `lib/*.ts` saem só depois de conferido que a API já os portou (regra da F01). `app/processes.css` e `app/recruitment.css` mudam de pasta e continuam.
 
-### 2.14 Pontos que dependem da aprovação do mantenedor
+### 2.14 Pontos aprovados pelo mantenedor (2026-12-13)
 
-| # | Decisão | Recomendação |
+| # | Decisão | Aprovado |
 |---|---|---|
-| 1 | Opção B (este ADR) | Aprovar |
-| 2 | Acesso aos questionários (`/questionarios/*`) | Exigir sessão por `forward_auth` (§2.13). A alternativa é deixá-los abertos a quem alcança o servidor na rede da empresa; o catálogo público não tem gabarito |
-| 3 | Fim do modo demonstração e de `public/demo/` (§2.13) | Aprovar |
-| 4 | F04 reescreve em React e F06 é o acabamento (§2.9); o shell passa para React na F03 (§2.3) | Aprovar e ajustar o texto dos prompts F03, F04, F06 e do `README.md` dos prompts num PR de documentação |
-| 5 | Limite de +15% da F06 medido como em §2.12 | Aprovar. O JSX costuma gerar mais bytes que template string, e as telas novas ganham paginação, estados e `409`. Se um módulo passar do limite, o PR mostra a causa, e o mantenedor decide. O limite rígido é o de 150 KiB por rota |
-| 6 | Ordem de migração (§2.10) | Aprovar |
+| 1 | Opção B (este ADR) | Sim |
+| 2 | Acesso aos questionários (`/questionarios/*`) | Só com sessão, por `forward_auth` (§2.13). Rejeitado: deixá-los abertos a quem alcança o servidor na rede da empresa |
+| 3 | Fim do modo demonstração e de `public/demo/` (§2.13) | Sim |
+| 4 | F04 reescreve em React e F06 é o acabamento (§2.9); o shell passa para React na F03 (§2.3) | Sim; prompts F01 a F04, F06 e `docs/prompts/README.md` ajustados no mesmo PR |
+| 5 | Limite de +15% da F06 medido como em §2.12 | Sim. O JSX costuma gerar mais bytes que template string, e as telas novas ganham paginação, estados e `409`. Se um módulo passar do limite, o PR mostra a causa, e o mantenedor decide. O limite rígido é o de 150 KiB por rota |
+| 6 | Ordem de migração (§2.10) | Sim |
 
 ## 3. Alternativas consideradas
 
@@ -307,12 +307,12 @@ Escolhas dentro da opção B:
 | Major do React Router com quebra de API (como da v6 para a v7) | Média | Médio | Modo declarativo, a menor superfície da biblioteca; major fixada no lockfile; atualização num PR próprio |
 | Lista de rotas do Caddy divergir do router | Média | Médio | Checagem na CI; o smoke test confere rotas `200` e caminho desconhecido `404` |
 | Convivência longa, com módulos esperando migração | Média | Médio | Ordem por dependência (§2.10); um PR por módulo; `processos` e `recrutamento` podem ser antecipados |
-| Token expirado ao abrir um questionário (se o item 2 de §2.14 for aprovado) | Média | Baixo | O `forward_auth` redireciona ao `/login?next=…`, que renova a sessão sem pedir senha e volta à página |
+| Token expirado ao abrir um questionário | Média | Baixo | O `forward_auth` redireciona ao `/login?next=…`, que renova a sessão sem pedir senha e volta à página |
 | Padrões inconsistentes entre módulos feitos por agentes | Média | Médio | Piloto (`admin`) define os componentes e padrões; este ADR e as regras de lint são normativos; revisão por PR |
 
 ## 5. Implementação e verificação
 
-- **Passos:** F01 (build, remoções, Caddy, CI) → F02 (cliente e tipos) → F03 (login, convite, shell) → F04 + F06 por módulo, na ordem de §2.10 → F05 depois do piloto → F07 → F08. Depois da aprovação, um PR de documentação ajusta os prompts F03, F04, F06 e o `README.md` dos prompts (§2.9), marca este ADR como Aceito e atualiza o índice.
+- **Passos:** F01 (build, remoções, Caddy, CI) → F02 (cliente e tipos) → F03 (login, convite, shell) → F04 + F06 por módulo, na ordem de §2.10 → F05 depois do piloto → F07 → F08. Os prompts F01 a F04, F06 e o `docs/prompts/README.md` foram ajustados a este ADR no mesmo PR.
 - **Como saber que foi cumprida:**
   - job `web` da CI: `typecheck`, `lint` (regras de §2.4 e §2.7), `test`, `build`, `schema.d.ts` em dia, `audit --prod` e orçamento de bundle;
   - `caddy validate`, smoke test (rotas do app `200`; caminho desconhecido e `/uploads/…` `404`; questionários conforme §2.13) e a checagem da lista de rotas do Caddyfile;
