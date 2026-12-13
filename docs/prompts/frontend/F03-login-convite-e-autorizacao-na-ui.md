@@ -18,7 +18,7 @@
    - envia `POST /api/auth/invitations/accept` e entra no sistema;
    - convite inválido ou expirado → orientação para pedir um novo convite.
 3. **Bootstrap:** ao abrir o app, `GET /api/auth/me`. Com 401, vai para `/login?next=<rota desejada>`. O `next` segue o ADR-013 §2.6: só rotas do app ou `/questionarios/`, sem open redirect. Em `/login` com sessão válida (o `/me` renova o access se preciso), segue direto para o `next`, sem pedir senha: é o caminho de volta do `forward_auth` dos questionários.
-4. **Logout** no menu do usuário: `POST /api/auth/logout` e navegação completa para `/login`, que descarta o estado em memória, inclusive o do legado (ADR-013 §2.5). O fim de sessão (`session:ended`) faz o mesmo.
+4. **Logout** no menu do usuário: `POST /api/auth/logout` e navegação completa para `/login`, que descarta o estado em memória, inclusive o do legado (ADR-013 §2.5). A navegação acontece qualquer que seja a resposta: se outra aba já saiu, hoje a API responde `403 CSRF_INVALID`, e o usuário não pode ficar preso na tela. O fim de sessão (`session:ended`) faz o mesmo.
 5. **Shell em React** (ADR-013 §2.3):
    - layout, menu por escopo e menu do usuário passam para React;
    - o `shell()` do `internal.js` passa a desenhar só a área de conteúdo, num contêiner montado pelo React (`LegacyHost`);
