@@ -51,9 +51,10 @@ Se uma tarefa exigir violar uma regra deste arquivo, **pare e pergunte**. Não c
 ### 2.4 Processo
 - **MUST** escrever ou atualizar testes no mesmo PR da mudança de comportamento.
 - **MUST** atualizar a especificação quando mudar requisito, regra de negócio, modelo ou contrato: o arquivo do módulo em `docs/spec/` ou, no que vale para todos os módulos, o `SPEC.md`. ID novo (RF/RN) sai da faixa do módulo no índice do `SPEC.md`. **MUST** criar um ADR quando mudar uma decisão arquitetural.
-- **MUST NOT** editar o texto de um ADR aceito. Nele só mudam duas coisas:
+- **MUST NOT** editar o texto de um ADR aceito. Nele só mudam três coisas:
   - o campo **Status**, para apontar a errata ou o ADR que o substitui;
-  - a seção **Errata**, no fim do arquivo.
+  - a seção **Errata**, no fim do arquivo;
+  - os marcadores *→ ver Errata En*, cada um numa linha própria logo depois do trecho corrigido.
   - **Correção de texto** vai na Errata, com data, origem, o trecho como foi aceito ("Onde se lê"), a correção ("Leia-se") e o motivo de não ser mudança de decisão. Conta como correção de texto: omissão, ambiguidade, erro de fato ou detalhe que o próprio ADR deixou para uma tarefa.
   - **Mudança de decisão** vai num ADR novo, que cita o anterior. O anterior fica "Substituído" no todo ou na parte, no status e no índice de `docs/ADR/README.md`.
   - Na dúvida entre os dois, **pare e pergunte** (§7). O procedimento está em `docs/ADR/README.md`.
