@@ -131,13 +131,13 @@ Os diretórios de `src/modules/` usam os nomes dos módulos da API (`AGENTS.md` 
   - usa `credentials: 'include'` e `cache: 'no-store'`;
   - manda `X-CSRF-Token` nos métodos não seguros, com o valor do cookie (`__Host-zartic_csrf` ou `zartic_csrf`) ou do `csrfToken` guardado em memória no login;
   - gera um `X-Request-Id` por chamada;
-  - em `401 TOKEN_EXPIRED`, faz um único `POST /api/auth/refresh` compartilhado pelas chamadas pendentes e repete a original **uma** vez, a partir de uma cópia da requisição feita antes do envio. `409` com `details.reason = "refresh_race"` também repete a original;
+  - em `401 TOKEN_EXPIRED`, faz um único `POST /api/auth/refresh` compartilhado pelas chamadas pendentes e repete a original **uma** vez, a partir de uma cópia da requisição feita antes do envio. `409` com `details.reason = "refresh_race"` também repete a original. `401 UNAUTHENTICATED` com cookie CSRF segue o mesmo caminho (F02): o cookie do access vence junto com o token, e a API não recebe o token vencido (`SPEC.md` §8.2);
   - com `SESSION_REVOKED` ou `UNAUTHENTICATED` no refresh, emite `session:ended`;
   - não define `Content-Type` em `FormData` nem em `POST` sem corpo;
   - converte o envelope em `ApiError { status, code, message, details, requestId }`.
 - **Só `src/api/` chama `fetch`.** O ESLint recusa `fetch` no resto de `src/`, e o legado chama pela ponte.
 - **Cada módulo** tem `src/modules/<m>/api.ts`, com as funções tipadas e as chaves de consulta. Os componentes usam essas funções, nunca o cliente direto.
-- **Tipos:** a API versiona o próprio OpenAPI num arquivo, gerado por teste a partir de `GET /docs/json`, como já faz com `docs/security/rotas-escopos.md`. O `gen:api` do front roda o `openapi-typescript` sobre esse arquivo e grava `src/api/schema.d.ts`, que é commitado. A CI falha se algum dos dois estiver desatualizado. Contrato que muda na API quebra o *typecheck* do front no mesmo PR (`AGENTS.md` §2.3).
+- **Tipos:** a API versiona o próprio OpenAPI num arquivo (`apps/api/openapi.json`), gerado por teste a partir de `GET /docs/json`, como já faz com `docs/security/rotas-escopos.md`. O `gen:api` do front roda o `openapi-typescript` sobre esse arquivo e grava `src/api/schema.d.ts`, que é commitado. A CI falha se algum dos dois estiver desatualizado. Contrato que muda na API quebra o *typecheck* do front no mesmo PR (`AGENTS.md` §2.3).
 - **Mensagens:** a `message` da API aparece ao usuário; o `requestId` fica em "detalhes", para o suporte. Nunca stack ou dado técnico. `403` mostra "Você não tem permissão para esta operação." sem deslogar.
 
 ### 2.5 Estado
