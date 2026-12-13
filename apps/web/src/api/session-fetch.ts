@@ -35,7 +35,7 @@ export type SessionEndedEvent = CustomEvent<{ reason: SessionEndedReason }>;
 export interface SessionFetchDeps {
   /** O `fetch` real. No navegador, `(request) => globalThis.fetch(request)`. */
   fetch: (request: Request) => Promise<Response>;
-  /** Valor atual do cookie CSRF (`__Host-zartic_csrf` ou `zartic_csrf`), lido a cada requisição. */
+  /** Valor atual do cookie CSRF do ambiente (`readCsrfCookie`: `__Host-zartic_csrf` em HTTPS, `zartic_csrf` em HTTP local), lido a cada requisição. */
   readCsrfCookie: () => string | null;
   /** Gera o `X-Request-Id` de cada requisição. */
   newRequestId: () => string;
