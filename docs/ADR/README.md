@@ -19,6 +19,7 @@ Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alterna
 | [010](010-armazenamento-s3.md) | Arquivos via API S3 (MinIO local, R2 produção) | Aceito · substituído pelo [015](015-armazenamento-disco-local.md) no local de armazenamento (antes, parcialmente pelo [014](014-s3-local-seaweedfs.md)) | 2026-12-02 |
 | [011](011-implantacao-servidor-empresa.md) | Implantação no servidor da empresa, mesma origem, Compose + proxy TLS | Aceito | 2026-12-02 |
 | [012](012-envelope-erros-contratos.md) | Contratos Zod/OpenAPI e envelope único de erro | Aceito | 2026-12-02 |
+| [013](013-estrategia-frontend.md) | Migrar o front, módulo a módulo, para uma SPA estática Vite + React + TypeScript na mesma origem da API | Proposto | 2026-12-13 |
 | [014](014-s3-local-seaweedfs.md) | S3 local com SeaweedFS no lugar do MinIO (produção segue no R2) | Aceito · parcialmente substituído pelo [015](015-armazenamento-disco-local.md) (SeaweedFS só no profile `s3`) | 2026-12-05 |
 | [015](015-armazenamento-disco-local.md) | Arquivos em disco local no servidor da empresa e em dev; S3 só na migração para a nuvem | Aceito | 2026-12-07 |
 | [016](016-recuperacao-de-acesso-pelo-operador.md) | Recuperação de acesso por link reemitido pelo operador (CLI `user:reinvite`) | Aceito | 2026-12-10 |

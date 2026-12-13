@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-11 (B11) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-13 (F00) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -45,7 +45,7 @@
 ### Front-end
 | Tarefa | Status | Observação |
 |---|---|---|
-| F00 Estratégia (ADR-013) | ⏳ | Pode começar já; exige sua aprovação ao final |
+| F00 Estratégia (ADR-013) | ⚠️ | ADR-013 **Proposto** na branch `docs/adr-013-frontend-strategy`: opção B (Vite + React + TypeScript, módulo a módulo). Aguarda a sua aprovação (D5) |
 | F01 Build próprio, sair dos Sites | ⏳ | Front já está em `apps/web`: pular o passo de mover a pasta |
 | F02 Cliente HTTP e sessão | ⏳ | Ver contratos novos na seção 3 |
 | F03 Login, convite, autorização na UI | ⏳ | Backend pronto (B01) |
@@ -62,7 +62,7 @@
 - **B11 entregue** na branch `chore/hardening-release`. Toca área sensível (rate limit, papel do banco): revisão independente antes da aprovação (`DEVELOPER.md` §7.3). Depois do merge, marque o job `deploy` da CI como obrigatório na proteção da `Developer` e da `main`.
 - **Decisão D2 (seção 4), agora com medição:** o relatório sem cache de um cliente com 5 anos de histórico leva 4,4 s (p95).
 - **Ensaio no servidor real** (seção 5), antes do corte.
-- **Front:** F00, a estratégia (ADR-013), pode começar já.
+- **Front:** o ADR-013 (F00) está proposto. Aprove ou ajuste os itens do §2.14 dele (D5); a F01 começa depois.
 - **Release `Developer` → `main`, quando você quiser:** leva H01, B07 a B11 e H02 para a `main`. Os fragmentos viram a próxima versão do SPEC (`DEVELOPER.md` §7.4).
 
 ---
@@ -130,7 +130,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 | D2 | **Histórico do relatório:** carregar todo o histórico do cliente (como o legado) ou limitar o período anterior (ex.: 24 meses)? **Medido no B11:** sem cache, 4,4 s (p95) para um cliente com 5 anos e 3.540 atendimentos, e 11 a 31 ms para um cliente comum. Dá para tirar a maior parte do custo sem mudar o resultado (seção 3, "Desempenho do relatório") | B06, B11 | Primeira abertura de cada período lenta em clientes antigos (depois, cache de 10 min) |
 | D3 | **Chamados (needsMapping):** qual campo do AuvoDesk é o primeiro atendimento, qual é o encerramento, e qual é a regra de SLA por prioridade? Enquanto não houver definição, o SLA de chamados fica "A conferir" | B05, B06 | Relatório sem SLA de chamados |
 | D4 | **Ficha técnica:** o pedido manual substitui a ficha anterior sem auditoria. Deve ser auditado? | B05 | Baixo |
-| D5 | **Aprovar o ADR-013** (estratégia do front) quando o F00 terminar | F00 | Bloqueia todo o front |
+| D5 | **Aprovar o ADR-013** (estratégia do front), com os 6 pontos do §2.14: opção B; acesso aos questionários só com sessão (`forward_auth`) ou aberto na rede interna; fim do modo demonstração e de `public/demo`; F04 reescreve em React, F06 é o acabamento e o shell vai para React na F03; medição do limite de +15% da F06; ordem de migração | F00 | Bloqueia todo o front |
 | D6 | ⚠️ **Seleções antigas do recrutamento: regra provisória** (implementada no B10; `docs/spec/recrutamento.md`, "Migração (B10)"). Encerradas mantêm o id. Ativas com id fora do padrão são renomeadas, com tabela de correspondência, e o id novo é comunicado ao operador do robô. **Falta você confirmar quais seleções estarão abertas no corte**: a lista vira o parâmetro `--active-selections` da migração | B08 | Sem a lista, a migração real para nas seleções fora do padrão |
 | D7 | **Como fazer o merge dos PRs na `Developer`:** o `DEVELOPER.md` §7.3 pede *Squash and merge* e apagar a branch depois, mas os PRs #1 a #5 entraram com *merge commit*. Seguir o documento ou ajustá-lo ao que está sendo feito? | PRs #1–#5 | Baixo: os dois funcionam, mas o documento e a prática divergem |
 
