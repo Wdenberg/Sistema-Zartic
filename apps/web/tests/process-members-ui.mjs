@@ -3,7 +3,8 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const events={},elements={},timers=[];
 let members=[{id:'owner',name:'Owner'}],calls=[],renders=0;
-const context={window:{addEventListener(n,f){events[n]=f;}},document:{hidden:false,addEventListener(n,f){events[n]=f;},getElementById(id){return elements[id]||null;}},location:{hash:'#/processes'},setInterval(f){timers.push(f);},FormData,fetch:async(url)=>{calls.push(url);return {ok:true,json:async()=>({members:structuredClone(members),directory:structuredClone(members),runs:[],templates:[],indicators:[]})};}};
+// A API chega pela ponte do cliente único (window.ZarticApi, F02).
+const context={window:{addEventListener(n,f){events[n]=f;},ZarticApi:{request:async(method,url)=>{calls.push(url);return {members:structuredClone(members),directory:structuredClone(members),runs:[],templates:[],indicators:[]};}}},document:{hidden:false,addEventListener(n,f){events[n]=f;},getElementById(id){return elements[id]||null;}},location:{hash:'#/processes'},setInterval(f){timers.push(f);},FormData};
 vm.runInNewContext(readFileSync('public/legacy/processes.js','utf8'),context);
 const app=context.window.ZarticProcesses.create({esc:s=>s,render:()=>renders++,access:()=>({})});
 await app.load();
