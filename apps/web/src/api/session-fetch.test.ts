@@ -223,6 +223,68 @@ describe('fetch de sessão: fim de sessão', () => {
     expect(api.ended.map((e) => e.detail.reason)).toEqual(['UNAUTHENTICATED']);
   });
 
+  it('cookie CSRF apagado depois de uma renovação (logout em outra aba): session:ended sem chamar o refresh', async () => {
+    let phase: 'renovar' | 'saiu' = 'renovar';
+    let renewed = false;
+    const api = setup((_request, sent) => {
+      if (sent.path === REFRESH) {
+        renewed = true;
+        return session('csrf-em-memoria');
+      }
+      if (phase === 'saiu') return apiError(401, 'UNAUTHENTICATED');
+      return renewed ? json(200, {}) : apiError(401, 'TOKEN_EXPIRED');
+    });
+    await api.call('/api/customers'); // renova: o csrfToken da resposta fica em memória
+    expect(api.count(REFRESH)).toBe(1);
+
+    phase = 'saiu';
+    api.setCookie(null); // o logout em outra aba apaga os cookies
+    const response = await api.call('/api/customers');
+
+    expect(response.status).toBe(401);
+    expect(api.count(REFRESH)).toBe(1);
+    expect(api.ended.map((e) => e.detail.reason)).toEqual(['UNAUTHENTICATED']);
+  });
+
+  it('refresh recusado com 403 CSRF_INVALID porque o cookie sumiu no caminho: session:ended', async () => {
+    const api = setup((_request, sent) => {
+      if (sent.path === REFRESH) {
+        api.setCookie(null);
+        return apiError(403, 'CSRF_INVALID');
+      }
+      return apiError(401, 'TOKEN_EXPIRED');
+    });
+
+    const response = await api.call('/api/customers');
+
+    expect(response.status).toBe(403);
+    expect(api.ended.map((e) => e.detail.reason)).toEqual(['UNAUTHENTICATED']);
+  });
+
+  it('refresh com 403 CSRF_INVALID e o cookie ainda presente (cookie trocado por outra aba): não encerra a sessão', async () => {
+    const api = setup((_request, sent) => (sent.path === REFRESH ? apiError(403, 'CSRF_INVALID') : apiError(401, 'TOKEN_EXPIRED')));
+
+    expect((await api.call('/api/customers')).status).toBe(403);
+    expect(api.ended).toEqual([]);
+  });
+
+  it('401 SESSION_REVOKED na repetição (suspenso entre o refresh e a repetição): emite session:ended', async () => {
+    let renewed = false;
+    const api = setup((_request, sent) => {
+      if (sent.path === REFRESH) {
+        renewed = true;
+        return session();
+      }
+      return renewed ? apiError(401, 'SESSION_REVOKED') : apiError(401, 'TOKEN_EXPIRED');
+    });
+
+    const response = await api.call('/api/customers');
+
+    expect(response.status).toBe(401);
+    expect(api.count('/api/customers')).toBe(2);
+    expect(api.ended.map((e) => e.detail.reason)).toEqual(['SESSION_REVOKED']);
+  });
+
   it('401 SESSION_REVOKED numa chamada de negócio (usuário suspenso): emite session:ended sem refresh', async () => {
     const api = setup(() => apiError(401, 'SESSION_REVOKED'));
 
@@ -322,6 +384,15 @@ describe('fetch de sessão: cabeçalhos', () => {
     expect(api.sent[1]?.body).toContain('conteúdo');
   });
 
+  it('recusa requisição para outra origem: CSRF e cookies só vão para a API', async () => {
+    const api = setup(() => json(200, {}));
+
+    const error = await api.sessionFetch(new Request('https://outra.invalid/api/customers', { method: 'POST' })).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(TypeError);
+    expect(api.sent).toHaveLength(0);
+  });
+
   it('falha de rede vira ApiError NETWORK_ERROR com o X-Request-Id enviado', async () => {
     const api = setup(() => {
       throw new TypeError('fetch failed');
@@ -345,13 +416,16 @@ describe('fetch de sessão: cabeçalhos', () => {
 });
 
 describe('cookie CSRF e X-Request-Id', () => {
-  it('lê o cookie com prefixo __Host- (HTTPS) ou sem prefixo (HTTP local)', () => {
-    expect(readCsrfCookie('a=1; __Host-zartic_csrf=n1.h1; b=2')).toBe('n1.h1');
-    expect(readCsrfCookie('zartic_csrf=n2.h2')).toBe('n2.h2');
-    expect(readCsrfCookie('zartic_csrf=dev; __Host-zartic_csrf=prod')).toBe('prod');
-    expect(readCsrfCookie('outro_zartic_csrf=x')).toBeNull();
-    expect(readCsrfCookie('')).toBeNull();
-    expect(readCsrfCookie('zartic_csrf=a%2Bb')).toBe('a+b');
+  it('em HTTPS lê só o cookie com prefixo __Host-; em HTTP local, só o sem prefixo', () => {
+    expect(readCsrfCookie('a=1; __Host-zartic_csrf=n1.h1; b=2', true)).toBe('n1.h1');
+    // Sem prefixo em HTTPS pode ter sido plantado por um subdomínio irmão: não vale.
+    expect(readCsrfCookie('zartic_csrf=plantado', true)).toBeNull();
+    expect(readCsrfCookie('zartic_csrf=plantado; __Host-zartic_csrf=prod', true)).toBe('prod');
+    expect(readCsrfCookie('zartic_csrf=n2.h2', false)).toBe('n2.h2');
+    expect(readCsrfCookie('__Host-zartic_csrf=prod', false)).toBeNull();
+    expect(readCsrfCookie('outro_zartic_csrf=x', false)).toBeNull();
+    expect(readCsrfCookie('', true)).toBeNull();
+    expect(readCsrfCookie('zartic_csrf=a%2Bb', false)).toBe('a+b');
   });
 
   it('gera ids no formato aceito pela API', () => {

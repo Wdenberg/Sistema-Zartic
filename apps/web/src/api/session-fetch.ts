@@ -101,8 +101,9 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
   }
 
   async function refresh(): Promise<RenewResult> {
-    // Sem cookie CSRF não há sessão para renovar: ele dura o mesmo que o cookie de refresh e some no logout.
-    if (!csrfToken()) {
+    // Sem cookie CSRF não há sessão para renovar: ele dura o mesmo que o cookie de refresh e some no logout (também no
+    // de outra aba). Só o cookie conta: a API exige o header igual ao cookie, e o token em memória não renova nada.
+    if (!deps.readCsrfCookie()) {
       endSession('UNAUTHENTICATED');
       return { ok: false, failure: null };
     }
@@ -119,7 +120,16 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
       return { ok: true };
     }
     if (error?.code === 'SESSION_REVOKED' || error?.code === 'UNAUTHENTICATED') endSession(error.code);
+    // O cookie sumiu entre a checagem e o envio (logout em outra aba). Com o cookie presente, o 403 é corrida com a
+    // renovação de outra aba, que trocou o cookie: a sessão continua.
+    else if (error?.code === 'CSRF_INVALID' && !deps.readCsrfCookie()) endSession('UNAUTHENTICATED');
     return { ok: false, failure: response };
+  }
+
+  /** `401 SESSION_REVOKED` (sessão revogada ou usuário suspenso, `SPEC.md` §8.3) encerra a sessão. */
+  async function endIfRevoked(response: Response): Promise<Response> {
+    if (response.status === 401 && (await peekErrorEnvelope(response))?.code === 'SESSION_REVOKED') endSession('SESSION_REVOKED');
+    return response;
   }
 
   /** Single-flight: quem chega durante uma renovação espera a mesma. */
@@ -131,7 +141,10 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
   }
 
   const sessionFetch = async (request: Request): Promise<Response> => {
-    const path = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    // CSRF e cookies só vão para a API (a mesma origem do app). O `openapi-fetch` aceita `baseUrl` por chamada.
+    if (deps.baseUrl && url.origin !== new URL(deps.baseUrl).origin) throw new TypeError(`Requisição fora da origem da API: ${url.origin}`);
+    const path = url.pathname;
     if (AUTH_FLOW_PATHS.has(path)) {
       const response = await send(request);
       if (response.ok && SESSION_START_PATHS.has(path)) await rememberCsrfToken(response);
@@ -159,7 +172,8 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
       // Cada chamada recebe a própria cópia da falha: o corpo de uma resposta só pode ser lido uma vez.
       if (!result.ok) return result.failure ? result.failure.clone() : response;
     }
-    return send(retry);
+    // Uma única repetição. Suspenso entre a renovação e a repetição: a sessão acaba aqui, não na próxima chamada.
+    return endIfRevoked(await send(retry));
   };
 
   return Object.assign(sessionFetch, {
@@ -184,9 +198,12 @@ export function readCookie(cookieHeader: string, name: string): string | null {
   return null;
 }
 
-/** Cookie CSRF da API: com o prefixo `__Host-` em HTTPS e sem ele em HTTP local (ADR-004). */
-export function readCsrfCookie(cookieHeader: string): string | null {
-  return readCookie(cookieHeader, '__Host-zartic_csrf') ?? readCookie(cookieHeader, 'zartic_csrf');
+/**
+ * Cookie CSRF da API, conforme o ambiente (ADR-004): `__Host-zartic_csrf` em HTTPS, `zartic_csrf` em HTTP local. Em
+ * HTTPS, um `zartic_csrf` sem prefixo pode ter sido plantado por um subdomínio irmão e não vale.
+ */
+export function readCsrfCookie(cookieHeader: string, secure: boolean): string | null {
+  return readCookie(cookieHeader, secure ? '__Host-zartic_csrf' : 'zartic_csrf');
 }
 
 /** `X-Request-Id` no formato aceito pela API (8–64 caracteres `[A-Za-z0-9._:-]`, `SPEC.md` §10): um UUID v4. */
