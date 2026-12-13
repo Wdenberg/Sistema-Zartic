@@ -1,8 +1,8 @@
 (()=>{'use strict';window.ZarticRecruitment={create({esc,head,toast,openModal,closeModal,render,can}){
 let data=null,error='',selection='',base='Olinda',query='',filter='all',status='all',saving=false;
 const states=['A revisar','Solicitar informações','Entrevistar','Em entrevista','Banco de talentos','Não avançar','Contratado'];
-// Cliente único da API pela ponte do app (src/legacy/api-bridge.ts).
-const api=(path='',body)=>window.ZarticApi.request(body?'POST':'GET','/api/recruitment/'+path,body);
+// Cliente único da API pela ponte do app (src/legacy/api-bridge.ts). Sem a ponte, mensagem em PT-BR.
+const api=async(path='',body)=>{const bridge=window.ZarticApi;if(!bridge)throw new Error('Não foi possível carregar o aplicativo. Atualize a página.');return bridge.request(body?'POST':'GET','/api/recruitment/'+path,body);};
 const list=kind=>data?.items.filter(x=>x.kind===kind)||[];
 const questionnaires=window.ZarticQuestionnaires.create({esc,openModal,closeModal,toast,can,api,list,reload:()=>load(),getCatalog:()=>data?.questionnaires||[]});
 const score=c=>(c.stability===1?40:0)+c.operations*15+(c.education===2?15:c.education===1?10:0);

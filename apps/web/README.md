@@ -50,7 +50,7 @@ apps/web/
 ## Legado
 
 - Os scripts de `public/legacy/` compartilham declarações de topo, por isso entram como scripts clássicos, na ordem do `index.html`, sem passar pelo bundler. Cada F04 tira do `index.html` o script do módulo migrado e apaga o código dele.
-- Eles têm `defer`: scripts `defer` e módulos rodam na ordem do documento, então os legados rodam depois do script do app, que instala a ponte `window.ZarticApi`. Os `api()` de `internal.js`, `processes.js` e `recruitment.js` chamam `window.ZarticApi.request(método, caminho, corpo)`, com os caminhos antigos.
+- Eles têm `defer`: scripts `defer` e módulos rodam na ordem do documento, então os legados rodam depois do script do app, que instala a ponte `window.ZarticApi`. Os `api()` de `internal.js`, `processes.js` e `recruitment.js` chamam `window.ZarticApi.request(método, caminho, corpo)`, com os caminhos antigos. A ponte é congelada e fixa no `window` (não pode ser trocada nem apagada). Se o módulo do app não carregar, ela não existe, e os `api()` mostram "Não foi possível carregar o aplicativo. Atualize a página.".
 - As chamadas legadas que ainda não existem na API nova falham com a mensagem da API, sem quebrar o carregamento. Nenhum usuário vê esse estado: a produção segue na versão anterior até o corte (F08).
 - Os testes de `tests/*.cjs` e `tests/*.mjs` cobrem os scripts legados e saem junto com eles.
 

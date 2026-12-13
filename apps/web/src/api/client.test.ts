@@ -170,13 +170,32 @@ describe('request (ponte do legado)', () => {
 
   it('a ponte window.ZarticApi delega ao cliente', async () => {
     const { client, sent } = setup(() => json(200, { ok: true }));
-    const target = {} as Window & { ZarticApi?: LegacyApi };
+    const target = {} as Window;
 
     installLegacyApiBridge(target, client);
 
     await expect(target.ZarticApi?.request('POST', '/api/recruitment/', { a: 1 })).resolves.toEqual({ ok: true });
     expect(sent[0]!.headers.get('X-CSRF-Token')).toBe('csrf-cookie');
     expect(Object.isFrozen(target.ZarticApi)).toBe(true);
+  });
+
+  it('a ponte não pode ser trocada nem apagada depois de instalada', () => {
+    const { client } = setup(() => json(200, { ok: true }));
+    const target = {} as Window;
+    installLegacyApiBridge(target, client);
+    const bridge = target.ZarticApi;
+    const fake: LegacyApi = { request: () => Promise.resolve('falso') };
+
+    expect(() => {
+      // @ts-expect-error -- a propriedade é somente leitura; o teste confere que a atribuição falha em tempo de execução.
+      target.ZarticApi = fake;
+    }).toThrow(TypeError);
+    expect(() => {
+      // @ts-expect-error -- idem, para `delete`.
+      delete target.ZarticApi;
+    }).toThrow(TypeError);
+    expect(() => Object.defineProperty(target, 'ZarticApi', { value: fake })).toThrow(TypeError);
+    expect(target.ZarticApi).toBe(bridge);
   });
 });
 
