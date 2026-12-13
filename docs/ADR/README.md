@@ -1,6 +1,6 @@
 # Registros de Decisão Arquitetural (ADR)
 
-Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alternativas e consequências. ADRs aceitos são imutáveis. Para mudar uma decisão, crie um novo ADR e marque o anterior como "Substituído por ADR-NNN".
+Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alternativas e consequências. O texto de um ADR aceito não é editado (`AGENTS.md` §2.4). Correção de texto vai na seção "Errata" do próprio ADR (ver "Como corrigir o texto de um ADR aceito"). Para mudar uma decisão, crie um novo ADR e marque o anterior como "Substituído por ADR-NNN".
 
 ## Índice
 
@@ -19,7 +19,7 @@ Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alterna
 | [010](010-armazenamento-s3.md) | Arquivos via API S3 (MinIO local, R2 produção) | Aceito · substituído pelo [015](015-armazenamento-disco-local.md) no local de armazenamento (antes, parcialmente pelo [014](014-s3-local-seaweedfs.md)) | 2026-12-02 |
 | [011](011-implantacao-servidor-empresa.md) | Implantação no servidor da empresa, mesma origem, Compose + proxy TLS | Aceito | 2026-12-02 |
 | [012](012-envelope-erros-contratos.md) | Contratos Zod/OpenAPI e envelope único de erro | Aceito | 2026-12-02 |
-| [013](013-estrategia-frontend.md) | Migrar o front, módulo a módulo, para uma SPA estática Vite + React + TypeScript na mesma origem da API | Aceito | 2026-12-13 |
+| [013](013-estrategia-frontend.md) | Migrar o front, módulo a módulo, para uma SPA estática Vite + React + TypeScript na mesma origem da API | Aceito · errata em §7 (E1 a E3) | 2026-12-13 |
 | [014](014-s3-local-seaweedfs.md) | S3 local com SeaweedFS no lugar do MinIO (produção segue no R2) | Aceito · parcialmente substituído pelo [015](015-armazenamento-disco-local.md) (SeaweedFS só no profile `s3`) | 2026-12-05 |
 | [015](015-armazenamento-disco-local.md) | Arquivos em disco local no servidor da empresa e em dev; S3 só na migração para a nuvem | Aceito | 2026-12-07 |
 | [016](016-recuperacao-de-acesso-pelo-operador.md) | Recuperação de acesso por link reemitido pelo operador (CLI `user:reinvite`) | Aceito | 2026-12-10 |
@@ -31,6 +31,21 @@ Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alterna
 2. Preencha com status **Proposto** e abra um PR com o prefixo `docs/` (ver `DEVELOPER.md` §7).
 3. Após a aprovação, mude o status para **Aceito**, atualize este índice e, se for o caso, marque o ADR substituído.
 4. Se a decisão mudar requisitos, contratos ou regras, atualize também o `SPEC.md` e o `AGENTS.md` no mesmo PR.
+
+## Como corrigir o texto de um ADR aceito (errata)
+
+As seções de um ADR aceito ficam como foram aprovadas. Só mudam o campo **Status** e uma seção **Errata**, a última do arquivo.
+
+1. **Confira se é correção de texto:** omissão, ambiguidade, erro de fato ou detalhe que o próprio ADR deixou para uma tarefa. Se a correção muda o que foi decidido (escolha, alternativa, regra), é um ADR novo. Na dúvida, pergunte ao mantenedor.
+2. **Acrescente uma entrada à seção Errata,** criando a seção se ela não existir. Cada entrada leva:
+   - número (`E1`, `E2`…), data, seção corrigida e origem (tarefa, branch ou commit);
+   - o trecho como foi aceito ("Onde se lê");
+   - a correção ("Leia-se");
+   - por que não muda a decisão.
+3. **Status:** "Aceito · errata em §N (E1 a En)", no ADR e no índice acima.
+4. **Não edite o corpo do ADR,** nem para pôr uma marca: o status já avisa quem lê que há errata.
+
+Exemplo: [ADR-013](013-estrategia-frontend.md) §7.
 
 **Quando escrever um ADR:**
 - adicionar ou trocar tecnologia de infraestrutura (banco, cache, fila, storage, proxy);

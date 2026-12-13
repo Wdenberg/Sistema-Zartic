@@ -51,6 +51,12 @@ Se uma tarefa exigir violar uma regra deste arquivo, **pare e pergunte**. Não c
 ### 2.4 Processo
 - **MUST** escrever ou atualizar testes no mesmo PR da mudança de comportamento.
 - **MUST** atualizar a especificação quando mudar requisito, regra de negócio, modelo ou contrato: o arquivo do módulo em `docs/spec/` ou, no que vale para todos os módulos, o `SPEC.md`. ID novo (RF/RN) sai da faixa do módulo no índice do `SPEC.md`. **MUST** criar um ADR quando mudar uma decisão arquitetural.
+- **MUST NOT** editar o texto de um ADR aceito. Nele só mudam duas coisas:
+  - o campo **Status**, para apontar a errata ou o ADR que o substitui;
+  - a seção **Errata**, no fim do arquivo.
+  - **Correção de texto** vai na Errata, com data, origem, o trecho como foi aceito ("Onde se lê"), a correção ("Leia-se") e o motivo de não ser mudança de decisão. Conta como correção de texto: omissão, ambiguidade, erro de fato ou detalhe que o próprio ADR deixou para uma tarefa.
+  - **Mudança de decisão** vai num ADR novo, que cita o anterior. O anterior fica "Substituído" no todo ou na parte, no status e no índice de `docs/ADR/README.md`.
+  - Na dúvida entre os dois, **pare e pergunte** (§7). O procedimento está em `docs/ADR/README.md`.
 - **MUST** criar branches de trabalho a partir da `Developer` e entregá-las nela por PR. A `main` só recebe a `Developer` (release) ou um hotfix (`DEVELOPER.md` §7.1).
 - **MUST NOT** alterar o número de versão nem o changelog do `SPEC.md` numa branch. A branch que muda a especificação descreve a mudança num fragmento, `docs/changelog/unreleased/<branch>.md` (o nome da branch com `/` trocada por `-`). A release `Developer` → `main` junta os fragmentos na próxima versão e define o número (`DEVELOPER.md` §7.4).
 - **MUST NOT** adicionar dependência sem justificar no PR (o que resolve, alternativa nativa, licença, manutenção).
@@ -209,7 +215,7 @@ Copie no resumo final da tarefa e marque cada item. Item não aplicável = `N/A`
 **Contratos e documentação**
 - [ ] Schemas de resposta declarados; `/docs` exibe a rota com escopos e erros
 - [ ] Especificação atualizada (`docs/spec/<módulo>.md` ou `SPEC.md`) se mudou requisito, regra, modelo ou contrato, com o fragmento `docs/changelog/unreleased/<branch>.md`
-- [ ] ADR criado/atualizado se alguma decisão arquitetural mudou
+- [ ] ADR novo se alguma decisão arquitetural mudou; texto de ADR aceito intocado (correção só na Errata, §2.4)
 - [ ] `.env.example` e `config/env.ts` atualizados se surgiu variável nova
 
 **Operação**
