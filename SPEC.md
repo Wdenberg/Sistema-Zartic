@@ -6,7 +6,7 @@
 > Identificadores: `RF-xx` requisito funcional · `RNF-xx` não funcional · `RN-xx` regra de negócio. IDs nunca são reutilizados.
 > Status: ✅ implementado · 🔧 em implementação · 📋 especificado (a fazer).
 
-**Versão da spec:** 0.12.0 · **Data:** 2026-12-10 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
+**Versão da spec:** 0.13.0 · **Data:** 2026-12-14 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
 
 ---
 
@@ -36,6 +36,36 @@ A especificação tem dois níveis. Este arquivo traz o que vale para todos os m
 
 ### Não lançado
 - Nos fragmentos em [`docs/changelog/unreleased/`](docs/changelog/unreleased/), um por branch.
+
+### 0.13.0 · 2026-12-14 · Processos, recrutamento, artigos e visão geral, migração D1, endurecimento e sessão do front (B07 a B11, H02, F02)
+- Processos e anexos (B07). RF-50 a RF-52 ✅: processos a partir do catálogo, etapas com as regras RN-40 a RN-48 e anexos pela porta `ObjectStorage`.
+- Contratos novos: `GET /api/processes/catalog` (modelos e indicadores, que a versão Sites devolvia junto com a lista), `GET /api/processes/assignees` (RN-48; o `members` da versão Sites) e `DELETE /api/processes/files/{fileId}`. Contratos `ProcessSummary`, `Process`, `ProcessStep` e `ProcessFile`.
+- RN-41 ampliada: o último anexo de uma etapa concluída não pode ser removido. RN-47 detalhada: sem `peopleProcesses:view` → 404; vê, mas não edita → 403.
+- Índice `ix_process_runs__organization_id_updated_at_id` e métrica `storage_operation_duration_seconds`.
+- Recrutamento (B08). RF-60 e RF-61 ✅: listagem paginada, cadastro e revisão de candidatos, importação e revisão de questionários (análise portada da versão Sites) e importação de candidatos pelo robô, só por conta de serviço.
+- Contratos novos: `PATCH /api/recruitment/candidates/{id}`, `GET`/`PUT /api/recruitment/settings` (bases da vaga; o `settings` da versão Sites) e `GET /api/recruitment/questionnaires` (catálogo, que a versão Sites devolvia junto com a lista). Contratos `RecruitmentItem` (`RecruitmentCandidate`, `RecruitmentAssessment`, `RecruitmentSelection`, `RecruitmentImportRun`) e `RecruitmentSettings`.
+- `POST /api/recruitment/import` substitui `/api/recruitment-service`. Usuário não importa lote de candidatos (a tela da versão Sites aceitava): só o robô.
+- RN-50 detalhada (reimportação idêntica não duplica). Novas RN-52 (decisões humanas com justificativa) e RN-53 (importação idempotente por seleção e id externo; id do candidato em UUID derivado).
+- Auditoria `recruitment.*` detalhada no §6.
+- Artigos e visão geral (B09). RF-70 ✅: `GET /api/articles` com o conteúdo da versão Sites, versionado com a API e validado no boot (contrato `Article`).
+- Novo RF-71 ✅: `GET /api/overview` só com agregados (clientes ativos, atendimentos da competência por tipo, sincronizações com falha e, com `processes:view`, processos atrasados). Contrato `Overview`; cache `overview:v1` de 60 s.
+- §8.1: nenhuma rota devolve a base inteira. Toda leitura de lista é paginada, e as exceções limitadas por natureza ficam listadas e testadas. O equivalente ao antigo `GET /api/internal/data` não existe na API.
+- A sync que falha também apaga `overview:v1:{orgId}` (antes, só a bem-sucedida), porque a visão geral conta as falhas (§9).
+- `GET /api/processes/assignees` passa a ter teto de 500 itens (§8.1), o proprietário sempre primeiro.
+- Especificação dividida por módulo (H02). O `SPEC.md` fica com o que vale para todos os módulos e ganha o índice "Módulos", com a faixa de IDs (RF/RN) de cada um. Requisitos, regras, endpoints, contratos, modelo, auditoria e cache de cada módulo vão para `docs/spec/<módulo>.md`. Nenhum requisito, regra, modelo ou contrato muda.
+- Changelog por fragmentos: cada branch descreve a sua mudança em `docs/changelog/unreleased/<branch>.md`, no lugar da seção "Não lançado", e a release junta os fragmentos na próxima versão (`AGENTS.md` §2.4, `DEVELOPER.md` §7.4).
+- Migração D1 → PostgreSQL (B10). §11 reescrito como regra da migração: CLI `import:d1` numa transação só, `--dry-run` que desfaz tudo, idempotência pela tabela nova `legacy_id_map` (migration `0006`), relatório de validação (contagem e checksum por tabela, rejeitados com o motivo, descartes listados, amostra de 22 tarefas) e código de saída ≠ 0 em qualquer divergência.
+- Decisões da migração: as datas do Auvo sem fuso são lidas no `AUVO_TIMEZONE`, como na sincronização. Membro suspenso no D1 entra como convidado sem link. `system_access_audit` vai para `audit_log` com as ações `user.*`. `import_history` não é migrada. Os anexos mantêm a chave antiga e são copiados do R2 pelo `storage:migrate`.
+- Recrutamento: regra D6 (provisória) para seleções com id fora do padrão (`--active-selections`, renomeação com `legacy_id_map` e `selecoes-renomeadas.csv`) e `created_at` da seleção a partir do payload antigo. Processos: regras de conversão do responsável, do histórico e dos anexos.
+- Auditoria nova: `migration.d1_imported`.
+- RNF-04: o limite por IP passa a valer antes da autenticação, então as requisições recusadas também contam. As rotas de lote do recrutamento ganham limite por principal autenticado, independente do IP: 10/min por usuário na importação de questionários e 60/min por conta de serviço na importação do robô. Tabela rota × escopo gerada do OpenAPI em `docs/security/rotas-escopos.md`.
+- §6: o append-only da auditoria passa a ser garantido no banco. O papel `zartic_app` não tem `UPDATE`, `DELETE` nem `TRUNCATE` em `audit_log` e não tem DDL.
+- RNF-01, RNF-09 e RNF-14 ✅: proxy Caddy com TLS e HSTS, backup conjunto de banco e uploads com teste de restauração, e retenção de logs de 30 dias no journald. Os RNF passam a ter coluna de status.
+- RNF-07 medido (`docs/perf/`): leituras paginadas e login dentro da meta. O relatório sem cache de cliente com histórico longo fica fora da referência; a pendência está no painel.
+- §8.2, fluxo do front (F02): `401 UNAUTHENTICATED` também leva ao refresh quando há cookie CSRF, fora do login, do refresh, do logout e do aceite de convite. O cookie do access dura o mesmo que o token, e o navegador o apaga ao vencer, então a API responde `UNAUTHENTICATED` à sessão vencida, e não `TOKEN_EXPIRED`. Sem cookie CSRF, a sessão acaba sem chamar o refresh. `401 SESSION_REVOKED` em qualquer chamada também encerra a sessão (`session:ended` e `/login?next=…`).
+- Contrato versionado: o OpenAPI de `GET /docs/json` fica em `apps/api/openapi.json`, gerado por teste, e o front gera dele os tipos em `apps/web/src/api/schema.d.ts` (`pnpm --filter web gen:api`). A CI falha se algum dos dois estiver desatualizado.
+- §8.2, fluxo do front (correção da F02): só o cookie CSRF indica que há sessão para renovar. O `csrfToken` em memória não conta, então a aba que já renovou também vai para o login quando o logout é feito em outra aba. `403 CSRF_INVALID` no refresh, com o cookie CSRF já apagado, também encerra a sessão, assim como `401 SESSION_REVOKED` na repetição depois de um refresh.
+- §8.2: o cliente lê o cookie CSRF do ambiente (`__Host-zartic_csrf` em HTTPS, `zartic_csrf` só em HTTP local) e só envia requisições para a origem da API.
 
 ### 0.12.0 · 2026-12-10 · Relatórios (B06)
 - RF-40 a RF-43 ✅: relatório do cliente por período, revisão técnica do atendimento, notas do período e CSV de conferência.
