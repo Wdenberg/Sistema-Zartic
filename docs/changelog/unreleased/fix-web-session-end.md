@@ -1,2 +1,0 @@
-- §8.2, fluxo do front (correção da F02): só o cookie CSRF indica que há sessão para renovar. O `csrfToken` em memória não conta, então a aba que já renovou também vai para o login quando o logout é feito em outra aba. `403 CSRF_INVALID` no refresh, com o cookie CSRF já apagado, também encerra a sessão, assim como `401 SESSION_REVOKED` na repetição depois de um refresh.
-- §8.2: o cliente lê o cookie CSRF do ambiente (`__Host-zartic_csrf` em HTTPS, `zartic_csrf` só em HTTP local) e só envia requisições para a origem da API.
