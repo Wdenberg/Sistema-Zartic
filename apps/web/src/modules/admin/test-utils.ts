@@ -1,4 +1,4 @@
-import { apiError, fakeMe, json, pathOf, stubApi } from '../../test/api-stub.ts';
+import { callsOf, fakeMe, stubModuleApi } from '../../test/api-stub.ts';
 import type { AuditEntry, User } from './api.ts';
 import type { PermissionMatrix } from './permissions.ts';
 
@@ -58,27 +58,11 @@ export function fakeAudit(overrides: Partial<AuditEntry> = {}): AuditEntry {
   };
 }
 
-export type Route = (request: Request, url: URL) => Response | Promise<Response> | undefined;
-
-/**
- * API falsa: `/api/auth/me` com os escopos dados e as rotas do teste; o resto responde 404 no envelope. Devolve as
- * requisições enviadas, para conferir método, caminho, query e corpo.
- */
-export function stubAdminApi(scopes: string[], route: Route): Request[] {
-  return stubApi(async (request) => {
-    const url = new URL(request.url);
-    if (request.method === 'GET' && url.pathname === '/api/auth/me') return json(200, fakeMe(scopes));
-    const response = await route(request, url);
-    return response ?? apiError(404, 'NOT_FOUND', `Rota fora do teste: ${request.method} ${pathOf(request)}`);
-  });
-}
+/** API falsa da Administração: a de `src/test/api-stub.ts`, com o nome que os testes do módulo usam. */
+export const stubAdminApi = stubModuleApi;
 
 export const ADMIN_EDIT = ['admin:edit', 'admin:view', 'home:view'];
 export const ADMIN_VIEW = ['admin:view', 'home:view'];
 
 /** As requisições que não são o `/me`, como `MÉTODO caminho?query`. */
-export const calls = (sent: Request[]) =>
-  sent.filter((request) => pathOf(request) !== '/api/auth/me').map((request) => {
-    const url = new URL(request.url);
-    return `${request.method} ${url.pathname}${url.search}`;
-  });
+export const calls = callsOf;
