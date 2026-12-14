@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const fixture=JSON.parse(fs.readFileSync('tests/fixtures/report.json','utf8'));
 const ctx={window:{addEventListener(){}},MutationObserver:class{observe(){}},setInterval:()=>0,document:{getElementById:()=>({addEventListener(){}}),addEventListener(){}},localStorage:{getItem:()=>null},Intl,Date:class extends Date {static now(){return Date.parse('2026-10-26T17:00:00Z');}},fixture};
 vm.createContext(ctx);
-for(const file of ['core.js','reporting.js','icons.js','report360.js','report360-ui.js','report360-forms.js','admin.js','processes.js','recruitment-questionnaires.js','recruitment.js'])vm.runInContext(fs.readFileSync('public/legacy/'+file,'utf8'),ctx);
+for(const file of ['core.js','reporting.js','icons.js','report360.js','report360-ui.js','report360-forms.js','processes.js','recruitment-questionnaires.js','recruitment.js'])vm.runInContext(fs.readFileSync('public/legacy/'+file,'utf8'),ctx);
 // O internal.js inteiro: desde a F03 ele não desenha nem chama a API ao carregar (espera a montagem pelo React).
 vm.runInContext(fs.readFileSync('public/legacy/internal.js','utf8'),ctx);
 const R=ctx.window.ZarticReporting,s=R.summary(fixture.records,'auvo:101','2026-10',Date.parse('2026-10-26T17:00:00Z'));
