@@ -27,22 +27,6 @@
   const categories={};for(const t of opened){const key=t.system||'A classificar';categories[key]=(categories[key]||0)+1;}
   return {month,start,end,cutoff,future:start>now,partial:now<end,opened,closed,carry,pending,relevant,unknown,visits,plannedVisits,undatedVisits,monthlyVisits,categories,onTime,late,awaiting,missing,slaDenominator:onTime+late,slaPercent:onTime+late?Math.round(100*onTime/(onTime+late)):null,averageFirstHours:times.length?times.reduce((a,b)=>a+b,0)/times.length:null};
  }
- function parseCsv(input){
-  const text=String(input).replace(/^\uFEFF/,''),first=text.split(/\r?\n/)[0],delimiter=first.includes(';')?';':',';
-  const rows=[];let row=[],cell='',quoted=false;
-  for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}else if(c===delimiter&&!quoted){row.push(cell);cell='';}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(v=>v.trim()))rows.push(row);row=[];cell='';}else cell+=c;}
-  if(quoted)throw new Error('Há aspas sem fechamento no CSV.');row.push(cell);if(row.some(v=>v.trim()))rows.push(row);
-  if(rows.length<2)throw new Error('O CSV precisa de cabeçalho e pelo menos um cliente.');
-  const normalize=s=>s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
-  const headers=rows.shift().map(normalize),aliases={sourceId:['auvoid','idauvo','id','codigo'],name:['nome','cliente','razaosocial','name'],document:['cnpj','cpfcnpj','documento'],address:['endereco','address'],city:['cidade','city'],contact:['contato','responsavel','contact'],email:['email'],phone:['telefone','phone'],active:['ativo','active']};
-  const indexes=Object.fromEntries(Object.entries(aliases).map(([key,values])=>[key,headers.findIndex(h=>values.includes(h))]));
-  if(indexes.sourceId<0||indexes.name<0)throw new Error('Inclua as colunas id (ou auvo_id) e nome.');
-  const source=headers.includes('auvoid')||headers.includes('idauvo')?'auvo':'csv';
-  const customers=rows.map((r,i)=>{const c={source};for(const [k,idx]of Object.entries(indexes))c[k]=idx<0?'':(r[idx]||'').trim();if(!c.sourceId||!c.name)throw new Error(`Linha ${i+2}: ID e nome são obrigatórios.`);c.active=!['nao','false','0','inativo'].includes(normalize(c.active));return c;});
-  if(customers.length>1000)throw new Error('Importe até 1000 clientes por arquivo.');
-  if(new Set(customers.map(c=>c.sourceId)).size!==customers.length)throw new Error('O arquivo contém IDs repetidos. Corrija antes de importar.');
-  return customers;
- }
  function csvCell(v){let s=String(v??'');if(/^[\s]*[=+@\-]/.test(s)||/^[\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}
  const csv=rows=>'\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n');
  function coverage(sync,month){
@@ -52,5 +36,5 @@
    result[resource]={available,status:available?'succeeded':failed?'failed':'not_synced',count:available?rows.reduce((n,r)=>n+(r.count||0),0):null,error:failed?.errorMessage||null,upstreamStatus:failed?.upstreamStatus||null,missingMonths:months.filter((m,i)=>rows[i]?.status!=='succeeded'),updatedAt:rows.map(r=>r?.updatedAt).filter(Boolean).sort().at(-1)||null};
   }return result;
  }
- const api={ms,bounds,periodBounds,summary,parseCsv,csv,csvCell,coverage};root.ZarticReporting=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+ const api={ms,bounds,periodBounds,summary,csv,csvCell,coverage};root.ZarticReporting=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

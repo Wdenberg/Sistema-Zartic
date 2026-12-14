@@ -3,14 +3,14 @@ import vm from 'node:vm';import {readFileSync,readdirSync} from 'node:fs';import
 // conteúdo no contêiner que o React entrega (window.ZarticLegacyMount) e não roda nada sozinho ao carregar.
 const files=['core.js','reporting.js','icons.js','report360.js','report360-ui.js','report360-forms.js','processes.js','recruitment-questionnaires.js','recruitment.js','internal.js'];
 
-function load(session,hash='#/customers'){
+function load(session,hash='#/records'){
  const calls=[],listeners=new Map(),observers=[];
  const element=()=>({addEventListener(){},classList:{add(){},remove(){}},open:false,textContent:''});
  const window={
   addEventListener(type,fn){listeners.set(type,fn);},removeEventListener(type,fn){if(listeners.get(type)===fn)listeners.delete(type);},
   scrollTo(){},
   ZarticSession:{current:()=>session},
-  ZarticApi:{request:async(method,path)=>{calls.push(`${method} ${path}`);if(path==='/api/internal/data')return {customers:[{id:'cliente-ficticio',name:'Cliente fictício',source:'manual',active:true}],records:[],history:[],configured:false,access:{permissions:{admin:'edit'}}};if(path.startsWith('/api/recruitment'))throw new Error('Recrutamento fictício indisponível.');return {};}},
+  ZarticApi:{request:async(method,path)=>{calls.push(`${method} ${path}`);if(path==='/api/internal/data')return {customers:[{id:'cliente-ficticio',name:'Cliente fictício',source:'manual',active:true}],records:[{id:'tarefa-ficticia',kind:'task',title:'Visita fictícia',customerId:'cliente-ficticio',finished:true,owner:'Técnico fictício'}],history:[],configured:false,access:{permissions:{admin:'edit'}}};if(path.startsWith('/api/recruitment'))throw new Error('Recrutamento fictício indisponível.');return {};}},
  };
  const ctx={window,location:{hash},setInterval:()=>0,setTimeout:()=>0,clearTimeout(){},Intl,Date,FormData:class{},
   MutationObserver:class{constructor(fn){this.fn=fn;this.active=false;observers.push(this);}observe(){this.active=true;}disconnect(){this.active=false;}},
@@ -22,7 +22,7 @@ function load(session,hash='#/customers'){
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function container(){return {innerHTML:'',cleared:0,replaceChildren(){this.innerHTML='';this.cleared++;}};}
 
-const member={user:{id:'u1',organizationId:'o1',name:'Pessoa Fictícia',email:'pessoa@empresa.invalid',role:'member'},scopes:['customers:view','home:view']};
+const member={user:{id:'u1',organizationId:'o1',name:'Pessoa Fictícia',email:'pessoa@empresa.invalid',role:'member'},scopes:['home:view','records:view']};
 
 // Carregar o script não desenha nem chama a API: espera a montagem.
 let legacy=load(member);
@@ -31,10 +31,12 @@ await settle();
 assert.deepEqual(legacy.calls,[]);assert.ok(!legacy.listeners.has('hashchange'));
 
 // can(): `<módulo>:view` para ver e `<módulo>:edit` para agir. Sem ponte ou sem sessão, nada é permitido.
-assert.equal(legacy.run("can('customers')"),true);assert.equal(legacy.run("can('customers',true)"),false);assert.equal(legacy.run("can('admin')"),false);
-assert.equal(load({...member,scopes:['customers:view','customers:edit']}).run("can('customers',true)"),true);
+assert.equal(legacy.run("can('records')"),true);assert.equal(legacy.run("can('records',true)"),false);assert.equal(legacy.run("can('admin')"),false);
+assert.equal(load({...member,scopes:['records:view','records:edit']}).run("can('records',true)"),true);
 assert.equal(load(null).run("can('home')"),false);
-assert.equal(legacy.run("actionAllowed('new-customer')"),false);
+assert.equal(legacy.run("actionAllowed('refresh-record-detail')"),false);
+// Clientes migrou (F04): a tela, o cadastro e a importação saíram do legado.
+for(const gone of ['customersPage','showImport','showNewCustomer','importPreview'])assert.equal(legacy.run('typeof '+gone),'undefined',gone);
 
 // Montagem: a sessão vem da ponte, a tela vai para o contêiner e a página atual vai para o React.
 const pages=[];const host=container();
@@ -45,7 +47,7 @@ assert.equal(legacy.run('currentAccess.email'),'pessoa@empresa.invalid');assert.
 // O acesso vem só da ponte: um `access` na resposta de dados é ignorado.
 assert.equal(legacy.run('currentAccess.permissions'),undefined);assert.equal(legacy.run("can('admin')"),false);
 assert.deepEqual(legacy.calls,['GET /api/internal/data']);
-assert.equal(pages.at(-1),'customers');assert.match(host.innerHTML,/Cliente fictício/);
+assert.equal(pages.at(-1),'records');assert.match(host.innerHTML,/Visita fictícia/);assert.match(host.innerHTML,/Cliente fictício/);
 for(const old of ['data-action="menu"','data-action="mode"','class="sidebar','class="topbar','id="main"'])assert.ok(!host.innerHTML.includes(old),old+' é do shell em React');
 assert.throws(()=>legacy.run('window.ZarticLegacyMount')(container(),{onPage(){}}),/já estão montadas/);
 
