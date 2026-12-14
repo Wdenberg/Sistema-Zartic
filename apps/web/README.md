@@ -38,6 +38,7 @@ Toda chamada à API passa por `src/api/client.ts` (ADR-013 §2.4; `SPEC.md` §8.
 - **Logout** (menu do usuário): `POST /api/auth/logout` e navegação completa para `/login`, também com 401, ou com 403 sem o cookie CSRF (outra aba já saiu). Em falha de rede, 5xx ou 403 com o cookie presente (corrida com a renovação de outra aba, `SPEC.md` §8.2), o servidor pode não ter encerrado a sessão: o login abre com `?saida=erro`, mostra o aviso com o código e oferece sair de novo, sem voltar sozinho para o app.
 - **Menu por escopo**: cada item aparece com `<módulo>:view`; as ações das telas legadas pedem `<módulo>:edit`. É só experiência: a API continua sendo a autoridade, e um 403 dela mostra o aviso sem encerrar a sessão.
 - **Avisos de erro** (`src/components/ErrorNotice.tsx`): a `message` da API e, em "Detalhes", o `requestId` (`userMessage`). Nunca stack, código interno ou corpo da resposta. As telas legadas mostram só a `message` até a F04 de cada módulo.
+- **Módulos migrados** (F04) ficam em `/<módulo>` (lista em `MIGRATED_MODULE_IDS`, `src/app/routes.ts`), cada um num chunk carregado sob demanda. O `/#/<módulo>` antigo redireciona para lá, e o menu aponta para lá. Nos formulários, `fieldErrors()` leva o `400` a cada campo, e `MutationError` mostra o `409 REVISION_CONFLICT` como "Este registro mudou em outra sessão", com "Recarregar".
 
 ## Estrutura
 
@@ -49,14 +50,16 @@ apps/web/
 │  ├─ api/             # cliente único: client.ts, session-fetch.ts, errors.ts e schema.d.ts (gerado)
 │  ├─ app/             # App, rotas (routes.ts), bootstrap da sessão, shell, menu do usuário e React Query
 │  ├─ auth/            # login, convite, next seguro, logout e a consulta da sessão
-│  ├─ components/      # aviso de erro, ícones e marca
+│  ├─ components/      # compartilhados: aviso de erro, ícones, marca, janela, estados de carga, campo para copiar
+│  ├─ lib/             # funções puras (datas no fuso da empresa)
 │  ├─ legacy/          # pontes para os scripts legados (window.ZarticApi, window.ZarticSession) e LegacyHost
+│  ├─ modules/<m>/     # módulos migrados na F04 (ADR-013 §2.2): api.ts, pages/, components/; hoje só admin
 │  ├─ test/            # apoio dos testes de componente (API simulada no fetch, render com os provedores)
 │  └─ styles/          # CSS atual, importado pelo Vite
 ├─ public/             # copiado sem build
 │  ├─ legacy/          # scripts legados (clássicos, fora do bundler)
 │  └─ questionarios/   # questionários presenciais (URLs são contrato da API)
-├─ e2e/                # Playwright: seed do banco descartável e os cenários da F03
+├─ e2e/                # Playwright: seed do banco descartável e os cenários da F03 e da F04
 ├─ scripts/            # check-bundle.mjs
 ├─ tests/              # testes dos scripts legados e a conferência das rotas do Caddyfile
 └─ Dockerfile          # build do dist no deploy, sem Node no servidor
@@ -72,7 +75,7 @@ apps/web/
 
 ## E2E (Playwright)
 
-Os cenários de `e2e/` sobem a API (com as migrations) e o Vite, semeiam um banco **descartável e vazio** e testam login, convite, renovação da sessão, menu por escopo e logout.
+Os cenários de `e2e/` sobem a API (com as migrations) e o Vite, semeiam um banco **descartável e vazio** e testam login, convite, renovação da sessão, menu por escopo e logout (F03) e a Administração (F04: convite com o link copiado, edição com `409`, suspensão, histórico, consulta sem `admin:edit` e `403`).
 
 - Portas: a API em `:3333` (o alvo do proxy do Vite) e o front em `:3100`, que é o `PUBLIC_APP_URL` do E2E. As duas precisam estar livres: o Playwright nunca reaproveita um servidor de pé (seria o de desenvolvimento, com o seu banco).
 - O access dura 60 s nesse ambiente (o mínimo aceito), e os segredos são fixos e só de teste (`e2e/env.ts`).

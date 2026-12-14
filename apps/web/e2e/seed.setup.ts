@@ -8,6 +8,9 @@ const OWNER = { email: 'proprietaria@e2e.invalid', name: 'Proprietária E2E', pa
 const MEMBER = { email: 'membro@e2e.invalid', name: 'Pessoa Membro', password: 'lontra azul pinta varandas' };
 /** Membro com Visão geral e Clientes só para ver: o menu mostra só esses dois. */
 const MEMBER_PERMISSIONS = { home: 'view', customers: 'view', records: 'none', reports: 'none', articles: 'none', integrations: 'none', admin: 'none' };
+/** Administração só para consulta (F04): vê os usuários, mas não convida nem altera. */
+const ADMIN_VIEWER = { email: 'consulta.admin@e2e.invalid', name: 'Consulta da Administração', password: 'pinguim sereno conta nuvens' };
+const ADMIN_VIEWER_PERMISSIONS = { ...MEMBER_PERMISSIONS, customers: 'none', admin: 'view' };
 
 function run(args: string[], extraEnv: Record<string, string> = {}): string {
   const result = spawnSync(process.execPath, args, { cwd: API_DIR, env: { ...process.env, ...apiEnv(), ...extraEnv }, encoding: 'utf8' });
@@ -30,10 +33,10 @@ async function accept(api: APIRequestContext, token: string, password: string): 
   return ((await response.json()) as { csrfToken: string }).csrfToken;
 }
 
-async function invite(api: APIRequestContext, csrfToken: string, name: string, email: string): Promise<string> {
+async function invite(api: APIRequestContext, csrfToken: string, name: string, email: string, permissions = MEMBER_PERMISSIONS): Promise<string> {
   const response = await api.post('/api/admin/users/invitations', {
     headers: { 'X-CSRF-Token': csrfToken },
-    data: { name, email, permissions: MEMBER_PERMISSIONS },
+    data: { name, email, permissions },
   });
   expect(response.status(), await response.text()).toBe(201);
   return tokenOf(((await response.json()) as { invitation: { url: string } }).invitation.url);
@@ -74,14 +77,20 @@ setup('semeia o banco descartável', async () => {
   const memberToken = await invite(ownerApi, csrfToken, MEMBER.name, MEMBER.email);
   const expiredInviteToken = await invite(ownerApi, csrfToken, 'Convite Vencido', 'convite.vencido@e2e.invalid');
   const freshInviteToken = await invite(ownerApi, csrfToken, 'Convite Novo', 'convite.novo@e2e.invalid');
+  const adminViewerToken = await invite(ownerApi, csrfToken, ADMIN_VIEWER.name, ADMIN_VIEWER.email, ADMIN_VIEWER_PERMISSIONS);
   await ownerApi.dispose();
 
-  const memberApi = await newApi();
-  await accept(memberApi, memberToken, MEMBER.password);
-  await memberApi.dispose();
+  for (const [token, password] of [
+    [memberToken, MEMBER.password],
+    [adminViewerToken, ADMIN_VIEWER.password],
+  ] as const) {
+    const userApi = await newApi();
+    await accept(userApi, token, password);
+    await userApi.dispose();
+  }
 
   run(['--input-type=module', '-e', EXPIRE_INVITE], { E2E_EXPIRE_EMAIL: 'convite.vencido@e2e.invalid' });
 
-  const seed: Seed = { owner: OWNER, member: MEMBER, expiredInviteToken, freshInviteToken };
+  const seed: Seed = { owner: OWNER, member: MEMBER, adminViewer: ADMIN_VIEWER, expiredInviteToken, freshInviteToken };
   writeFileSync(SEED_FILE, JSON.stringify(seed, null, 2));
 });
