@@ -50,6 +50,7 @@
 .copy-field-row input{flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;background:#f5f7fa}
 .copy-field-status{font-size:11px;color:var(--green);min-height:17px}
 .notice-stack{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+a.button{text-decoration:none}
 
 /* Administração (F04). */
 .user-self{font-weight:500;color:#8193ab}
@@ -68,3 +69,9 @@
   .audit-changes>div{grid-template-columns:1fr;gap:2px}
 }
 a.tab{text-decoration:none}
+
+/* Clientes (F04). */
+.search-status{font-size:10px;color:var(--muted);margin:-10px 2px 12px}
+.import-hint{font-size:11px;color:var(--muted);margin:10px 0 0}
+.import-review{margin-top:20px}
+.import-issues{margin:0;padding-left:18px;display:grid;gap:4px}

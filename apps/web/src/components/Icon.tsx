@@ -24,6 +24,7 @@ const PATHS = {
   circlecheck: 'M21 11v1a9 9 0 1 1-5-8 M21 4 12 13l-3-3',
   close: 'm6 6 12 12M6 18 18 6',
   send: 'm22 2-7 20-4-9-9-4z M22 2 11 13',
+  search: 'M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
 } as const;
 
 export type IconName = keyof typeof PATHS;

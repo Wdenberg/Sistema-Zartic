@@ -45,20 +45,21 @@ test('login com erro: a mensagem da API e o código em "Detalhes", sem sair de /
 });
 
 test('login ok: segue para a tela legada do next', async ({ page }) => {
-  await page.goto('/login?next=%2F%23%2Fcustomers');
+  await page.goto('/login?next=%2F%23%2Fhome');
   await login(page, seed().member);
 
-  await expect(page).toHaveURL(`${WEB_URL}/#/customers`);
-  await expect(nav(page).getByRole('link', { name: 'Clientes' })).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL(`${WEB_URL}/#/home`);
+  await expect(nav(page).getByRole('link', { name: 'Visão geral' })).toHaveAttribute('aria-current', 'page');
 });
 
-test('/login com sessão válida vai direto para o next; next de outra origem vira /', async ({ page }) => {
+test('/login com sessão válida vai direto para o next (módulo migrado: /#/customers → /customers); next de outra origem vira /', async ({ page }) => {
   await page.goto('/login');
   await login(page, seed().member);
   await expect(nav(page)).toBeVisible();
 
   await page.goto('/login?next=%2F%23%2Fcustomers');
-  await expect(page).toHaveURL(`${WEB_URL}/#/customers`);
+  await expect(page).toHaveURL(`${WEB_URL}/customers`);
+  await expect(nav(page).getByRole('link', { name: 'Clientes' })).toHaveAttribute('aria-current', 'page');
 
   await page.goto('/login?next=https%3A%2F%2Foutro.invalid%2F');
   await expect(page).toHaveURL(`${WEB_URL}/`);

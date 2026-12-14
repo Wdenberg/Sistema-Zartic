@@ -51,9 +51,9 @@ apps/web/
 │  ├─ app/             # App, rotas (routes.ts), bootstrap da sessão, shell, menu do usuário e React Query
 │  ├─ auth/            # login, convite, next seguro, logout e a consulta da sessão
 │  ├─ components/      # compartilhados: aviso de erro, ícones, marca, janela, estados de carga, campo para copiar
-│  ├─ lib/             # funções puras (datas no fuso da empresa)
+│  ├─ lib/             # utilitários sem regra de módulo: datas no fuso da empresa, debounce, baixar um texto como arquivo
 │  ├─ legacy/          # pontes para os scripts legados (window.ZarticApi, window.ZarticSession) e LegacyHost
-│  ├─ modules/<m>/     # módulos migrados na F04 (ADR-013 §2.2): api.ts, pages/, components/; hoje só admin
+│  ├─ modules/<m>/     # módulos migrados na F04 (ADR-013 §2.2): api.ts, pages/, components/; hoje admin e customers
 │  ├─ test/            # apoio dos testes de componente (API simulada no fetch, render com os provedores)
 │  └─ styles/          # CSS atual, importado pelo Vite
 ├─ public/             # copiado sem build
@@ -75,7 +75,7 @@ apps/web/
 
 ## E2E (Playwright)
 
-Os cenários de `e2e/` sobem a API (com as migrations) e o Vite, semeiam um banco **descartável e vazio** e testam login, convite, renovação da sessão, menu por escopo e logout (F03) e a Administração (F04: convite com o link copiado, edição com `409`, suspensão, histórico, consulta sem `admin:edit` e `403`).
+Os cenários de `e2e/` sobem a API (com as migrations) e o Vite, semeiam um banco **descartável e vazio** e testam login, convite, renovação da sessão, menu por escopo e logout (F03) e as telas migradas na F04: a Administração (convite com o link copiado, edição com `409`, suspensão, histórico, consulta sem `admin:edit` e `403`) e Clientes (cadastro com erro de campo, importação e reimportação de CSV, modelo para baixar, busca e situação na API, "Carregar mais", Auvo sem credencial com `422`, consulta sem `customers:edit` e `403`). O Auvo de verdade nunca é chamado.
 
 - Portas: a API em `:3333` (o alvo do proxy do Vite) e o front em `:3100`, que é o `PUBLIC_APP_URL` do E2E. As duas precisam estar livres: o Playwright nunca reaproveita um servidor de pé (seria o de desenvolvimento, com o seu banco).
 - O access dura 60 s nesse ambiente (o mínimo aceito), e os segredos são fixos e só de teste (`e2e/env.ts`).
