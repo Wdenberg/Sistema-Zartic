@@ -18,6 +18,18 @@ export const MODULE_IDS = [
 
 export type ModuleId = (typeof MODULE_IDS)[number];
 
+/**
+ * Módulos já reescritos em React (F04), em `/<módulo>`. Os outros continuam nas telas legadas, em `/#/<módulo>`
+ * (ADR-013 §2.3). Cada F04 acrescenta o seu.
+ */
+export const MIGRATED_MODULE_IDS = ['admin'] as const satisfies readonly ModuleId[];
+
+export type MigratedModuleId = (typeof MIGRATED_MODULE_IDS)[number];
+
+export function isMigrated(id: string): id is MigratedModuleId {
+  return (MIGRATED_MODULE_IDS as readonly string[]).includes(id);
+}
+
 /** Rotas fora dos módulos, sem sub-rotas. */
 export const BASE_ROUTES = ['/', '/login', '/convite'] as const;
 

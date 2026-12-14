@@ -95,6 +95,35 @@ export async function peekErrorEnvelope(response: Response): Promise<Envelope['e
 }
 
 /**
+ * Erros de campo de um `400 VALIDATION_ERROR` (`SPEC.md` §8.3): `details.fields` traz `[{ field, message }]`, com o
+ * campo no formato `<origem>.<caminho>` (`body.name`, `body.permissions.customers`, `querystring.from`). Devolve as
+ * mensagens da origem pedida, pelo caminho sem a origem (`name`, `permissions.customers`); a regra que vale para o
+ * corpo inteiro fica na chave `''`. Só a primeira mensagem de cada campo. Outro erro → `{}`.
+ */
+export function fieldErrors(error: unknown, source: 'body' | 'querystring' = 'body'): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!isApiError(error) || error.code !== 'VALIDATION_ERROR') return errors;
+  const fields = (error.details as { fields?: unknown } | null)?.fields;
+  if (!Array.isArray(fields)) return errors;
+  for (const item of fields as unknown[]) {
+    if (typeof item !== 'object' || item === null) continue;
+    const { field, message } = item as { field?: unknown; message?: unknown };
+    if (typeof field !== 'string' || typeof message !== 'string') continue;
+    const path = field === source ? '' : field.startsWith(`${source}.`) ? field.slice(source.length + 1) : null;
+    if (path !== null && !(path in errors)) errors[path] = message;
+  }
+  return errors;
+}
+
+/** Texto do `409 REVISION_CONFLICT` nas telas (ADR-013 §2.5). */
+export const REVISION_CONFLICT_MESSAGE = 'Este registro mudou em outra sessão.';
+
+/** `409 REVISION_CONFLICT`: a `revision` enviada não é mais a atual (`SPEC.md` §8.1). */
+export function isRevisionConflict(error: unknown): boolean {
+  return isApiError(error) && error.code === 'REVISION_CONFLICT';
+}
+
+/**
  * O que mostrar ao usuário num aviso (ADR-013 §2.4): a `message` da API e, em "detalhes", o `requestId` para o suporte.
  * Erro que não veio da API (falha de programação) vira mensagem genérica: stack e texto técnico nunca aparecem.
  */

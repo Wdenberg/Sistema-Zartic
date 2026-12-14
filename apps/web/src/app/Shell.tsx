@@ -1,21 +1,27 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Outlet, useLocation } from 'react-router';
 import { hasScope, type Me } from '../auth/session.ts';
 import { Brand } from '../components/Brand.tsx';
 import { Icon } from '../components/Icon.tsx';
-import { LegacyHost } from '../legacy/LegacyHost.tsx';
-import { NAV_ITEMS, navHref } from './nav.ts';
+import { ModuleLink } from './ModuleLink.tsx';
+import { moduleOfPath, NAV_ITEMS } from './nav.ts';
+import type { ShellContext } from './shell-context.ts';
 import { UserMenu } from './UserMenu.tsx';
 
 /**
- * Shell em React (ADR-013 §2.3): menu lateral por escopo, cabeçalho com o menu do usuário e, na área de conteúdo, as
- * telas legadas (`LegacyHost`). O menu mostra só o que o usuário pode ver (`<módulo>:view`); a API continua sendo a
- * autoridade. A página atual vem do legado, que decide a rota a partir do fragmento.
+ * Shell em React (ADR-013 §2.3): menu lateral por escopo, cabeçalho com o menu do usuário e, na área de conteúdo, a
+ * tela da rota (`Outlet`): um módulo migrado em `/<módulo>` ou as telas legadas em `/` (`LegacyRoute`). O menu mostra
+ * só o que o usuário pode ver (`<módulo>:view`); a API continua sendo a autoridade. A página atual vem do caminho; em
+ * `/`, do legado, que decide a página pelo fragmento.
  */
 export function Shell({ me }: { me: Me }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [page, setPage] = useState<string | null>(null);
+  const [legacyPage, setLegacyPage] = useState<string | null>(null);
+  const { pathname } = useLocation();
+  const page = moduleOfPath(pathname) ?? (pathname === '/' ? legacyPage : null);
   const items = NAV_ITEMS.filter((item) => hasScope(me.scopes, item.id));
   const current = NAV_ITEMS.find((item) => item.id === page);
+  const context = useMemo<ShellContext>(() => ({ me, setLegacyPage }), [me]);
 
   return (
     <>
@@ -24,15 +30,15 @@ export function Shell({ me }: { me: Me }) {
         <div className="side-label">GESTÃO INTERNA</div>
         <nav className="nav" aria-label="Principal">
           {items.map((item) => (
-            <a
+            <ModuleLink
               key={item.id}
-              href={navHref(item.id)}
+              id={item.id}
               className={item.id === page ? 'active' : undefined}
-              aria-current={item.id === page ? 'page' : undefined}
+              current={item.id === page}
               onClick={() => setMenuOpen(false)}
             >
               <Icon name={item.icon} size={18} /> {item.label}
-            </a>
+            </ModuleLink>
           ))}
         </nav>
         <div className="side-bottom">
@@ -74,7 +80,7 @@ export function Shell({ me }: { me: Me }) {
           </div>
         </header>
         <main className="main" id="main">
-          <LegacyHost me={me} onPageChange={setPage} />
+          <Outlet context={context} />
         </main>
       </div>
     </>

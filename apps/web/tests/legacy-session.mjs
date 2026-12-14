@@ -1,7 +1,7 @@
 import vm from 'node:vm';import {readFileSync,readdirSync} from 'node:fs';import assert from 'node:assert/strict';
 // F03 (ADR-013 §2.3): o legado lê a sessão e os escopos do /me pela ponte window.ZarticSession, desenha só a área de
 // conteúdo no contêiner que o React entrega (window.ZarticLegacyMount) e não roda nada sozinho ao carregar.
-const files=['core.js','reporting.js','icons.js','report360.js','report360-ui.js','report360-forms.js','admin.js','processes.js','recruitment-questionnaires.js','recruitment.js','internal.js'];
+const files=['core.js','reporting.js','icons.js','report360.js','report360-ui.js','report360-forms.js','processes.js','recruitment-questionnaires.js','recruitment.js','internal.js'];
 
 function load(session,hash='#/customers'){
  const calls=[],listeners=new Map(),observers=[];

@@ -1,5 +1,6 @@
+import { hasScope } from '../auth/session.ts';
 import type { IconName } from '../components/Icon.tsx';
-import type { ModuleId } from './routes.ts';
+import { isMigrated, MODULE_IDS, type ModuleId } from './routes.ts';
 
 export type NavId = 'home' | ModuleId;
 
@@ -19,7 +20,23 @@ export const NAV_ITEMS: readonly { id: NavId; label: string; icon: IconName }[] 
   { id: 'admin', label: 'Administração', icon: 'shield' },
 ];
 
-/** Endereço da tela: todas ainda são legadas, em `/#/<id>` (ADR-013 §2.3). A F04 de cada módulo troca para `/<id>`. */
+/** Endereço da tela: módulo migrado em `/<id>`; tela legada em `/#/<id>` (ADR-013 §2.3). */
 export function navHref(id: NavId): string {
-  return `/#/${id}`;
+  return isMigrated(id) ? `/${id}` : `/#/${id}`;
+}
+
+/** A primeira tela que o usuário pode ver, na ordem do menu (a mesma regra do `firstPage()` legado). */
+export function firstPage(scopes: readonly string[]): NavId {
+  return NAV_ITEMS.find((item) => hasScope(scopes, item.id))?.id ?? 'home';
+}
+
+/** O módulo do caminho (`/admin/auditoria` → `admin`), ou `null` fora dos módulos. */
+export function moduleOfPath(pathname: string): ModuleId | null {
+  const top = pathname.split('/')[1] ?? '';
+  return (MODULE_IDS as readonly string[]).includes(top) ? (top as ModuleId) : null;
+}
+
+/** A chave da rota legada no fragmento (`#/customers`, `#customers/x` → `customers`), como o `route()` legado lê. */
+export function legacyKey(hash: string): string {
+  return hash.replace(/^#\/?/, '').split('/')[0] ?? '';
 }
