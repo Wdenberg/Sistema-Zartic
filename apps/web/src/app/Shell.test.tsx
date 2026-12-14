@@ -41,34 +41,34 @@ afterAll(() => setBrowserPath('/'));
 
 describe('bootstrap e shell', () => {
   it('menu por escopo: só os módulos com <módulo>:view; a sessão vai para a ponte antes da montagem do legado', async () => {
-    stubApi(() => json(200, fakeMe(['customers:edit', 'customers:view', 'home:view'])));
+    stubApi(() => json(200, fakeMe(['home:view', 'records:edit', 'records:view'])));
     const legacy = stubLegacyMount();
     renderAt('/', <AppRoutes />);
 
     const nav = await screen.findByRole('navigation', { name: 'Principal' });
     expect([...nav.querySelectorAll('a')].map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
       ['Visão geral', '/#/home'],
-      ['Clientes', '/#/customers'],
+      ['Atendimentos', '/#/records'],
     ]);
     expect(screen.queryByText('Administração')).toBeNull();
 
     expect(legacy.mount).toHaveBeenCalledTimes(1);
-    expect(legacy.calls[0]?.scopes).toEqual(['customers:edit', 'customers:view', 'home:view']);
+    expect(legacy.calls[0]?.scopes).toEqual(['home:view', 'records:edit', 'records:view']);
     expect(legacy.calls[0]?.container.textContent).toBe('Tela legada');
     expect(legacy.calls[0]?.container.closest('main')?.id).toBe('main');
   });
 
   it('a página atual vem do legado: item ativo e trilha', async () => {
-    stubApi(() => json(200, fakeMe(['customers:view', 'home:view'])));
+    stubApi(() => json(200, fakeMe(['home:view', 'records:view'])));
     const legacy = stubLegacyMount();
     renderAt('/', <AppRoutes />);
     await screen.findByRole('navigation', { name: 'Principal' });
 
-    act(() => legacy.calls[0]?.onPage('customers'));
+    act(() => legacy.calls[0]?.onPage('records'));
 
-    expect(screen.getByRole('link', { name: 'Clientes' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Atendimentos' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'Visão geral' }).getAttribute('aria-current')).toBeNull();
-    expect(document.querySelector('.crumb strong')?.textContent).toBe('Clientes');
+    expect(document.querySelector('.crumb strong')?.textContent).toBe('Atendimentos');
   });
 
   it('sair do shell desmonta o legado', async () => {
@@ -158,7 +158,7 @@ describe('rotas (ADR-013 §2.6)', () => {
   const emptyList = () => json(200, { items: [], nextCursor: null });
 
   it.each([
-    ['/customers', '/#/customers'],
+    ['/records', '/#/records'],
     ['/qualquer', '/'],
   ])('%s → %s (módulo ainda não migrado: a tela é a legada)', async (path, target) => {
     stubApi(() => json(200, fakeMe(['home:view'])));
@@ -207,12 +207,12 @@ describe('rotas (ADR-013 §2.6)', () => {
     expect(sent.map(pathOf)).toEqual(['/api/auth/me']);
   });
 
-  it('/#/customers continua no legado, mesmo com a Administração liberada', async () => {
-    stubApi(() => json(200, fakeMe(['customers:view', 'admin:view'])));
+  it('/#/records continua no legado, mesmo com Clientes e a Administração liberados', async () => {
+    stubApi(() => json(200, fakeMe(['admin:view', 'customers:view', 'records:view'])));
     const legacy = stubLegacyMount();
-    renderAt('/#/customers', <AppRoutes />);
+    renderAt('/#/records', <AppRoutes />);
 
     await waitFor(() => expect(legacy.mount).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId('location').textContent).toBe('/#/customers');
+    expect(screen.getByTestId('location').textContent).toBe('/#/records');
   });
 });

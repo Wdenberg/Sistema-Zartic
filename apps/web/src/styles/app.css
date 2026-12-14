@@ -68,3 +68,9 @@
   .audit-changes>div{grid-template-columns:1fr;gap:2px}
 }
 a.tab{text-decoration:none}
+
+/* Clientes (F04). */
+.search-status{font-size:10px;color:var(--muted);margin:-10px 2px 12px}
+.import-hint{font-size:11px;color:var(--muted);margin:10px 0 0}
+.import-review{margin-top:20px}
+.import-issues{margin:0;padding-left:18px;display:grid;gap:4px}
