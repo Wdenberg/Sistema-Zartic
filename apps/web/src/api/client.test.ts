@@ -90,6 +90,22 @@ describe('cliente tipado (openapi-fetch)', () => {
     expect(sent[0]!.headers.get('X-CSRF-Token')).toBe('csrf-cookie');
   });
 
+  it('hasCsrfCookie: só o cookie conta, nunca o csrfToken em memória', async () => {
+    let cookie: string | null = null;
+    const client = createApiClient({
+      baseUrl: BASE,
+      readCsrfCookie: () => cookie,
+      newRequestId: () => 'req-enviado',
+      fetch: async () => json(200, { user: {}, csrfToken: 'csrf-do-login', accessExpiresAt: '2026-12-13T12:15:00.000Z' }),
+    });
+
+    await unwrap(client.api.POST('/api/auth/login', { body: { email: 'ana@empresa.invalid', password: 'uma senha de teste' } }));
+    expect(client.hasCsrfCookie()).toBe(false);
+
+    cookie = 'csrf-cookie';
+    expect(client.hasCsrfCookie()).toBe(true);
+  });
+
   it('o login guarda o csrfToken da resposta para as próximas chamadas', async () => {
     const { client, sent } = setup(
       (request) =>

@@ -9,18 +9,21 @@
     <script type="module" src="/src/main.tsx"></script>
   </head>
   <body>
-    <!-- React (ADR-013). A partir da F03, ele monta o shell e entrega a área de conteúdo ao legado. -->
-    <div id="root"></div>
+    <!--
+      React (ADR-013 §2.3): login, convite, bootstrap da sessão e o shell. A área de conteúdo do shell é entregue às
+      telas legadas (src/legacy/LegacyHost.tsx).
+    -->
+    <div id="root"><p class="boot-status" role="status">Carregando Zartic 360°…</p></div>
 
-    <!-- Contêineres do legado: saem com o último script legado. -->
-    <div id="app"><main>Carregando Zartic 360°…</main></div>
+    <!-- Diálogo e avisos do legado: saem com o último script legado. -->
     <dialog id="modal" aria-labelledby="modal-title"></dialog>
     <div id="toast" role="status" aria-live="polite"></div>
 
     <!--
       Scripts legados (ADR-013 §2.2): clássicos, fora do bundler e nesta ordem, porque compartilham declarações de topo.
       `defer`: scripts defer e módulos rodam na ordem do documento, então estes rodam depois do script do app (no
-      <head>), que instala a ponte window.ZarticApi usada pelos api() legados (F02).
+      <head>), que instala as pontes window.ZarticApi (F02) e window.ZarticSession (F03). Nenhum deles desenha nada
+      sozinho: o internal.js define window.ZarticLegacyMount, que o React chama com a sessão já carregada.
       Cada F04 tira daqui o script do módulo que migrou.
     -->
     <script defer src="/legacy/core.js"></script>
