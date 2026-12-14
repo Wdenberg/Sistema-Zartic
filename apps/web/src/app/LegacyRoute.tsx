@@ -25,8 +25,9 @@ export function migratedTarget(hash: string, scopes: readonly string[]): string 
 
 /**
  * Caminho `/`: as telas legadas, que decidem a página pelo fragmento (`/#/<módulo>`). O fragmento também muda por
- * links do legado; o React Router vê a mudança (o navegador dispara `popstate`) e redireciona antes de o legado
- * desenhar a tela.
+ * links do legado; o React Router vê a mudança (o navegador dispara `popstate`) e redireciona para o módulo migrado.
+ * O legado também ouve o `hashchange` e pode desenhar a primeira área liberada por um instante, até o React trocar a
+ * tela.
  */
 export function LegacyRoute() {
   const { me, setLegacyPage } = useShell();

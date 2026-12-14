@@ -164,10 +164,24 @@ const FIELD_LABELS: Record<string, string> = {
   selectionCreated: 'Seleção criada',
   active: 'Ativa',
   revision: 'Revisão',
+  testedAt: 'Testado em',
+  replaced: 'Substituiu a anterior',
+  code: 'Código do erro',
+  ids: 'Registros',
+  reasonChanged: 'Motivo alterado',
+  tables: 'Tabelas',
+  discarded: 'Descartados',
+  renamedSelections: 'Seleções renomeadas',
+  taskCheck: 'Conferência das tarefas',
   customerId: 'Cliente (código)',
   templateId: 'Modelo (código)',
   stepId: 'Etapa (código)',
   runId: 'Execução (código)',
+};
+
+/** Motivos que a API grava em `reason` (hoje, só a entrada recusada por e-mail desconhecido). */
+const REASON_LABELS: Record<string, string> = {
+  unknown_email: 'E-mail não cadastrado',
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -181,6 +195,7 @@ const STATUS_LABELS: Record<string, string> = {
 export function formatValue(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';
   if (key === 'status' && typeof value === 'string') return STATUS_LABELS[value] ?? value;
+  if (key === 'reason' && typeof value === 'string') return REASON_LABELS[value] ?? value;
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
   // Datas (`…At`, ISO-8601 UTC na API) no fuso da empresa, como no resto da tela.
   if (key.endsWith('At') && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) return formatDateTime(value);

@@ -49,6 +49,23 @@ describe('rebaseDraft (409 → Recarregar)', () => {
       { name: opened.name, matrix: { ...base, processes: 'none' } },
     );
     expect([result.draft.matrix.peopleProcesses, result.draft.matrix.processes]).toEqual(['view', 'view']);
+    expect(result.adjusted).toEqual(['Processos e prazos']);
+  });
+
+  it('RN-06: a pessoa só baixou o DP e a outra sessão tirou os dois → Processos não volta', () => {
+    const base = { ...analyst, processes: 'edit', peopleProcesses: 'edit' } as const;
+    const result = rebaseDraft(
+      { name: opened.name, matrix: base },
+      { name: opened.name, matrix: setLevel(base, 'peopleProcesses', 'view') },
+      { name: opened.name, matrix: { ...base, processes: 'none', peopleProcesses: 'none' } },
+    );
+    expect([result.draft.matrix.peopleProcesses, result.draft.matrix.processes]).toEqual(['none', 'none']);
+    expect(result.adjusted).toEqual(['Processos de DP']);
+  });
+
+  it('RN-06: sem conflito entre os dois, nada é ajustado', () => {
+    const result = rebaseDraft(opened, { name: 'Ana Souza', matrix: analyst }, { name: 'Ana Analista', matrix: setLevel(analyst, 'records', 'view') });
+    expect(result.adjusted).toEqual([]);
   });
 
   it('RN-06: a pessoa baixou Processos e a outra sessão subiu o DP → o DP baixa até Processos', () => {
@@ -59,5 +76,6 @@ describe('rebaseDraft (409 → Recarregar)', () => {
       { name: opened.name, matrix: { ...base, peopleProcesses: 'edit' } },
     );
     expect([result.draft.matrix.peopleProcesses, result.draft.matrix.processes]).toEqual(['view', 'view']);
+    expect(result.adjusted).toEqual(['Processos de DP']);
   });
 });

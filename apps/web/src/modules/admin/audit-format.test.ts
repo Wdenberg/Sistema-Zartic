@@ -78,6 +78,11 @@ describe('describeChanges', () => {
     expect(formatValue('x', null)).toBe('—');
     expect(formatValue('x', '')).toBe('—');
     expect(formatValue('x', 3)).toBe('3');
+    expect(formatValue('reason', 'unknown_email')).toBe('E-mail não cadastrado');
+    expect(describeChanges(null, { code: 'AUVO_UNAVAILABLE', testedAt: '2026-12-05T20:46:00.000Z' })).toEqual([
+      { label: 'Código do erro', before: null, after: 'AUVO_UNAVAILABLE' },
+      { label: 'Testado em', before: null, after: '05/12/2026, 17:46' },
+    ]);
     expect(formatValue('invitationExpiresAt', '2026-12-17T12:50:17.397Z')).toBe('17/12/2026, 09:50');
     expect(formatValue('createdAt', 'ontem')).toBe('ontem');
     expect(formatValue('x', { a: '<img src=x onerror=alert(1)>' })).toBe('{"a":"<img src=x onerror=alert(1)>"}');

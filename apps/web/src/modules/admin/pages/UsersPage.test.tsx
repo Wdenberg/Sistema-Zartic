@@ -346,7 +346,9 @@ describe('edição e concorrência', () => {
     fireEvent.click(await within(form).findByRole('button', { name: 'Recarregar' }));
 
     const notice = await within(form).findByText(/Versão atual carregada/);
-    expect(notice.textContent).toContain('Mudou na outra sessão: Atendimentos, Relatórios mensais;');
+    expect(notice.textContent).toBe(
+      'Versão atual carregada. Mudaram na outra sessão: Atendimentos e Relatórios mensais. O que você não alterou mostra a versão atual. Revise e salve, ou descarte as suas alterações.',
+    );
     expect((within(form).getByLabelText('Editar Atendimentos') as HTMLInputElement).checked).toBe(false);
     expect((within(form).getByLabelText('Nome completo') as HTMLInputElement).value).toBe('Ana Souza');
     fireEvent.click(within(form).getByRole('button', { name: 'Salvar alterações' }));
@@ -378,6 +380,55 @@ describe('edição e concorrência', () => {
 
     expect(await screen.findByText('Alterações de Ana Analista salvas.')).toBeTruthy();
     expect(await sent.find((request) => request.method === 'PATCH')?.json()).toEqual({ revision: 1, permissions: changed });
+  });
+
+  it('o que a pessoa digita enquanto "Recarregar" corre não se perde', async () => {
+    const reloaded = deferred<Response>();
+    let lists = 0;
+    stubAdminApi(ADMIN_EDIT, (request, url) => {
+      if (isList(request, url)) {
+        lists += 1;
+        return url.searchParams.get('limit') === '100' ? reloaded.promise : page([analyst]);
+      }
+      if (request.method === 'PATCH') return apiError(409, 'REVISION_CONFLICT', 'O registro foi alterado por outra pessoa.');
+      return undefined;
+    });
+    renderAt('/admin', <AppRoutes />);
+    fireEvent.click(within(await card('Ana Analista')).getByRole('button', { name: 'Editar' }));
+    const form = await dialog('Editar usuário e permissões');
+    fireEvent.change(within(form).getByLabelText('Nome completo'), { target: { value: 'Ana Souza' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar alterações' }));
+    fireEvent.click(await within(form).findByRole('button', { name: 'Recarregar' }));
+    await waitFor(() => expect(lists).toBeGreaterThan(1));
+
+    fireEvent.change(within(form).getByLabelText('Nome completo'), { target: { value: 'Ana Souza Lima' } });
+    fireEvent.click(within(form).getByLabelText('Editar Clientes'));
+    reloaded.resolve(page([{ ...analyst, revision: 2 }]));
+
+    await within(form).findByText(/Versão atual carregada/);
+    expect((within(form).getByLabelText('Nome completo') as HTMLInputElement).value).toBe('Ana Souza Lima');
+    expect((within(form).getByLabelText('Editar Clientes') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('409 quando a outra sessão fez a mesma mudança: o aviso diz que não há o que salvar', async () => {
+    stubAdminApi(ADMIN_EDIT, (request, url) => {
+      if (isList(request, url)) return page([url.searchParams.get('limit') === '100' ? { ...analyst, name: 'Ana Souza', revision: 2 } : analyst]);
+      if (request.method === 'PATCH') return apiError(409, 'REVISION_CONFLICT', 'O registro foi alterado por outra pessoa.');
+      return undefined;
+    });
+    renderAt('/admin', <AppRoutes />);
+    fireEvent.click(within(await card('Ana Analista')).getByRole('button', { name: 'Editar' }));
+    const form = await dialog('Editar usuário e permissões');
+    fireEvent.change(within(form).getByLabelText('Nome completo'), { target: { value: 'Ana Souza' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar alterações' }));
+    fireEvent.click(await within(form).findByRole('button', { name: 'Recarregar' }));
+
+    const notice = await within(form).findByText(/Versão atual carregada/);
+    expect(notice.textContent).toBe(
+      'Versão atual carregada. Mudou na outra sessão: Nome. O que você não alterou mostra a versão atual. Ela já tem as suas alterações; não há o que salvar.',
+    );
+    expect(within(form).queryByRole('button', { name: 'Descartar minhas alterações' })).toBeNull();
+    expect((within(form).getByRole('button', { name: 'Salvar alterações' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('409 e o usuário não existe mais: avisa e não deixa salvar', async () => {

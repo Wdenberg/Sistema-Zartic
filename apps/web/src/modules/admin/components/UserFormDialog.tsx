@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { fieldErrors } from '../../../api/errors.ts';
 import { Dialog } from '../../../components/Dialog.tsx';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
@@ -29,15 +29,34 @@ export type UserFormResult =
 /** Depois de um 409: o aviso de conflito, a versão atual já recarregada, ou o usuário que não existe mais. */
 type Conflict = 'none' | 'reloaded' | 'gone';
 
-const listed = (labels: readonly string[]) => labels.join(', ');
+type RebaseNotice = Pick<RebasedDraft, 'changedElsewhere' | 'keptMine' | 'adjusted'>;
 
-/** O aviso depois de "Recarregar": o que a outra sessão mudou e o que ficou como a pessoa deixou. */
-function reloadedMessage({ changedElsewhere, keptMine }: Pick<RebasedDraft, 'changedElsewhere' | 'keptMine'>): string {
-  const theirs = changedElsewhere.length
-    ? `Mudou na outra sessão: ${listed(changedElsewhere)}; o que você não alterou agora mostra a versão atual.`
-    : 'O nome e as permissões não mudaram na outra sessão.';
-  const mine = keptMine.length ? ` Em ${listed(keptMine)}, as duas sessões mudaram, e ficou o que você escolheu.` : '';
-  return `Versão atual carregada. ${theirs}${mine} Revise e salve, ou descarte as suas alterações.`;
+const listFormat = new Intl.ListFormat('pt-BR', { style: 'long', type: 'conjunction' });
+const plural = (items: readonly string[], one: string, many: string) => (items.length > 1 ? many : one);
+
+/**
+ * O aviso depois de "Recarregar": o que a outra sessão mudou, o que ficou como a pessoa deixou, o que a RN-06 ajustou
+ * e, por fim, se ainda há o que salvar (`pending`: o rascunho difere da versão atual).
+ */
+export function reloadedMessage({ changedElsewhere, keptMine, adjusted }: RebaseNotice, pending: boolean): string {
+  const parts = ['Versão atual carregada.'];
+  if (changedElsewhere.length) {
+    parts.push(
+      `${plural(changedElsewhere, 'Mudou', 'Mudaram')} na outra sessão: ${listFormat.format(changedElsewhere)}. O que você não alterou mostra a versão atual.`,
+    );
+  } else {
+    parts.push('O nome e as permissões não mudaram na outra sessão.');
+  }
+  if (keptMine.length) {
+    parts.push(`${listFormat.format(keptMine)} ${plural(keptMine, 'mudou', 'mudaram')} nas duas sessões; ficou o que você escolheu.`);
+  }
+  if (adjusted.length) {
+    parts.push(
+      `Pela regra de que Processos de DP não passa de Processos e prazos, ${listFormat.format(adjusted)} ${plural(adjusted, 'foi ajustado', 'foram ajustados')}.`,
+    );
+  }
+  parts.push(pending ? 'Revise e salve, ou descarte as suas alterações.' : 'Ela já tem as suas alterações; não há o que salvar.');
+  return parts.join(' ');
 }
 
 const TITLES: Record<UserFormMode, string> = {
@@ -78,10 +97,16 @@ export function UserFormDialog({
   const [email, setEmail] = useState(user?.email ?? '');
   const [matrix, setMatrix] = useState<PermissionMatrix>(() => (user ? toMatrix(user.permissions) : presetMatrix(DEFAULT_PRESET)));
   const [conflict, setConflict] = useState<Conflict>('none');
-  const [rebased, setRebased] = useState<Pick<RebasedDraft, 'changedElsewhere' | 'keptMine'> | null>(null);
+  const [rebased, setRebased] = useState<RebaseNotice | null>(null);
   const [reloading, setReloading] = useState(false);
   const [reloadError, setReloadError] = useState<unknown>(null);
   const readOnly = mode === 'view';
+  // O rascunho da última renderização: o `reload()` o lê depois do `await`, porque a pessoa pode continuar digitando
+  // enquanto a releitura corre (o fechamento do clique já estaria velho).
+  const latestDraft = useRef({ name, matrix });
+  useLayoutEffect(() => {
+    latestDraft.current = { name, matrix };
+  }, [name, matrix]);
 
   const save = useMutation({
     // O resultado do convite traz o link de uso único: sai do cache assim que o diálogo fecha.
@@ -130,12 +155,12 @@ export function UserFormDialog({
       if (!fresh) return setConflict('gone');
       const result = rebaseDraft(
         { name: base.name, matrix: toMatrix(base.permissions) },
-        { name, matrix },
+        latestDraft.current,
         { name: fresh.name, matrix: toMatrix(fresh.permissions) },
       );
       setName(result.draft.name);
       setMatrix(result.draft.matrix);
-      setRebased({ changedElsewhere: result.changedElsewhere, keptMine: result.keptMine });
+      setRebased({ changedElsewhere: result.changedElsewhere, keptMine: result.keptMine, adjusted: result.adjusted });
       setBase(fresh);
       setConflict('reloaded');
     } catch (error) {
@@ -241,10 +266,12 @@ export function UserFormDialog({
           <div className="notice blue" role="status">
             <Icon name="info" size={17} />
             <div className="notice-stack">
-              <p>{reloadedMessage(rebased ?? { changedElsewhere: [], keptMine: [] })}</p>
-              <button type="button" className="button secondary" onClick={discardDraft}>
-                Descartar minhas alterações
-              </button>
+              <p>{reloadedMessage(rebased ?? { changedElsewhere: [], keptMine: [], adjusted: [] }, dirty)}</p>
+              {dirty && (
+                <button type="button" className="button secondary" onClick={discardDraft}>
+                  Descartar minhas alterações
+                </button>
+              )}
             </div>
           </div>
         )}

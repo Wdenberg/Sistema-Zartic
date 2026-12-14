@@ -215,7 +215,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
         </p>
         {entry.actorId && (
           <Link className="text-link" to={`/admin/auditoria?actorId=${encodeURIComponent(entry.actorId)}`}>
-            Ver só o que {actorLabel(entry)} fez
+            Ver só o que {entry.actorName ?? 'esta pessoa'} fez
           </Link>
         )}
       </div>
