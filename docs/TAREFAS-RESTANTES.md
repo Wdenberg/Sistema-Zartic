@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-13 (F02 concluída: PRs #14 e #15) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-14 (F03 concluída: PR #18; release do SPEC 0.13.0) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -27,13 +27,13 @@
 | B04 Auvo: cliente e credenciais | ✅ | `feat/auvo-credentials` | Na `main`, SPEC 0.10.0 |
 | B05 Sincronização e atendimentos | ✅ | `feat/auvo-sync` | Na `main`, SPEC 0.11.0 |
 | B06 Relatórios | ✅ | `feat/reports` | Na `main`, SPEC 0.12.0 |
-| H01 Organização do repositório | ✅ | `chore/repo-organization` | Na `Developer`; vai para a `main` na próxima release. Branches de trabalho saem da `Developer` |
-| B07 Processos e anexos | ✅ | PR #2 | Na `Developer` |
-| B08 Recrutamento | ✅ | PR #4 | Na `Developer` |
-| B09 Artigos e visão geral | ✅ | PR #5 | Na `Developer`. Inclui a classificação das leituras de B07/B08 e o teto de 500 dos responsáveis. 737 testes verdes; smoke test no Docker OK (seção 5) |
-| H02 Reduzir conflitos (SPEC por módulo, registro de módulos) | ✅ | PRs #7, #8 | Na `Developer`. Especificação por módulo em `docs/spec/`, changelog por fragmentos e registro de módulos em `src/modules/index.ts` (ADR-017) |
-| B10 Migração D1 → PostgreSQL | ✅ | PR #10 | Na `Developer`. CLI `import:d1` testado com um export fictício. Falta a execução com o export real (seção 5) e a lista D6 (seção 4) |
-| B11 Endurecimento e release | ✅ | PR #11 | Na `Developer` (`3725791`, 2026-12-11). **Mesclado sem a revisão independente** do `DEVELOPER.md` §7.3, que ainda pode ser feita sobre `git diff dd33c28..3725791`. Revisão de segurança (`docs/security/`), rate limit antes do guard e por principal, papel `zartic_app`, `deploy/` (Caddy, Compose de produção, backup, restauração, alerta de disco, journald), CI e teste de carga (`docs/perf/`). Ensaio de ponta a ponta local; falta o ensaio no servidor (seção 5). 807 testes verdes |
+| H01 Organização do repositório | ✅ | `chore/repo-organization` | Na `main`, SPEC 0.13.0. Branches de trabalho saem da `Developer` |
+| B07 Processos e anexos | ✅ | PR #2 | Na `main`, SPEC 0.13.0 |
+| B08 Recrutamento | ✅ | PR #4 | Na `main`, SPEC 0.13.0 |
+| B09 Artigos e visão geral | ✅ | PR #5 | Na `main`, SPEC 0.13.0. Inclui a classificação das leituras de B07/B08 e o teto de 500 dos responsáveis. 737 testes verdes; smoke test no Docker OK (seção 5) |
+| H02 Reduzir conflitos (SPEC por módulo, registro de módulos) | ✅ | PRs #7, #8 | Na `main`, SPEC 0.13.0. Especificação por módulo em `docs/spec/`, changelog por fragmentos e registro de módulos em `src/modules/index.ts` (ADR-017) |
+| B10 Migração D1 → PostgreSQL | ✅ | PR #10 | Na `main`, SPEC 0.13.0. CLI `import:d1` testado com um export fictício. Falta a execução com o export real (seção 5) e a lista D6 (seção 4) |
+| B11 Endurecimento e release | ✅ | PR #11 | Na `main`, SPEC 0.13.0 (entrou na `Developer` em `3725791`, 2026-12-11). **Mesclado sem a revisão independente** do `DEVELOPER.md` §7.3, que ainda pode ser feita sobre `git diff dd33c28..3725791`. Revisão de segurança (`docs/security/`), rate limit antes do guard e por principal, papel `zartic_app`, `deploy/` (Caddy, Compose de produção, backup, restauração, alerta de disco, journald), CI e teste de carga (`docs/perf/`). Ensaio de ponta a ponta local; falta o ensaio no servidor (seção 5). 807 testes verdes |
 
 ### Documentação
 | Tarefa | Status | Branch / commit | Observação |
@@ -48,7 +48,7 @@
 | F00 Estratégia (ADR-013) | ✅ | PR #13, com a F01. ADR-013 **aceito** em 2026-12-13: Vite + React + TypeScript, módulo a módulo, corte único. Prompts F01 a F04, F06 e o README dos prompts ajustados a ele |
 | F01 Build próprio, sair dos Sites | ✅ | PR #13 (`chore/web-vite-build`). Vite + React + TS em `apps/web`; Next, vinext, wrangler, `app/api/*`, `components/ui` e `public/demo` fora; legado em `public/legacy/`. Caddy com *fallback* por lista, cache e questionários só com sessão (`forward_auth`); `deploy.sh` gera o `dist` num container. Job `web` na CI. Ensaio local do `deploy.sh` (duas implantações) com o smoke test verde. Toca o proxy e o acesso: revisão independente antes da aprovação |
 | F02 Cliente HTTP e sessão | ✅ | PR #14 (`feat/web-api-client`) e PR #15 (`fix/web-session-end`). **Revisão independente do #14**, feita depois do merge ([relatório](reviews/2026-12-13-pr14-f02.md)): um achado médio, a aba que já tinha renovado a sessão ficava presa em `403 CSRF_INVALID` quando o logout era feito em outra aba. O #15 corrige esse achado, os de gravidade baixa e as notas. A revisão da branch do #15 ([relatório](reviews/2026-12-13-fix-web-session-end.md)) não achou nada de gravidade alta ou média. O #15 também traz a errata do ADR-013 (§7), a regra de errata para ADR aceito (`AGENTS.md` §2.4) e o ADR-018 proposto. O `requestId` em "detalhes" ficou para a F03 (adiamento aceito pelo mantenedor). Cliente único em `apps/web/src/api/` (`openapi-fetch` + `fetch` de sessão: CSRF, `X-Request-Id`, refresh *single-flight*, `ApiError`, `session:ended`). OpenAPI versionado em `apps/api/openapi.json` e tipos em `src/api/schema.d.ts`, conferidos na CI. Os três `api()` legados delegam à ponte `window.ZarticApi`. Renovação também em `401 UNAUTHENTICATED` com cookie CSRF (decisão do mantenedor; `SPEC.md` §8.2). Validado no navegador contra a API local |
-| F03 Login, convite, autorização na UI | ⏳ | Backend pronto (B01) |
+| F03 Login, convite, autorização na UI | ✅ | PR #18 (`feat/web-login-shell`). **Entrou por engano na `main`** em 2026-12-14, e não na `Developer`: o link de PR abre contra a branch padrão do GitHub. Levou junto H01, B07 a B11, H02, F00 a F02, e a `main` foi mergeada de volta na `Developer`. A release 0.13.0 consolidou os fragmentos. Revisão independente da branch ([relatório](reviews/2026-12-13-feat-web-login-shell.md)): dois achados de gravidade baixa, corrigidos. Revisão da correção ([relatório](reviews/2026-12-14-feat-web-login-shell-correcao.md)): nenhum achado. `/login` e `/convite` em React; bootstrap pelo `/me` com `next` seguro; logout, que vai para `/login?saida=erro` quando o servidor não confirma a saída; shell em React com menu por escopo; legado só na área de conteúdo (`window.ZarticLegacyMount`, ponte `window.ZarticSession`); avisos com o `requestId` em "Detalhes"; o modo ChatGPT e o seletor de demonstração saíram. E2E com Playwright (9 de 9) contra a API local, fora da CI até a F07 |
 | F04 Migrar telas, por módulo | ⏳ | Todos os módulos já liberados pelo backend: `admin`, `clientes`, `atendimentos-integracoes`, `relatorios`, `processos`, `recrutamento`, `artigos`, `visão geral` |
 | F05 XSS e CSP | ⏳ | Depois do primeiro F04 |
 | F06 Modularizar, por módulo | ⏳ | Depois do F04 do mesmo módulo |
@@ -57,13 +57,13 @@
 
 ---
 
-## 2. Próximo passo: F03, decisão do relatório (D2) e ensaio no servidor
+## 2. Próximo passo: F04 (Administração, piloto), decisão do relatório (D2) e ensaio no servidor
 
-- **Próxima tarefa: F03** (login, convite, logout e autorização na UI; `docs/prompts/frontend/F03-login-convite-e-autorizacao-na-ui.md`), a partir da `Developer` (`e62be0e` ou depois). Ela traz o critério de aceite herdado da F02: o `requestId` em "detalhes". Toca autenticação e sessão no front, então precisa da revisão independente (`DEVELOPER.md` §7.3). Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
+- **Próxima tarefa: F04 do módulo `admin`**, o piloto da ordem do ADR-013 (`docs/prompts/frontend/F04-migrar-chamadas-por-modulo.md`), a partir da `Developer` depois da release 0.13.0. Ela reescreve a tela em React contra a API nova e apaga o script legado dela (seção 3, "F04 — Front"). Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
+- **Branch padrão do GitHub:** mude para `Developer` (Settings → General → Default branch). O PR #18 entrou na `main` porque o link de PR que o `git push` mostra abre contra a branch padrão.
 - **B11** está na `Developer` (PR #11) sem a revisão independente. Ela pode ser feita a qualquer momento sobre `git diff dd33c28..3725791`. Marque o job `deploy` como obrigatório depois de corrigir o `shellcheck` (seção 3).
 - **Decisão D2 (seção 4), agora com medição:** o relatório sem cache de um cliente com 5 anos de histórico leva 4,4 s (p95).
 - **Ensaio no servidor real** (seção 5), antes do corte.
-- **Release `Developer` → `main`, quando você quiser:** leva H01, B07 a B11, H02 e F00 a F02 (PRs #12 a #15) para a `main`. Os fragmentos viram a próxima versão do SPEC (`DEVELOPER.md` §7.4).
 
 ---
 
@@ -91,15 +91,26 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
   - tirar o laço quadrático (chamados indexados por id e tarefas por data, calculados uma vez), sem mudar o resultado, com os testes do calculador como rede;
   - limitar o histórico (D2).
 
-### F05 — Front (herdado do B11 e da F01)
+### F05 — Front (herdado do B11, da F01 e da F03)
 - [ ] **Cabeçalhos do front:** pelo proxy, o front sai só com HSTS e `nosniff`. Falta a CSP e o `frame-ancestors`.
 - [ ] **Fontes:** o `src/styles/styles.css` ainda importa DM Sans e Manrope do Google Fonts (só a Manrope é usada). A CSP do ADR-013 §2.7 exige fontes servidas pelo próprio app.
+- [ ] **Fonte da marca no celular:** o `.mobile-wordmark` usa `Manrope` sem fonte de reserva e, sem o Google Fonts, cai numa serifada. O CSS já era assim antes da F03.
 
-### F03 — Front (herdado da F01)
-- [ ] **Telas legadas sem sessão:** sem login, o legado mostra "Recurso não encontrado." (o `GET /api/internal/access` não existe na API nova) e o link "Entrar com o ChatGPT" (`/signin-with-chatgpt`), que agora responde 404. Saem com o bootstrap e o shell em React.
-- [ ] **`/login?next=`:** o proxy já redireciona os questionários sem sessão para `/login?next=%2Fquestionarios%2F…`, e o cliente da F02 manda para `/login?next=<tela atual>` quando a sessão acaba (inclusive `/%23%2F<módulo>` das telas legadas). Até a F03, `/login` abre o app legado. A F03 valida o `next` (ADR-013 §2.6).
-- [ ] **Avisos com "detalhes" (herdado da F02):** o aviso em React usa `userMessage(error)` de `src/api/errors.ts`, com a `message` da API e o `requestId` em "detalhes". O legado mostra só a `message` nos avisos dele. **Adiamento aceito pelo mantenedor em 2026-12-13:** a F02 não mostra o `requestId` em nenhum aviso (achado 2 da [revisão independente do PR #14](reviews/2026-12-13-pr14-f02.md)), e o item passou a ser critério de aceite da F03.
-- [ ] **Login e convite (herdado da F02):** chamar pelo cliente (`api.POST('/api/auth/login')`, `api.POST('/api/auth/invitations/accept')`), que já guarda o `csrfToken` da resposta. O fim de sessão já navega para o login (`onSessionEnded` em `src/api/client.ts`); não registrar outro redirecionamento.
+### F04 — Front (herdado da F03)
+- [ ] **Avisos do legado só com a `message`**, sem o `requestId`, até a F04 de cada módulo:
+  - Visão geral, Clientes, Atendimentos, Relatórios mensais e Integrações (`internal.js`): o aviso no topo, os toasts e o modal da sincronização Auvo;
+  - Administração (`admin.js`) e Processos e prazos (`processes.js`): a tela de erro e os toasts;
+  - Recrutamento (`recruitment.js` e `recruitment-questionnaires.js`): a tela de erro e o painel de questionários;
+  - Artigos 360 (`internal.js`): o erro é silencioso, e a lista fica vazia.
+- [ ] **Rotas antigas:** as telas legadas ainda chamam `/api/internal/data`, `/api/internal/admin/users` e outras, e mostram "Recurso não encontrado." até serem reescritas.
+- [ ] **Restos do legado:** os textos do acesso pela hospedagem antiga no `admin.js` ("Conta vinculada no primeiro acesso", "O acesso ao site privado continua necessário."), o código morto de demonstração (`mode==='demo'`) e o CSS sem uso (`.data-switch`, `.demo-badge`). Saem com a F04 de cada módulo (ADR-013 §2.13).
+- [ ] **Orçamento do vendor:** 90,6 de 100 KiB depois da F03. Sobram 9,4 KiB para as bibliotecas da F04.
+
+### F07 — E2E e acessibilidade (herdado da F03)
+- [ ] **E2E na CI:** o E2E da F03 (`apps/web/e2e/`, `pnpm --filter web e2e`) precisa de um PostgreSQL de serviço no job. Adicionar serviço de infraestrutura à CI é decisão sua (`AGENTS.md` §7). A captura do token do convite no `main.tsx` só é coberta pelo E2E.
+- [ ] **Banco do E2E:** a checagem de banco vazio roda depois das migrations. Com `E2E_DATABASE_URL` errada, as migrations rodam naquele banco e só o seed para. Para barrar antes, a checagem iria para o comando do `webServer`.
+- [ ] **Ambiente do E2E:** variáveis da API exportadas no terminal (`CORS_ORIGINS`, `RATE_LIMIT_MAX_PER_MINUTE`, prazos de convite e sessão) ainda chegam à API do E2E e podem deixá-lo instável.
+- [ ] **Volta do `forward_auth`:** o `/login?next=/questionarios/…` foi testado no componente e no E2E, sem o Caddy. Conferir no ensaio com o proxy.
 
 ### CI — job `deploy` (herdado do B11, visto na F01)
 - [ ] **`shellcheck` falha na base:** 1 erro em `deploy/lib/common.sh` (sem shebang nem diretiva `# shellcheck shell=bash`, SC2148) e notas SC2016/SC2015 em `backup.sh`, `restore-test.sh`, `smoke-test.sh` e `db/provision-app-role.sh`. Com a versão do Ubuntu 24.04 (0.9), o passo sai com 1, então o job fica vermelho em todo PR. Corrigir (diretiva no `common.sh` e ajuste ou `disable` comentado nas notas) antes de marcar o job como obrigatório.
@@ -127,6 +138,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
   - a proposta: `POST /api/auth/refresh` responderia `401 UNAUTHENTICATED` e `POST /api/auth/logout` responderia `204`, em vez de `403 CSRF_INVALID`. Com cookie de refresh, o CSRF continua obrigatório;
   - conflita com o ADR-005 §2.3, por isso espera a sua aprovação do ADR antes de qualquer código;
   - o front já convive com a resposta atual: `SPEC.md` §8.2, e a F03 navega para o login no logout qualquer que seja a resposta.
+- [ ] **`hasCsrfCookie()` do cliente (nota da revisão da correção da F03):** usa `!== null`, e o refresh trata o cookie CSRF vazio como ausente. Só diferem num cookie vazio, que a API nunca grava; aí o logout mostra o aviso de saída não confirmada. Trocar para `Boolean(...)` na próxima mudança do cliente, com revisão independente (mexe no logout).
 - [ ] **RF-34 — fila de sincronização** (BullMQ/Redis) para tirar a sync da requisição e o limite de 40 páginas.
 - [ ] Mais de uma réplica da API: rever o cache do token Auvo em memória (ADR-009) e o storage local (ADR-015 → S3).
 - [ ] Cache do relatório pode ficar defasado por até 10 min quando um mês **anterior** ao período é sincronizado. Aceito por ora; rever se incomodar.
@@ -193,6 +205,11 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 
 | Pendência | Resolvida em |
 |---|---|
+| Release `Developer` → `main` com H01, B07 a B11, H02 e F00 a F03; fragmentos consolidados no SPEC 0.13.0. A F03 entrou primeiro na `main` (PR #18), e a `main` foi mergeada de volta na `Developer` | 2026-12-14 |
+| Telas legadas sem sessão: saíram o "Recurso não encontrado." do acesso e o link "Entrar com o ChatGPT". O shell e o bootstrap são React, e o legado lê a sessão pela ponte `window.ZarticSession` | F03 (PR #18) |
+| `/login?next=` validado (ADR-013 §2.6): só rotas do app e `/questionarios/`; com sessão válida, `/login` segue direto para o `next` | F03 (PR #18) |
+| Avisos em React com a `message` da API e o `requestId` em "Detalhes" (login, convite, bootstrap, logout, 403); a falha de rede mostra o id enviado | F03 (PR #18) |
+| Login e aceite do convite pelo cliente da F02, sem outro redirecionamento de fim de sessão | F03 (PR #18) |
 | Cliente HTTP único do front: CSRF, `X-Request-Id`, refresh *single-flight* com uma repetição, `409 refresh_race`, `session:ended`, `ApiError`; POST sem corpo e upload `FormData` sem `Content-Type` JSON; só `src/api/` chama `fetch` (lint) | F02 |
 | Sessão de 15 min no front: o cookie do access vence com o token, e a API responde `UNAUTHENTICATED`, não `TOKEN_EXPIRED`. O cliente renova também nesse caso, quando há cookie CSRF (`SPEC.md` §8.2) | F02 |
 | Fim de sessão numa aba que já renovou: logout em outra aba ou sessão vencida levam ao login, sem ficar preso em `403 CSRF_INVALID`. Também: GET sem corpo; `SESSION_REVOKED` na repetição; requisição para outra origem recusada; em HTTPS só o `__Host-zartic_csrf`; a ponte `window.ZarticApi` não pode ser trocada e, quando falta, os `api()` dão mensagem em PT-BR. Tudo da revisão independente do PR #14 | PR #15 |
