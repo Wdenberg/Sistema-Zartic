@@ -156,7 +156,7 @@ Nenhuma muda requisito, regra ou contrato: a especificação e a API ficam como 
   - a URL guarda só código de ação, datas e UUIDs, nunca nome ou e-mail.
 - **Fuso de exibição:** `America/Recife`, o mesmo do legado.
 - **Sem busca livre e sem contadores** (ativos, suspensos). A API não tem filtro de texto, e contar só as páginas carregadas daria número errado.
-- **Contas de serviço sem tela:** o legado não tinha, e a tabela da F04 só mapeia `admin/users`. Seguem pelo CLI `create-service-account` e pela API.
+- **Contas de serviço sem tela:** o legado não tinha, e a tabela da F04 só mapeia `admin/users`. Seguem pelo comando `pnpm --filter @zartic360/api service-account:create` e pela API.
 - **Validação:** só a API valida (formulário `noValidate`). No `400`, o erro aparece em cada campo e o foco vai para o primeiro campo recusado.
 - **`<dialog>` nativo** para as janelas. Ao fechar, o foco volta ao botão que abriu a janela. O jsdom não implementa `showModal()`, então os testes de componente usam um polyfill só no teste (`src/test/dialog.ts`), que também leva o foco para dentro da janela.
 - **Estrutura** `modules/admin/{pages,components}` do ADR-013 §2.2.
@@ -201,7 +201,7 @@ Operação
 - **Painel:** depois do merge, marcar em `docs/TAREFAS-RESTANTES.md` a F04 da Administração (piloto) como feita.
 - **Orçamento do chunk:** a Administração em React tem 11,9 KiB, contra 5,7 KiB do `admin.js` (+109%). A carga de `/admin` (112,8 KiB) fica abaixo do limite de 150 KiB. O limite de +15% sobre o legado é meta da F06: os números vão na descrição do PR.
 - **Ficou fora, de propósito:**
-  - contas de serviço sem tela: seguem pelo CLI `create-service-account` e pela API;
+  - contas de serviço sem tela: seguem pelo comando `pnpm --filter @zartic360/api service-account:create` e pela API;
   - sem busca livre e sem contadores, que a API não oferece.
 - **Acabamento para a F06:**
   - ao cancelar um convite, o cartão some e o foco cai no `<body>` (nota 4 da segunda revisão);
