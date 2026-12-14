@@ -89,6 +89,19 @@ function readRows(text: string): { cells: string[]; line: number }[] {
   return rows;
 }
 
+/**
+ * Texto do arquivo: UTF-8 (com ou sem BOM) ou, se os bytes não forem UTF-8 válido, Windows-1252, o formato do
+ * "CSV (separado por vírgulas)" do Excel em português. Sem isso, cada acento viraria o caractere de substituição
+ * (U+FFFD), e cabeçalhos como "Endereço" e "Código" deixariam de ser reconhecidos.
+ */
+export function decodeCsv(bytes: ArrayBuffer | Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
 export function parseCustomersCsv(input: string): CustomersCsv {
   const rows = readRows(String(input).replace(/^\uFEFF/, ''));
   const header = rows.shift();
@@ -96,9 +109,9 @@ export function parseCustomersCsv(input: string): CustomersCsv {
   if (rows.length > CSV_MAX_ROWS) throw new CsvError(`Importe até ${CSV_MAX_ROWS} clientes por arquivo.`);
 
   const headers = header.cells.map(fold);
-  const index = Object.fromEntries(
-    (Object.keys(ALIASES) as Column[]).map((column) => [column, headers.findIndex((h) => (ALIASES[column] as readonly string[]).includes(h))]),
-  ) as Record<Column, number>;
+  // Pela ordem dos apelidos, não das colunas: com `id` e `auvo_id` no mesmo arquivo, o ID vem do `auvo_id`.
+  const columnOf = (aliases: readonly string[]) => aliases.map((alias) => headers.indexOf(alias)).find((i) => i >= 0) ?? -1;
+  const index = Object.fromEntries((Object.keys(ALIASES) as Column[]).map((key) => [key, columnOf(ALIASES[key])])) as Record<Column, number>;
   if (index.sourceId < 0 || index.name < 0) throw new CsvError('Inclua as colunas id (ou auvo_id) e nome.');
   const source: ImportSource = headers.includes('auvoid') || headers.includes('idauvo') ? 'auvo' : 'csv';
 

@@ -7,7 +7,7 @@ import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { downloadText } from '../../../lib/download.ts';
 import { customersKeys, importCustomers, previewAuvoCustomers, type ImportItem, type ImportSource } from '../api.ts';
-import { CSV_MAX_BYTES, CSV_MAX_ROWS, CsvError, customersCsvModel, parseCustomersCsv } from '../csv.ts';
+import { CSV_MAX_BYTES, CSV_MAX_ROWS, CsvError, customersCsvModel, decodeCsv, parseCustomersCsv } from '../csv.ts';
 import { IMPORT_BATCH_SIZE, ImportBatchError, importInBatches, importIssues, type ImportTotals } from '../import.ts';
 
 /** O que vai ser importado, depois de conferido: a carteira do Auvo ou um arquivo CSV. */
@@ -73,11 +73,13 @@ export function ImportDialog({
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    // Limpo o campo para que escolher de novo o mesmo arquivo (já corrigido) dispare outra leitura; o nome fica na conferência.
+    event.target.value = '';
     reset();
     if (!file) return;
     if (file.size > CSV_MAX_BYTES) return setFileError('O arquivo deve ter até 1,5 MB.');
     try {
-      const parsed = parseCustomersCsv(await file.text());
+      const parsed = parseCustomersCsv(decodeCsv(await file.arrayBuffer()));
       setPending({ origin: 'file', fileName: file.name, ...parsed });
     } catch (error) {
       setFileError(error instanceof CsvError ? error.message : 'Não foi possível ler o arquivo. Confira se ele é um CSV.');
@@ -111,12 +113,16 @@ export function ImportDialog({
           <button
             type="button"
             className="button primary"
-            disabled={!pending || busy}
+            disabled={!pending || pending.customers.length === 0 || busy}
             onClick={() => {
               if (pending) run.mutate(pending);
             }}
           >
-            {run.isPending ? 'Importando…' : pending ? `Importar ${count(pending.customers.length, 'cliente', 'clientes')}` : 'Importar clientes'}
+            {run.isPending
+              ? 'Importando…'
+              : pending?.customers.length
+                ? `Importar ${count(pending.customers.length, 'cliente', 'clientes')}`
+                : 'Importar clientes'}
           </button>
         </>
       }
@@ -171,7 +177,13 @@ export function ImportDialog({
       </div>
       {fileError && <ErrorNotice error={null} message={fileError} />}
 
-      {pending && (
+      {pending && pending.customers.length === 0 && (
+        <div className="notice blue" role="status">
+          <Icon name="info" size={15} />
+          <span>Nenhum cliente encontrado no Auvo: não há o que importar.</span>
+        </div>
+      )}
+      {pending && pending.customers.length > 0 && (
         <section className="import-review" aria-label="Clientes para conferir">
           <div className="import-summary">
             <span>
@@ -224,8 +236,8 @@ export function ImportDialog({
           {failure.batch > 1 && (
             <p>
               {failure.batch === 2 ? 'O lote 1 foi gravado' : `Os lotes 1 a ${failure.batch - 1} foram gravados`}:{' '}
-              {count(failure.saved.total, 'cliente', 'clientes')} ({importSummary(failure.saved)}). Corrija e importe de novo: quem já
-              foi gravado não se repete.
+              {count(failure.saved.total, 'cliente', 'clientes')} ({importSummary(failure.saved)}).{' '}
+              {issues.length > 0 ? 'Corrija e importe de novo' : 'Tente de novo'}: quem já foi gravado não se repete.
             </p>
           )}
           {issues.length > 0 && (

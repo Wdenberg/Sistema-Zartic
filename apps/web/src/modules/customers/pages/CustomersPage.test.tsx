@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onSessionEnded } from '../../../api/client.ts';
 import { AppRoutes } from '../../../app/App.tsx';
@@ -28,6 +28,7 @@ afterEach(() => {
   stopListening();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 afterAll(() => setBrowserPath('/'));
 
@@ -66,6 +67,22 @@ const isList = (request: Request, url: URL) => request.method === 'GET' && url.p
 const dialog = (name: string) => screen.findByRole('dialog', { name });
 const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement;
 const bodyOf = async (request: Request) => (await request.clone().json()) as unknown;
+
+/**
+ * Digita na busca e passa os 300 ms do debounce num relógio falso, só do `setTimeout` e só nesse trecho: o teste não
+ * espera o tempo real (ADR-013 §2.8). O resto (respostas, React Query, `findBy`) volta ao relógio normal.
+ */
+function typeSearch(...values: string[]) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    for (const value of values) fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar clientes' }), { target: { value } });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 describe('lista', () => {
   it('carregando, depois a tabela: nome, local, documento, ID, origem e situação; só texto', async () => {
@@ -129,7 +146,7 @@ describe('lista', () => {
     expect(await screen.findByText('Condomínio Fictício Aurora')).toBeTruthy();
   });
 
-  it('busca na API (depois de parar de digitar), fora da URL; sem resultado, aviso próprio', async () => {
+  it('busca na API (depois de 300 ms sem digitar), fora da URL; sem resultado, aviso próprio', async () => {
     const sent = stubModuleApi(VIEW, (request, url) => {
       if (!isList(request, url)) return undefined;
       return url.searchParams.get('q') === '0001' ? page([condominio]) : url.searchParams.has('q') ? page([]) : page([condominio, manual]);
@@ -137,16 +154,14 @@ describe('lista', () => {
     renderAt('/customers', <AppRoutes />);
     await screen.findByText('Empresa Fictícia Bela');
 
-    const search = screen.getByRole('searchbox', { name: 'Buscar clientes' });
-    fireEvent.change(search, { target: { value: '0' } });
-    fireEvent.change(search, { target: { value: ' 0001 ' } });
+    typeSearch('0', ' 0001 ');
     await waitFor(() => expect(screen.queryByText('Empresa Fictícia Bela')).toBeNull());
     expect(screen.getByText('Condomínio Fictício Aurora')).toBeTruthy();
     // Uma chamada só pela busca (a do "0" não saiu), sem os espaços; e nada da busca na URL.
     expect(callsOf(sent)).toEqual(['GET /api/customers', 'GET /api/customers?q=0001']);
     expect(screen.getByTestId('location').textContent).toBe('/customers');
 
-    fireEvent.change(search, { target: { value: 'Ninguém' } });
+    typeSearch('Ninguém');
     expect(await screen.findByText('Nenhum cliente encontrado.')).toBeTruthy();
   });
 
@@ -470,5 +485,120 @@ describe('importação', () => {
       ['auvo', 1000],
       ['auvo', 1],
     ]);
+  });
+
+  it('Auvo sem clientes: avisa e não oferece importar', async () => {
+    const sent = stubModuleApi(EDIT_AUVO, (request, url) => {
+      if (isList(request, url)) return page([]);
+      if (isPreview(request, url)) return json(200, { customers: [], count: 0 });
+      return undefined;
+    });
+    renderAt('/customers', <AppRoutes />);
+    const box = await openImport();
+
+    fireEvent.click(within(box).getByRole('button', { name: /Consultar clientes do Auvo/ }));
+    expect(await within(box).findByText('Nenhum cliente encontrado no Auvo: não há o que importar.')).toBeTruthy();
+    const importButton = within(box).getByRole('button', { name: 'Importar clientes' }) as HTMLButtonElement;
+    expect(importButton.disabled).toBe(true);
+    fireEvent.click(importButton);
+    expect(screen.queryByText(/Importação concluída/)).toBeNull();
+    expect(callsOf(sent).filter((call) => call.includes('/import'))).toEqual([]);
+  });
+
+  it('CSV em Windows-1252 (o "CSV" do Excel em português): acentos e cabeçalhos com acento lidos', async () => {
+    const sent = stubModuleApi(EDIT, (request, url) => {
+      if (isList(request, url)) return page([]);
+      if (isImport(request, url)) return json(200, { created: 1, updated: 0, total: 1 });
+      return undefined;
+    });
+    renderAt('/customers', <AppRoutes />);
+    const box = await openImport();
+
+    const latin1 = Uint8Array.from('Código;Razão Social;Endereço\n7;Condomínio Fictício;Rua da Conceição', (char) => char.charCodeAt(0));
+    chooseFile(box, new File([latin1], 'excel.csv', { type: 'text/csv' }));
+    expect(await within(box).findByText('Condomínio Fictício')).toBeTruthy();
+    fireEvent.click(within(box).getByRole('button', { name: 'Importar 1 cliente' }));
+
+    expect(await screen.findByText('Importação concluída: 1 novo, 0 atualizados e 0 sem mudança.')).toBeTruthy();
+    expect(await bodyOf(sent.find((request) => pathOf(request) === '/api/customers/import') as Request)).toEqual({
+      source: 'csv',
+      customers: [{ sourceId: '7', name: 'Condomínio Fictício', address: 'Rua da Conceição', active: true }],
+    });
+  });
+
+  it('enquanto grava: a janela não fecha (Esc, "Fechar janela"), "Cancelar" e "Importar" ficam travados, e o clique repetido não manda outro lote', async () => {
+    const response = deferred<Response>();
+    const sent = stubModuleApi(EDIT, (request, url) => {
+      if (isList(request, url)) return page([]);
+      if (isImport(request, url)) return response.promise;
+      return undefined;
+    });
+    renderAt('/customers', <AppRoutes />);
+    const box = await openImport();
+    chooseFile(box, csvFile('id;nome\nA;Primeiro'));
+    fireEvent.click(await within(box).findByRole('button', { name: 'Importar 1 cliente' }));
+
+    expect(await within(box).findByText('Gravando…')).toBeTruthy();
+    const importing = within(box).getByRole('button', { name: 'Importando…' }) as HTMLButtonElement;
+    expect(importing.disabled).toBe(true);
+    expect((within(box).getByRole('button', { name: 'Cancelar' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(importing);
+    fireEvent.click(within(box).getByRole('button', { name: 'Fechar janela' }));
+    fireEvent(box, new Event('cancel', { cancelable: true }));
+    expect(screen.getByRole('dialog', { name: 'Importar clientes' })).toBe(box);
+
+    response.resolve(json(200, { created: 1, updated: 0, total: 1 }));
+    expect(await screen.findByText('Importação concluída: 1 novo, 0 atualizados e 0 sem mudança.')).toBeTruthy();
+    expect(callsOf(sent).filter((call) => call.startsWith('POST'))).toEqual(['POST /api/customers/import']);
+  });
+
+  it('falha de servidor no segundo lote: relê a lista (o primeiro já foi gravado) e pede para tentar de novo', async () => {
+    const customers: ImportItem[] = Array.from({ length: 1001 }, (_, i) => ({ sourceId: `AV-${i}`, name: `Cliente Auvo ${i}` }));
+    let batch = 0;
+    const sent = stubModuleApi(EDIT_AUVO, (request, url) => {
+      if (isList(request, url)) return page([]);
+      if (isPreview(request, url)) return json(200, { customers, count: customers.length });
+      if (isImport(request, url)) {
+        batch += 1;
+        return batch === 1 ? json(200, { created: 1000, updated: 0, total: 1000 }) : apiError(500, 'INTERNAL_ERROR', 'Erro interno. Tente novamente.');
+      }
+      return undefined;
+    });
+    renderAt('/customers', <AppRoutes />);
+    const box = await openImport();
+    fireEvent.click(within(box).getByRole('button', { name: /Consultar clientes do Auvo/ }));
+    fireEvent.click(await within(box).findByRole('button', { name: 'Importar 1.001 clientes' }));
+
+    expect(await within(box).findByText(/Tente de novo: quem já foi gravado não se repete\./)).toBeTruthy();
+    await waitFor(() => expect(callsOf(sent).filter((call) => call === 'GET /api/customers')).toHaveLength(2));
+  });
+
+  it('erro do Auvo que não é falta de credencial (502): a mensagem, sem o link para Integrações', async () => {
+    stubModuleApi(EDIT_AUVO, (request, url) => {
+      if (isList(request, url)) return page([]);
+      if (isPreview(request, url)) return apiError(502, 'UPSTREAM_ERROR', 'O Auvo não respondeu. Tente de novo em instantes.');
+      return undefined;
+    });
+    renderAt('/customers', <AppRoutes />);
+    const box = await openImport();
+
+    fireEvent.click(within(box).getByRole('button', { name: /Consultar clientes do Auvo/ }));
+    expect(await within(box).findByText('O Auvo não respondeu. Tente de novo em instantes.')).toBeTruthy();
+    expect(within(box).queryByRole('link', { name: 'Abrir Integrações' })).toBeNull();
+  });
+
+  it('"Atualizar" com falha: o aviso aparece e a lista continua na tela', async () => {
+    let fail = false;
+    stubModuleApi(VIEW, (request, url) => {
+      if (!isList(request, url)) return undefined;
+      return fail ? apiError(500, 'INTERNAL_ERROR', 'Erro interno. Tente novamente.') : page([condominio]);
+    });
+    renderAt('/customers', <AppRoutes />);
+    await screen.findByText('Condomínio Fictício Aurora');
+
+    fail = true;
+    fireEvent.click(screen.getByRole('button', { name: /Atualizar/ }));
+    expect(await screen.findByText('Erro interno. Tente novamente.')).toBeTruthy();
+    expect(screen.getByText('Condomínio Fictício Aurora')).toBeTruthy();
   });
 });

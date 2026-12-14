@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CSV_MAX_ROWS, CsvError, customersCsvModel, parseCustomersCsv } from './csv.ts';
+import { CSV_MAX_ROWS, CsvError, customersCsvModel, decodeCsv, parseCustomersCsv } from './csv.ts';
 
 const BOM = String.fromCharCode(0xfeff);
 
@@ -33,6 +33,11 @@ describe('parseCustomersCsv', () => {
     ]);
   });
 
+  it('com id e auvo_id no mesmo cabeçalho, o ID vem do auvo_id, seja qual for a ordem das colunas', () => {
+    expect(parseCustomersCsv('id;auvo_id;nome\n1;A-9;Cliente').customers).toEqual([{ sourceId: 'A-9', name: 'Cliente', active: true }]);
+    expect(parseCustomersCsv('auvo_id;id;nome\nA-9;1;Cliente').customers[0]?.sourceId).toBe('A-9');
+  });
+
   it('id_auvo também marca a origem Auvo; sem coluna ativo, o cliente entra ativo', () => {
     expect(parseCustomersCsv('id_auvo;nome\n9;Nove')).toEqual({ source: 'auvo', customers: [{ sourceId: '9', name: 'Nove', active: true }], lines: [2] });
   });
@@ -64,6 +69,18 @@ describe('parseCustomersCsv', () => {
   it('IDs repetidos: mostra até 5', () => {
     const csv = ['id;nome', ...['1', '2', '3', '4', '5', '6'].flatMap((id) => [`${id};A`, `${id};B`])].join('\n');
     expect(() => parseCustomersCsv(csv)).toThrow('O arquivo contém IDs repetidos (1, 2, 3, 4, 5…). Corrija antes de importar.');
+  });
+});
+
+describe('decodeCsv', () => {
+  it('UTF-8 (com ou sem BOM) fica como está; bytes que não são UTF-8 são lidos como Windows-1252', () => {
+    expect(decodeCsv(new TextEncoder().encode('Código;Razão'))).toBe('Código;Razão');
+    const withBom = decodeCsv(Uint8Array.of(0xef, 0xbb, 0xbf, ...new TextEncoder().encode('id;nome')));
+    expect(parseCustomersCsv(withBom + '\n1;A').customers).toEqual([{ sourceId: '1', name: 'A', active: true }]);
+    const latin1 = Uint8Array.from('Código;Razão', (char) => char.charCodeAt(0));
+    expect(decodeCsv(latin1)).toBe('Código;Razão');
+    // 0x80 é o euro no Windows-1252 (no ISO-8859-1 seria um caractere de controle).
+    expect(decodeCsv(Uint8Array.of(0x80))).toBe('€');
   });
 });
 

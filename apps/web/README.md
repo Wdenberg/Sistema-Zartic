@@ -51,7 +51,7 @@ apps/web/
 │  ├─ app/             # App, rotas (routes.ts), bootstrap da sessão, shell, menu do usuário e React Query
 │  ├─ auth/            # login, convite, next seguro, logout e a consulta da sessão
 │  ├─ components/      # compartilhados: aviso de erro, ícones, marca, janela, estados de carga, campo para copiar
-│  ├─ lib/             # funções puras (datas no fuso da empresa)
+│  ├─ lib/             # utilitários sem regra de módulo: datas no fuso da empresa, debounce, baixar um texto como arquivo
 │  ├─ legacy/          # pontes para os scripts legados (window.ZarticApi, window.ZarticSession) e LegacyHost
 │  ├─ modules/<m>/     # módulos migrados na F04 (ADR-013 §2.2): api.ts, pages/, components/; hoje admin e customers
 │  ├─ test/            # apoio dos testes de componente (API simulada no fetch, render com os provedores)

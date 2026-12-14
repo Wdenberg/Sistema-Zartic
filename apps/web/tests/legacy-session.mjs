@@ -37,6 +37,9 @@ assert.equal(load(null).run("can('home')"),false);
 assert.equal(legacy.run("actionAllowed('refresh-record-detail')"),false);
 // Clientes migrou (F04): a tela, o cadastro e a importação saíram do legado.
 for(const gone of ['customersPage','showImport','showNewCustomer','importPreview'])assert.equal(legacy.run('typeof '+gone),'undefined',gone);
+// Nenhum botão do legado ficou apontando para uma ação de Clientes que saiu (ele apareceria e não faria nada).
+const internalJs=readFileSync('public/legacy/internal.js','utf8');
+for(const action of ['import','new-customer','confirm-import','auvo-preview','csv-model','client-report'])assert.ok(!internalJs.includes('data-action="'+action+'"'),action);
 
 // Montagem: a sessão vem da ponte, a tela vai para o contêiner e a página atual vai para o React.
 const pages=[];const host=container();

@@ -50,6 +50,7 @@
 .copy-field-row input{flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;background:#f5f7fa}
 .copy-field-status{font-size:11px;color:var(--green);min-height:17px}
 .notice-stack{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+a.button{text-decoration:none}
 
 /* Administração (F04). */
 .user-self{font-weight:500;color:#8193ab}
