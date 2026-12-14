@@ -213,3 +213,148 @@ Operação
 - **E2E fora da CI**, como na F03: precisa de um PostgreSQL de serviço no job, decisão do mantenedor.
 - **Herdado da F03, ainda aberto:** a fonte da marca no celular (`.mobile-wordmark` sem fonte de reserva), no item de fontes da F05.
 - **Próximos módulos:** reaproveitam `Dialog`, `States`, `MutationError`, `fieldErrors()`, `format.ts`, `ModuleRoute` e a lista `MIGRATED_MODULE_IDS`. O `rebaseDraft` é da Administração; um módulo com formulário longo e edição concorrente precisa de algo parecido.
+
+## Relatório de entrega: `clientes`
+
+A F04 de Clientes está pronta em `feat/web-clientes`, a partir da `Developer` (`b51e7b9`).
+
+**Verificado no último commit de código (`e28101f`):**
+- front: `typecheck`, `lint`, `test` (Vitest: 25 arquivos, 268 testes; legados: 10 de 10), `build` e `bundle:check`:
+  - o vendor continua com 91,0 KiB (limite 100), e a carga inicial de `/customers` é de 108,1 KiB (limite 150);
+  - o chunk de Clientes tem 6,4 KiB e só carrega na rota. A janela (`Dialog`) virou um chunk compartilhado de 0,7 KiB, e a carga de `/admin` ficou em 113,2 KiB;
+- API: `typecheck` e `lint` limpos, e `test` com 71 arquivos, 808 testes, 12 pulados, arquivo a arquivo (`vitest run --no-file-parallelism`). A API e as dependências não mudaram (`git diff origin/Developer...HEAD -- apps/api pnpm-lock.yaml` vazio).
+
+**E2E com Playwright (Chromium), contra a API local e um PostgreSQL descartável:** seed e 14 cenários verdes, três deles novos (`e2e/customers.spec.ts`). Rodou no `25c7c88` e de novo no `e28101f`, depois das correções da revisão, cada vez com banco novo.
+
+**Testes que provam o que dizem:** mutações no código novo (o código volta ao defeito e a suíte falha):
+- 18 antes da revisão, 16 pegas. Das duas que passaram, uma era equivalente: a página já tira os espaços da busca antes da API. A outra revelou código sem uso, a proteção contra fórmula no modelo CSV, que é texto fixo, e ele saiu;
+- 12 depois da revisão, nas seis lacunas apontadas e nas correções, todas pegas. A limpeza do campo do arquivo (nota 9 da revisão) ficou sem teste: no jsdom, escolher de novo o mesmo arquivo dispara o `change` de qualquer jeito, então o teste não provaria nada.
+
+**Conferência visual** no `25c7c88` (desktop 1440 px e celular 390 px): lista, vazio, cadastro com `400`, conferência da importação, Auvo sem credencial e sem resultado. Dela saíram dois ajustes, no `e28101f`:
+- na tela legada de Integrações, o botão "Importar por arquivo CSV" usava a ação `import`, que saiu com o código de Clientes, e não fazia nada. Ele e o link do Auvo viraram um só link, "Importar clientes";
+- esse link aparecia sublinhado (`a.button` não tinha regra).
+
+A tela de Integrações foi conferida de novo depois da correção. O resto da tela de Clientes mudou só em texto e no botão da importação vazia, cobertos por teste.
+
+**Revisão independente** (sessão nova, sem o histórico desta, `DEVELOPER.md` §7.3) da branch inteira (`25c7c88`): [relatório](../../reviews/2026-12-14-feat-web-clientes.md). Nenhum achado alto ou médio. Quatro baixos, todos corrigidos no `e28101f`:
+- a importação vazia do Auvo dizia "Importação concluída";
+- CSV em Windows-1252 perdia os acentos;
+- seis proteções da importação sem teste;
+- a busca testada no relógio real.
+
+Das nove notas, três viraram correção (cabeçalho com `id` e `auvo_id`, escolher de novo o mesmo arquivo, texto da falha parcial) e quatro são decisões para o mantenedor (item 5). O `e28101f` não teve segunda revisão: não toca área sensível, e cada correção tem teste conferido por mutação.
+
+1. Resumo
+
+- **Clientes em React** em `/customers`, carregado sob demanda, pelo cliente da F02 e pelo TanStack Query:
+  - lista paginada por cursor, com "Carregar mais";
+  - busca por nome ou documento enviada à API, fora da URL, e situação (ativos ou inativos) na URL.
+- **Cadastro manual:** só os campos preenchidos vão para a API. O `400` aparece no campo, com foco nele, e o botão fica travado enquanto salva.
+- **Importação:**
+  - por CSV lido no navegador, ou pela consulta ao Auvo (que exige também `integrations:edit`);
+  - conferência antes de gravar e gravação em lotes de até 1000;
+  - erro com a linha do arquivo ou o ID do Auvo, e na falha parcial o que já foi gravado;
+  - modelo CSV para baixar.
+- **`409`: N/A.** A API de Clientes não tem edição (`GET`, `POST` e `POST /import`), então nenhuma escrita usa `revision`.
+- **Escopos na tela:** sem `customers:edit`, nenhuma ação; sem `customers:view`, "Área sem permissão" e nenhuma chamada a `/api/customers`.
+- **`/#/customers`** redireciona para `/customers`, e o menu aponta para `/customers`.
+- **Saíram** o código de Clientes do `internal.js` e o `parseCsv` do `reporting.js`.
+
+2. Arquivos
+
+Criados
+- `apps/web/src/modules/customers/`:
+  - `CustomersModule.tsx`, `api.ts`, `csv.ts` (leitura do CSV e modelo) e `import.ts` (lotes e erros por linha);
+  - `pages/CustomersPage.tsx`;
+  - `components/`: `CustomerTable.tsx`, `CustomerFormDialog.tsx` e `ImportDialog.tsx`;
+  - testes: `csv.test.ts`, `import.test.ts` e `pages/CustomersPage.test.tsx`.
+- `apps/web/src/lib/`: `download.ts`, `use-debounced-value.ts` e `use-debounced-value.test.ts`.
+- `apps/web/e2e/customers.spec.ts`.
+- `docs/reviews/2026-12-14-feat-web-clientes.md`.
+
+Alterados
+- `apps/web/`:
+  - `src/app/App.tsx` e `routes.ts`, e `Shell.test.tsx` (o exemplo de módulo legado passou para Atendimentos);
+  - `src/components/Icon.tsx` (ícone `search`) e `src/styles/app.css`;
+  - `src/test/api-stub.ts` (a API simulada dos testes de módulo, agora compartilhada) e `src/modules/admin/test-utils.ts`, que passou a usá-la;
+  - `public/legacy/internal.js` e `public/legacy/reporting.js`;
+  - `e2e/auth.spec.ts`, `tests/legacy-session.mjs`, `tests/reporting.cjs` e `README.md`.
+- Este prompt (relatório).
+
+3. Decisões que não estavam na documentação
+
+Nenhuma muda requisito, regra ou contrato: a especificação e a API ficam como estão, e não há fragmento de changelog. A importação em lotes de até 1000 já está na especificação (`docs/spec/auvo-atendimentos.md`, pré-visualização do RF-23).
+
+- **Endereços:** `/customers`. Qualquer `/customers/<outro>` vai para `/customers`.
+- **Busca:**
+  - o texto fica só no estado da tela, nunca na URL, e vai à API depois de 300 ms sem digitar, sem espaços nas pontas;
+  - enquanto a nova página chega, a lista anterior continua na tela, com "Buscando…";
+  - a API busca por nome e documento (RF-20). O legado também filtrava por ID de origem, cidade e contato, no navegador (item 5).
+- **Situação:** filtro novo ("Todas as situações", "Ativos", "Inativos"), em `?active=`, porque a API oferece e não identifica ninguém.
+- **Sem contador** ("N clientes nesta visualização", do legado): a API não devolve o total, e contar só as páginas carregadas daria número errado.
+- **Tabela:** as colunas do legado, mais "Documento". Saiu a coluna "Prestação de contas" com "Ver relatório" (item 5).
+- **Leitura do CSV no navegador,** como no legado, com o mesmo resultado em todos os casos que a revisão comparou:
+  - separador `;` ou `,` pela primeira linha, aspas, BOM e quebra de linha dentro de aspas;
+  - os mesmos apelidos de coluna. Com `id` e `auvo_id` no mesmo arquivo, o ID vem do `auvo_id`;
+  - arquivo com `auvo_id` (ou `id_auvo`) entra com origem Auvo; os outros, com origem Arquivo CSV. A tela avisa;
+  - "não", "false", "0" e "inativo" marcam inativo; campo vazio não vai para a API;
+  - limites de 1,5 MB e 1000 linhas, iguais aos do legado;
+  - arquivo que não é UTF-8 é lido como Windows-1252, o "CSV" que o Excel em português salva por padrão;
+  - IDs repetidos e linhas sem ID ou nome são recusados antes de chamar a API, com a linha do arquivo.
+- **Gravação em lotes:**
+  - em sequência, de até 1000, com "Gravando o lote X de Y…";
+  - na falha, a mensagem diz quais lotes já foram gravados e que reimportar não os repete (é atualização por origem e ID);
+  - o `400` vira uma lista "Linha N, campo: mensagem" (até 20), com a linha do arquivo ou a posição na lista do Auvo;
+  - a lista de clientes é relida também na falha, porque os lotes anteriores podem ter sido gravados.
+- **Janela de importação:** não fecha enquanto grava; com o Auvo sem clientes, avisa e não oferece importar.
+- **Consulta ao Auvo:**
+  - o botão só aparece com `customers:edit` e `integrations:edit`, como a rota. Sem isso, a janela explica o que falta;
+  - no `422` (sem credencial), a mensagem da API e, com `integrations:view`, o link "Abrir Integrações".
+- **Modelo CSV:** UTF-8 com BOM, `;` e CRLF, com uma linha de exemplo fictícia, baixado por `blob:`.
+- **Tela legada de Integrações:** "Consultar clientes Auvo" e "Importar por arquivo CSV" viraram um link, "Importar clientes", para `#/customers`, com `customers:edit`. O teste legado falha se uma ação de Clientes removida ainda aparecer no `internal.js`.
+- **Testes:** a API simulada no `fetch` (`stubModuleApi`, `callsOf`, `validationError`) saiu da Administração para `src/test/api-stub.ts`, para os próximos módulos. A busca é testada com relógio falso.
+
+4. Checklist do `AGENTS.md` §6
+
+Build e qualidade
+- ✅ `pnpm --filter @zartic360/api typecheck` sem erros.
+- ✅ `pnpm --filter @zartic360/api lint` sem erros.
+- ✅ `pnpm --filter @zartic360/api test`: 71 arquivos, 808 testes, 12 pulados, arquivo a arquivo. A API não mudou.
+- ✅ Sem `console.log`, `any` ou `TODO` no código novo. Front: `typecheck`, `lint`, `test`, `build` e `bundle:check` limpos. O `audit --prod` não rodou de novo: nenhuma dependência nova.
+
+Segurança
+- N/A `config.access`: nenhuma rota de API nova ou alterada. Na tela, as ações seguem os escopos do `/me`, e a API continua decidindo (`403` forçado no E2E, em cadastro, importação e consulta ao Auvo).
+- N/A `organization_id`: nenhuma consulta nova na API.
+- ✅ Nenhum segredo nem dado pessoal em resposta, log, auditoria, URL ou teste:
+  - a busca fica fora da URL, que guarda só `?active=true|false`;
+  - o conteúdo do CSV fica só na memória da janela;
+  - os testes usam dados fictícios (`*.invalid`, nomes e documentos inventados), e o `e2e/.seed.json` está fora do git.
+- N/A Zod na API: nenhuma entrada nova. No front, os limites são os da API (nome e demais campos 250, documento 30, busca 120), mais 1,5 MB e 1000 linhas no CSV. Quem valida é a API.
+
+Banco
+- N/A migration, nomes e transações: o banco não mudou.
+
+Contratos e documentação
+- N/A schemas de resposta: a API não mudou. O front usa os tipos gerados do OpenAPI.
+- ✅ Especificação: nenhum requisito, regra ou contrato mudou, então não há fragmento. A tela segue o `docs/spec/clientes.md` (RF-20 a RF-23, RN-20 e RN-21), a pré-visualização do `docs/spec/auvo-atendimentos.md` e o ADR-013 §2.2–§2.8.
+- ✅ ADR: nenhum ADR alterado e nenhuma decisão arquitetural nova.
+- N/A `.env.example` e `config/env.ts`: nenhuma variável nova.
+
+Operação
+- N/A auditoria: o front não audita. Cadastro e importação já são auditados pela API (`customer.created`, `customer.imported`).
+- N/A logs e métricas: nenhuma integração externa nova. A pré-visualização do Auvo já existe na API.
+- N/A cache: nenhum cache de servidor novo. O React Query segue o ADR-013 §2.5, e cadastro e importação invalidam as consultas de Clientes.
+
+5. Pendências e riscos
+
+- **Painel:** depois do merge, marcar em `docs/TAREFAS-RESTANTES.md` a F04 de Clientes como feita.
+- **Decisões para o mantenedor** (notas 5 a 7 da revisão; nenhuma muda o código desta branch):
+  - **"Ver relatório":** saiu da lista, porque os relatórios ainda são legados e guardam o cliente escolhido só na memória do `internal.js`. Sugestão: na F04 de `relatorios`, um link `/reports?customerId=<uuid>` (UUID não identifica pessoa);
+  - **busca pelo ID do Auvo, cidade e contato:** a API busca só nome e documento (RF-20). Se a equipe precisar achar o cliente pelo ID do Auvo, é uma mudança da API e do RF-20, numa tarefa própria;
+  - **colunas extras do CSV e `attributes`:** o leitor ignora colunas fora dos apelidos, como o legado. Um cliente vindo da consulta ao Auvo guarda `attributes.externalId`, e reimportá-lo por CSV com `auvo_id` apaga esse campo. Hoje nada lê o `externalId`. Escolher entre levar as colunas extras para `attributes` ou dizer na especificação que o CSV não preserva o campo.
+- **Tela legada de Integrações:** o link "Importar clientes" leva à tela de Clientes, onde ainda é preciso clicar em "Importar clientes" e "Consultar clientes do Auvo". Fica assim até a F04 de `atendimentos-integracoes`.
+- **Links do legado para `#/customers`** (card da visão geral, "Ir para clientes" nos relatórios): passam pelo redirecionamento. Como na Administração, o legado pode desenhar a primeira área liberada por um instante antes de o React trocar a tela.
+- **Tabela no celular:** rola na horizontal (largura mínima de 620 px), como no legado. Acabamento para a F06.
+- **Orçamento:** o chunk de Clientes tem 6,4 KiB. O limite de +15% sobre o legado é da F06 e compara o grupo do `internal.js` inteiro quando o último módulo dele migrar; os números vão na descrição do PR.
+- **E2E fora da CI**, como na Administração: precisa de um PostgreSQL de serviço no job, decisão do mantenedor.
+- **`eslint .` local** analisa arquivos ignorados pelo git (o ESLint *flat* não lê o `.gitignore`). Pôr `playwright-report/` nos `ignores` do `eslint.config.js` evitaria isso, numa tarefa à parte.
