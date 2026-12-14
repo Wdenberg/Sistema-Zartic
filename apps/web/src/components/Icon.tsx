@@ -16,6 +16,14 @@ const PATHS = {
   building: 'M4 22V5l8-3 8 3v17 M9 22v-5h6v5 M8 7h1m6 0h1M8 11h1m6 0h1',
   info: 'M12 11v6m0-10v.1 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
   calendar: 'M3 5h18v16H3z M7 2v6m10-6v6M3 11h18',
+  edit: 'M16 3l5 5-12 12H4v-5z M14 5l5 5',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  plus: 'M12 5v14M5 12h14',
+  refresh: 'M21 3v6h-6 M3 21v-6h6 M5 7a8 8 0 0 1 14-1l2 3 M3 15l2 3a8 8 0 0 0 14-1',
+  clock: 'M12 8v5l3 2 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
+  circlecheck: 'M21 11v1a9 9 0 1 1-5-8 M21 4 12 13l-3-3',
+  close: 'm6 6 12 12M6 18 18 6',
+  send: 'm22 2-7 20-4-9-9-4z M22 2 11 13',
 } as const;
 
 export type IconName = keyof typeof PATHS;
