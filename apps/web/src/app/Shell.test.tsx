@@ -7,7 +7,6 @@ import { installLegacySessionBridge } from '../legacy/session-bridge.ts';
 import { apiError, fakeMe, json, noContent, pathOf, stubApi } from '../test/api-stub.ts';
 import { renderAt, setBrowserPath } from '../test/render.tsx';
 import { AppRoutes } from './App.tsx';
-import { SessionGate } from './SessionGate.tsx';
 import { UserMenu } from './UserMenu.tsx';
 
 beforeAll(() => installLegacySessionBridge(window));
@@ -44,7 +43,7 @@ describe('bootstrap e shell', () => {
   it('menu por escopo: só os módulos com <módulo>:view; a sessão vai para a ponte antes da montagem do legado', async () => {
     stubApi(() => json(200, fakeMe(['customers:edit', 'customers:view', 'home:view'])));
     const legacy = stubLegacyMount();
-    renderAt('/', <SessionGate />);
+    renderAt('/', <AppRoutes />);
 
     const nav = await screen.findByRole('navigation', { name: 'Principal' });
     expect([...nav.querySelectorAll('a')].map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
@@ -62,7 +61,7 @@ describe('bootstrap e shell', () => {
   it('a página atual vem do legado: item ativo e trilha', async () => {
     stubApi(() => json(200, fakeMe(['customers:view', 'home:view'])));
     const legacy = stubLegacyMount();
-    renderAt('/', <SessionGate />);
+    renderAt('/', <AppRoutes />);
     await screen.findByRole('navigation', { name: 'Principal' });
 
     act(() => legacy.calls[0]?.onPage('customers'));
@@ -75,7 +74,7 @@ describe('bootstrap e shell', () => {
   it('sair do shell desmonta o legado', async () => {
     stubApi(() => json(200, fakeMe(['home:view'])));
     const legacy = stubLegacyMount();
-    const view = renderAt('/', <SessionGate />);
+    const view = renderAt('/', <AppRoutes />);
     await screen.findByRole('navigation', { name: 'Principal' });
 
     view.unmount();
@@ -85,7 +84,7 @@ describe('bootstrap e shell', () => {
 
   it('sem a função de montagem (script legado não carregou): aviso em PT-BR', async () => {
     stubApi(() => json(200, fakeMe(['home:view'])));
-    renderAt('/', <SessionGate />);
+    renderAt('/', <AppRoutes />);
 
     expect(await screen.findByText(LEGACY_MISSING_MESSAGE)).toBeTruthy();
   });
@@ -93,7 +92,7 @@ describe('bootstrap e shell', () => {
   it('401: "Sua sessão terminou", sem desenhar o shell; quem navega é o listener do cliente', async () => {
     stubApi(() => apiError(401, 'UNAUTHENTICATED', 'Sessão não encontrada.'));
     const legacy = stubLegacyMount();
-    renderAt('/', <SessionGate />);
+    renderAt('/', <AppRoutes />);
 
     expect(await screen.findByText('Sua sessão terminou.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Entrar novamente' })).toBeTruthy();
@@ -103,7 +102,7 @@ describe('bootstrap e shell', () => {
 
   it('403: "Você não tem permissão para esta operação." com o código, sem encerrar a sessão', async () => {
     const sent = stubApi(() => apiError(403, 'FORBIDDEN', 'Você não tem permissão para esta operação.', 'req-403'));
-    renderAt('/', <SessionGate />);
+    renderAt('/', <AppRoutes />);
 
     expect(await screen.findByText('Você não tem permissão para esta operação.')).toBeTruthy();
     expect(screen.getByRole('alert').querySelector('details code')?.textContent).toBe('req-403');
@@ -115,7 +114,7 @@ describe('bootstrap e shell', () => {
     let fail = true;
     stubApi(() => (fail ? apiError(500, 'INTERNAL_ERROR', 'Erro interno. Tente novamente.', 'req-500') : json(200, fakeMe(['home:view']))));
     stubLegacyMount();
-    renderAt('/', <SessionGate />);
+    renderAt('/', <AppRoutes />);
 
     expect(await screen.findByText('Erro interno. Tente novamente.')).toBeTruthy();
     fail = false;
@@ -156,15 +155,62 @@ describe('menu do usuário', () => {
 });
 
 describe('rotas (ADR-013 §2.6)', () => {
+  const emptyList = () => json(200, { items: [], nextCursor: null });
+
   it.each([
     ['/customers', '/#/customers'],
-    ['/admin/usuarios', '/#/admin'],
     ['/qualquer', '/'],
-  ])('%s → %s (nenhum módulo migrou: as telas são as legadas)', async (path, target) => {
+  ])('%s → %s (módulo ainda não migrado: a tela é a legada)', async (path, target) => {
     stubApi(() => json(200, fakeMe(['home:view'])));
     stubLegacyMount();
     renderAt(path, <AppRoutes />);
 
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(target));
+  });
+
+  it.each([
+    ['/#/admin', '/admin'],
+    ['/#/admin/usuarios', '/admin'],
+    ['/admin/usuarios', '/admin'],
+    ['/', '/admin'],
+  ])('%s → %s (Administração migrada; com só ela liberada, o início é ela)', async (path, target) => {
+    stubApi((request) => (pathOf(request) === '/api/auth/me' ? json(200, fakeMe(['admin:view'])) : emptyList()));
+    const legacy = stubLegacyMount();
+    renderAt(path, <AppRoutes />);
+
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(target));
+    expect(await screen.findByRole('heading', { name: 'Usuários e permissões' })).toBeTruthy();
+    expect(legacy.mount).not.toHaveBeenCalled();
+  });
+
+  it('menu: módulo migrado aponta para /<módulo> e marca o item e a trilha; legado aponta para /#/<módulo>', async () => {
+    stubApi((request) => (pathOf(request) === '/api/auth/me' ? json(200, fakeMe(['admin:view', 'home:view'])) : emptyList()));
+    stubLegacyMount();
+    renderAt('/admin', <AppRoutes />);
+
+    const nav = await screen.findByRole('navigation', { name: 'Principal' });
+    expect([...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/#/home', '/admin']);
+    expect(screen.getByRole('link', { name: 'Administração' }).getAttribute('aria-current')).toBe('page');
+    expect(document.querySelector('.crumb strong')?.textContent).toBe('Administração');
+  });
+
+  it('/#/admin sem admin:view: vai para /admin e mostra "Área sem permissão", sem chamar a Administração', async () => {
+    const sent = stubApi(() => json(200, fakeMe(['customers:view', 'home:view'])));
+    const legacy = stubLegacyMount();
+    renderAt('/#/admin', <AppRoutes />);
+
+    expect(await screen.findByRole('heading', { name: 'Área sem permissão' })).toBeTruthy();
+    expect(screen.getByTestId('location').textContent).toBe('/admin');
+    expect(legacy.mount).not.toHaveBeenCalled();
+    expect(sent.map(pathOf)).toEqual(['/api/auth/me']);
+  });
+
+  it('/#/customers continua no legado, mesmo com a Administração liberada', async () => {
+    stubApi(() => json(200, fakeMe(['customers:view', 'admin:view'])));
+    const legacy = stubLegacyMount();
+    renderAt('/#/customers', <AppRoutes />);
+
+    await waitFor(() => expect(legacy.mount).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('location').textContent).toBe('/#/customers');
   });
 });
