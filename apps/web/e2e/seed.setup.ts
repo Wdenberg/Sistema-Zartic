@@ -39,6 +39,16 @@ async function invite(api: APIRequestContext, csrfToken: string, name: string, e
   return tokenOf(((await response.json()) as { invitation: { url: string } }).invitation.url);
 }
 
+/** O seed só roda num banco vazio: com E2E_DATABASE_URL apontando por engano para outro banco, ele para aqui. */
+const REQUIRE_EMPTY_DATABASE = `
+import pg from 'pg';
+const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+await client.connect();
+const { rows } = await client.query('select count(*)::int as total from organizations');
+await client.end();
+if (rows[0].total !== 0) throw new Error('O banco do E2E já tem organização: use um PostgreSQL descartável e vazio.');
+`;
+
 /** Vence o convite no banco: o menor prazo aceito pela API é de 10 minutos (INVITE_TTL_SECONDS). */
 const EXPIRE_INVITE = `
 import pg from 'pg';
@@ -53,6 +63,7 @@ if (result.rowCount !== 1) throw new Error('convite não encontrado');
 `;
 
 setup('semeia o banco descartável', async () => {
+  run(['--input-type=module', '-e', REQUIRE_EMPTY_DATABASE]);
   const output = run([TSX_CLI, 'src/cli/create-owner.ts', '--org', 'Organização E2E', '--name', OWNER.name, '--email', OWNER.email]);
   const ownerUrl = output.split(/\r?\n/).find((line) => line.includes('/convite#token='));
   if (!ownerUrl) throw new Error(`O owner:create não imprimiu o link. O banco está vazio?\n${output}`);

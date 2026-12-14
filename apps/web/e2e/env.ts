@@ -34,6 +34,9 @@ export function apiEnv(): Record<string, string> {
   mkdirSync(storage, { recursive: true });
   return {
     NODE_ENV: 'development',
+    // Fixos: o Playwright soma o ambiente do terminal ao da API, e um valor exportado ali mudaria o E2E.
+    COOKIE_SECURE: 'false',
+    TRUST_PROXY: 'loopback',
     HOST: '127.0.0.1',
     PORT: '3333',
     LOG_LEVEL: 'warn',

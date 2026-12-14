@@ -27,10 +27,23 @@ describe('logout (RF-03)', () => {
   it.each([
     [403, 'CSRF_INVALID', 'Falha na verificação de segurança da requisição. Atualize a página.'],
     [401, 'UNAUTHENTICATED', 'Sessão não encontrada.'],
-  ])('%i %s (outra aba já saiu): vai para /login do mesmo jeito', async (status, code, message) => {
+  ])('%i %s sem o cookie CSRF (outra aba já saiu): vai para /login do mesmo jeito', async (status, code, message) => {
     const { navigate } = await run(() => apiError(status, code, message));
 
     expect(navigate.mock.calls).toEqual([['/login']]);
+  });
+
+  it('403 CSRF_INVALID com o cookie presente (corrida com a renovação de outra aba): saída não confirmada', async () => {
+    document.cookie = 'zartic_csrf=cookie-de-outra-aba; path=/';
+    try {
+      const { navigate } = await run(() =>
+        apiError(403, 'CSRF_INVALID', 'Falha na verificação de segurança da requisição. Atualize a página.', 'req-csrf-403'),
+      );
+
+      expect(navigate.mock.calls).toEqual([['/login?saida=erro&id=req-csrf-403']]);
+    } finally {
+      document.cookie = 'zartic_csrf=; path=/; max-age=0';
+    }
   });
 
   it('erro do servidor: vai para /login com o aviso de saída não confirmada e o código', async () => {

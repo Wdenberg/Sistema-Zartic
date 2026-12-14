@@ -35,7 +35,7 @@ Toda chamada à API passa por `src/api/client.ts` (ADR-013 §2.4; `SPEC.md` §8.
 - **`next`** (`src/auth/next.ts`, ADR-013 §2.6): só rotas do app (`/#/<módulo>` no caminho `/`, `/<módulo>`) e `/questionarios/…`. Qualquer outro valor vira `/`.
 - **`/convite`**: o `main.tsx` lê o token do fragmento (`#token=…`) e o tira da barra antes do router e dos scripts legados (`src/auth/invite-token.ts`). A tela mostra a política de senha (RNF-02) antes do envio; convite inválido ou vencido mostra a orientação da API.
 - **Bootstrap** (`src/app/SessionGate.tsx`): `GET /api/auth/me` na consulta `['auth', 'me']`. Sem sessão, o cliente já navega para `/login?next=<tela atual>` (`onSessionEnded`); nenhum outro redirecionamento é registrado.
-- **Logout** (menu do usuário): `POST /api/auth/logout` e navegação completa para `/login`, mesmo com 401 ou 403 (outra aba já saiu). Em falha de rede ou 5xx, o servidor pode não ter encerrado a sessão: o login abre com `?saida=erro`, mostra o aviso com o código e oferece sair de novo, sem voltar sozinho para o app.
+- **Logout** (menu do usuário): `POST /api/auth/logout` e navegação completa para `/login`, também com 401, ou com 403 sem o cookie CSRF (outra aba já saiu). Em falha de rede, 5xx ou 403 com o cookie presente (corrida com a renovação de outra aba, `SPEC.md` §8.2), o servidor pode não ter encerrado a sessão: o login abre com `?saida=erro`, mostra o aviso com o código e oferece sair de novo, sem voltar sozinho para o app.
 - **Menu por escopo**: cada item aparece com `<módulo>:view`; as ações das telas legadas pedem `<módulo>:edit`. É só experiência: a API continua sendo a autoridade, e um 403 dela mostra o aviso sem encerrar a sessão.
 - **Avisos de erro** (`src/components/ErrorNotice.tsx`): a `message` da API e, em "Detalhes", o `requestId` (`userMessage`). Nunca stack, código interno ou corpo da resposta. As telas legadas mostram só a `message` até a F04 de cada módulo.
 
@@ -76,7 +76,7 @@ Os cenários de `e2e/` sobem a API (com as migrations) e o Vite, semeiam um banc
 
 - Portas: a API em `:3333` (o alvo do proxy do Vite) e o front em `:3100`, que é o `PUBLIC_APP_URL` do E2E. As duas precisam estar livres: o Playwright nunca reaproveita um servidor de pé (seria o de desenvolvimento, com o seu banco).
 - O access dura 60 s nesse ambiente (o mínimo aceito), e os segredos são fixos e só de teste (`e2e/env.ts`).
-- Cada execução precisa de um banco novo: o seed cria a organização. O seed grava senhas e tokens fictícios em `e2e/.seed.json`, fora do git.
+- Cada execução precisa de um banco novo: o seed cria a organização e para se o banco já tiver alguma. O seed grava senhas e tokens fictícios em `e2e/.seed.json`, fora do git.
 
 ```bash
 docker run -d --rm --name zartic360-e2e-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:15432:5432 postgres:16-alpine

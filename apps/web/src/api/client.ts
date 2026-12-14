@@ -64,7 +64,13 @@ export function createApiClient(deps: ApiClientDeps) {
     return () => events.removeEventListener(SESSION_ENDED, handler);
   }
 
-  return { api, request, sessionFetch, onSessionEnded, setCsrfToken: sessionFetch.setCsrfToken };
+  /**
+   * Há cookie CSRF agora? Ele dura o mesmo que o refresh e sai no logout: sem ele, não há sessão neste navegador
+   * (`SPEC.md` §8.2). O logout usa isso para saber se um `403 CSRF_INVALID` quer dizer "outra aba já saiu".
+   */
+  const hasCsrfCookie = () => deps.readCsrfCookie() !== null;
+
+  return { api, request, sessionFetch, onSessionEnded, setCsrfToken: sessionFetch.setCsrfToken, hasCsrfCookie };
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
@@ -101,7 +107,7 @@ const browser = createApiClient({
   newRequestId,
 });
 
-export const { api, request, onSessionEnded, setCsrfToken } = browser;
+export const { api, request, onSessionEnded, setCsrfToken, hasCsrfCookie } = browser;
 
 // Fim de sessão: navegação completa para o login, que descarta todo o estado em memória, inclusive o do legado
 // (ADR-013 §2.5). `replace`: voltar não reabre a tela sem sessão.

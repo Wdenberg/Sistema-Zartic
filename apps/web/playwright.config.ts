@@ -8,6 +8,10 @@ import { API_DIR, API_URL, apiEnv, TSX_CLI, WEB_PORT, WEB_URL } from './e2e/env.
  */
 const channel = process.env.E2E_BROWSER_CHANNEL || undefined;
 
+// O E2E usa o cache e o limite de requisições em memória: um REDIS_URL exportado no terminal ligaria a API a um Redis de
+// verdade, que o Playwright repassaria (ele soma o ambiente do terminal ao do `webServer`).
+delete process.env.REDIS_URL;
+
 export default defineConfig({
   testDir: './e2e',
   workers: 1,

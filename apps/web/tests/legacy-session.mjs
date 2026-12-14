@@ -3,16 +3,16 @@ import vm from 'node:vm';import {readFileSync,readdirSync} from 'node:fs';import
 // conteúdo no contêiner que o React entrega (window.ZarticLegacyMount) e não roda nada sozinho ao carregar.
 const files=['core.js','reporting.js','icons.js','report360.js','report360-ui.js','report360-forms.js','admin.js','processes.js','recruitment-questionnaires.js','recruitment.js','internal.js'];
 
-function load(session){
+function load(session,hash='#/customers'){
  const calls=[],listeners=new Map(),observers=[];
  const element=()=>({addEventListener(){},classList:{add(){},remove(){}},open:false,textContent:''});
  const window={
   addEventListener(type,fn){listeners.set(type,fn);},removeEventListener(type,fn){if(listeners.get(type)===fn)listeners.delete(type);},
   scrollTo(){},
   ZarticSession:{current:()=>session},
-  ZarticApi:{request:async(method,path)=>{calls.push(`${method} ${path}`);if(path==='/api/internal/data')return {customers:[{id:'cliente-ficticio',name:'Cliente fictício',source:'manual',active:true}],records:[],history:[],configured:false,access:{permissions:{admin:'edit'}}};return {};}},
+  ZarticApi:{request:async(method,path)=>{calls.push(`${method} ${path}`);if(path==='/api/internal/data')return {customers:[{id:'cliente-ficticio',name:'Cliente fictício',source:'manual',active:true}],records:[],history:[],configured:false,access:{permissions:{admin:'edit'}}};if(path.startsWith('/api/recruitment'))throw new Error('Recrutamento fictício indisponível.');return {};}},
  };
- const ctx={window,location:{hash:'#/customers'},setInterval:()=>0,setTimeout:()=>0,clearTimeout(){},Intl,Date,FormData:class{},
+ const ctx={window,location:{hash},setInterval:()=>0,setTimeout:()=>0,clearTimeout(){},Intl,Date,FormData:class{},
   MutationObserver:class{constructor(fn){this.fn=fn;this.active=false;observers.push(this);}observe(){this.active=true;}disconnect(){this.active=false;}},
   document:{getElementById:element,addEventListener(){},querySelectorAll:()=>[]}};
  vm.createContext(ctx);
@@ -54,12 +54,15 @@ unmount();
 assert.ok(!legacy.listeners.has('hashchange'));assert.ok(!legacy.observers.at(-1).active);assert.equal(host.cleared,1);
 legacy.run('shell()');assert.equal(host.innerHTML,'');unmount();assert.equal(host.cleared,1);
 
-// StrictMode: montar, desmontar e montar de novo antes de a primeira carga terminar desenha só na segunda montagem.
-legacy=load(member);const first=container(),second=container();
+// StrictMode: montar, desmontar e montar de novo antes de a primeira carga terminar. A carga da primeira montagem para
+// (guarda `mounted!==id`): só a segunda desenha e carrega a tela. Em Recrutamento, que não tem trava de carga em
+// andamento, sem a guarda sairiam duas GET /api/recruitment/.
+legacy=load({...member,scopes:['recruitment:view']},'#/recruitment');const first=container(),second=container();
 legacy.run('window.ZarticLegacyMount')(first,{onPage(){}})();
 legacy.run('window.ZarticLegacyMount')(second,{onPage(){}});
 await settle();
-assert.equal(first.innerHTML,'');assert.match(second.innerHTML,/Cliente fictício/);
+assert.equal(first.innerHTML,'');assert.notEqual(second.innerHTML,'');
+assert.deepEqual(legacy.calls.filter(call=>call.startsWith('GET /api/recruitment')),['GET /api/recruitment/']);
 
 // Sem sessão na ponte (não deveria acontecer: o React só monta com o /me carregado), nenhuma chamada e um aviso sem links.
 legacy=load(null);const empty=container();legacy.run('window.ZarticLegacyMount')(empty,{onPage(){}});await settle();
