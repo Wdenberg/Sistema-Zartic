@@ -57,7 +57,7 @@ export const technicalDetailSchema = z
   })
   .meta({ id: 'TechnicalDetail' });
 
-/** `Operation` do SPEC §8.6: colunas + campos da versão Sites guardados em `payload`. */
+/** `Operation` de docs/spec/auvo-atendimentos.md: colunas + campos da versão Sites guardados em `payload`. */
 export const operationSchema = z
   .object({
     id: z.uuid(),

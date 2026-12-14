@@ -1,0 +1,65 @@
+# Rotas × escopos
+
+> Gerado por `apps/api/test/integration/route-access.test.ts` a partir do OpenAPI (`x-access`, escrito pelo guard). Não edite à mão.
+> Rota nova ou acesso alterado: rode `pnpm --filter @zartic360/api test route-access -u` e revise a diferença no PR.
+
+- **Quem:** tipo de principal aceito. Conta de serviço só entra onde a rota declara (`principals: ['service']`).
+- **Escopos:** todos os listados, salvo "qualquer um". Proprietário tem todos os escopos.
+- **CSRF:** exige `X-CSRF-Token` (usuário com cookie em método não seguro).
+- **Corpo:** limite do corpo da requisição. Leituras não têm corpo.
+- **Limite de taxa:** "global por IP" = `RATE_LIMIT_MAX_PER_MINUTE` (padrão 300/min). O limite por principal soma-se ao limite por IP.
+
+| Método | Caminho | Resumo | Quem | Escopos | CSRF | Corpo | Limite de taxa |
+|---|---|---|---|---|---|---|---|
+| GET | `/api/admin/audit` | Consultar a trilha de auditoria | usuário | `admin:view` | não | — | global por IP |
+| GET | `/api/admin/service-accounts` | Listar contas de serviço | usuário | `admin:view` | não | — | global por IP |
+| POST | `/api/admin/service-accounts` | Criar conta de serviço | usuário | `admin:edit` | sim | 2 MiB (padrão) | global por IP |
+| DELETE | `/api/admin/service-accounts/{id}` | Revogar conta de serviço | usuário | `admin:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/admin/users` | Listar usuários da organização | usuário | `admin:view` | não | — | global por IP |
+| PATCH | `/api/admin/users/{id}` | Alterar nome, permissões ou status | usuário | `admin:edit` | sim | 2 MiB (padrão) | global por IP |
+| DELETE | `/api/admin/users/{id}` | Cancelar convite | usuário | `admin:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/admin/users/{id}/invitations` | Reenviar convite | usuário | `admin:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/admin/users/invitations` | Convidar usuário | usuário | `admin:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/articles` | Listar os Artigos 360 | usuário | `articles:view` | não | — | global por IP |
+| POST | `/api/auth/invitations/accept` | Aceitar convite e definir a senha | público | — | não | 2 MiB (padrão) | 10/min por IP |
+| POST | `/api/auth/login` | Entrar com e-mail e senha | público | — | não | 2 MiB (padrão) | 10/min por IP |
+| POST | `/api/auth/logout` | Encerrar a sessão | público | — | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/auth/me` | Usuário autenticado e escopos efetivos | usuário | qualquer usuário autenticado | não | — | global por IP |
+| POST | `/api/auth/password` | Trocar a própria senha | usuário | qualquer usuário autenticado | sim | 2 MiB (padrão) | 10/min por IP |
+| POST | `/api/auth/refresh` | Renovar a sessão (rotação do refresh token) | público | — | sim | 2 MiB (padrão) | 10/min por IP |
+| GET | `/api/customers` | Listar clientes | usuário | qualquer um: `customers:view`, `reports:view` | não | — | global por IP |
+| POST | `/api/customers` | Cadastrar cliente manual | usuário | `customers:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/customers/import` | Importar clientes (CSV ou Auvo) | usuário | `customers:edit` | sim | 4 MiB | global por IP |
+| GET | `/api/integrations/auvo` | Estado da conexão com o Auvo | usuário | `integrations:view` | não | — | global por IP |
+| PUT | `/api/integrations/auvo/credentials` | Configurar credenciais do Auvo | usuário | `integrations:edit` | sim | 2 MiB (padrão) | 10/min por IP |
+| POST | `/api/integrations/auvo/customers-preview` | Pré-visualizar clientes do Auvo | usuário | `integrations:edit`, `customers:edit` | sim | 2 MiB (padrão) | 10/min por IP |
+| POST | `/api/integrations/auvo/sync` | Sincronizar atendimentos do Auvo | usuário | `integrations:edit` | sim | 2 MiB (padrão) | 10/min por IP |
+| GET | `/api/integrations/auvo/sync-state` | Estado das sincronizações | usuário | qualquer um: `integrations:view`, `records:view` | não | — | global por IP |
+| GET | `/api/operations` | Listar atendimentos | usuário | qualquer um: `records:view`, `reports:view` | não | — | global por IP |
+| POST | `/api/operations/{id}/technical-detail` | Buscar ficha técnica da OS no Auvo | usuário | qualquer um: `records:edit`, `reports:edit` | sim | 2 MiB (padrão) | 30/min por IP |
+| GET | `/api/overview` | Visão geral da operação | usuário | `home:view` | não | — | global por IP |
+| GET | `/api/processes/` | Listar processos | usuário | `processes:view` | não | — | global por IP |
+| POST | `/api/processes/` | Iniciar processo a partir de um modelo | usuário | `processes:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/processes/{id}` | Consultar processo | usuário | `processes:view` | não | — | global por IP |
+| PATCH | `/api/processes/{id}/steps/{stepId}` | Alterar etapa | usuário | `processes:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/processes/{id}/steps/{stepId}/files` | Anexar documento à etapa | usuário | `processes:edit` | sim | 11 MiB | 30/min por IP |
+| GET | `/api/processes/assignees` | Responsáveis possíveis | usuário | `processes:view` | não | — | global por IP |
+| GET | `/api/processes/catalog` | Catálogo de modelos e indicadores | usuário | `processes:view` | não | — | global por IP |
+| GET | `/api/processes/files/{fileId}` | Baixar documento | usuário | `processes:view` | não | — | global por IP |
+| DELETE | `/api/processes/files/{fileId}` | Remover documento | usuário | `processes:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/recruitment` | Listar itens do recrutamento | usuário | `recruitment:view` | não | — | global por IP |
+| POST | `/api/recruitment/assessments/{id}/review` | Revisar avaliação de questionário | usuário | `recruitment:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/recruitment/candidates` | Cadastrar candidato | usuário | `recruitment:edit` | sim | 2 MiB (padrão) | global por IP |
+| PATCH | `/api/recruitment/candidates/{id}` | Revisar candidato | usuário | `recruitment:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/recruitment/import` | Importar candidatos (robô) | conta de serviço | `recruitment:import` | não | 4 MiB | global por IP; 60/min por principal |
+| GET | `/api/recruitment/questionnaires` | Questionários por vaga | usuário | `recruitment:view` | não | — | global por IP |
+| POST | `/api/recruitment/questionnaires/import` | Importar respostas de questionários | usuário | `recruitment:edit` | sim | 4 MiB | global por IP; 10/min por principal |
+| GET | `/api/recruitment/settings` | Bases da vaga | usuário | `recruitment:view` | não | — | global por IP |
+| PUT | `/api/recruitment/settings` | Salvar bases da vaga | usuário | `recruitment:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/reports/{customerId}` | Relatório técnico do cliente no período | usuário | `reports:view` | não | — | global por IP |
+| GET | `/api/reports/{customerId}/export.csv` | Exportar relatório em CSV de conferência | usuário | `reports:view` | não | — | global por IP |
+| PUT | `/api/reports/{customerId}/notes` | Salvar notas do relatório | usuário | `reports:edit` | sim | 2 MiB (padrão) | global por IP |
+| PUT | `/api/reports/reviews/{operationId}` | Salvar revisão técnica do atendimento | usuário | `reports:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/health/live` | Processo no ar (liveness) | público | — | não | — | fora do rate limit |
+| GET | `/health/ready` | Dependências prontas (readiness) | público | — | não | — | fora do rate limit |
+| GET | `/metrics` | Métricas no formato Prometheus | público | — | não | — | fora do rate limit |

@@ -14,7 +14,7 @@ const scopesSchema = z
   .max(32, 'Informe no máximo 32 escopos.')
   .refine((s) => new Set(s).size === s.length, 'Escopos repetidos.');
 
-/** `ServiceAccount` do SPEC §8.5. Nunca inclui a chave nem o hash dela. */
+/** `ServiceAccount` de docs/spec/identidade.md. Nunca inclui a chave nem o hash dela. */
 export const serviceAccountSchema = z
   .object({
     id: z.uuid(),

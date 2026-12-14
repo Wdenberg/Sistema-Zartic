@@ -13,10 +13,10 @@ const tags = ['Integrações'];
  * Cada chamada vai ao Auvo (o teste de credencial faz 2 requisições; a pré-visualização, até 41).
  * Limite por rota abaixo do global, para a API não virar proxy de tentativa de credencial nem esgotar a cota do Auvo.
  */
-const auvoRateLimit = { rateLimit: { max: 10, timeWindow: '1 minute' } };
+const auvoRateLimit = { ipRateLimit: { max: 10, timeWindow: '1 minute' } };
 const upstreamErrors = { 502: errorResponseSchema.describe('Falha do Auvo: `details.resource` e `details.upstreamStatus`.') };
 
-/** `/api/integrations/auvo` — SPEC §8.6, RF-23 e RF-30. */
+/** `/api/integrations/auvo` — docs/spec/auvo-atendimentos.md, RF-23 e RF-30. */
 export const auvoRoutes: FastifyPluginAsyncZod<AuvoRoutesOptions> = async (app, { auvo }) => {
   app.get(
     '',

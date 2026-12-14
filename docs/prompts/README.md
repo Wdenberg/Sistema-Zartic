@@ -4,17 +4,17 @@ Sequência de tarefas para construir o backend (`apps/api`) e refatorar o front 
 
 ## Como usar
 
-1. Abra uma sessão nova do agente na raiz do repositório (ele precisa ler `AGENTS.md`, `SPEC.md` e `docs/ADR/`).
+1. Abra uma sessão nova do agente na raiz do repositório (ele precisa ler `AGENTS.md`, `SPEC.md`, `docs/spec/` e `docs/ADR/`).
 2. Cole o **Bloco de contexto** abaixo e, em seguida, a seção **Prompt** do arquivo da tarefa.
 3. Nas tarefas parametrizadas (F04, F06), troque `MÓDULO = <...>` por um único módulo.
 4. Revise a entrega pelo checklist que o agente devolve, abra o PR (`DEVELOPER.md` §7) e só então passe à próxima tarefa.
-5. Se o agente parar para perguntar, responda na mesma sessão. Se a resposta mudar requisito, o agente atualiza o `SPEC.md` no mesmo PR.
+5. Se o agente parar para perguntar, responda na mesma sessão. Se a resposta mudar requisito, o agente atualiza a especificação (`docs/spec/` ou `SPEC.md`) no mesmo PR.
 
 ### Bloco de contexto (cole antes de todo prompt)
 
 ```text
 Você está trabalhando no repositório Zartic 360° (monorepo pnpm: apps/api = backend Node.js/TypeScript/Fastify/Zod/PostgreSQL; apps/web = front).
-Antes de qualquer alteração, leia por inteiro: AGENTS.md, SPEC.md e os ADRs em docs/ADR/ citados na tarefa. Eles são normativos.
+Antes de qualquer alteração, leia por inteiro: AGENTS.md, SPEC.md, o arquivo do módulo em docs/spec/ e os ADRs em docs/ADR/ citados na tarefa. Eles são normativos.
 Regras desta sessão:
 - Execute somente a tarefa abaixo. Não antecipe tarefas futuras nem refatore fora do escopo.
 - Trabalhe numa branch própria (prefixos de DEVELOPER.md §7.1) com commits no padrão Conventional Commits.
@@ -36,13 +36,13 @@ flowchart LR
   B06 & B07 & B08 --> B10[B10 Migração D1] --> B11[B11 Endurecimento/release]
   B00 --> F00[F00 ADR-013 front] --> F01[F01 Build próprio] --> F02[F02 Cliente HTTP/sessão] --> F03[F03 Login/convite]
   B01 --> F03
-  F03 --> F04[F04 Migrar módulo ×N] --> F06[F06 Modularizar módulo ×N]
+  F03 --> F04[F04 Reescrever módulo ×N] --> F06[F06 Acabamento módulo ×N]
   F04 --> F05[F05 XSS/CSP]
   F04 --> F07[F07 E2E/a11y]
-  B11 & F07 --> F08[F08 Corte]
+  B11 & F06 & F07 --> F08[F08 Corte]
 ```
 
-Backend e front andam em paralelo a partir do B00. Cada execução do **F04** depende do módulo de backend correspondente:
+Backend e front andam em paralelo a partir do B00. Cada execução do **F04** depende do módulo de backend correspondente. A ordem dos módulos no front está no ADR-013 §2.10 (`admin` é o piloto):
 
 | F04 / F06 — módulo | Depende de |
 |---|---|
@@ -75,13 +75,13 @@ Backend e front andam em paralelo a partir do B00. Cada execução do **F04** de
 ### Front-end
 | Tarefa | Entrega |
 |---|---|
-| [F00](frontend/F00-estrategia-do-front-adr-013.md) | ADR-013 com a estratégia de refatoração (exige aprovação) |
+| [F00](frontend/F00-estrategia-do-front-adr-013.md) | ADR-013 com a estratégia de refatoração (aceito em 2026-12-13: Vite + React + TypeScript, módulo a módulo) |
 | [F01](frontend/F01-infra-build-e-hospedagem.md) | Sair da hospedagem Sites; build Vite; proxy `/api` |
 | [F02](frontend/F02-cliente-http-e-sessao.md) | Cliente HTTP único, tipos do OpenAPI, CSRF, refresh single-flight |
-| [F03](frontend/F03-login-convite-e-autorizacao-na-ui.md) | Login, convite, logout, menus por escopo |
-| [F04](frontend/F04-migrar-chamadas-por-modulo.md) | Migrar telas para os endpoints novos (por módulo) |
+| [F03](frontend/F03-login-convite-e-autorizacao-na-ui.md) | Login, convite, logout, shell em React, menus por escopo |
+| [F04](frontend/F04-migrar-chamadas-por-modulo.md) | Reescrever as telas em React contra os endpoints novos (por módulo) |
 | [F05](frontend/F05-seguranca-xss-e-csp.md) | Auditoria de XSS, lint de `innerHTML`, CSP |
-| [F06](frontend/F06-modularizacao-typescript.md) | Modularizar e tipar o legado (por módulo) |
+| [F06](frontend/F06-modularizacao-typescript.md) | Acabamento: acessibilidade, testes e bundle (por módulo) |
 | [F07](frontend/F07-testes-e2e-e-acessibilidade.md) | Playwright E2E + axe |
 | [F08](frontend/F08-corte-e-desligamento.md) | Runbook de corte, rollback e desligamento |
 
@@ -90,4 +90,4 @@ Backend e front andam em paralelo a partir do B00. Cada execução do **F04** de
 - Confira se cada rota nova aparece em `/docs` com os escopos corretos.
 - Peça a saída dos comandos de verificação, não só a afirmação de que passaram.
 - Desconfie de testes que só cobrem o caminho feliz: o prompt exige as rejeições.
-- Se o agente mudou o `SPEC.md`, leia o diff da spec antes do diff do código.
+- Se o agente mudou a especificação (`SPEC.md` ou `docs/spec/`), leia o diff da spec antes do diff do código.

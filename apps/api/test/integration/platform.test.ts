@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createApp } from '../../src/app.js';
 import { MemoryCache } from '../../src/infra/cache/cache.js';
 import { createObjectStorage } from '../../src/infra/storage/storage-factory.js';
+import { testPasswordHasher } from '../fakes/hasher.js';
 import { createTestContext, createTestDatabase, fakeStorage, json, ORIGIN, testEnv, type TestContext } from './helpers.js';
 
 type ErrorBody = { error: { code: string; message: string; details: { fields?: { field: string; message: string }[] } | null; requestId: string } };
@@ -18,7 +19,7 @@ type OpenApi = {
 describe('boot fail-closed (RNF-05)', () => {
   it('a API não sobe com uma rota sem config.access', async () => {
     const db = await createTestDatabase();
-    const app = await createApp({ env: testEnv(), db, cache: new MemoryCache(), storage: fakeStorage() });
+    const app = await createApp({ env: testEnv(), db, cache: new MemoryCache(), storage: fakeStorage(), hasher: testPasswordHasher() });
     const boot = async () => {
       await app.register(async (scope) => {
         scope.get('/api/esquecida', async () => ({ ok: true }));
@@ -41,7 +42,7 @@ describe('/health/ready com o driver ativo (ADR-015)', () => {
     const env = testEnv({ STORAGE_DRIVER: 'local', STORAGE_LOCAL_ROOT: root });
     const db = await createTestDatabase();
     // Mesmo caminho do main.ts: o driver sai do env.
-    const app = await createApp({ env, db, cache: new MemoryCache(), storage: await createObjectStorage(env) });
+    const app = await createApp({ env, db, cache: new MemoryCache(), storage: await createObjectStorage(env), hasher: testPasswordHasher() });
     try {
       await app.ready();
       const ready = await app.inject({ method: 'GET', url: '/health/ready' });

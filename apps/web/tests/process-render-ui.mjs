@@ -8,8 +8,9 @@ const run={id:'run',title:'Projeto teste',sector:'Operações',history:[],steps:
  {id:'s2',title:'Com responsável ativo',assignee:'active',status:'Em andamento',due:'2099-01-01T12:00:00Z'},
  {id:'s3',title:'Com responsável removido',assignee:'removed',status:'Em andamento',due:'2099-01-01T12:00:00Z'}
 ]};
-const context={window:{addEventListener(){}},document:{hidden:false,addEventListener(n,f){events[n]=f;},getElementById(){return null;}},location:{hash:'#/processes'},setInterval(){},FormData,fetch:async url=>({ok:true,json:async()=>url.includes('/run/')?{run,files:[]}:{members:structuredClone(members),directory:[],runs:[run],templates:[],indicators:[]}})};
-vm.runInNewContext(readFileSync('public/processes.js','utf8'),context);
+// A API chega pela ponte do cliente único (window.ZarticApi, F02).
+const context={window:{addEventListener(){},ZarticApi:{request:async(method,url)=>url.includes('/run/')?{run,files:[]}:{members:structuredClone(members),directory:[],runs:[run],templates:[],indicators:[]}}},document:{hidden:false,addEventListener(n,f){events[n]=f;},getElementById(){return null;}},location:{hash:'#/processes'},setInterval(){},FormData};
+vm.runInNewContext(readFileSync('public/legacy/processes.js','utf8'),context);
 const app=context.window.ZarticProcesses.create({esc:s=>s??'',icon:()=>'',head:()=>'',render:()=>{html=app.page();},access:()=>({}),closeModal(){},toast:message=>{throw Error(message);}});
 await app.load();
 assert.match(html,/<strong>2<\/strong><span>Etapas sem responsável/);

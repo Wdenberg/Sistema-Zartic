@@ -1,10 +1,12 @@
+import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import type { LightMyRequestResponse } from 'fastify';
+import type { DestinationStream } from 'pino';
+import { inject } from 'vitest';
 import { createApp, type App } from '../../src/app.js';
 import { loadEnv, type Env } from '../../src/config/env.js';
 import { MemoryCache } from '../../src/infra/cache/cache.js';
-import { createArgon2Hasher } from '../../src/infra/crypto/password.js';
 import type { Database, DatabaseHandle } from '../../src/infra/db/client.js';
 import { runMigrations } from '../../src/infra/db/migrate.js';
 import * as schema from '../../src/infra/db/schema/index.js';
@@ -14,6 +16,7 @@ import { BootstrapService } from '../../src/modules/bootstrap/bootstrap.service.
 import { createServiceAccountsUnitOfWork } from '../../src/modules/service-accounts/service-accounts.repository.js';
 import { ServiceAccountsService } from '../../src/modules/service-accounts/service-accounts.service.js';
 import { fakeClock, type FakeClock } from '../fakes/clock.js';
+import { testPasswordHasher } from '../fakes/hasher.js';
 
 export const ORIGIN = 'http://app.zartic.invalid';
 
@@ -25,18 +28,32 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     DATABASE_URL: 'postgres://pglite@memory/test',
     JWT_SECRET: 'segredo-de-teste-com-mais-de-32-caracteres-0123',
     INTEGRATION_VAULT_KEY: Buffer.alloc(32, 9).toString('base64'),
-    // Não é usada: `createTestContext` injeta o `fakeStorage`.
+    // Não é usada: `createTestContext` injeta o `fakeStorage` (ou o storage passado em `opts.storage`).
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_ROOT: 'uploads-nao-usado',
     ...overrides,
   });
 }
 
-/** PostgreSQL real em memória com as migrations do repositório aplicadas. Um banco novo por chamada. */
+let snapshot: Promise<Blob> | undefined;
+
+/** Banco já migrado gravado pelo `global-setup.ts`, lido uma vez por arquivo de teste. */
+function migratedSnapshot(): Promise<Blob> | undefined {
+  const file = inject('migratedDatabaseSnapshot');
+  if (!file) return undefined;
+  snapshot ??= readFile(file).then((bytes) => new Blob([new Uint8Array(bytes)]));
+  return snapshot;
+}
+
+/**
+ * PostgreSQL real em memória com as migrations do repositório aplicadas. Um banco novo por chamada.
+ * Copia o snapshot do `global-setup.ts`; sem ele (arquivo rodado fora do projeto `integration`), migra do zero.
+ */
 export async function createTestDatabase(): Promise<DatabaseHandle & { client: PGlite; failPing: boolean }> {
-  const client = new PGlite();
+  const migrated = migratedSnapshot();
+  const client = migrated ? new PGlite({ loadDataDir: await migrated }) : new PGlite();
   const db = drizzle(client, { schema, casing: 'snake_case' }) as unknown as Database;
-  await runMigrations(db);
+  if (!migrated) await runMigrations(db);
   const handle = {
     db,
     client,
@@ -77,7 +94,8 @@ export interface TestContext {
   app: App;
   db: Awaited<ReturnType<typeof createTestDatabase>>;
   cache: MemoryCache;
-  storage: ReturnType<typeof fakeStorage>;
+  /** O `fakeStorage` (padrão) ou o storage passado em `opts.storage` (ex.: driver local numa pasta temporária). */
+  storage: ObjectStorage & { failPing?: boolean };
   clock: FakeClock;
   env: Env;
   close(): Promise<void>;
@@ -88,21 +106,29 @@ export interface TestContext {
  * para contas de serviço ou rota sem `config.access`) antes do boot.
  */
 export async function createTestContext(
-  opts: { env?: Record<string, string>; beforeReady?: (app: App) => void | Promise<void>; auvoFetch?: typeof fetch } = {},
+  opts: {
+    env?: Record<string, string>;
+    beforeReady?: (app: App) => void | Promise<void>;
+    auvoFetch?: typeof fetch;
+    storage?: ObjectStorage;
+    /** Captura o log da aplicação (varredura de segredos); com ele, use `env.LOG_LEVEL` para o nível. */
+    logDestination?: DestinationStream;
+  } = {},
 ): Promise<TestContext> {
   const env = testEnv(opts.env);
   const db = await createTestDatabase();
   const clock = fakeClock();
   const cache = new MemoryCache(() => clock().getTime());
-  const storage = fakeStorage();
+  const storage = opts.storage ?? fakeStorage();
   const app = await createApp({
     env,
     db,
     cache,
     storage,
     clock,
-    hasher: createArgon2Hasher({ memoryCost: 1024, timeCost: 1 }),
+    hasher: testPasswordHasher(),
     auvoFetch: opts.auvoFetch ?? blockedFetch,
+    ...(opts.logDestination ? { logDestination: opts.logDestination } : {}),
   });
   await opts.beforeReady?.(app);
   await app.ready();

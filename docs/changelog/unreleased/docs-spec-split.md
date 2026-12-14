@@ -1,0 +1,16 @@
+- Processos e anexos (B07). RF-50 a RF-52 ✅: processos a partir do catálogo, etapas com as regras RN-40 a RN-48 e anexos pela porta `ObjectStorage`.
+- Contratos novos: `GET /api/processes/catalog` (modelos e indicadores, que a versão Sites devolvia junto com a lista), `GET /api/processes/assignees` (RN-48; o `members` da versão Sites) e `DELETE /api/processes/files/{fileId}`. Contratos `ProcessSummary`, `Process`, `ProcessStep` e `ProcessFile`.
+- RN-41 ampliada: o último anexo de uma etapa concluída não pode ser removido. RN-47 detalhada: sem `peopleProcesses:view` → 404; vê, mas não edita → 403.
+- Índice `ix_process_runs__organization_id_updated_at_id` e métrica `storage_operation_duration_seconds`.
+- Recrutamento (B08). RF-60 e RF-61 ✅: listagem paginada, cadastro e revisão de candidatos, importação e revisão de questionários (análise portada da versão Sites) e importação de candidatos pelo robô, só por conta de serviço.
+- Contratos novos: `PATCH /api/recruitment/candidates/{id}`, `GET`/`PUT /api/recruitment/settings` (bases da vaga; o `settings` da versão Sites) e `GET /api/recruitment/questionnaires` (catálogo, que a versão Sites devolvia junto com a lista). Contratos `RecruitmentItem` (`RecruitmentCandidate`, `RecruitmentAssessment`, `RecruitmentSelection`, `RecruitmentImportRun`) e `RecruitmentSettings`.
+- `POST /api/recruitment/import` substitui `/api/recruitment-service`. Usuário não importa lote de candidatos (a tela da versão Sites aceitava): só o robô.
+- RN-50 detalhada (reimportação idêntica não duplica). Novas RN-52 (decisões humanas com justificativa) e RN-53 (importação idempotente por seleção e id externo; id do candidato em UUID derivado).
+- Auditoria `recruitment.*` detalhada no §6.
+- Artigos e visão geral (B09). RF-70 ✅: `GET /api/articles` com o conteúdo da versão Sites, versionado com a API e validado no boot (contrato `Article`).
+- Novo RF-71 ✅: `GET /api/overview` só com agregados (clientes ativos, atendimentos da competência por tipo, sincronizações com falha e, com `processes:view`, processos atrasados). Contrato `Overview`; cache `overview:v1` de 60 s.
+- §8.1: nenhuma rota devolve a base inteira. Toda leitura de lista é paginada, e as exceções limitadas por natureza ficam listadas e testadas. O equivalente ao antigo `GET /api/internal/data` não existe na API.
+- A sync que falha também apaga `overview:v1:{orgId}` (antes, só a bem-sucedida), porque a visão geral conta as falhas (§9).
+- `GET /api/processes/assignees` passa a ter teto de 500 itens (§8.1), o proprietário sempre primeiro.
+- Especificação dividida por módulo (H02). O `SPEC.md` fica com o que vale para todos os módulos e ganha o índice "Módulos", com a faixa de IDs (RF/RN) de cada um. Requisitos, regras, endpoints, contratos, modelo, auditoria e cache de cada módulo vão para `docs/spec/<módulo>.md`. Nenhum requisito, regra, modelo ou contrato muda.
+- Changelog por fragmentos: cada branch descreve a sua mudança em `docs/changelog/unreleased/<branch>.md`, no lugar da seção "Não lançado", e a release junta os fragmentos na próxima versão (`AGENTS.md` §2.4, `DEVELOPER.md` §7.4).

@@ -25,12 +25,12 @@ Prepare e documente (em `docs/runbooks/corte.md`) o corte. Não execute ações 
    - desligar a escrita na versão Sites;
    - revogar credenciais Auvo antigas, se trocadas;
    - remover a tabela `legacy_id_map` (migration);
-   - atualizar o `SPEC.md` (todos os status) e o README do repositório.
+   - atualizar o `SPEC.md` e os arquivos de `docs/spec/` (todos os status) e o README do repositório.
 
 ## Formato da entrega (obrigatório)
 1. Resumo em até 10 linhas: o que mudou e por quê.
 2. Lista de arquivos criados/alterados.
-3. Decisões tomadas que não estavam na documentação. Se alguma mudou requisito ou contrato, o `SPEC.md` já deve estar atualizado no mesmo trabalho.
+3. Decisões tomadas que não estavam na documentação. Se alguma mudou requisito ou contrato, a especificação (`docs/spec/` ou `SPEC.md`) já deve estar atualizada no mesmo trabalho.
 4. Checklist do `AGENTS.md` §6, item a item (✅ / N/A com motivo).
 5. Pendências e riscos para a próxima tarefa.
 

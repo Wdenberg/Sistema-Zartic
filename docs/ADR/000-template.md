@@ -11,7 +11,7 @@
 > **Como usar este template**
 > - Copie para `docs/ADR/NNN-titulo-em-kebab-case.md` com o próximo número livre (3 dígitos).
 > - Um ADR registra **uma** decisão. Se houver duas, crie dois.
-> - ADR aceito é **imutável**. Para mudar a decisão, crie um novo ADR e marque o antigo como "Substituído por ADR-NNN".
+> - O texto de um ADR aceito **não é editado**. Correção de texto vai numa seção "Errata" no fim do arquivo, com um marcador "→ ver Errata En" em linha própria junto ao trecho corrigido (`docs/ADR/README.md`, "Como corrigir o texto de um ADR aceito"). Para mudar a decisão, crie um novo ADR e marque o antigo como "Substituído por ADR-NNN".
 > - Escreva para quem chega daqui a 2 anos sem contexto: fatos, restrições e trade-offs, não opiniões.
 > - Apague este bloco de instruções no ADR final.
 

@@ -22,7 +22,7 @@ const tags = ['Relatórios'];
 const PERIOD_RULES = '`from`/`to` (`AAAA-MM-DD`) são dias inclusivos no fuso `AUVO_TIMEZONE`, com início ≤ fim e no máximo 12 meses.';
 const REVISION_RULES = 'Sem `revision` cria; registro já existente sem `revision`, ou `revision` diferente da atual → 409 `REVISION_CONFLICT`.';
 
-/** `/api/reports` — SPEC §8.6, RF-40 a RF-43. */
+/** `/api/reports` — docs/spec/relatorios.md, RF-40 a RF-43. */
 export const reportsRoutes: FastifyPluginAsyncZod<ReportsRoutesOptions> = async (app, { reports }) => {
   app.put(
     '/reviews/:operationId',

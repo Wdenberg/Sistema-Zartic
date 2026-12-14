@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
-const context={module:{exports:{}}};vm.runInNewContext(fs.readFileSync('public/core.js','utf8'),context);const C=context.module.exports;
+const context={module:{exports:{}}};vm.runInNewContext(fs.readFileSync('public/legacy/core.js','utf8'),context);const C=context.module.exports;
 const deadline = (date, expected) => assert.equal(C.businessDeadline(date, 4), new Date(expected).toISOString());
 deadline('2026-10-26T09:00:00-03:00', '2026-10-26T13:00:00-03:00');
 deadline('2026-10-30T17:00:00-03:00', '2026-10-31T12:00:00-03:00');

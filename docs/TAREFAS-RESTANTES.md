@@ -1,0 +1,233 @@
+# Registro de tarefas restantes · Zartic 360°
+
+**Atualizado em:** 2026-12-13 (F02 concluída: PRs #14 e #15) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+
+> Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
+> - mude o status na seção 1;
+> - mova as pendências resolvidas para a seção 6;
+> - acrescente as novas pendências do relatório do agente na tarefa onde elas devem ser resolvidas.
+>
+> **Relatórios de entrega:** o texto completo de cada relatório fica no fim do prompt da tarefa, em `docs/prompts/backend/` (B04 em diante), na seção "Relatório de entrega" (no B08, logo depois do prompt). Aqui ficam só a situação e as pendências.
+>
+> Legenda: ✅ concluída · 🔀 concluída, aguardando merge · 🔧 em andamento · ⏳ a fazer · ⚠️ bloqueada / precisa de decisão
+
+---
+
+## 1. Situação geral
+
+### Backend
+| Tarefa | Status | Branch / commit | Observação |
+|---|---|---|---|
+| B00 Fundação | ✅ | — | Inclui as correções posteriores: FKs de `organization_id`, contador de bloqueio, portas parametrizadas |
+| B01 Usuários e convites | ✅ | — | |
+| B02 Contas de serviço e auditoria | ✅ | — | Inclui RF-09 (cancelar convite), FKs compostas, storage local (ADR-014/015), máscara de e-mail no log |
+| Correção de auditoria do ADR-003 | ✅ | `fix/auth-adr-003-audit` | Na `main`, SPEC 0.7.0 |
+| Troca de senha (RF-08) | ✅ | `feat/auth-change-password` | Na `main`, SPEC 0.8.0 |
+| B03 Clientes | ✅ | `feat/customers` | Na `main`, SPEC 0.9.0 |
+| B04 Auvo: cliente e credenciais | ✅ | `feat/auvo-credentials` | Na `main`, SPEC 0.10.0 |
+| B05 Sincronização e atendimentos | ✅ | `feat/auvo-sync` | Na `main`, SPEC 0.11.0 |
+| B06 Relatórios | ✅ | `feat/reports` | Na `main`, SPEC 0.12.0 |
+| H01 Organização do repositório | ✅ | `chore/repo-organization` | Na `Developer`; vai para a `main` na próxima release. Branches de trabalho saem da `Developer` |
+| B07 Processos e anexos | ✅ | PR #2 | Na `Developer` |
+| B08 Recrutamento | ✅ | PR #4 | Na `Developer` |
+| B09 Artigos e visão geral | ✅ | PR #5 | Na `Developer`. Inclui a classificação das leituras de B07/B08 e o teto de 500 dos responsáveis. 737 testes verdes; smoke test no Docker OK (seção 5) |
+| H02 Reduzir conflitos (SPEC por módulo, registro de módulos) | ✅ | PRs #7, #8 | Na `Developer`. Especificação por módulo em `docs/spec/`, changelog por fragmentos e registro de módulos em `src/modules/index.ts` (ADR-017) |
+| B10 Migração D1 → PostgreSQL | ✅ | PR #10 | Na `Developer`. CLI `import:d1` testado com um export fictício. Falta a execução com o export real (seção 5) e a lista D6 (seção 4) |
+| B11 Endurecimento e release | ✅ | PR #11 | Na `Developer` (`3725791`, 2026-12-11). **Mesclado sem a revisão independente** do `DEVELOPER.md` §7.3, que ainda pode ser feita sobre `git diff dd33c28..3725791`. Revisão de segurança (`docs/security/`), rate limit antes do guard e por principal, papel `zartic_app`, `deploy/` (Caddy, Compose de produção, backup, restauração, alerta de disco, journald), CI e teste de carga (`docs/perf/`). Ensaio de ponta a ponta local; falta o ensaio no servidor (seção 5). 807 testes verdes |
+
+### Documentação
+| Tarefa | Status | Branch / commit | Observação |
+|---|---|---|---|
+| Regra de aprovação com mantenedor único | ✅ | PR #1 | `DEVELOPER.md` §7.3: 1 aprovação humana + revisão independente do agente nas áreas sensíveis |
+| Painel e README no git | ✅ | PR #3 | Este arquivo, README, relatórios do `Registro.md` nos prompts e D6 no prompt do B10 |
+| Limpeza de branches | ✅ | — | 2026-12-11: todas as branches de trabalho já mescladas foram apagadas (GitHub e local); restam `main` e `Developer` |
+
+### Front-end
+| Tarefa | Status | Observação |
+|---|---|---|
+| F00 Estratégia (ADR-013) | ✅ | PR #13, com a F01. ADR-013 **aceito** em 2026-12-13: Vite + React + TypeScript, módulo a módulo, corte único. Prompts F01 a F04, F06 e o README dos prompts ajustados a ele |
+| F01 Build próprio, sair dos Sites | ✅ | PR #13 (`chore/web-vite-build`). Vite + React + TS em `apps/web`; Next, vinext, wrangler, `app/api/*`, `components/ui` e `public/demo` fora; legado em `public/legacy/`. Caddy com *fallback* por lista, cache e questionários só com sessão (`forward_auth`); `deploy.sh` gera o `dist` num container. Job `web` na CI. Ensaio local do `deploy.sh` (duas implantações) com o smoke test verde. Toca o proxy e o acesso: revisão independente antes da aprovação |
+| F02 Cliente HTTP e sessão | ✅ | PR #14 (`feat/web-api-client`) e PR #15 (`fix/web-session-end`). **Revisão independente do #14**, feita depois do merge ([relatório](reviews/2026-12-13-pr14-f02.md)): um achado médio, a aba que já tinha renovado a sessão ficava presa em `403 CSRF_INVALID` quando o logout era feito em outra aba. O #15 corrige esse achado, os de gravidade baixa e as notas. A revisão da branch do #15 ([relatório](reviews/2026-12-13-fix-web-session-end.md)) não achou nada de gravidade alta ou média. O #15 também traz a errata do ADR-013 (§7), a regra de errata para ADR aceito (`AGENTS.md` §2.4) e o ADR-018 proposto. O `requestId` em "detalhes" ficou para a F03 (adiamento aceito pelo mantenedor). Cliente único em `apps/web/src/api/` (`openapi-fetch` + `fetch` de sessão: CSRF, `X-Request-Id`, refresh *single-flight*, `ApiError`, `session:ended`). OpenAPI versionado em `apps/api/openapi.json` e tipos em `src/api/schema.d.ts`, conferidos na CI. Os três `api()` legados delegam à ponte `window.ZarticApi`. Renovação também em `401 UNAUTHENTICATED` com cookie CSRF (decisão do mantenedor; `SPEC.md` §8.2). Validado no navegador contra a API local |
+| F03 Login, convite, autorização na UI | ⏳ | Backend pronto (B01) |
+| F04 Migrar telas, por módulo | ⏳ | Todos os módulos já liberados pelo backend: `admin`, `clientes`, `atendimentos-integracoes`, `relatorios`, `processos`, `recrutamento`, `artigos`, `visão geral` |
+| F05 XSS e CSP | ⏳ | Depois do primeiro F04 |
+| F06 Modularizar, por módulo | ⏳ | Depois do F04 do mesmo módulo |
+| F07 E2E e acessibilidade | ⏳ | |
+| F08 Corte e desligamento | ⏳ | Último. **Pré-requisito: robô de recrutamento adaptado ao novo contrato (externo ao repositório; seção 3)** |
+
+---
+
+## 2. Próximo passo: F03, decisão do relatório (D2) e ensaio no servidor
+
+- **Próxima tarefa: F03** (login, convite, logout e autorização na UI; `docs/prompts/frontend/F03-login-convite-e-autorizacao-na-ui.md`), a partir da `Developer` (`e62be0e` ou depois). Ela traz o critério de aceite herdado da F02: o `requestId` em "detalhes". Toca autenticação e sessão no front, então precisa da revisão independente (`DEVELOPER.md` §7.3). Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
+- **B11** está na `Developer` (PR #11) sem a revisão independente. Ela pode ser feita a qualquer momento sobre `git diff dd33c28..3725791`. Marque o job `deploy` como obrigatório depois de corrigir o `shellcheck` (seção 3).
+- **Decisão D2 (seção 4), agora com medição:** o relatório sem cache de um cliente com 5 anos de histórico leva 4,4 s (p95).
+- **Ensaio no servidor real** (seção 5), antes do corte.
+- **Release `Developer` → `main`, quando você quiser:** leva H01, B07 a B11, H02 e F00 a F02 (PRs #12 a #15) para a `main`. Os fragmentos viram a próxima versão do SPEC (`DEVELOPER.md` §7.4).
+
+---
+
+## 3. Pendências por tarefa futura
+
+Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
+
+### Robô de recrutamento (fora deste repositório; pré-requisito do F08)
+- [ ] **URL:** `/api/recruitment-service` → `POST /api/recruitment/import`.
+- [ ] **Autenticação:** chave Bearer de uma conta de serviço com `recruitment:import`. Usuário recebe 403. Criar a conta com:
+      `pnpm --filter @zartic360/api service-account:create -- --org-id <uuid> --name "Importador" --scopes recruitment:import`
+- [ ] **Contrato estrito:**
+  - campo desconhecido → 400;
+  - id de candidato repetido no lote → 400, com `details.duplicates` (o legado ficava com o primeiro);
+  - id de seleção só com letras sem acento, números, `.`, `_`, `:` e `-`, até 100 caracteres. Acento, espaço, `@` ou outra pontuação → 400 (o legado aceitava qualquer texto).
+- [ ] **Resposta:** `{ saved, added, existing }` → `{ selection, selectionCreated, added, existing, total, runId }`.
+- [ ] **Seleções antigas (D6):** depois da migração, usar os ids novos do `selecoes-renomeadas.csv` nas seleções ativas renomeadas.
+
+### Depois do aceite da migração (B10)
+- [ ] **Remover a tabela `legacy_id_map`** por uma migration nova, depois do aceite e do desligamento do D1 (SPEC §11). Até lá, ela garante que rodar de novo não duplica nada.
+- [ ] **Apagar os arquivos sensíveis da migração:** o export do D1, o `convites.csv` (depois de enviar os links) e o `selecoes-renomeadas.csv` (depois de passá-lo ao operador do robô).
+
+### Desempenho do relatório (depois da decisão D2)
+- [ ] **Relatório sem cache de cliente antigo: p95 4,4 s** (5 anos, 3.540 atendimentos; `docs/perf/2026-12-11-ensaio-local.md`). A consulta leva 38 ms. O custo é o laço quadrático do vínculo das OS em `report.calculator.ts`: para cada tarefa, ele percorre todas as tarefas e todos os chamados do histórico. Caminhos possíveis, combináveis:
+  - tirar o laço quadrático (chamados indexados por id e tarefas por data, calculados uma vez), sem mudar o resultado, com os testes do calculador como rede;
+  - limitar o histórico (D2).
+
+### F05 — Front (herdado do B11 e da F01)
+- [ ] **Cabeçalhos do front:** pelo proxy, o front sai só com HSTS e `nosniff`. Falta a CSP e o `frame-ancestors`.
+- [ ] **Fontes:** o `src/styles/styles.css` ainda importa DM Sans e Manrope do Google Fonts (só a Manrope é usada). A CSP do ADR-013 §2.7 exige fontes servidas pelo próprio app.
+
+### F03 — Front (herdado da F01)
+- [ ] **Telas legadas sem sessão:** sem login, o legado mostra "Recurso não encontrado." (o `GET /api/internal/access` não existe na API nova) e o link "Entrar com o ChatGPT" (`/signin-with-chatgpt`), que agora responde 404. Saem com o bootstrap e o shell em React.
+- [ ] **`/login?next=`:** o proxy já redireciona os questionários sem sessão para `/login?next=%2Fquestionarios%2F…`, e o cliente da F02 manda para `/login?next=<tela atual>` quando a sessão acaba (inclusive `/%23%2F<módulo>` das telas legadas). Até a F03, `/login` abre o app legado. A F03 valida o `next` (ADR-013 §2.6).
+- [ ] **Avisos com "detalhes" (herdado da F02):** o aviso em React usa `userMessage(error)` de `src/api/errors.ts`, com a `message` da API e o `requestId` em "detalhes". O legado mostra só a `message` nos avisos dele. **Adiamento aceito pelo mantenedor em 2026-12-13:** a F02 não mostra o `requestId` em nenhum aviso (achado 2 da [revisão independente do PR #14](reviews/2026-12-13-pr14-f02.md)), e o item passou a ser critério de aceite da F03.
+- [ ] **Login e convite (herdado da F02):** chamar pelo cliente (`api.POST('/api/auth/login')`, `api.POST('/api/auth/invitations/accept')`), que já guarda o `csrfToken` da resposta. O fim de sessão já navega para o login (`onSessionEnded` em `src/api/client.ts`); não registrar outro redirecionamento.
+
+### CI — job `deploy` (herdado do B11, visto na F01)
+- [ ] **`shellcheck` falha na base:** 1 erro em `deploy/lib/common.sh` (sem shebang nem diretiva `# shellcheck shell=bash`, SC2148) e notas SC2016/SC2015 em `backup.sh`, `restore-test.sh`, `smoke-test.sh` e `db/provision-app-role.sh`. Com a versão do Ubuntu 24.04 (0.9), o passo sai com 1, então o job fica vermelho em todo PR. Corrigir (diretiva no `common.sh` e ajuste ou `disable` comentado nas notas) antes de marcar o job como obrigatório.
+
+### Anexos órfãos (B07, sem tarefa definida)
+- [ ] Se apagar o arquivo do armazenamento falhar, a remoção vale e o arquivo fica no disco, só com o log `process_file_object_delete_failed`. Não há rotina de limpeza, e o backup também copia esses arquivos.
+
+### F02 / F04 — Front (contratos que mudaram)
+- [ ] Credencial Auvo ausente → **422**. Falhas do Auvo → **502** com `details: { resource, upstreamStatus }`.
+- [ ] Pré-visualização Auvo: `{ customers, count }`, até 4000 itens, **importar em lotes de até 1000**.
+- [ ] IDs passam a ser **UUID**. Datas vêm em **UTC** (exibir no fuso local). O contrato de `Operation` é novo.
+- [ ] Relatório: **a análise vem pronta da API**. Remover `reporting.js`/`report360.js` do cálculo, sem manter duas implementações.
+- [ ] Revisão e notas: campos vazios são `null`, texto acima do limite dá 400 (o legado cortava em silêncio), `revision` é obrigatório ao editar e 409 indica conflito.
+- [ ] Sincronização pode levar minutos: mostrar progresso/estado e não disparar de novo (409 se já estiver em execução).
+- [ ] **Processos (B07):** `processes.js` usa o contrato antigo (lista com catálogo, `members`, gravação do processo inteiro). Agora: lista paginada, `GET /api/processes/catalog`, `GET /api/processes/assignees` (até 500), `PATCH` por etapa com `revision` e anexos por multipart.
+- [ ] **Recrutamento (B08):**
+  - candidato: `POST candidate` → `PATCH /api/recruitment/candidates/{id}`. Distâncias como número e vazio como `null` (hoje vão como texto, e `''` quando vazias);
+  - lista paginada (`{ items, nextCursor }`). Bases e catálogo saíram da lista: `GET`/`PUT /api/recruitment/settings` e `GET /api/recruitment/questionnaires`;
+  - bases: `POST` → `PUT`. Na primeira gravação, sem `revision` (hoje o front manda 0);
+  - `questionnaire-import` → `POST /api/recruitment/questionnaires/import`; `assessment-review` → `POST /api/recruitment/assessments/{id}/review`, com o id na URL;
+  - remover o upload de lote de candidatos pelo usuário, em `recruitment.js` e em `recruitment-questionnaires.js`. Só o robô importa candidatos.
+
+### Futuro (sem tarefa definida)
+- [ ] **API sem cookie de refresh, [ADR-018](ADR/018-csrf-refresh-logout-sem-sessao.md) (proposto, prioridade baixa):**
+  - a proposta: `POST /api/auth/refresh` responderia `401 UNAUTHENTICATED` e `POST /api/auth/logout` responderia `204`, em vez de `403 CSRF_INVALID`. Com cookie de refresh, o CSRF continua obrigatório;
+  - conflita com o ADR-005 §2.3, por isso espera a sua aprovação do ADR antes de qualquer código;
+  - o front já convive com a resposta atual: `SPEC.md` §8.2, e a F03 navega para o login no logout qualquer que seja a resposta.
+- [ ] **RF-34 — fila de sincronização** (BullMQ/Redis) para tirar a sync da requisição e o limite de 40 páginas.
+- [ ] Mais de uma réplica da API: rever o cache do token Auvo em memória (ADR-009) e o storage local (ADR-015 → S3).
+- [ ] Cache do relatório pode ficar defasado por até 10 min quando um mês **anterior** ao período é sincronizado. Aceito por ora; rever se incomodar.
+
+---
+
+## 4. Decisões pendentes com você (produto/negócio)
+
+| # | Decisão | Origem | Impacto se adiar |
+|---|---|---|---|
+| D1 | **CSV do relatório (RNF-11):** o motivo do plano sugerido inclui trecho do relato do Auvo, e há campos extraídos do questionário. Isso pode expor dados de moradores? Manter, resumir ou remover? | B06 | Risco de privacidade em arquivo enviado a clientes |
+| D2 | **Histórico do relatório:** carregar todo o histórico do cliente (como o legado) ou limitar o período anterior (ex.: 24 meses)? **Medido no B11:** sem cache, 4,4 s (p95) para um cliente com 5 anos e 3.540 atendimentos, e 11 a 31 ms para um cliente comum. Dá para tirar a maior parte do custo sem mudar o resultado (seção 3, "Desempenho do relatório") | B06, B11 | Primeira abertura de cada período lenta em clientes antigos (depois, cache de 10 min) |
+| D3 | **Chamados (needsMapping):** qual campo do AuvoDesk é o primeiro atendimento, qual é o encerramento, e qual é a regra de SLA por prioridade? Enquanto não houver definição, o SLA de chamados fica "A conferir" | B05, B06 | Relatório sem SLA de chamados |
+| D4 | **Ficha técnica:** o pedido manual substitui a ficha anterior sem auditoria. Deve ser auditado? | B05 | Baixo |
+| D6 | ⚠️ **Seleções antigas do recrutamento: regra provisória** (implementada no B10; `docs/spec/recrutamento.md`, "Migração (B10)"). Encerradas mantêm o id. Ativas com id fora do padrão são renomeadas, com tabela de correspondência, e o id novo é comunicado ao operador do robô. **Falta você confirmar quais seleções estarão abertas no corte**: a lista vira o parâmetro `--active-selections` da migração | B08 | Sem a lista, a migração real para nas seleções fora do padrão |
+| D7 | **Como fazer o merge dos PRs na `Developer`:** o `DEVELOPER.md` §7.3 pede *Squash and merge* e apagar a branch depois, mas os PRs #1 a #5 entraram com *merge commit*. Seguir o documento ou ajustá-lo ao que está sendo feito? | PRs #1–#5 | Baixo: os dois funcionam, mas o documento e a prática divergem |
+
+---
+
+## 5. Validações em homologação
+
+Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por regra. Antes do corte (F08), faça os testes manuais abaixo e registre o resultado aqui.
+
+**Auvo real** (credenciais reais num ambiente de homologação):
+- [ ] Credencial errada: que status o Auvo devolve (404? 401?) e a mensagem exibida faz sentido?
+- [ ] Paginação: o formato de `pageInformation` bate com o que o cliente espera?
+- [ ] **Formato das datas:** existe conta que manda `dd/MM/yyyy` ou outro formato? Hoje um formato desconhecido vira `null` silenciosamente.
+- [ ] Sincronizar um mês real de tarefas e chamados e comparar contagens com o painel do Auvo.
+- [ ] Gerar o relatório de um cliente e comparar com o relatório da versão Sites do mesmo mês.
+
+**Migração do D1 (B10)**, com o export real, num banco de homologação (`DEVELOPER.md` §7.6):
+- [ ] `import:d1 --dry-run`: ler o relatório inteiro. Rejeitados, descartes e a amostra de 22 tarefas fazem sentido? O teste automatizado usa só um D1 fictício.
+- [ ] Execução real: conferir o código de saída 0, ou registrar o aceite de cada divergência. Rodar de novo e confirmar que nada é inserido.
+- [ ] Credencial do Auvo: abrir a tela de integrações e testar a conexão (confirma a recriptografia com a chave de produção).
+- [ ] Anexos: `storage:migrate --from s3 --to local` a partir do R2 da versão Sites, com `Divergências: 0`; baixar um anexo de processo pela API.
+- [ ] Comparar o relatório mensal de um cliente lado a lado com a versão Sites.
+
+**Armazenamento:**
+- [ ] Rodar o teste opcional dos anexos contra o bucket R2 de homologação: `pnpm --filter @zartic360/api test:s3-staging` (variáveis `S3_STAGING_*` no `DEVELOPER.md` §6.1). Não roda na CI (B07).
+
+**Implantação no servidor real (B11)**, roteiro no `DEVELOPER.md` §7.4. O ensaio local de 2026-12-11 passou; no servidor falta:
+- [ ] Confirmar o SO com systemd (journald) e o Docker Engine com Compose v2; definir `SITE_ADDRESS`, `TLS_MODE` (certificado da CA da empresa ou `internal`) e `INTERNAL_NETWORKS`.
+- [ ] `deploy/deploy.sh --first-install` e o smoke test com uma chave real de anexo.
+- [ ] De **fora** da rede interna: `/docs` e `/metrics` → 404.
+- [ ] Nos logs da API, o `remoteAddress` é o IP real do cliente, e não o do proxy nem o do gateway.
+- [ ] **Canal de alerta real:** `ALERT_WEBHOOK_URL` (ou `ALERT_EMAIL`) em `deploy/ops.env`, testado com um aviso forçado (`DISK_WARN_PERCENT=1 deploy/disk-alert.sh`).
+- [ ] **Cópia fora do servidor:** `BACKUP_REMOTE` configurado e o primeiro `backup.sh` com saída 0. O `rsync` não foi exercitado no ensaio local, que roda no Windows.
+- [ ] Primeiro `restore-test.sh` em outra máquina, registrado no `DEVELOPER.md` §7.7.
+- [ ] `journalctl --disk-usage` depois de uma semana, para ajustar o `SystemMaxUse`.
+- [ ] Com `TLS_MODE=files` (certificado da CA da empresa), anotar a validade do certificado e criar o lembrete de renovação. O Caddy só renova sozinho com `internal` e `acme` (ADR-011, risco "certificado expirado").
+- [ ] Repetir o teste de carga (`docs/perf/`) no servidor, com a massa fictícia num projeto separado.
+
+**Smoke test da API completa no Docker** (2026-12-11, `Developer` em `c6a7839`): ✅
+- Pilha isolada (projeto, volumes e porta próprios), com a imagem da API, PostgreSQL 16 e Redis 7, nas mesmas condições do serviço de produção: `NODE_ENV=production`, sistema de arquivos só leitura e `cap_drop: ALL`. Migrations e proprietário criados pelos CLIs, como no `DEVELOPER.md` §7.4.
+- **Login:** aceite do convite, logout, login com e-mail e senha, `/api/auth/me`; senha errada → 401.
+- **Processo com anexo:** criar processo, enviar PDF, baixar com os mesmos bytes e concluir a etapa (RN-41).
+- **Questionário:** importação com análise (score 100% com o gabarito); reimportar não duplica.
+- **Visão geral:** agregados corretos; o segundo pedido vem do cache no Redis.
+- Conferido na infraestrutura: `/health/ready` com banco, cache e storage `ok`; chaves de cache, rate limit e revogação de sessão no Redis; dez tipos de evento na auditoria do PostgreSQL; anexo no volume com dono `node` e permissão `0600`; nenhum warn ou error no log da API. A pilha foi removida depois do teste.
+
+---
+
+## 6. Resolvidas (histórico)
+
+| Pendência | Resolvida em |
+|---|---|
+| Cliente HTTP único do front: CSRF, `X-Request-Id`, refresh *single-flight* com uma repetição, `409 refresh_race`, `session:ended`, `ApiError`; POST sem corpo e upload `FormData` sem `Content-Type` JSON; só `src/api/` chama `fetch` (lint) | F02 |
+| Sessão de 15 min no front: o cookie do access vence com o token, e a API responde `UNAUTHENTICATED`, não `TOKEN_EXPIRED`. O cliente renova também nesse caso, quando há cookie CSRF (`SPEC.md` §8.2) | F02 |
+| Fim de sessão numa aba que já renovou: logout em outra aba ou sessão vencida levam ao login, sem ficar preso em `403 CSRF_INVALID`. Também: GET sem corpo; `SESSION_REVOKED` na repetição; requisição para outra origem recusada; em HTTPS só o `__Host-zartic_csrf`; a ponte `window.ZarticApi` não pode ser trocada e, quando falta, os `api()` dão mensagem em PT-BR. Tudo da revisão independente do PR #14 | PR #15 |
+| O texto de ADR aceito não é editado: correção vai na "Errata", com marcador junto ao trecho, e mudança de decisão vai num ADR novo (`AGENTS.md` §2.4, `docs/ADR/README.md`). ADR-013 com errata E1 a E3 | PR #15 e `docs/f02-followups` |
+| MinIO sem imagem pública → SeaweedFS (ADR-014) → disco local com troca por variável (ADR-015) | B02 |
+| Portas do Compose parametrizadas | B02 |
+| Corpo JSON vazio sai no envelope padrão | B02 |
+| Cancelar convite (RF-09) | B02 |
+| E-mail mascarado no log; retenção definida como RNF-14 | B02 |
+| FKs compostas com `organization_id` | B02 |
+| FKs de `organization_id` faltantes e contador de bloqueio | B02 |
+| Git, Node 22, pnpm e nome do pacote do front | antes do B03 |
+| Chave do cache do relatório com a versão de cada competência | B06 |
+| Repositório remoto, merge de B03–B06 e das duas branches de auth, versão do SPEC definida no merge (changelog "Não lançado") | H01 |
+| Testes de integração em paralelo (snapshot PGlite migrado + 3 workers), script do `golden.json` commitado, worktrees removidos, pipeline de CI | H01 |
+| Fluxo `Developer` → `main` adotado (`DEVELOPER.md` §7.1) | depois do H01 |
+| Anexos pela porta `ObjectStorage` com o driver local (ADR-015) | B07 |
+| `GET /api/processes/assignees` (o `members` do legado) no SPEC | B07 |
+| FK composta `process_files → process_runs` com `organization_id` | B02 (`f2ae69d`), conferida no B07 |
+| `GET`/`PUT /api/recruitment/settings` no SPEC | B08 |
+| `POST /api/recruitment/import` só para conta de serviço | B08 |
+| Visão geral com invalidação de cache (`overview:v1`, limpa também na falha de sincronização) | B09 |
+| `Registro.md` consolidado: pendências neste painel, relatórios no fim de cada prompt | PR #3 |
+| Conflitos entre B07, B08 e B09 (`SPEC.md`, `app.ts`), resolvidos empilhando as branches | PRs #2, #4, #5 |
+| Teto real de 500 em `GET /api/processes/assignees` (§8.1), com teste | B09 (PR #5) |
+| Regra de aprovação para mantenedor único (`DEVELOPER.md` §7.3) | PR #1 |
+| Smoke test da API completa no Docker com PostgreSQL e Redis reais | 2026-12-11 (seção 5) |
+| Conflitos de `SPEC.md` e `app.ts` entre branches de módulo: especificação por módulo, changelog por fragmentos e registro de módulos (ADR-017). OpenAPI idêntico antes e depois | H02 (PRs #7, #8) |
+| Rate limit por IP antes do guard (as recusas contam), limite por principal nas rotas de lote (10/min por usuário, 60/min por conta de serviço), `TRUST_PROXY` = IP fixo do proxy | B11 |
+| Timeout do proxy de 15 min só na sincronização do Auvo (`deploy/Caddyfile`) | B11 |
+| Retenção de logs de 30 dias (RNF-14): driver journald com `MaxRetentionSec=30day` | B11 |
+| Backup conjunto banco + uploads, teste de restauração e alerta de disco (ADR-015, RNF-09) | B11 |
+| `docker compose up -d --build api` com o `depends_on` opcional do `seaweedfs-init`, testado em projeto separado | B11 |
+| Papel `zartic_app` sem `UPDATE`/`DELETE` em `audit_log`; tabela rota × escopo gerada do OpenAPI; `pnpm audit` na CI | B11 |
+| Pendências do B10: recriptografia das credenciais do Auvo, revisões pelo UUID do atendimento, payloads antigos (datas sem fuso no `AUVO_TIMEZONE`, prefixo `auvo:`, `''` → `null`), relatório que conta e lista descartes, processos no `storedRunPayloadSchema`, candidatos com `importedCandidateId` e a regra D6 das seleções | B10 (`feat/d1-migration`) |
+| D5: ADR-013 aceito com os 6 pontos do §2.14 (opção B; questionários só com sessão, por `forward_auth`; fim do modo demonstração e de `public/demo`; F04 reescreve em React, F06 é o acabamento e o shell vai para React na F03; medição do limite de +15% da F06; ordem de migração) | F00 |
+| Vulnerabilidades do front legado (18, na pilha Next/vinext): saíram com ela; `pnpm audit --prod` limpo na raiz e no `apps/web`, e a CI audita o front (job `web`) | F01 |
+| Build estático no proxy: o `deploy.sh` gera e publica `apps/web/dist`, montado com caminho fixo. A variável `WEB_ROOT` e a página provisória (`deploy/web-placeholder`) saíram | F01 |

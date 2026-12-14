@@ -6,7 +6,7 @@ import { emailSchema } from '../auth/auth.schemas.js';
 
 const nameSchema = z.string().trim().min(1, 'Informe o nome.').max(120, 'O nome pode ter no máximo 120 caracteres.');
 
-/** `User` do SPEC §8.5. Nunca inclui hash de senha, contadores de falha ou tokens. */
+/** `User` de docs/spec/identidade.md. Nunca inclui hash de senha, contadores de falha ou tokens. */
 export const userSchema = z
   .object({
     id: z.uuid(),

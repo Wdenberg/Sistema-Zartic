@@ -3,7 +3,8 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 /**
- * Camadas (AGENTS.md §3): routes → service → repository/ports → infra.
+ * Camadas (AGENTS.md §3): routes → service → repository/ports → infra. Cada módulo é montado pelo próprio `*.module.ts`,
+ * e só `src/modules/index.ts` importa esses arquivos (ADR-017).
  * Cada bloco abaixo repete os padrões-base porque `no-restricted-imports` não é mesclado entre blocos.
  */
 const otherModuleRepository = {
@@ -21,6 +22,21 @@ const ownRepositoryFromRoutes = {
 const fastifyInService = {
   group: ['fastify', 'fastify-plugin', 'fastify-type-provider-zod', '@fastify/*'],
   message: 'Services não conhecem HTTP: recebem Principal e DTOs validados (AGENTS.md §3).',
+};
+const moduleFile = {
+  group: [
+    './*.module', './*.module.js', '../*/*.module', '../*/*.module.js', '../../*/*.module', '../../*/*.module.js',
+    '**/modules/**/*.module', '**/modules/**/*.module.js',
+  ],
+  message: 'Só src/modules/index.ts importa os arquivos *.module.ts (ADR-017).',
+};
+const otherModuleRoutes = {
+  group: ['../*/*.routes', '../*/*.routes.js', '../../*/*.routes', '../../*/*.routes.js', '**/modules/**/*.routes', '**/modules/**/*.routes.js'],
+  message: 'Um módulo registra só as próprias rotas; o que ele usa de outro módulo vem por ctx.service() (ADR-017).',
+};
+const moduleInternalsFromApp = {
+  group: ['./modules/**/*.routes', './modules/**/*.routes.js', './modules/**/*.module', './modules/**/*.module.js'],
+  message: 'O app.ts monta só o núcleo; rotas entram pelos módulos listados em src/modules/index.ts (ADR-017).',
 };
 const modulesFromInfra = {
   group: ['**/modules', '**/modules/**'],
@@ -55,15 +71,27 @@ export default tseslint.config(
   {
     files: ['src/modules/**/*.ts'],
     ignores: ['src/**/*.test.ts'],
-    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [otherModuleRepository] }] },
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [otherModuleRepository, moduleFile] }] },
   },
   {
     files: ['src/modules/**/*.routes.ts'],
-    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [otherModuleRepository, infraDb, ownRepositoryFromRoutes] }] },
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [otherModuleRepository, infraDb, ownRepositoryFromRoutes, moduleFile] }] },
   },
   {
     files: ['src/modules/**/*.service.ts'],
-    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [otherModuleRepository, fastifyInService] }] },
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [otherModuleRepository, fastifyInService, moduleFile] }] },
+  },
+  {
+    files: ['src/modules/**/*.module.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [otherModuleRepository, moduleFile, otherModuleRoutes] }] },
+  },
+  {
+    files: ['src/modules/index.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [otherModuleRepository] }] },
+  },
+  {
+    files: ['src/app.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [moduleInternalsFromApp] }] },
   },
   {
     files: ['eslint.config.js'],

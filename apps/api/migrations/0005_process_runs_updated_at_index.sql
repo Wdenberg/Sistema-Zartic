@@ -1,0 +1,1 @@
+CREATE INDEX "ix_process_runs__organization_id_updated_at_id" ON "process_runs" USING btree ("organization_id","updated_at" DESC NULLS LAST,"id" DESC NULLS LAST);

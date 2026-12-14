@@ -10,9 +10,9 @@ export interface OperationsRoutesOptions {
 
 const tags = ['Atendimentos'];
 /** Cada pedido de ficha faz uma chamada ao Auvo. */
-const detailRateLimit = { rateLimit: { max: 30, timeWindow: '1 minute' } };
+const detailRateLimit = { ipRateLimit: { max: 30, timeWindow: '1 minute' } };
 
-/** `/api/operations` — SPEC §8.6, RF-33 e RF-35. */
+/** `/api/operations` — docs/spec/auvo-atendimentos.md, RF-33 e RF-35. */
 export const operationsRoutes: FastifyPluginAsyncZod<OperationsRoutesOptions> = async (app, { operations }) => {
   app.get(
     '',

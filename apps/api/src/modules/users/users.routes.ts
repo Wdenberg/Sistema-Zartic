@@ -20,7 +20,7 @@ export interface UsersRoutesOptions {
 
 const tags = ['Administração'];
 
-/** `/api/admin/users` — SPEC §8.5. */
+/** `/api/admin/users` — docs/spec/identidade.md. */
 export const usersRoutes: FastifyPluginAsyncZod<UsersRoutesOptions> = async (app, { users }) => {
   app.get(
     '',

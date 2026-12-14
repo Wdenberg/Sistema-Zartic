@@ -146,6 +146,14 @@ describe('SyncService', () => {
     expect(logs).toContainEqual({ level: 'warn', obj: { resource: 'tickets', period: '2026-10', upstreamStatus: 429, code: 'UPSTREAM_ERROR', page: 2 }, msg: 'auvo_sync_failed' });
   });
 
+  it('a falha também invalida a visão geral, que conta as sincronizações com falha', async () => {
+    await cache.set(CacheKeys.overview(ORG_A), { customers: 1 }, 60);
+    failure.tasks = new AuvoError('O Auvo recusou a consulta de tarefas (HTTP 500).', { resource: 'tasks', upstreamStatus: 500 });
+    await expect(service.sync(ctxA, { resource: 'tasks', period: '2026-10' })).rejects.toThrow();
+    expect(stateOf('tasks')).toMatchObject({ status: 'failed' });
+    expect(await cache.get(CacheKeys.overview(ORG_A))).toBeUndefined();
+  });
+
   it('erro inesperado grava a mensagem genérica da versão Sites, sem detalhe técnico', async () => {
     failure.tasks = new Error('connection reset by peer at 10.0.0.1');
     await expect(service.sync(ctxA, { resource: 'tasks', period: '2026-10' })).rejects.toThrow('connection reset');

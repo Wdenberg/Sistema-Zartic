@@ -67,7 +67,7 @@ const MAX_REPORTED_DUPLICATES = 50;
 
 const uuidSchema = z.uuid();
 
-/** Casos de uso de clientes (SPEC §8.6, RF-20–22, RN-20–21). */
+/** Casos de uso de clientes (docs/spec/clientes.md, RF-20–22, RN-20–21). */
 export class CustomersService {
   constructor(
     private readonly uow: CustomersUnitOfWork,

@@ -1,6 +1,6 @@
 import { randomToken, sha256 } from '../../infra/crypto/tokens.js';
 
-/** Monta o link de convite com o token no fragmento (SPEC §8.5): o `#...` não chega a servidores nem a logs. */
+/** Monta o link de convite com o token no fragmento (docs/spec/identidade.md): o `#...` não chega a servidores nem a logs. */
 export function invitationUrl(publicAppUrl: string, token: string): string {
   return `${publicAppUrl.replace(/\/+$/, '')}/convite#token=${token}`;
 }

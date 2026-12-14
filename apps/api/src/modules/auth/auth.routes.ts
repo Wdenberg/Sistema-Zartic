@@ -17,7 +17,7 @@ export interface AuthRoutesOptions {
 }
 
 /** Limite específico para endpoints de credencial (além do limite global). */
-const credentialRateLimit = { rateLimit: { max: 10, timeWindow: '1 minute' } };
+const credentialRateLimit = { ipRateLimit: { max: 10, timeWindow: '1 minute' } };
 
 export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, opts) => {
   const respondWithSession = (reply: FastifyReply, session: IssuedSession) => {

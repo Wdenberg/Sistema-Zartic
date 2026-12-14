@@ -16,7 +16,7 @@ export interface ServiceAccountsRoutesOptions {
 
 const tags = ['Administração'];
 
-/** `/api/admin/service-accounts` — SPEC §8.5, RF-14, RN-10. */
+/** `/api/admin/service-accounts` — docs/spec/identidade.md, RF-14, RN-10. */
 export const serviceAccountsRoutes: FastifyPluginAsyncZod<ServiceAccountsRoutesOptions> = async (app, { serviceAccounts }) => {
   app.get(
     '',
