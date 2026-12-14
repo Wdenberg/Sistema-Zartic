@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-14 (F04 da Administração, o piloto, concluída: PR #22) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-14 (F04 de Clientes concluída: PR #24) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -49,17 +49,18 @@
 | F01 Build próprio, sair dos Sites | ✅ | PR #13 (`chore/web-vite-build`). Vite + React + TS em `apps/web`; Next, vinext, wrangler, `app/api/*`, `components/ui` e `public/demo` fora; legado em `public/legacy/`. Caddy com *fallback* por lista, cache e questionários só com sessão (`forward_auth`); `deploy.sh` gera o `dist` num container. Job `web` na CI. Ensaio local do `deploy.sh` (duas implantações) com o smoke test verde. Toca o proxy e o acesso: revisão independente antes da aprovação |
 | F02 Cliente HTTP e sessão | ✅ | PR #14 (`feat/web-api-client`) e PR #15 (`fix/web-session-end`). **Revisão independente do #14**, feita depois do merge ([relatório](reviews/2026-12-13-pr14-f02.md)): um achado médio, a aba que já tinha renovado a sessão ficava presa em `403 CSRF_INVALID` quando o logout era feito em outra aba. O #15 corrige esse achado, os de gravidade baixa e as notas. A revisão da branch do #15 ([relatório](reviews/2026-12-13-fix-web-session-end.md)) não achou nada de gravidade alta ou média. O #15 também traz a errata do ADR-013 (§7), a regra de errata para ADR aceito (`AGENTS.md` §2.4) e o ADR-018 proposto. O `requestId` em "detalhes" ficou para a F03 (adiamento aceito pelo mantenedor). Cliente único em `apps/web/src/api/` (`openapi-fetch` + `fetch` de sessão: CSRF, `X-Request-Id`, refresh *single-flight*, `ApiError`, `session:ended`). OpenAPI versionado em `apps/api/openapi.json` e tipos em `src/api/schema.d.ts`, conferidos na CI. Os três `api()` legados delegam à ponte `window.ZarticApi`. Renovação também em `401 UNAUTHENTICATED` com cookie CSRF (decisão do mantenedor; `SPEC.md` §8.2). Validado no navegador contra a API local |
 | F03 Login, convite, autorização na UI | ✅ | PR #18 (`feat/web-login-shell`). **Entrou por engano na `main`** em 2026-12-14, e não na `Developer`: o link de PR abre contra a branch padrão do GitHub. Levou junto H01, B07 a B11, H02, F00 a F02, e a `main` foi mergeada de volta na `Developer`. A release 0.13.0 consolidou os fragmentos. Revisão independente da branch ([relatório](reviews/2026-12-13-feat-web-login-shell.md)): dois achados de gravidade baixa, corrigidos. Revisão da correção ([relatório](reviews/2026-12-14-feat-web-login-shell-correcao.md)): nenhum achado. `/login` e `/convite` em React; bootstrap pelo `/me` com `next` seguro; logout, que vai para `/login?saida=erro` quando o servidor não confirma a saída; shell em React com menu por escopo; legado só na área de conteúdo (`window.ZarticLegacyMount`, ponte `window.ZarticSession`); avisos com o `requestId` em "Detalhes"; o modo ChatGPT e o seletor de demonstração saíram. E2E com Playwright (9 de 9) contra a API local, fora da CI até a F07 |
-| F04 Migrar telas, por módulo | 🔧 | **`admin` (piloto) ✅: PR #22** (`feat/web-admin`). Administração em React em `/admin` (usuários) e `/admin/auditoria` (histórico), com `/#/admin` redirecionado e o `admin.js` apagado. Peças compartilhadas para os próximos módulos: janela, estados de carga, vazio e erro, "Carregar mais", `MutationError` com o `409`, `fieldErrors()` e datas no fuso da empresa. Revisão independente da branch ([relatório](reviews/2026-12-14-feat-web-admin.md)): um achado médio (depois do `409` e "Recarregar", salvar desfazia a outra sessão) e três baixos, corrigidos. Revisão da correção ([relatório](reviews/2026-12-14-feat-web-admin-correcao.md)): três achados baixos no "Recarregar", corrigidos sem uma terceira revisão. E2E 12 de 12. Relatório no fim do prompt da F04. **Faltam**, na ordem do ADR-013: `clientes`, `atendimentos-integracoes`, `relatorios`, `processos`, `recrutamento` e `artigos`/`visão geral` |
-| F05 XSS e CSP | ⏳ | Liberada: o primeiro F04 (Administração) já entrou |
+| F04 Migrar telas, por módulo | 🔧 | **`admin` (piloto) ✅: PR #22** (`feat/web-admin`). Administração em React em `/admin` (usuários) e `/admin/auditoria` (histórico), com `/#/admin` redirecionado e o `admin.js` apagado. Peças compartilhadas para os próximos módulos: janela, estados de carga, vazio e erro, "Carregar mais", `MutationError` com o `409`, `fieldErrors()` e datas no fuso da empresa. Revisão independente da branch ([relatório](reviews/2026-12-14-feat-web-admin.md)): um achado médio (depois do `409` e "Recarregar", salvar desfazia a outra sessão) e três baixos, corrigidos. Revisão da correção ([relatório](reviews/2026-12-14-feat-web-admin-correcao.md)): três achados baixos no "Recarregar", corrigidos sem uma terceira revisão. E2E 12 de 12. **`clientes` ✅: PR #24** (`feat/web-clientes`). Clientes em React em `/customers`, com `/#/customers` redirecionado e o código de Clientes fora do `internal.js` (o `parseCsv` saiu do `reporting.js`). Lista por cursor, busca na API fora da URL, situação na URL, cadastro manual e importação por CSV ou pelo Auvo em lotes de até 1000. `409`: não se aplica, porque a API não tem edição de cliente. Revisão independente da branch ([relatório](reviews/2026-12-14-feat-web-clientes.md)): nenhum achado alto ou médio, e quatro baixos, corrigidos sem segunda revisão (não toca área sensível). E2E 15 de 15. Os relatórios das duas entregas estão no fim do prompt da F04. **Faltam**, na ordem do ADR-013: `atendimentos-integracoes`, `relatorios`, `processos`, `recrutamento` e `artigos`/`visão geral` |
+| F05 XSS e CSP | ⏳ | Liberada: a primeira F04 (Administração) já entrou |
 | F06 Modularizar, por módulo | ⏳ | Depois do F04 do mesmo módulo |
 | F07 E2E e acessibilidade | ⏳ | |
 | F08 Corte e desligamento | ⏳ | Último. **Pré-requisito: robô de recrutamento adaptado ao novo contrato (externo ao repositório; seção 3)** |
 
 ---
 
-## 2. Próximo passo: F04 (Clientes), decisão do relatório (D2) e ensaio no servidor
+## 2. Próximo passo: F04 (Atendimentos e Integrações), decisões D8 e D9, decisão do relatório (D2) e ensaio no servidor
 
-- **Próxima tarefa: F04 do módulo `clientes`**, o segundo da ordem do ADR-013 (`docs/prompts/frontend/F04-migrar-chamadas-por-modulo.md`), a partir da `Developer` (`cb7da72` ou depois). Ela reescreve a tela em React contra a API nova, reaproveita as peças da Administração e apaga o código legado de Clientes (seção 3, "F04 — Front"). A F05 também já pode começar. Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
+- **Próxima tarefa: F04 do módulo `atendimentos-integracoes`**, o terceiro da ordem do ADR-013 (`docs/prompts/frontend/F04-migrar-chamadas-por-modulo.md`), a partir da `Developer` (`eab0005` ou depois). Ela reescreve Atendimentos e Integrações em React contra a API nova, reaproveita as peças da Administração e de Clientes e apaga o código legado dessas telas (seção 3, "F04 — Front" e "F02 / F04 — Front"). A F05 também já pode começar. Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
+- **Decisões D8 e D9 (seção 4):** busca de clientes pelo ID do Auvo e colunas extras do CSV. Vieram da F04 de Clientes e não bloqueiam a próxima tarefa.
 - **Branch padrão do GitHub:** mude para `Developer` (Settings → General → Default branch). O PR #18 entrou na `main` porque o link de PR que o `git push` mostra abre contra a branch padrão.
 - **B11** está na `Developer` (PR #11) sem a revisão independente. Ela pode ser feita a qualquer momento sobre `git diff dd33c28..3725791`. Marque o job `deploy` como obrigatório depois de corrigir o `shellcheck` (seção 3).
 - **Decisão D2 (seção 4), agora com medição:** o relatório sem cache de um cliente com 5 anos de histórico leva 4,4 s (p95).
@@ -96,21 +97,28 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [ ] **Fontes:** o `src/styles/styles.css` ainda importa DM Sans e Manrope do Google Fonts (só a Manrope é usada). A CSP do ADR-013 §2.7 exige fontes servidas pelo próprio app.
 - [ ] **Fonte da marca no celular:** o `.mobile-wordmark` usa `Manrope` sem fonte de reserva e, sem o Google Fonts, cai numa serifada. O CSS já era assim antes da F03.
 
-### F04 — Front (herdado da F03 e da F04 da Administração)
+### F04 — Front (herdado da F03 e das F04 da Administração e de Clientes)
 - [ ] **Avisos do legado só com a `message`**, sem o `requestId`, até a F04 de cada módulo:
-  - Visão geral, Clientes, Atendimentos, Relatórios mensais e Integrações (`internal.js`): o aviso no topo, os toasts e o modal da sincronização Auvo;
+  - Visão geral, Atendimentos, Relatórios mensais e Integrações (`internal.js`): o aviso no topo, os toasts e o modal da sincronização Auvo;
   - Processos e prazos (`processes.js`): a tela de erro e os toasts;
   - Recrutamento (`recruitment.js` e `recruitment-questionnaires.js`): a tela de erro e o painel de questionários;
   - Artigos 360 (`internal.js`): o erro é silencioso, e a lista fica vazia.
 - [ ] **Rotas antigas:** as telas legadas ainda chamam `/api/internal/data` e outras, e mostram "Recurso não encontrado." até serem reescritas.
 - [ ] **Restos do legado:** o código morto de demonstração (`mode==='demo'` no `internal.js`) e o CSS sem uso (`.data-switch`, `.demo-badge`). Saem com a F04 de cada módulo (ADR-013 §2.13).
-- [ ] **Orçamento do vendor:** 91,0 de 100 KiB depois da Administração, que não trouxe biblioteca nova. Sobram 9 KiB para as bibliotecas dos próximos módulos.
-- [ ] **Reaproveitar as peças da Administração:**
+- [ ] **Orçamento do vendor:** 91,0 de 100 KiB depois da Administração e de Clientes, que não trouxeram biblioteca nova. Sobram 9 KiB para as bibliotecas dos próximos módulos.
+- [ ] **Reaproveitar as peças da Administração e de Clientes:**
   - `Dialog`, `States`, `MutationError`, `fieldErrors()`, `lib/format.ts`, `ModuleRoute` e a lista `MIGRATED_MODULE_IDS` (`src/app/routes.ts`), onde cada módulo migrado entra;
+  - de Clientes: `useDebouncedValue` (busca enviada à API), `downloadText` (arquivo gerado no navegador) e, nos testes, a API simulada `stubModuleApi`, `callsOf` e `validationError` (`src/test/api-stub.ts`);
   - o `409` segue o padrão da Administração: "Recarregar" reaplica o rascunho sobre a versão atual. O `rebaseDraft` é dela; um formulário longo com edição concorrente (revisão de relatório, processos) precisa de algo parecido.
+- [ ] **Integrações (`atendimentos-integracoes`):** a tela legada tem o link "Importar clientes", que leva à tela de Clientes. Lá a pessoa ainda clica em "Importar clientes" e "Consultar clientes do Auvo". A tela nova decide se mantém o link ou abre a importação direto.
+- [ ] **Atalho do cliente para o relatório (`relatorios`):** a lista de Clientes perdeu o "Ver relatório" do legado, porque o relatório legado guarda o cliente escolhido só na memória do `internal.js`. Na F04 de `relatorios`, aceitar `/reports?customerId=<uuid>` (UUID não identifica pessoa) e pôr o link de volta na lista de Clientes.
+- [ ] **Links do legado para módulos migrados** (`#/customers`, `#/admin`): passam pelo redirecionamento, mas o legado pode desenhar a primeira área liberada por um instante antes de o React trocar a tela. Some quando o `internal.js` sair.
 
-### F06 — Modularização (herdado da F04 da Administração)
-- [ ] **Limite de +15% sobre o legado:** o chunk da Administração tem 11,9 KiB, contra 5,7 KiB do `admin.js` (+109%). A carga de `/admin` (112,8 KiB) fica abaixo dos 150 KiB.
+### F06 — Modularização (herdado das F04 da Administração e de Clientes)
+- [ ] **Limite de +15% sobre o legado:**
+  - o chunk da Administração tem 11,9 KiB, contra 5,7 KiB do `admin.js` (+109%). A carga de `/admin` (113,2 KiB) fica abaixo dos 150 KiB;
+  - o de Clientes tem 6,4 KiB, e a carga de `/customers` é de 108,1 KiB. Clientes vivia no `internal.js`, então a comparação é do grupo inteiro, quando o último módulo dele migrar (ADR-013 §2.12).
+- [ ] **Tabela de Clientes no celular:** rola na horizontal (largura mínima de 620 px), como no legado.
 - [ ] **Foco depois de cancelar um convite:** a janela fecha, o cartão some, e o foco cai no `<body>`. Levá-lo ao aviso ou ao próximo cartão (nota 4 da [revisão da correção](reviews/2026-12-14-feat-web-admin-correcao.md)).
 - [ ] **Polyfill do `showModal` nos testes:** foca o primeiro elemento da janela, e o navegador prefere `[autofocus]`. Hoje nenhuma janela usa `autofocus`; se passar a usar, o teste pode divergir do navegador (nota 5).
 - [ ] **Histórico:** o `code` de uma falha de sincronização aparece como o código técnico, com o rótulo "Código do erro".
@@ -118,7 +126,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [ ] **Testes que dependem do código da API:** o `permissions.test.ts` importa os perfis da API, e o `audit-format.test.ts` lê o código da API para achar ações e tipos sem rótulo. Uma ação gravada por constante, ou com o literal em outra linha, escaparia do segundo.
 
 ### F07 — E2E e acessibilidade (herdado da F03 e da F04)
-- [ ] **E2E na CI:** o E2E (`apps/web/e2e/`, `pnpm --filter web e2e`, com os cenários da F03 e da Administração) precisa de um PostgreSQL de serviço no job. Adicionar serviço de infraestrutura à CI é decisão sua (`AGENTS.md` §7). A captura do token do convite no `main.tsx` só é coberta pelo E2E.
+- [ ] **E2E na CI:** o E2E (`apps/web/e2e/`, `pnpm --filter web e2e`, com os cenários da F03, da Administração e de Clientes) precisa de um PostgreSQL de serviço no job. Adicionar serviço de infraestrutura à CI é decisão sua (`AGENTS.md` §7). A captura do token do convite no `main.tsx` só é coberta pelo E2E.
 - [ ] **Banco do E2E:** a checagem de banco vazio roda depois das migrations. Com `E2E_DATABASE_URL` errada, as migrations rodam naquele banco e só o seed para. Para barrar antes, a checagem iria para o comando do `webServer`.
 - [ ] **Ambiente do E2E:** variáveis da API exportadas no terminal (`CORS_ORIGINS`, `RATE_LIMIT_MAX_PER_MINUTE`, prazos de convite e sessão) ainda chegam à API do E2E e podem deixá-lo instável.
 - [ ] **Volta do `forward_auth`:** o `/login?next=/questionarios/…` foi testado no componente e no E2E, sem o Caddy. Conferir no ensaio com o proxy.
@@ -131,7 +139,6 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 
 ### F02 / F04 — Front (contratos que mudaram)
 - [ ] Credencial Auvo ausente → **422**. Falhas do Auvo → **502** com `details: { resource, upstreamStatus }`.
-- [ ] Pré-visualização Auvo: `{ customers, count }`, até 4000 itens, **importar em lotes de até 1000**.
 - [ ] IDs passam a ser **UUID**. Datas vêm em **UTC** (exibir no fuso local). O contrato de `Operation` é novo.
 - [ ] Relatório: **a análise vem pronta da API**. Remover `reporting.js`/`report360.js` do cálculo, sem manter duas implementações.
 - [ ] Revisão e notas: campos vazios são `null`, texto acima do limite dá 400 (o legado cortava em silêncio), `revision` é obrigatório ao editar e 409 indica conflito.
@@ -151,6 +158,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
   - o front já convive com a resposta atual: `SPEC.md` §8.2, e a F03 navega para o login no logout qualquer que seja a resposta.
 - [ ] **`hasCsrfCookie()` do cliente (nota da revisão da correção da F03):** usa `!== null`, e o refresh trata o cookie CSRF vazio como ausente. Só diferem num cookie vazio, que a API nunca grava; aí o logout mostra o aviso de saída não confirmada. Trocar para `Boolean(...)` na próxima mudança do cliente, com revisão independente (mexe no logout).
 - [ ] **Contas de serviço sem tela no front:** a F04 da Administração não as trouxe (o legado também não tinha). Seguem pelo CLI `service-account:create` e pela API. Se for preciso uma tela, vira tarefa nova.
+- [ ] **`eslint .` local lê arquivos ignorados pelo git:** o ESLint em configuração *flat* não lê o `.gitignore`, então sobras locais em `apps/web/playwright-report/` quebram o `lint` na máquina (na CI, que parte de um checkout limpo, não). Pôr `playwright-report/` nos `ignores` do `eslint.config.js`.
 - [ ] **Testes de integração da API em paralelo nesta máquina:** em 2026-12-14, com 0,3 GB de 7,7 GB de memória livre, o `beforeAll` de alguns arquivos passou dos 10 s (arquivos diferentes a cada rodada). Arquivo a arquivo (`vitest run --no-file-parallelism`), os 71 passam. Medir a memória de novo antes de mexer nos tempos.
 - [ ] **RF-34 — fila de sincronização** (BullMQ/Redis) para tirar a sync da requisição e o limite de 40 páginas.
 - [ ] Mais de uma réplica da API: rever o cache do token Auvo em memória (ADR-009) e o storage local (ADR-015 → S3).
@@ -168,6 +176,8 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 | D4 | **Ficha técnica:** o pedido manual substitui a ficha anterior sem auditoria. Deve ser auditado? | B05 | Baixo |
 | D6 | ⚠️ **Seleções antigas do recrutamento: regra provisória** (implementada no B10; `docs/spec/recrutamento.md`, "Migração (B10)"). Encerradas mantêm o id. Ativas com id fora do padrão são renomeadas, com tabela de correspondência, e o id novo é comunicado ao operador do robô. **Falta você confirmar quais seleções estarão abertas no corte**: a lista vira o parâmetro `--active-selections` da migração | B08 | Sem a lista, a migração real para nas seleções fora do padrão |
 | D7 | **Como fazer o merge dos PRs na `Developer`:** o `DEVELOPER.md` §7.3 pede *Squash and merge* e apagar a branch depois, mas os PRs #1 a #5 entraram com *merge commit*. Seguir o documento ou ajustá-lo ao que está sendo feito? | PRs #1–#5 | Baixo: os dois funcionam, mas o documento e a prática divergem |
+| D8 | **Busca de clientes pelo ID do Auvo, cidade e contato:** a tela nova busca na API, que procura só nome e documento (RF-20). O legado filtrava no navegador também por ID de origem, cidade e contato. Buscar pelo ID que a equipe vê no Auvo vale uma mudança na API e no RF-20 (`q` também em `source_id`)? | F04 `clientes` | A equipe acha o cliente pelo nome ou documento, não pelo ID do Auvo |
+| D9 | **Colunas extras do CSV de clientes:** o leitor ignora colunas fora das conhecidas, como o legado. Um cliente vindo da consulta ao Auvo guarda `attributes.externalId`, e reimportá-lo por CSV com `auvo_id` apaga esse campo (hoje nada o lê). Levar as colunas extras para `attributes` ou dizer na especificação que o CSV não preserva o campo? | F04 `clientes` | Baixo hoje; vira perda de dado se algo passar a ler `attributes` |
 
 ---
 
@@ -218,6 +228,8 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 
 | Pendência | Resolvida em |
 |---|---|
+| Clientes sem o legado: saíram do `internal.js` a tela, o cadastro, a importação e as chamadas a `/api/internal/customers` e `/api/internal/auvo/customers-preview`, e o `parseCsv` saiu do `reporting.js`. Na tela legada de Integrações, os dois botões de importação viraram o link "Importar clientes" | F04 `clientes` (PR #24) |
+| Clientes em React (`/customers`): lista por cursor, busca na API fora da URL, situação na URL, cadastro com `400` no campo, importação por CSV (com reserva para Windows-1252) ou pelo Auvo, com conferência antes e **lotes de até 1000** (contrato da pré-visualização: `{ customers, count }`, até 4000 itens); `/#/customers` redirecionado | F04 `clientes` (PR #24) |
 | Administração sem o legado: o `admin.js` saiu, com as chamadas a `/api/internal/admin/users`, os textos do acesso pela hospedagem antiga ("Conta vinculada no primeiro acesso", "O acesso ao site privado continua necessário.") e o CSS que só ele usava. Os avisos da Administração mostram o `requestId` em "Detalhes" | F04 `admin` (PR #22) |
 | Administração em React (`/admin`, `/admin/auditoria`): lista por cursor, convite com link para copiar, edição com `revision` e `409` que não desfaz a outra sessão, suspensão, novo link, cancelamento e histórico com filtros na API; `/#/admin` redirecionado | F04 `admin` (PR #22) |
 | Release `Developer` → `main` com H01, B07 a B11, H02 e F00 a F03; fragmentos consolidados no SPEC 0.13.0. A F03 entrou primeiro na `main` (PR #18), e a `main` foi mergeada de volta na `Developer` | 2026-12-14 |
