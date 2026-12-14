@@ -2,7 +2,8 @@ import { vi } from 'vitest';
 
 /**
  * O jsdom não implementa `showModal()` nem `close()` do `<dialog>` (só o `open`). Para os testes de componente: abrir
- * marca `open`, fechar desmarca e dispara `close`. Foco preso e Esc são do navegador; o E2E cobre.
+ * marca `open` e, como o navegador, leva o foco para o primeiro elemento focável da janela; fechar desmarca e dispara
+ * `close`. Foco preso e Esc são do navegador; o E2E cobre.
  */
 export function installDialogPolyfill() {
   const proto = HTMLDialogElement.prototype;
@@ -11,6 +12,7 @@ export function installDialogPolyfill() {
       configurable: true,
       value(this: HTMLDialogElement) {
         this.open = true;
+        this.querySelector<HTMLElement>('[autofocus], button, input, select, textarea, a[href]')?.focus();
       },
     });
   }

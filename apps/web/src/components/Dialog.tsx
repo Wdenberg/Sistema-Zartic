@@ -1,10 +1,14 @@
-import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { Icon } from './Icon.tsx';
 
 /**
  * Diálogo modal (`<dialog>` nativo, aberto com `showModal()`): o navegador prende o foco dentro dele, deixa o resto da
  * página inerte e fecha com Esc. Quem usa monta o diálogo para abrir e desmonta para fechar: Esc, o botão "Fechar
  * janela" e o clique fora chamam `onClose`, e o estado continua com quem chamou.
+ *
+ * Ao fechar, o foco volta ao elemento que abriu a janela (o botão do cartão, por exemplo), para quem usa teclado não
+ * perder o lugar na página. O efeito é de layout: na desmontagem, o React o limpa antes de tirar o `<dialog>` do
+ * documento, e um `<dialog>` modal tirado do documento aberto manda o foco para o `<body>`.
  */
 export function Dialog({
   title,
@@ -24,12 +28,15 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!dialog.open) dialog.showModal();
     return () => {
       if (dialog.open) dialog.close();
+      // Se quem abriu saiu da página (o cartão de um convite cancelado), o foco fica com o navegador.
+      if (opener?.isConnected) opener.focus();
     };
   }, []);
 

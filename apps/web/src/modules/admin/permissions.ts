@@ -74,6 +74,9 @@ export function moduleLabel(id: string): string {
 
 const rank = (level: Level) => (level === 'edit' ? 2 : level === 'view' ? 1 : 0);
 
+/** `a` dá mais acesso que `b` (edit > view > none). */
+export const isAbove = (a: Level, b: Level) => rank(a) > rank(b);
+
 /** Perfis iniciais (`presets` da API), com os rótulos do `SPEC.md` §2.1. Atalhos: a matriz final é o que vale. */
 export type PresetId = 'admin' | 'manager' | 'analyst' | 'viewer';
 

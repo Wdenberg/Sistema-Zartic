@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useId, useMemo, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { fieldErrors, isApiError } from '../../../api/errors.ts';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
@@ -213,6 +213,11 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
           )}
           {entry.ip && <> · IP {entry.ip}</>}
         </p>
+        {entry.actorId && (
+          <Link className="text-link" to={`/admin/auditoria?actorId=${encodeURIComponent(entry.actorId)}`}>
+            Ver só o que {actorLabel(entry)} fez
+          </Link>
+        )}
       </div>
     </details>
   );

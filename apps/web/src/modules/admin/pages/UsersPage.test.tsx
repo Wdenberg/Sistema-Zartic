@@ -7,7 +7,7 @@ import { apiError, deferred, json, noContent } from '../../../test/api-stub.ts';
 import { installDialogPolyfill, stubClipboard } from '../../../test/dialog.ts';
 import { renderAt, setBrowserPath } from '../../../test/render.tsx';
 import type { User } from '../api.ts';
-import { presetMatrix } from '../permissions.ts';
+import { presetMatrix, setLevel } from '../permissions.ts';
 import { ADMIN_EDIT, ADMIN_VIEW, calls, fakeUser, ME_ID, stubAdminApi } from '../test-utils.ts';
 
 /**
@@ -128,6 +128,23 @@ describe('ações por escopo', () => {
     expect(within(view).queryByRole('button', { name: 'Salvar alterações' })).toBeNull();
   });
 
+  it('fechar a janela (botão, Esc) devolve o foco ao botão que a abriu', async () => {
+    stubAdminApi(ADMIN_VIEW, (request, url) => (isList(request, url) ? page(everyone) : undefined));
+    renderAt('/admin', <AppRoutes />);
+    const opener = within(await card('Ana Analista')).getByRole('button', { name: 'Ver permissões' });
+
+    for (const close of ['botão', 'Esc'] as const) {
+      opener.focus();
+      fireEvent.click(opener);
+      const view = await dialog('Permissões do usuário');
+      expect(view.contains(document.activeElement)).toBe(true);
+      if (close === 'botão') fireEvent.click(within(view).getByRole('button', { name: 'Fechar' }));
+      else fireEvent(view, new Event('cancel', { cancelable: true }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(document.activeElement).toBe(opener);
+    }
+  });
+
   it('com admin:edit: o proprietário (RN-03) e o próprio usuário (RN-04) ficam sem ações', async () => {
     stubAdminApi(ADMIN_EDIT, (request, url) => (isList(request, url) ? page(everyone) : undefined));
     renderAt('/admin', <AppRoutes />);
@@ -184,7 +201,7 @@ describe('convite', () => {
       }
       return undefined;
     });
-    renderAt('/admin', <AppRoutes />);
+    const { client } = renderAt('/admin', <AppRoutes />);
     await card('Ana Analista');
 
     fireEvent.click(screen.getByRole('button', { name: /Convidar usuário/ }));
@@ -212,6 +229,8 @@ describe('convite', () => {
     fireEvent.click(within(link).getByRole('button', { name: 'Concluir' }));
     expect(await screen.findByText('Convite criado para Diana Nova.')).toBeTruthy();
     await waitFor(() => expect(calls(sent).filter((call) => call === 'GET /api/admin/users')).toHaveLength(2));
+    // O link de uso único não fica no cache depois que a janela fecha (gcTime: 0).
+    await waitFor(() => expect(JSON.stringify(client.getMutationCache().getAll().map((mutation) => mutation.state))).not.toContain('token-ficticio'));
   });
 
   it('400: as mensagens da API em cada campo, com o formulário aberto', async () => {
@@ -307,6 +326,60 @@ describe('edição e concorrência', () => {
     expect((within(form).getByLabelText('Nome completo') as HTMLInputElement).value).toBe('Ana da Outra Sessão');
   });
 
+  it('409 com permissões retiradas na outra sessão: "Recarregar" não as devolve, e o aviso diz o que mudou', async () => {
+    const theirs = { ...analyst, revision: 2, permissions: setLevel(setLevel(presetMatrix('analyst'), 'records', 'view'), 'reports', 'view') };
+    let patches = 0;
+    const sent = stubAdminApi(ADMIN_EDIT, (request, url) => {
+      if (isList(request, url)) return page([url.searchParams.get('limit') === '100' ? theirs : analyst]);
+      if (request.method === 'PATCH') {
+        patches += 1;
+        if (patches === 1) return apiError(409, 'REVISION_CONFLICT', 'O registro foi alterado por outra pessoa.');
+        return json(200, { ...theirs, name: 'Ana Souza', revision: 3 });
+      }
+      return undefined;
+    });
+    renderAt('/admin', <AppRoutes />);
+    fireEvent.click(within(await card('Ana Analista')).getByRole('button', { name: 'Editar' }));
+    const form = await dialog('Editar usuário e permissões');
+    fireEvent.change(within(form).getByLabelText('Nome completo'), { target: { value: 'Ana Souza' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar alterações' }));
+    fireEvent.click(await within(form).findByRole('button', { name: 'Recarregar' }));
+
+    const notice = await within(form).findByText(/Versão atual carregada/);
+    expect(notice.textContent).toContain('Mudou na outra sessão: Atendimentos, Relatórios mensais;');
+    expect((within(form).getByLabelText('Editar Atendimentos') as HTMLInputElement).checked).toBe(false);
+    expect((within(form).getByLabelText('Nome completo') as HTMLInputElement).value).toBe('Ana Souza');
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar alterações' }));
+
+    expect(await screen.findByText('Alterações de Ana Souza salvas.')).toBeTruthy();
+    const bodies: unknown[] = await Promise.all(sent.filter((request) => request.method === 'PATCH').map((request) => request.json()));
+    expect(bodies).toEqual([
+      { revision: 1, name: 'Ana Souza' },
+      { revision: 2, name: 'Ana Souza' },
+    ]);
+  });
+
+  it('sem mudança, salvar fica desabilitado; o PATCH leva só o que mudou', async () => {
+    const changed = setLevel(presetMatrix('analyst'), 'customers', 'edit');
+    const sent = stubAdminApi(ADMIN_EDIT, (request, url) => {
+      if (isList(request, url)) return page([analyst]);
+      if (request.method === 'PATCH') return json(200, { ...analyst, revision: 2, permissions: changed });
+      return undefined;
+    });
+    renderAt('/admin', <AppRoutes />);
+    fireEvent.click(within(await card('Ana Analista')).getByRole('button', { name: 'Editar' }));
+    const form = await dialog('Editar usuário e permissões');
+    const save = within(form).getByRole('button', { name: 'Salvar alterações' }) as HTMLButtonElement;
+
+    expect(save.disabled).toBe(true);
+    fireEvent.click(within(form).getByLabelText('Editar Clientes'));
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+
+    expect(await screen.findByText('Alterações de Ana Analista salvas.')).toBeTruthy();
+    expect(await sent.find((request) => request.method === 'PATCH')?.json()).toEqual({ revision: 1, permissions: changed });
+  });
+
   it('409 e o usuário não existe mais: avisa e não deixa salvar', async () => {
     stubAdminApi(ADMIN_EDIT, (request, url) => {
       if (isList(request, url)) return page(url.searchParams.get('limit') === '100' ? [] : [invited]);
@@ -316,6 +389,7 @@ describe('edição e concorrência', () => {
     renderAt('/admin', <AppRoutes />);
     fireEvent.click(within(await card('Bruno Convidado')).getByRole('button', { name: 'Editar' }));
     const form = await dialog('Editar usuário e permissões');
+    fireEvent.change(within(form).getByLabelText('Nome completo'), { target: { value: 'Bruno Renomeado' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Salvar alterações' }));
     fireEvent.click(await within(form).findByRole('button', { name: 'Recarregar' }));
 
@@ -364,6 +438,33 @@ describe('situação e convite pendente', () => {
     expect(within(confirm).queryByRole('button', { name: 'Confirmar suspensão' })).toBeNull();
   });
 
+  it('409 na suspensão com a pessoa ainda ativa: recarrega e confirma com a revision nova', async () => {
+    let patches = 0;
+    const sent = stubAdminApi(ADMIN_EDIT, (request, url) => {
+      if (isList(request, url)) return page([url.searchParams.get('limit') === '100' ? { ...analyst, revision: 2 } : analyst]);
+      if (request.method === 'PATCH') {
+        patches += 1;
+        if (patches === 1) return apiError(409, 'REVISION_CONFLICT', 'O registro foi alterado por outra pessoa.');
+        return json(200, { ...analyst, status: 'suspended', revision: 3 });
+      }
+      return undefined;
+    });
+    renderAt('/admin', <AppRoutes />);
+    fireEvent.click(within(await card('Ana Analista')).getByRole('button', { name: 'Suspender' }));
+    const confirm = await dialog('Suspender usuário');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Confirmar suspensão' }));
+    fireEvent.click(await within(confirm).findByRole('button', { name: 'Recarregar' }));
+    expect(await within(confirm).findByText('Versão atual carregada. Confira e confirme de novo.')).toBeTruthy();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Confirmar suspensão' }));
+
+    expect(await screen.findByText('Ana Analista foi suspenso.')).toBeTruthy();
+    const bodies: unknown[] = await Promise.all(sent.filter((request) => request.method === 'PATCH').map((request) => request.json()));
+    expect(bodies).toEqual([
+      { revision: 1, status: 'suspended' },
+      { revision: 2, status: 'suspended' },
+    ]);
+  });
+
   it('novo link: POST sem corpo e a janela com o link; cancelar convite: DELETE', async () => {
     const url = 'http://localhost:3000/convite#token=outro-token-ficticio';
     const sent = stubAdminApi(ADMIN_EDIT, (request, requestUrl) => {
@@ -372,12 +473,13 @@ describe('situação e convite pendente', () => {
       if (request.method === 'DELETE') return noContent();
       return undefined;
     });
-    renderAt('/admin', <AppRoutes />);
+    const { client } = renderAt('/admin', <AppRoutes />);
     fireEvent.click(within(await card('Bruno Convidado')).getByRole('button', { name: 'Novo link' }));
     fireEvent.click(within(await dialog('Gerar novo link de convite')).getByRole('button', { name: 'Gerar novo link' }));
     const link = await dialog('Novo link de convite');
     expect((within(link).getByLabelText('Link de convite') as HTMLInputElement).value).toBe(url);
     fireEvent.click(within(link).getByRole('button', { name: 'Concluir' }));
+    await waitFor(() => expect(JSON.stringify(client.getMutationCache().getAll().map((mutation) => mutation.state))).not.toContain('outro-token-ficticio'));
 
     fireEvent.click(within(await card('Bruno Convidado')).getByRole('button', { name: 'Cancelar convite' }));
     const cancel = await dialog('Cancelar convite');

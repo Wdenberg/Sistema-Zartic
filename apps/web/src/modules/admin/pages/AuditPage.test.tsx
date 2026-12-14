@@ -6,7 +6,7 @@ import { json } from '../../../test/api-stub.ts';
 import { installDialogPolyfill } from '../../../test/dialog.ts';
 import { renderAt, setBrowserPath } from '../../../test/render.tsx';
 import type { AuditEntry } from '../api.ts';
-import { ADMIN_VIEW, fakeAudit, fakeUser, stubAdminApi } from '../test-utils.ts';
+import { ADMIN_VIEW, fakeAudit, fakeUser, ME_ID, stubAdminApi } from '../test-utils.ts';
 
 /** Histórico de alterações (RF-13): lista paginada, filtros na API, 400 no campo do período e estado vazio. */
 
@@ -33,7 +33,7 @@ describe('histórico de alterações', () => {
               before: { name: 'Ana', permissions: { customers: 'view' } },
               after: { name: 'Ana Souza', permissions: { customers: 'edit' } },
             }),
-            fakeAudit({ action: 'service_account.created', entityType: 'service_account', actorType: 'system', actorName: null, after: { name: 'Importador' } }),
+            fakeAudit({ action: 'service_account.created', entityType: 'service_account', actorType: 'system', actorId: null, actorName: null, after: { name: 'Importador' } }),
           ])
         : undefined,
     );
@@ -47,6 +47,11 @@ describe('histórico de alterações', () => {
     expect(within(first!).getByText('req-auditoria')).toBeTruthy();
     expect(second?.querySelector('summary')?.textContent).toContain('Conta de serviço criada · Importador');
     expect(second?.querySelector('summary')?.textContent).toContain('Sistema');
+    expect(within(second!).queryByRole('link', { name: /^Ver só o que/ })).toBeNull();
+    // O filtro por quem fez: link no detalhe da alteração.
+    fireEvent.click(within(first!).getByRole('link', { name: 'Ver só o que Pessoa Fictícia fez' }));
+    expect(await screen.findByText('Mostrando só o que uma pessoa fez.')).toBeTruthy();
+    expect(screen.getByTestId('location').textContent).toBe(`/admin/auditoria?actorId=${ME_ID}`);
     expect(screen.getByRole('link', { name: 'Histórico de alterações' }).getAttribute('aria-current')).toBe('page');
   });
 

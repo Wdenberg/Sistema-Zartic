@@ -6,6 +6,7 @@ import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { MutationError } from '../../../components/MutationError.tsx';
 import { adminKeys, inviteUser, updateUser, type Invitation, type User } from '../api.ts';
+import { rebaseDraft, type RebasedDraft } from '../draft.ts';
 import { PermissionMatrixField } from './PermissionMatrixField.tsx';
 import {
   CUSTOM_PRESET_LABEL,
@@ -13,6 +14,7 @@ import {
   PRESETS,
   presetMatrix,
   presetOf,
+  sameMatrix,
   toMatrix,
   type PermissionMatrix,
   type PresetId,
@@ -27,6 +29,17 @@ export type UserFormResult =
 /** Depois de um 409: o aviso de conflito, a versão atual já recarregada, ou o usuário que não existe mais. */
 type Conflict = 'none' | 'reloaded' | 'gone';
 
+const listed = (labels: readonly string[]) => labels.join(', ');
+
+/** O aviso depois de "Recarregar": o que a outra sessão mudou e o que ficou como a pessoa deixou. */
+function reloadedMessage({ changedElsewhere, keptMine }: Pick<RebasedDraft, 'changedElsewhere' | 'keptMine'>): string {
+  const theirs = changedElsewhere.length
+    ? `Mudou na outra sessão: ${listed(changedElsewhere)}; o que você não alterou agora mostra a versão atual.`
+    : 'O nome e as permissões não mudaram na outra sessão.';
+  const mine = keptMine.length ? ` Em ${listed(keptMine)}, as duas sessões mudaram, e ficou o que você escolheu.` : '';
+  return `Versão atual carregada. ${theirs}${mine} Revise e salve, ou descarte as suas alterações.`;
+}
+
 const TITLES: Record<UserFormMode, string> = {
   invite: 'Convidar usuário',
   edit: 'Editar usuário e permissões',
@@ -36,9 +49,11 @@ const TITLES: Record<UserFormMode, string> = {
 /**
  * Convite (RF-05), edição (RF-11) e consulta de um usuário, com a matriz de permissões.
  * - A API valida: `400` vira erro no campo (`details.fields`) e o aviso geral.
- * - Edição: envia a `revision` lida ao abrir. `409 REVISION_CONFLICT` mantém o que foi digitado e oferece
- *   "Recarregar", que traz a versão atual (nova `revision`) sem apagar o rascunho. Depois, salvar aplica o rascunho
- *   sobre a versão atual, ou "Descartar minhas alterações" volta para ela (ADR-013 §2.5).
+ * - Edição: envia a `revision` lida ao abrir e só os campos que a pessoa mudou (sem mudança, salvar fica desabilitado).
+ *   `409 REVISION_CONFLICT` mantém o que foi digitado e oferece "Recarregar", que traz a versão atual (nova
+ *   `revision`) e reaplica o rascunho sobre ela (`rebaseDraft`): o que a pessoa mudou fica, o resto passa a ser o
+ *   atual, e o aviso diz o que a outra sessão mudou. "Descartar minhas alterações" volta para a versão atual
+ *   (ADR-013 §2.5).
  * - `onReload` relê a lista e devolve o usuário atual (`null` se ele não existe mais).
  */
 export function UserFormDialog({
@@ -63,6 +78,7 @@ export function UserFormDialog({
   const [email, setEmail] = useState(user?.email ?? '');
   const [matrix, setMatrix] = useState<PermissionMatrix>(() => (user ? toMatrix(user.permissions) : presetMatrix(DEFAULT_PRESET)));
   const [conflict, setConflict] = useState<Conflict>('none');
+  const [rebased, setRebased] = useState<Pick<RebasedDraft, 'changedElsewhere' | 'keptMine'> | null>(null);
   const [reloading, setReloading] = useState(false);
   const [reloadError, setReloadError] = useState<unknown>(null);
   const readOnly = mode === 'view';
@@ -76,7 +92,11 @@ export function UserFormDialog({
         return { kind: 'invited', user: created.user, invitation: created.invitation };
       }
       if (!base) throw new Error('Usuário ausente na edição.');
-      return { kind: 'updated', user: await updateUser(base.id, { revision: draft.revision, name: draft.name, permissions: draft.permissions }) };
+      // Só o que mudou em relação à versão em que o rascunho se baseia: o resto não é reenviado.
+      const changes: { name?: string; permissions?: PermissionMatrix } = {};
+      if (draft.name !== base.name) changes.name = draft.name;
+      if (!sameMatrix(draft.permissions, toMatrix(base.permissions))) changes.permissions = draft.permissions;
+      return { kind: 'updated', user: await updateUser(base.id, { revision: draft.revision, ...changes }) };
     },
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: adminKeys.all });
@@ -92,10 +112,11 @@ export function UserFormDialog({
   }, [save.error]);
   const permissionsError = Object.entries(errors).find(([field]) => field === 'permissions' || field.startsWith('permissions.'))?.[1];
   const preset = presetOf(matrix);
+  const dirty = mode === 'invite' || (base !== null && (name !== base.name || !sameMatrix(matrix, toMatrix(base.permissions))));
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (readOnly || save.isPending || conflict === 'gone') return;
+    if (readOnly || save.isPending || conflict === 'gone' || !dirty) return;
     save.mutate({ name, email, permissions: matrix, revision: base?.revision ?? 0 });
   }
 
@@ -107,6 +128,14 @@ export function UserFormDialog({
       const fresh = await onReload(base.id);
       save.reset();
       if (!fresh) return setConflict('gone');
+      const result = rebaseDraft(
+        { name: base.name, matrix: toMatrix(base.permissions) },
+        { name, matrix },
+        { name: fresh.name, matrix: toMatrix(fresh.permissions) },
+      );
+      setName(result.draft.name);
+      setMatrix(result.draft.matrix);
+      setRebased({ changedElsewhere: result.changedElsewhere, keptMine: result.keptMine });
       setBase(fresh);
       setConflict('reloaded');
     } catch (error) {
@@ -212,7 +241,7 @@ export function UserFormDialog({
           <div className="notice blue" role="status">
             <Icon name="info" size={17} />
             <div className="notice-stack">
-              <p>Versão atual carregada. O que você digitou foi mantido: salve para aplicar sobre a versão atual, ou descarte.</p>
+              <p>{reloadedMessage(rebased ?? { changedElsewhere: [], keptMine: [] })}</p>
               <button type="button" className="button secondary" onClick={discardDraft}>
                 Descartar minhas alterações
               </button>
@@ -228,7 +257,7 @@ export function UserFormDialog({
             {readOnly ? 'Fechar' : 'Cancelar'}
           </button>
           {!readOnly && (
-            <button type="submit" className="button primary" disabled={save.isPending || conflict === 'gone'}>
+            <button type="submit" className="button primary" disabled={save.isPending || conflict === 'gone' || !dirty}>
               {save.isPending ? 'Salvando…' : mode === 'invite' ? 'Convidar e gerar link' : 'Salvar alterações'}
             </button>
           )}

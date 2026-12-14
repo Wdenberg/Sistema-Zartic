@@ -177,6 +177,8 @@ export function UsersPage({ me }: { me: Me }) {
 
       {open?.kind === 'form' && (
         <UserFormDialog
+          // Uma instância por pessoa: o rascunho de uma nunca aparece no formulário de outra.
+          key={open.user?.id ?? 'convite'}
           mode={open.mode}
           user={open.user}
           readOnlyReason={open.reason}

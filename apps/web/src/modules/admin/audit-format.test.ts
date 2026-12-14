@@ -1,6 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { actionLabel, actorLabel, describeChanges, entityLabel, formatValue } from './audit-format.ts';
 
+// Só no teste: o código da API, para conferir que toda ação e todo tipo de registro gravados na trilha têm rótulo.
+const apiSources = Object.entries(
+  import.meta.glob<string>(['../../../../api/src/**/*.ts', '!../../../../api/src/**/*.test.ts'], { query: '?raw', import: 'default', eager: true }),
+);
+
+describe('rótulos contra o que a API grava', () => {
+  const lines = apiSources.flatMap(([, source]) => source.split('\n'));
+  const actions = new Set(lines.filter((line) => /\baction\b/.test(line)).flatMap((line) => [...line.matchAll(/'([a-z_]+\.[a-z_0-9]+)'/g)].map((match) => match[1]!)));
+  const entityTypes = new Set(lines.flatMap((line) => [...line.matchAll(/entityType: '([a-z_]+)'/g)].map((match) => match[1]!)));
+
+  it('achou o código da API', () => {
+    expect(apiSources.length).toBeGreaterThan(50);
+    expect(actions.has('user.invited')).toBe(true);
+    expect(entityTypes.has('user')).toBe(true);
+  });
+
+  it('toda ação tem rótulo em PT-BR', () => {
+    expect([...actions].filter((action) => actionLabel(action) === action)).toEqual([]);
+  });
+
+  it('todo tipo de registro tem rótulo em PT-BR', () => {
+    expect([...entityTypes].filter((type) => entityLabel({ entityType: type, before: null, after: null }) === type)).toEqual([]);
+  });
+});
+
 describe('rótulos da trilha', () => {
   it('ação conhecida em PT-BR; desconhecida com o código', () => {
     expect(actionLabel('user.suspended')).toBe('Usuário suspenso');
@@ -11,6 +36,7 @@ describe('rótulos da trilha', () => {
     expect(actorLabel({ actorType: 'user', actorName: 'Ana' })).toBe('Ana');
     expect(actorLabel({ actorType: 'service', actorName: 'Importador' })).toBe('Importador (conta de serviço)');
     expect(actorLabel({ actorType: 'system', actorName: null })).toBe('Sistema');
+    expect(actorLabel({ actorType: 'user', actorName: null })).toBe('Usuário');
     expect(actorLabel({ actorType: 'anonymous', actorName: null })).toBe('Sem sessão');
   });
 
@@ -18,6 +44,7 @@ describe('rótulos da trilha', () => {
     expect(entityLabel({ entityType: 'user', before: { name: 'Antes' }, after: { name: 'Depois' } })).toBe('Depois');
     expect(entityLabel({ entityType: 'user', before: { name: 'Antes' }, after: null })).toBe('Antes');
     expect(entityLabel({ entityType: 'customer', before: null, after: { count: 3 } })).toBe('Cliente');
+    expect(entityLabel({ entityType: 'session', before: null, after: null })).toBe('Sessão');
     expect(entityLabel({ entityType: 'outro', before: null, after: null })).toBe('outro');
   });
 });

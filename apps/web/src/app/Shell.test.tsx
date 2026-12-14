@@ -169,12 +169,14 @@ describe('rotas (ADR-013 §2.6)', () => {
   });
 
   it.each([
-    ['/#/admin', '/admin'],
-    ['/#/admin/usuarios', '/admin'],
-    ['/admin/usuarios', '/admin'],
-    ['/', '/admin'],
-  ])('%s → %s (Administração migrada; com só ela liberada, o início é ela)', async (path, target) => {
-    stubApi((request) => (pathOf(request) === '/api/auth/me' ? json(200, fakeMe(['admin:view'])) : emptyList()));
+    // Com Visão geral liberada, o início seria o legado: só o redirecionamento do fragmento leva a /admin.
+    ['/#/admin', '/admin', ['admin:view', 'home:view']],
+    ['/#/admin/usuarios', '/admin', ['admin:view', 'home:view']],
+    ['/admin/usuarios', '/admin', ['admin:view', 'home:view']],
+    // Com só a Administração liberada, o início é ela.
+    ['/', '/admin', ['admin:view']],
+  ])('%s → %s (Administração migrada; escopos %j)', async (path, target, scopes) => {
+    stubApi((request) => (pathOf(request) === '/api/auth/me' ? json(200, fakeMe(scopes)) : emptyList()));
     const legacy = stubLegacyMount();
     renderAt(path, <AppRoutes />);
 
