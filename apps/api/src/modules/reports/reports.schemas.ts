@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { operationSchema } from '../operations/operations.schemas.js';
+import { operationFieldsSchema } from '../operations/operations.schemas.js';
 import {
   ACTION_PRIORITIES,
   ACTION_STATUSES,
@@ -247,7 +247,7 @@ export const analysisSchema = z
   })
   .meta({ id: 'ReportAnalysis' });
 
-export const reportOperationSchema = z.object({ ...operationSchema.shape, review: reviewDtoSchema.nullable() }).meta({ id: 'ReportOperation' });
+export const reportOperationSchema = z.object({ ...operationFieldsSchema.shape, review: reviewDtoSchema.nullable() }).meta({ id: 'ReportOperation' });
 
 export const reportSchema = z
   .object({

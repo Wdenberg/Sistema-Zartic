@@ -63,7 +63,7 @@
 - **Limite:** `PUT .../credentials` e `POST .../customers-preview` aceitam 10 requisições por minuto por IP (cada uma chama o Auvo).
 
 `SyncState` = `{ resource, period, status, count, upstreamStatus, errorMessage, startedAt, finishedAt, updatedAt }`.
-`Operation` = `{ id, kind: "task"|"ticket", source, sourceId, sourcePeriod, customerId, customerSourceId, title, status, scheduledAt, openedAt, firstAt, closedAt, slaDue, priority, owner, system, finished, linkedTaskIds, ticketId, needsMapping, technicalDetail, createdAt, updatedAt }`. `technicalDetail` = `{ collectedAt, report, answers: [{ question, answer }], times: [{ label, value }] }` ou `null`.
+`Operation` = `{ id, kind: "task"|"ticket", source, sourceId, sourcePeriod, customerId, customerSourceId, title, status, scheduledAt, openedAt, firstAt, closedAt, slaDue, priority, owner, system, finished, linkedTaskIds, ticketId, needsMapping, technicalDetail, createdAt, updatedAt, customerName }`. `technicalDetail` = `{ collectedAt, report, answers: [{ question, answer }], times: [{ label, value }] }` ou `null`. `customerName` é o nome atual do cliente vinculado (`customerId`, lido do cadastro da mesma organização), ou `null` sem vínculo; vem na listagem e na resposta da ficha técnica. O `ReportOperation` dos [relatórios](relatorios.md) não tem o campo, porque o relatório já traz o cliente.
 **Regras de sincronização e atendimentos (B05):**
 - **Datas do Auvo:** o Auvo devolve datas sem fuso (`2026-10-03T08:00:00`). Elas são lidas como hora local de `AUVO_TIMEZONE` (padrão `America/Sao_Paulo`) e gravadas/respondidas em UTC. Data com fuso explícito é respeitada; data em outro formato fica `null`.
 - **Normalização** (portada da versão Sites, mesma semântica):

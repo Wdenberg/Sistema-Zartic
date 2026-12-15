@@ -7,7 +7,8 @@ export type OperationKind = 'task' | 'ticket';
 export type SyncStatus = 'pending' | 'running' | 'succeeded' | 'failed';
 export type SyncStateResource = 'tasks' | 'tickets' | 'customers';
 
-export interface OperationRecord {
+/** Atendimento como gravado em `operations` (também é o que os relatórios leem). */
+export interface StoredOperation {
   id: string;
   organizationId: string;
   customerId: string | null;
@@ -22,6 +23,11 @@ export interface OperationRecord {
   technicalDetail: unknown;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** Atendimento lido com o nome do cliente vinculado (`null` sem vínculo). */
+export interface OperationRecord extends StoredOperation {
+  customerName: string | null;
 }
 
 /** Linha vinda da origem (já normalizada). O cliente é resolvido aqui, pelo `customerSourceId`. */
@@ -124,6 +130,10 @@ const operationColumns = {
   updatedAt: operations.updatedAt,
 };
 
+/** Colunas da leitura, com o nome do cliente. O join repete a organização: a FK já é composta, e a leitura também. */
+const readColumns = { ...operationColumns, customerName: customers.name };
+const customerOfOperation = and(eq(customers.organizationId, operations.organizationId), eq(customers.id, operations.customerId));
+
 const syncStateColumns = {
   resource: syncState.resource,
   period: syncState.period,
@@ -160,8 +170,9 @@ class DrizzleOperationsRepository implements OperationsRepository {
       );
     }
     return (await this.db
-      .select(operationColumns)
+      .select(readColumns)
       .from(operations)
+      .leftJoin(customers, customerOfOperation)
       .where(and(...where))
       .orderBy(sql`${operations.scheduledAt} desc nulls last`, desc(operations.id))
       .limit(filter.take)) as OperationRecord[];
@@ -169,8 +180,9 @@ class DrizzleOperationsRepository implements OperationsRepository {
 
   async findById(organizationId: string, id: string) {
     const [row] = await this.db
-      .select(operationColumns)
+      .select(readColumns)
       .from(operations)
+      .leftJoin(customers, customerOfOperation)
       .where(and(eq(operations.organizationId, organizationId), eq(operations.id, id)));
     return (row as OperationRecord | undefined) ?? null;
   }
@@ -232,8 +244,9 @@ class DrizzleOperationsRepository implements OperationsRepository {
         updatedAt: at,
       })
       .where(and(eq(operations.organizationId, organizationId), eq(operations.id, id)))
-      .returning(operationColumns);
-    return (row as OperationRecord | undefined) ?? null;
+      .returning({ id: operations.id });
+    // O `returning` do UPDATE não faz join: a leitura seguinte traz o atendimento gravado com o nome do cliente.
+    return row ? this.findById(organizationId, row.id) : null;
   }
 
   /** `customerSourceId` → id do cliente importado da mesma origem, na mesma organização. */
