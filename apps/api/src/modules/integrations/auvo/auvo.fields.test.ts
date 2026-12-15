@@ -32,7 +32,7 @@ describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
   });
 
   it('datas: conta e mostra só o formato, nunca o valor, nem em campo de opção', () => {
-    const items = times(4, (i) => ({ creationDate: i < 3 ? '2026-11-03T08:00:00' : '2026-11-05T11:00:00Z', statusDate: '2026-11-04' }));
+    const items = times(4, (i) => ({ creationDate: i < 3 ? '2026-11-03T08:00:00' : '2026-11-05T11:00:00Z', statusDate: '2026-11-04', status: '2026-11-04' }));
     const report = describeFields(items);
     expect(field(report, 'creationDate')).toMatchObject({
       dates: 4,
@@ -42,7 +42,9 @@ describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
       ],
     });
     expect(field(report, 'statusDate')).toMatchObject({ dates: 4, values: [], hiddenValues: 0 });
+    expect(field(report, 'status')).toMatchObject({ dates: 4, values: [], hiddenValues: 0 });
     expect(print(items)).not.toContain('2026-11-0');
+    expect(print(items)).toContain('| status | string | 4/4 | 4 (9999-99-99 ×4) | só datas |');
   });
 
   it('campos de opção: valores de prioridade, situação, tipo, nível e SLA que se repetem aparecem', () => {
@@ -84,8 +86,29 @@ describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
     expect(shown(report, 'criticidade')).toEqual(['Alta']);
     expect(shown(report, 'firstResponseSla')).toEqual(['Atrasado', 'No prazo']);
     expect(shown(report, 'exceptionKind')).toEqual(['Nenhuma']);
-    // Booleano fora da lista de opções: só a estrutura.
-    expect(field(report, 'finished')).toMatchObject({ choice: false, values: [] });
+    // Booleano: a contagem de `true` e `false`, em qualquer campo.
+    expect(field(report, 'finished')).toMatchObject({ choice: false, values: [], booleans: { true: 6, false: 6 } });
+  });
+
+  it.each([
+    'priority', 'prioridade', 'priorities', 'status', 'situacao', 'situation', 'state', 'estado', 'fase', 'phase', 'stage', 'etapa',
+    'type', 'tipo', 'kind', 'category', 'categoria', 'level', 'nivel', 'urgency', 'urgencia', 'severity', 'severidade',
+    'criticality', 'criticidade', 'gravidade', 'sla',
+  ])('termo de opção "%s" mostra os valores, também com sufixo de rótulo', (term) => {
+    const report = describeFields(times(3, () => ({ [term]: 'Opção A', [`ticket_${term}_description`]: 'Opção B' })));
+    expect(shown(report, term)).toEqual(['Opção A']);
+    expect(shown(report, `ticket_${term}_description`)).toEqual(['Opção B']);
+  });
+
+  it('booleanos e listas no plural: contagem de true/false e valores de priorities[]', () => {
+    const items = times(4, (i) => ({ isPublic: i < 3, slaBreached: false, priorities: ['Alta'], mixed: i ? true : 'texto livre' }));
+    const report = describeFields(items);
+    expect(field(report, 'isPublic').booleans).toEqual({ true: 3, false: 1 });
+    expect(shown(report, 'priorities[]')).toEqual(['Alta']);
+    const output = print(items);
+    expect(output).toContain('| isPublic | boolean | 4/4 | - | true ×3 · false ×1 |');
+    expect(output).toContain('| mixed | boolean, string | 4/4 | - | true ×3 · false ×0 · demais não mostrados |');
+    expect(output).not.toContain('texto livre');
   });
 
   it(`valor raro não aparece: precisa estar em ${MIN_TICKETS_PER_VALUE} chamados distintos`, () => {
@@ -150,20 +173,30 @@ describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
     expect(shown(report, 'status.description')).toEqual(['Aberto']);
   });
 
-  it('palavra de pessoa no caminho bloqueia até um campo de opção', () => {
+  it('palavra de pessoa no caminho bloqueia, também no plural; no próprio nome, só antes de um termo de tipo', () => {
     const report = describeFields(
       times(6, () => ({
-        customerType: 'Condomínio',
         requester: { status: 'Ativo' },
         userStatus: 'Ativo',
+        statusKey: 'ativo',
         endereço: { tipo: 'Residencial' },
-        responsibleType: 'Interno',
         closedBy: { type: 'Técnico' },
+        customers: [{ name: 'Joana Lima', status: 'Ativo' }],
+        customersInfo: { name: 'Joana Lima' },
+        addresses: [{ type: 'Residencial' }],
+        customerType: 'Condomínio',
+        userType: 'Atendente',
+        interactions: [{ authorType: 'Cliente', message: 'Bom dia' }],
       })),
     );
-    for (const path of ['customerType', 'requester.status', 'userStatus', 'endereço.tipo', 'responsibleType', 'closedBy.type']) {
+    for (const path of ['requester.status', 'userStatus', 'statusKey', 'endereço.tipo', 'closedBy.type', 'customers[].name', 'customers[].status', 'customersInfo.name', 'addresses[].type']) {
       expect(field(report, path), path).toMatchObject({ choice: false, values: [] });
     }
+    // O tipo da pessoa (quem escreveu a interação, o tipo de cliente) é categoria, não dado pessoal.
+    expect(shown(report, 'customerType')).toEqual(['Condomínio']);
+    expect(shown(report, 'userType')).toEqual(['Atendente']);
+    expect(shown(report, 'interactions[].authorType')).toEqual(['Cliente']);
+    expect(print(times(6, () => ({ customers: [{ name: 'Joana Lima' }] })))).not.toContain('Joana');
   });
 
   it('em campo de opção, valor com cara de e-mail, telefone ou documento, ou longo, fica oculto', () => {
@@ -224,6 +257,60 @@ describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
     expect(output).not.toContain('Pessoa Física');
   });
 
+  it('campo personalizado: lista com "custom" no meio de outra palavra ou sob pessoa não conta', () => {
+    const items = times(6, (i) => ({
+      customers: [{ id: 1, name: i % 2 ? 'Joana Lima' : 'Carlos Souza', description: 'Síndica do bloco B' }],
+      customer: { customFields: [{ description: 'Categoria', value: i % 2 ? 'Condomínio Solar' : 'Edifício Aurora' }] },
+      requester: { customFields: [{ description: 'Tipo de unidade', value: 'Apto 51 Bloco B' }] },
+    }));
+    const report = describeFields(items);
+    for (const path of ['customers[].name', 'customers[].description', 'customer.customFields[].description', 'requester.customFields[].description']) {
+      expect(field(report, path), path).toMatchObject({ choice: false, values: [] });
+    }
+    expect(report.fields.map((f) => f.path).filter((p) => p.includes('«'))).toEqual([]);
+    const output = print(items);
+    for (const text of ['Joana', 'Carlos', 'Síndica', 'Solar', 'Aurora', 'Apto 51']) expect(output, text).not.toContain(text);
+
+    // "custom" dentro de outra palavra não é lista de campos personalizados.
+    const other = describeFields(times(3, () => ({ customizations: [{ name: 'Joana Lima', value: 'Prioridade' }] })));
+    expect(field(other, 'customizations[].name')).toMatchObject({ choice: false, values: [] });
+  });
+
+  it('campo personalizado: rótulo em menos de 3 chamados não aparece; só a primeira chave de rótulo é rótulo', () => {
+    const items = times(6, (i) => ({
+      customFields: [
+        { id: 9, description: 'Prioridade', value: 'Alta' },
+        ...(i === 0 ? [{ description: 'Status: falar com Joana no 51', value: 'Sim' }, { name: 'Tipo de defeito do Sr. Carlos', value: 'x' }] : []),
+        { id: 10, name: 'Nome do síndico', description: 'Joana Fictícia', value: 15 },
+        { id: 11, label: 'Tipo de local', title: 'Sr. Carlos Lima', value: 'Portaria' },
+      ],
+    }));
+    const report = describeFields(items);
+    const paths = report.fields.map((f) => f.path);
+    expect(paths.filter((p) => p.includes('«'))).toEqual(['customFields[].value «Prioridade»', 'customFields[].value «Tipo de local»']);
+    expect(shown(report, 'customFields[].value «Tipo de local»')).toEqual(['Portaria']);
+    // `description` guarda a resposta quando `name` é o rótulo; `title`, quando `label` é.
+    expect(field(report, 'customFields[].description')).toMatchObject({ choice: false, values: [] });
+    expect(field(report, 'customFields[].title')).toMatchObject({ choice: false, values: [] });
+    expect(shown(report, 'customFields[].name')).toEqual(['Nome do síndico']);
+    expect(shown(report, 'customFields[].label')).toEqual(['Tipo de local']);
+    const output = print(items);
+    for (const text of ['Joana', 'Carlos', 'falar com']) expect(output, text).not.toContain(text);
+  });
+
+  it('campo personalizado: rótulo com cara de dado pessoal ou longo não vira campo à parte', () => {
+    const labels = ['Prioridade contato@cliente.invalid', 'Prioridade 11988887777', 'Tipo de atendimento com descrição bem longa'];
+    const report = describeFields(times(4, () => ({ customFields: labels.map((description) => ({ description, value: 'Alta' })) })));
+    expect(report.fields.map((f) => f.path).filter((p) => p.includes('«'))).toEqual([]);
+  });
+
+  it('campo personalizado em outro formato: chaves que terminam em descrição e valor', () => {
+    const report = describeFields(times(4, (i) => ({ customFields: [{ customFieldId: 9, customFieldDescription: 'Prioridade', customFieldValue: i % 2 ? 'Alta' : 'Baixa' }] })));
+    expect(shown(report, 'customFields[].customFieldDescription')).toEqual(['Prioridade']);
+    expect(field(report, 'customFields[].customFieldValue «Prioridade»').values).toEqual([]);
+    expect(field(report, 'customFields[].customFieldValue «Prioridade»').hiddenValues).toBe(4);
+  });
+
   it('chaves que não parecem nome de campo viram <chave>, com o total pelas ocorrências', () => {
     const items = times(4, () => ({ answers: { 'Maria Souza': 'Sim', 'joana@cliente.invalid': 'Não', 'Qual o telefone? (11) 98888-7777': 'x', '12345': 1, ok: true } }));
     const report = describeFields(items);
@@ -235,11 +322,43 @@ describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
   });
 
   it('no máximo 400 campos listados; o resto é contado', () => {
-    const item = Object.fromEntries(times(450, (i) => [`campo${String(i).padStart(3, '0')}`, 1]));
+    // 15 grupos de 30 campos (sem passar do limite de chaves por objeto): 15 + 450 campos.
+    const item = Object.fromEntries(times(15, (g) => [`grupo${g}`, Object.fromEntries(times(30, (i) => [`campo${i}`, 1]))]));
     const report = describeFields([item]);
     expect(report.fields).toHaveLength(400);
-    expect(report.omittedFields).toBe(50);
-    expect(print([item])).toContain('+50 campo(s) além do limite de 400 linhas, não listados.');
+    expect(report.omittedFields).toBe(65);
+    expect(print([item])).toContain('+65 campo(s) além do limite de 400 linhas, não listados.');
+  });
+
+  it('objeto com mais de 30 chaves diferentes é um mapa por dado: todas as chaves viram <chave>', () => {
+    const names = times(35, (i) => `pessoa${String.fromCharCode(97 + (i % 26))}${i}`);
+    const items = times(3, () => ({ readBy: Object.fromEntries(names.map((n) => [n, true])), answers: { Maria: 'Sim', jsilva: 'Não' }, status: 'Aberto' }));
+    const report = describeFields(items);
+    expect(report.fields.filter((f) => f.path.startsWith('readBy.')).map((f) => f.path)).toEqual(['readBy.<chave>']);
+    expect(field(report, 'readBy.<chave>')).toMatchObject({ present: 105, total: 105, booleans: { true: 105, false: 0 } });
+    expect(print(items)).not.toContain('pessoaa0');
+    // Objeto pequeno: as chaves de uma palavra continuam aparecendo (limite registrado na especificação).
+    expect(report.fields.map((f) => f.path)).toContain('answers.Maria');
+    expect(shown(report, 'status')).toEqual(['Aberto']);
+  });
+
+  it('mapa por dado: as chaves além do limite já entram ocultas, sem tirar outros campos da lista', () => {
+    const item = { readBy: Object.fromEntries(times(450, (i) => [`login${i}`, true])), status: 'Aberto' };
+    const report = describeFields([item, item, item]);
+    expect(report.omittedFields).toBe(0);
+    expect(report.fields.map((f) => f.path)).toEqual(['readBy', 'readBy.<chave>', 'status']);
+    expect(shown(report, 'status')).toEqual(['Aberto']);
+  });
+
+  it('mapa por dado: campos internos não mostram valores, mesmo de opção', () => {
+    const answers = { k0: { status: 'Lido' }, ...Object.fromEntries(times(34, (i) => [`k${i + 1}`, 1])) };
+    const report = describeFields(times(3, () => ({ answers })));
+    expect(field(report, 'answers.<chave>.status')).toMatchObject({ present: 3, choice: false, values: [] });
+  });
+
+  it('chave com 8 dígitos ou mais vira <chave>, mesmo começando por letra', () => {
+    const report = describeFields(times(3, () => ({ map: { a1234567890: 1, b11988887777: 2, ok: 3 } })));
+    expect(report.fields.map((f) => f.path)).toEqual(['map', 'map.<chave>', 'map.ok']);
   });
 
   it('tabela pronta para colar, com `|` escapado e o aviso no cabeçalho', () => {
@@ -248,5 +367,7 @@ describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
     expect(lines[2]).toBe('Confira cada valor antes de compartilhar: um texto digitado num campo de opção aparece se estiver repetido.');
     expect(lines).toContain('| status | string | 3/3 | - | "A\\|B" ×3 |');
     expect(lines).toContain('| tasks | array | 0/3 | - | - |');
+    const broken = formatFieldReport(describeFields(times(3, () => ({ status: 'Aberto\n| injetado |' }))), { period: '2026-11', count: 3, maxPages: 1 });
+    expect(broken).toContain('| status | string | 3/3 | - | "Aberto \\| injetado \\|" ×3 |');
   });
 });
