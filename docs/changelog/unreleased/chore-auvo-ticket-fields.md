@@ -1,4 +1,4 @@
 - Atendimentos e integrações (`docs/spec/auvo-atendimentos.md`), decisão D3: novo CLI `auvo:ticket-fields`, somente leitura, para descobrir quais campos dos chamados do AuvoDesk trazem a prioridade, o primeiro atendimento e o encerramento.
   - Lê uma amostra dos chamados de uma competência com a credencial gravada, incluindo interações, mudanças de situação e campos personalizados, e imprime a estrutura dos campos, com a contagem de `true` e `false`.
-  - Textos e números só aparecem em campos de prioridade, situação, tipo, categoria, nível e SLA e nos rótulos dos campos personalizados, e só os repetidos em 3 chamados ou mais. Os outros campos mostram só tipos, preenchimento, formato das datas e contagem de `true`/`false`.
+  - Textos e números só aparecem em campos de opção, como prioridade, situação, tipo e SLA, e nos rótulos dos campos personalizados, e só os repetidos em 3 chamados ou mais. Os outros campos mostram só tipos, preenchimento, formato das datas e contagem de `true`/`false`.
   - A RN-27 não muda: os chamados continuam "A conferir" até o mapeamento ser decidido.

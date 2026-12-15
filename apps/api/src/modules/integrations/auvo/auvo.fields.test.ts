@@ -220,6 +220,15 @@ describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
     expect(shown(report, 'userType.name')).toEqual(['Atendente']);
     expect(shown(report, 'interactions[].authorType.description')).toEqual(['Cliente']);
     expect(shown(report, 'interactions[].authorType.id')).toEqual(['2']);
+
+    // Sob um tipo de pessoa, `value` e `title` podem guardar o dado da pessoa: ficam ocultos.
+    const data = describeFields(
+      times(3, () => ({ addressType: { value: 'Rua das Flores 12' }, contactTypes: [{ value: 'Joana Lima' }], requesterType: { title: 'Síndica Joana Lima', label: 'Síndica' } })),
+    );
+    for (const path of ['addressType.value', 'contactTypes[].value', 'requesterType.title']) {
+      expect(field(data, path), path).toMatchObject({ choice: false, values: [] });
+    }
+    expect(shown(data, 'requesterType.label')).toEqual(['Síndica']);
   });
 
   it('em campo de opção, valor com cara de e-mail, telefone ou documento, ou longo, fica oculto', () => {
@@ -344,6 +353,7 @@ describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
     const items = times(6, (i) => ({
       customFields: [
         { id: 1, value: 'Alta', description: 'Joana Fictícia', name: 'Prioridade' },
+        { id: 2, name: 'campo_12', description: 'Tipo de chamado', value: i % 2 ? 'Corretiva' : 'Preventiva' },
         { fileName: 'contrato-joana.pdf', value: 'Prioridade' },
         { fullName: 'Joana Lima', value: 'Prioridade' },
         { 'Nome?': 'Joana Lima', value: 'Categoria' },
@@ -352,14 +362,22 @@ describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
       ],
     }));
     const report = describeFields(items);
-    expect(report.fields.map((f) => f.path).filter((p) => p.includes('«'))).toEqual(['customFields[].value «Prioridade SLA»', 'customFields[].value «Urgência»']);
+    expect(report.fields.map((f) => f.path).filter((p) => p.includes('«'))).toEqual([
+      'customFields[].value «Prioridade SLA»',
+      'customFields[].value «Prioridade»',
+      'customFields[].value «Tipo de chamado»',
+      'customFields[].value «Urgência»',
+    ]);
+    // Com duas chaves de rótulo, o campo à parte usa a primeira cujo texto tem termo de opção.
+    expect(shown(report, 'customFields[].value «Prioridade»')).toEqual(['Alta']);
+    expect(shown(report, 'customFields[].value «Tipo de chamado»')).toEqual(['Corretiva', 'Preventiva']);
     expect(shown(report, 'customFields[].value «Urgência»')).toEqual(['Alta', 'Baixa']);
     expect(shown(report, 'customFields[].value «Prioridade SLA»')).toEqual(['Alta', 'Baixa']);
-    for (const path of ['customFields[].fileName', 'customFields[].fullName', 'customFields[].<chave>', 'customFields[].description']) {
+    for (const path of ['customFields[].fileName', 'customFields[].fullName', 'customFields[].<chave>', 'customFields[].description', 'customFields[].name']) {
       expect(field(report, path), path).toMatchObject({ choice: false, values: [] });
     }
     const output = print(items);
-    for (const text of ['Joana', 'contrato', 'Normal']) expect(output, text).not.toContain(text);
+    for (const text of ['Joana', 'contrato', 'Normal', 'campo_12']) expect(output, text).not.toContain(text);
   });
 
   it('campo personalizado: rótulo conta por chamado, só em lista, e não sob palavra de pessoa', () => {
@@ -394,6 +412,10 @@ describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
     expect(report.fields).toHaveLength(400);
     expect(report.omittedFields).toBe(65);
     expect(print([item])).toContain('+65 campo(s) além do limite de 400 linhas, não listados.');
+    // O corte tira primeiro os campos mais fundos: um campo do chamado que só aparece no último não cai.
+    const closed = describeFields([item, { closeDate: '2026-11-30T10:00:00' }]);
+    expect(closed.fields.map((f) => f.path)).toContain('closeDate');
+    expect(closed.omittedFields).toBe(66);
     // Além dos 2.000 campos guardados no percurso, os outros também entram na conta: 70 grupos de 30 = 2.170 campos.
     const huge = Object.fromEntries(times(70, (g) => [`grupo${g}`, Object.fromEntries(times(30, (i) => [`campo${i}`, 1]))]));
     expect(describeFields([huge]).omittedFields).toBe(1770);
@@ -431,6 +453,12 @@ describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
     expect(keysOf(16, 16)).toHaveLength(32); // 32 chaves, o dobro do maior objeto: não é mapa
     expect(keysOf(100)).toHaveLength(100); // 100 chaves num objeto só: não é mapa
     expect(keysOf(101)).toEqual(['m.<chave>']); // mais de 100 chaves, mesmo num objeto só
+  });
+
+  it('mapa por dado: um item grande não desliga a detecção, que compara com a média de chaves por objeto', () => {
+    // Um chamado com 18 leitores e 17 com um leitor diferente cada: 35 chaves, média de 2 por objeto.
+    const items = times(18, (t) => ({ marks: t === 0 ? Object.fromEntries(times(18, (i) => [`nome${i}`, true])) : { [`outro${t}`]: true } }));
+    expect(describeFields(items).fields.map((f) => f.path).filter((p) => p.startsWith('marks.'))).toEqual(['marks.<chave>']);
   });
 
   it('o chamado nunca é mapa: campos opcionais que variam entre os chamados aparecem com o próprio nome', () => {
@@ -481,7 +509,7 @@ describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
     const lines = formatFieldReport(describeFields(times(3, () => ({ status: 'A|B', tasks: [] }))), { period: '2026-11', count: 3, maxPages: 1 });
     expect(lines[0]).toBe('Chamados do Auvo · competência 2026-11 · 3 lido(s), até 1 página(s)');
     expect(lines[2]).toBe(
-      'Confira cada valor antes de compartilhar: um texto digitado num campo de opção aparece se estiver repetido, em especial nas descrições de situação e de tipo de pessoa.',
+      'Confira cada valor e cada nome de campo antes de compartilhar: um texto digitado num campo de opção aparece se estiver repetido, em especial nas descrições de situação e de tipo de pessoa, e um nome ou login usado como chave num objeto pequeno aparece como campo.',
     );
     expect(lines).toContain('| status | string | 3/3 | - | "A\\|B" ×3 |');
     expect(lines).toContain('| tasks | array | 0/3 | - | - |');
