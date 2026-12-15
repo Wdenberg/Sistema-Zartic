@@ -283,9 +283,12 @@ describe('filtros', () => {
     expect(await screen.findByText('A data inicial precisa ser anterior ou igual à final.')).toBeTruthy();
     expect(listCalls(sent).some((call) => call.includes('from=2026-12-01'))).toBe(false);
 
-    // Voltar a "Todos os registros" tira o tipo da URL.
-    fireEvent.change(screen.getByLabelText('De'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: '' } });
+    // Voltar a "Todos os registros" tira o tipo da URL. Duas mudanças antes de redesenhar (o mesmo `act`, como cliques
+    // rápidos): nenhuma desfaz a outra.
+    act(() => {
+      fireEvent.change(screen.getByLabelText('De'), { target: { value: '' } });
+      fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: '' } });
+    });
     await waitFor(() => expect(location()).toBe('/records?to=2026-11-30'));
   });
 

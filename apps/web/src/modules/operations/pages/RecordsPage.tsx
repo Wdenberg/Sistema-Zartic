@@ -1,11 +1,11 @@
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
 import { ModuleLink } from '../../../app/ModuleLink.tsx';
 import { hasScope, type Me } from '../../../auth/session.ts';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { PageHead } from '../../../components/PageHead.tsx';
+import { useSearchParam } from '../../../lib/use-search-param.ts';
 import { EmptyState, ErrorState, LoadingState, LoadMore } from '../../../components/States.tsx';
 import { integrationsKeys } from '../../integrations/api.ts';
 import { SyncSummary } from '../../integrations/components/SyncCoverage.tsx';
@@ -54,7 +54,7 @@ function filtersOf(params: URLSearchParams): OperationFilters {
  */
 export function RecordsPage({ me }: { me: Me }) {
   const queryClient = useQueryClient();
-  const [params, setParams] = useSearchParams();
+  const [params, setParam] = useSearchParam();
   const urlFilters = filtersOf(params);
   const { kind, from, to, customerId } = urlFilters;
   const filters = useMemo<OperationFilters>(() => ({ kind, from, to, customerId }), [kind, from, to, customerId]);
@@ -75,12 +75,8 @@ export function RecordsPage({ me }: { me: Me }) {
   const [openedAt] = useState(() => Date.now());
   const now = operations.dataUpdatedAt || openedAt;
 
-  function setFilter(key: 'kind' | 'from' | 'to' | 'customerId', value: string) {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setParams(next, { replace: true });
-  }
+  // Mudanças seguidas (limpar o tipo e logo escolher uma data) não se desfazem: `useSearchParam`.
+  const setFilter = (key: 'kind' | 'from' | 'to' | 'customerId', value: string) => setParam(key, value);
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: operationsKeys.all });

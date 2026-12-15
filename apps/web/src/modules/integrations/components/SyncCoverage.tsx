@@ -63,7 +63,7 @@ export function SyncCoverage({ emptyHint }: { emptyHint: ReactNode }) {
                 <tr key={row.period}>
                   <th scope="row">{periodLabel(row.period)}</th>
                   {SYNC_ORDER.map((resource) => (
-                    <td key={resource}>
+                    <td key={resource} data-label={RESOURCE_LABELS[resource]}>
                       <StateCell state={row[resource]} />
                     </td>
                   ))}

@@ -107,4 +107,14 @@ a.tab{text-decoration:none}
 @media(max-width:760px){
   .operation-facts{grid-template-columns:1fr;gap:12px}
   .customer-filter{min-width:100%}
+  /* No celular, a conferência empilha: cada competência com chamados e visitas um abaixo do outro, sem rolar de lado. */
+  .sync-table{min-width:0}
+  .sync-table thead{display:none}
+  .sync-table tr,.sync-table th[scope=row],.sync-table td{display:block}
+  .sync-table tr{border-bottom:1px solid #eef1f5}
+  .sync-table tr:last-child{border:0}
+  .sync-table th[scope=row]{border:0;padding:16px 21px 4px}
+  .sync-table td{border:0;padding:8px 21px}
+  .sync-table td:last-child{padding-bottom:16px}
+  .sync-table td::before{content:attr(data-label);display:block;font-size:9px;text-transform:uppercase;letter-spacing:1px;color:#96a4b5;margin-bottom:6px}
 }
