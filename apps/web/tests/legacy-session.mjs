@@ -3,7 +3,7 @@ import vm from 'node:vm';import {readFileSync,readdirSync} from 'node:fs';import
 // conteúdo no contêiner que o React entrega (window.ZarticLegacyMount) e não roda nada sozinho ao carregar.
 const files=['core.js','reporting.js','icons.js','report360.js','report360-ui.js','report360-forms.js','processes.js','recruitment-questionnaires.js','recruitment.js','internal.js'];
 
-function load(session,hash='#/records'){
+function load(session,hash='#/reports'){
  const calls=[],listeners=new Map(),observers=[];
  const element=()=>({addEventListener(){},classList:{add(){},remove(){}},open:false,textContent:''});
  const window={
@@ -22,7 +22,7 @@ function load(session,hash='#/records'){
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function container(){return {innerHTML:'',cleared:0,replaceChildren(){this.innerHTML='';this.cleared++;}};}
 
-const member={user:{id:'u1',organizationId:'o1',name:'Pessoa Fictícia',email:'pessoa@empresa.invalid',role:'member'},scopes:['home:view','records:view']};
+const member={user:{id:'u1',organizationId:'o1',name:'Pessoa Fictícia',email:'pessoa@empresa.invalid',role:'member'},scopes:['home:view','reports:view']};
 
 // Carregar o script não desenha nem chama a API: espera a montagem.
 let legacy=load(member);
@@ -31,15 +31,21 @@ await settle();
 assert.deepEqual(legacy.calls,[]);assert.ok(!legacy.listeners.has('hashchange'));
 
 // can(): `<módulo>:view` para ver e `<módulo>:edit` para agir. Sem ponte ou sem sessão, nada é permitido.
-assert.equal(legacy.run("can('records')"),true);assert.equal(legacy.run("can('records',true)"),false);assert.equal(legacy.run("can('admin')"),false);
-assert.equal(load({...member,scopes:['records:view','records:edit']}).run("can('records',true)"),true);
+assert.equal(legacy.run("can('reports')"),true);assert.equal(legacy.run("can('reports',true)"),false);assert.equal(legacy.run("can('admin')"),false);
+assert.equal(load({...member,scopes:['reports:view','reports:edit']}).run("can('reports',true)"),true);
 assert.equal(load(null).run("can('home')"),false);
-assert.equal(legacy.run("actionAllowed('refresh-record-detail')"),false);
+assert.equal(legacy.run("actionAllowed('report-notes')"),false);
 // Clientes migrou (F04): a tela, o cadastro e a importação saíram do legado.
 for(const gone of ['customersPage','showImport','showNewCustomer','importPreview'])assert.equal(legacy.run('typeof '+gone),'undefined',gone);
 // Nenhum botão do legado ficou apontando para uma ação de Clientes que saiu (ele apareceria e não faria nada).
 const internalJs=readFileSync('public/legacy/internal.js','utf8');
 for(const action of ['import','new-customer','confirm-import','auvo-preview','csv-model','client-report'])assert.ok(!internalJs.includes('data-action="'+action+'"'),action);
+// Atendimentos e Integrações migraram (F04): as telas, as janelas, a sincronização e a configuração do Auvo saíram do
+// legado, com as ações, os formulários e as chamadas às rotas antigas. A ficha técnica do relatório continua (F04 de relatórios).
+for(const gone of ['recordsPage','integrationsPage','showRecord','showSync','runSync','showConfigure','support','syncOverview','filteredRecords'])assert.equal(legacy.run('typeof '+gone),'undefined',gone);
+for(const action of ['record','configure','operations','support','refresh-record-detail'])assert.ok(!internalJs.includes('data-action="'+action+'"')&&!internalJs.includes("case'"+action+"'"),action);
+for(const id of ['sync-form','auvo-config-form','record-search','record-filter'])assert.ok(!internalJs.includes(id),id);
+for(const call of ["api('auvo/configure'","api('auvo/operations'"])assert.ok(!internalJs.includes(call),call);
 
 // Montagem: a sessão vem da ponte, a tela vai para o contêiner e a página atual vai para o React.
 const pages=[];const host=container();
@@ -50,7 +56,7 @@ assert.equal(legacy.run('currentAccess.email'),'pessoa@empresa.invalid');assert.
 // O acesso vem só da ponte: um `access` na resposta de dados é ignorado.
 assert.equal(legacy.run('currentAccess.permissions'),undefined);assert.equal(legacy.run("can('admin')"),false);
 assert.deepEqual(legacy.calls,['GET /api/internal/data']);
-assert.equal(pages.at(-1),'records');assert.match(host.innerHTML,/Visita fictícia/);assert.match(host.innerHTML,/Cliente fictício/);
+assert.equal(pages.at(-1),'reports');assert.match(host.innerHTML,/Relatórios técnicos/);assert.match(host.innerHTML,/Cliente fictício/);
 for(const old of ['data-action="menu"','data-action="mode"','class="sidebar','class="topbar','id="main"'])assert.ok(!host.innerHTML.includes(old),old+' é do shell em React');
 assert.throws(()=>legacy.run('window.ZarticLegacyMount')(container(),{onPage(){}}),/já estão montadas/);
 
