@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { analyze, businessDeadline, coverage, firstDeadline, isHoliday, type ReportRecord, type SyncStateInput } from './report.calculator.js';
+import { analyze, businessDeadline, coverage, firstDeadline, isHoliday, linkIndex, type ReportRecord, type SyncStateInput } from './report.calculator.js';
 import { reviewInputSchema, type Review } from './review.schema.js';
 
 const TZ = 'America/Sao_Paulo';
@@ -281,5 +281,104 @@ describe('report.calculator: prazos', () => {
     // Mesmo instante em Manaus (−04:00): expediente local.
     expect(iso(businessDeadline(at('2026-10-22T08:00:00-04:00'), 4, 'America/Manaus'))).toBe('2026-10-22T16:00:00.000Z');
     expect(firstDeadline(at('2026-10-22T08:00:00Z'), false, TZ)).toBe(at('2026-10-24T08:00:00Z'));
+  });
+});
+
+describe('report.calculator: índice do vínculo das OS (RN-38)', () => {
+  const DAY = 86_400_000;
+  type Item = { rec: Pick<ReportRecord, 'kind' | 'customerId' | 'sourceId' | 'linkedTaskIds' | 'ticketId'> };
+
+  // Os filtros como eram antes do índice: cada tarefa percorria todos os chamados e todas as tarefas do histórico.
+  const oldTickets = (all: Item[], task: Item, customerId: string) =>
+    all.filter(
+      (x) =>
+        x.rec.kind === 'ticket' &&
+        x.rec.customerId === customerId &&
+        ((task.rec.ticketId !== null && x.rec.sourceId === task.rec.ticketId) || x.rec.linkedTaskIds.includes(task.rec.sourceId)),
+    );
+  const oldPrevious = (tasks: Item[], times: (number | null)[], i: number) =>
+    tasks.filter((x, j) => {
+      const xa = times[j] ?? null;
+      const at = times[i] ?? null;
+      return x !== tasks[i] && xa !== null && at !== null && xa < at && at - xa <= 30 * DAY;
+    });
+
+  /** Gerador determinístico (mulberry32): o teste não depende de sorteio real. */
+  const random = (seed: number) => {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  it('devolve o mesmo que os filtros antigos, na mesma ordem, em 300 históricos gerados', () => {
+    let linked = 0;
+    let withPrevious = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const rnd = random(seed);
+      const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)] as T;
+      const origin = Date.UTC(2026, 0, 1, 12);
+      // Empates, sem data e pontos exatamente a 30 dias (e 1 ms a mais ou a menos) de outro.
+      const instants: (number | null)[] = [null];
+      for (let k = 0; k < 12; k++) {
+        const t = origin + Math.floor(rnd() * 120) * DAY;
+        instants.push(t, t - 30 * DAY, t - 30 * DAY - 1, t - 30 * DAY + 1, t - 1);
+      }
+      const taskIds = ['101', '102', '103', '104', '105'];
+      const ticketIds = ['7001', '7002', '7003'];
+      const all: Item[] = [];
+      const timeOf = new Map<Item, number | null>();
+      for (let n = 0; n < 10 + Math.floor(rnd() * 70); n++) {
+        const kind = rnd() < 0.65 ? 'task' : 'ticket';
+        const item: Item = {
+          rec: {
+            kind,
+            customerId: pick(['c-1', 'c-1', 'c-1', 'c-2', null]),
+            sourceId: kind === 'task' ? pick(taskIds) : pick(ticketIds),
+            // Chamado que lista a mesma tarefa duas vezes conta uma vez.
+            linkedTaskIds: kind === 'ticket' ? Array.from({ length: Math.floor(rnd() * 4) }, () => pick(taskIds)) : [],
+            ticketId: kind === 'task' && rnd() < 0.5 ? pick(ticketIds) : null,
+          },
+        };
+        all.push(item);
+        timeOf.set(item, pick(instants));
+      }
+      const tasks = all
+        .filter((x) => x.rec.kind === 'task' && x.rec.customerId === 'c-1')
+        .sort((a, b) => {
+          const sa = timeOf.get(a) ?? Infinity;
+          const sb = timeOf.get(b) ?? Infinity;
+          return sa === sb ? 0 : sa - sb;
+        });
+      const times = tasks.map((t) => timeOf.get(t) ?? null);
+      const index = linkIndex(all, tasks, times, 'c-1');
+      const positions = (list: Item[]) => list.map((x) => all.indexOf(x));
+      for (const [i, task] of tasks.entries()) {
+        const tickets = oldTickets(all, task, 'c-1');
+        const previous = oldPrevious(tasks, times, i);
+        if (tickets.length) linked++;
+        if (previous.length) withPrevious++;
+        expect(positions(index.ticketsFor(task)), `seed ${seed}, tarefa ${i}: chamados`).toEqual(positions(tickets));
+        expect(positions(index.previousOf(i)), `seed ${seed}, tarefa ${i}: anteriores`).toEqual(positions(previous));
+      }
+    }
+    // O gerador exercita as duas buscas.
+    expect(linked).toBeGreaterThan(1000);
+    expect(withPrevious).toBeGreaterThan(1000);
+  });
+
+  it('anteriores: exatamente 30 dias antes entra; 1 ms a mais, não; mesmo instante e sem data, não', () => {
+    const at = Date.UTC(2026, 4, 1);
+    const task = (sourceId: string): Item => ({ rec: { kind: 'task', customerId: 'c-1', sourceId, linkedTaskIds: [], ticketId: null } });
+    const [old, edge, tie, self, undated] = [task('1'), task('2'), task('3'), task('4'), task('5')];
+    const tasks = [old, edge, tie, self, undated] as Item[];
+    const times = [at - 30 * DAY - 1, at - 30 * DAY, at, at, null];
+    const index = linkIndex(tasks, tasks, times, 'c-1');
+    expect(index.previousOf(3)).toEqual([edge]);
+    expect(index.previousOf(4)).toEqual([]);
   });
 });
