@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-15 (D2 resolvida: PR #28; D3, etapa 1: PR #29) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-15 (D3: comando rodado, respostas da etapa 2 pendentes no AuvoDesk) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -64,7 +64,7 @@
 - **D10, decidida em 2026-12-15:** a busca em Atendimentos volta, por número da OS ou do chamado, responsável e nome do cliente (o título fica de fora). A tarefa `feat/operations-search` (API e front) vem depois da F04 de relatórios. Ela copia o responsável do `payload` para uma coluna, numa migration que pede o seu aceite, e tira a query string do log das requisições.
 - **Branch padrão do GitHub:** mude para `Developer` (Settings → General → Default branch). O PR #18 entrou na `main` porque o link de PR que o `git push` mostra abre contra a branch padrão.
 - **B11** está na `Developer` (PR #11) sem a revisão independente. Ela pode ser feita a qualquer momento sobre `git diff dd33c28..3725791`. Marque o job `deploy` como obrigatório depois de corrigir o `shellcheck` (seção 3).
-- **D3, etapa 2 (seção 4):** quando a API nova estiver no servidor com a credencial do Auvo configurada, rode `deploy/compose.sh --profile app run --rm api node dist/cli/auvo-ticket-fields.js --period AAAA-MM`, numa competência com chamados abertos e encerrados (`DEVELOPER.md` §5). Confira cada valor e cada nome de campo e cole só a tabela numa conversa. Com ela, decidimos com a operação quais campos trazem a prioridade, o primeiro atendimento e o encerramento.
+- **D3, etapa 2 (seção 4, "D3, etapa 2: respostas pendentes"):** o comando `auvo:ticket-fields` rodou em 2026-12-15, na competência 2026-10. Ela teve 1 chamado só, então a tabela mostrou a estrutura, sem os valores. Os campos candidatos estão identificados. Faltam cinco respostas, que você vai conferir no AuvoDesk. Outra opção é rodar o comando de novo numa competência com 3 chamados ou mais: aí a tabela mostra os valores de prioridade e de situação.
 - **Ensaio no servidor real** (seção 5), antes do corte.
 
 ---
@@ -149,6 +149,14 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
   - `questionnaire-import` → `POST /api/recruitment/questionnaires/import`; `assessment-review` → `POST /api/recruitment/assessments/{id}/review`, com o id na URL;
   - remover o upload de lote de candidatos pelo usuário, em `recruitment.js` e em `recruitment-questionnaires.js`. Só o robô importa candidatos.
 
+### D3, etapa 3 — mapeamento dos chamados (depois das respostas da etapa 2)
+- [ ] **Campos que a sync lê com o nome do sistema antigo** e que não existem no chamado do AuvoDesk (`auvo.operations.ts`, visto na saída do `auvo:ticket-fields` de 2026-10):
+  - **responsável:** lê `responsableUserName`, mas o campo real é `userResponsableName`. Todo chamado aparece com responsável "Não informado", o que também atrapalha a busca por responsável da D10;
+  - **situação:** lê `status`, mas os campos reais são `statusDescription` e `statusType`. Hoje a situação do chamado fica vazia;
+  - **OS vinculadas:** lê `tasks`, mas o campo real é `taskIds`. O vínculo pelo lado do chamado não funciona; o vínculo pelo `ticketId` da OS continua.
+- [ ] **Mapeamento decidido na etapa 2:** encerramento (`closedAt`), primeiro atendimento (`firstAt`), prioridade, prazo pela RN-35 (`slaDue`), `needsMapping = false` só com os campos preenchidos; tipo do chamado de `requestTypeDescription`. Migration aditiva com `first_at` e `sla_due`, filtro de situação em Atendimentos ("Em aberto", "Atrasados", "Concluídos") e RN-27 reescrita.
+- [ ] **Depois do merge:** sincronizar de novo as competências passadas, para os chamados antigos ganharem os campos (operação, não migration).
+
 ### Futuro (sem tarefa definida)
 - [ ] **API sem cookie de refresh, [ADR-018](ADR/018-csrf-refresh-logout-sem-sessao.md) (proposto, prioridade baixa):**
   - a proposta: `POST /api/auth/refresh` responderia `401 UNAUTHENTICATED` e `POST /api/auth/logout` responderia `204`, em vez de `403 CSRF_INVALID`. Com cookie de refresh, o CSRF continua obrigatório;
@@ -169,13 +177,34 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 | # | Decisão | Origem | Impacto se adiar |
 |---|---|---|---|
 | D1 | **CSV do relatório (RNF-11):** o motivo do plano sugerido inclui trecho do relato do Auvo, e há campos extraídos do questionário. Isso pode expor dados de moradores? Manter, resumir ou remover? | B06 | Risco de privacidade em arquivo enviado a clientes |
-| D3 | **Chamados (needsMapping):** qual campo do AuvoDesk é o primeiro atendimento, qual é o encerramento, e qual é a regra de SLA por prioridade? Enquanto não houver definição, o SLA de chamados fica "A conferir". **Etapa 1 feita (PR #29):** o comando `auvo:ticket-fields` mostra a estrutura dos chamados sem os dados. Falta rodá-lo no servidor e decidir com a operação (seção 2); o mapeamento (etapa 3) vem depois | B05, B06, F04 `atendimentos-integracoes` | Relatório sem SLA de chamados. Em Atendimentos, todo chamado aparece "A conferir", e os filtros de situação do legado ("Em aberto", "Atrasados", "Concluídos") não voltam |
+| D3 | **Chamados (needsMapping):** qual campo do AuvoDesk é o primeiro atendimento, qual é o encerramento, e qual é a regra de SLA por prioridade? Enquanto não houver definição, o SLA de chamados fica "A conferir". **Etapa 1 feita (PR #29) e rodada em 2026-12-15:** campos candidatos identificados; faltam as respostas abaixo ("D3, etapa 2: respostas pendentes"). O mapeamento (etapa 3) vem depois (seção 3) | B05, B06, F04 `atendimentos-integracoes` | Relatório sem SLA de chamados. Em Atendimentos, todo chamado aparece "A conferir", e os filtros de situação do legado ("Em aberto", "Atrasados", "Concluídos") não voltam |
 | D4 | **Ficha técnica:** o pedido manual substitui a ficha anterior sem auditoria. Deve ser auditado? | B05 | Baixo |
 | D6 | ⚠️ **Seleções antigas do recrutamento: regra provisória** (implementada no B10; `docs/spec/recrutamento.md`, "Migração (B10)"). Encerradas mantêm o id. Ativas com id fora do padrão são renomeadas, com tabela de correspondência, e o id novo é comunicado ao operador do robô. **Falta você confirmar quais seleções estarão abertas no corte**: a lista vira o parâmetro `--active-selections` da migração | B08 | Sem a lista, a migração real para nas seleções fora do padrão |
 | D7 | **Como fazer o merge dos PRs na `Developer`:** o `DEVELOPER.md` §7.3 pede *Squash and merge* e apagar a branch depois, mas os PRs #1 a #5 entraram com *merge commit*. Seguir o documento ou ajustá-lo ao que está sendo feito? | PRs #1–#5 | Baixo: os dois funcionam, mas o documento e a prática divergem |
 | D8 | **Busca de clientes pelo ID do Auvo, cidade e contato:** a tela nova busca na API, que procura só nome e documento (RF-20). O legado filtrava no navegador também por ID de origem, cidade e contato. Buscar pelo ID que a equipe vê no Auvo vale uma mudança na API e no RF-20 (`q` também em `source_id`)? | F04 `clientes` | A equipe acha o cliente pelo nome ou documento, não pelo ID do Auvo |
 | D10 | **Busca livre em Atendimentos:** o legado buscava no navegador por número da OS ou do chamado, título e responsável. A API não tem `q` em `GET /api/operations` (RF-35), então a tela nova filtra só por tipo, período e cliente. Pôr a busca de volta exige mudar a API e o RF-35, numa tarefa própria. **Decidida em 2026-12-15: sim**, por número da OS ou do chamado, responsável e nome do cliente; falta a implementação (seção 2) | F04 `atendimentos-integracoes` | Para achar um atendimento pelo número ou pelo título, a equipe filtra por cliente e período e procura na lista |
 | D9 | **Colunas extras do CSV de clientes:** o leitor ignora colunas fora das conhecidas, como o legado. Um cliente vindo da consulta ao Auvo guarda `attributes.externalId`, e reimportá-lo por CSV com `auvo_id` apaga esse campo (hoje nada o lê). Levar as colunas extras para `attributes` ou dizer na especificação que o CSV não preserva o campo? | F04 `clientes` | Baixo hoje; vira perda de dado se algo passar a ler `attributes` |
+
+### D3, etapa 2: respostas pendentes (você confere no AuvoDesk)
+
+O `auvo:ticket-fields` rodou em 2026-12-15, na competência 2026-10, que teve 1 chamado. A tabela mostrou a estrutura, sem valores: um valor só aparece se estiver em 3 chamados. Proposta de mapeamento:
+
+| O que o sistema precisa | Campo do AuvoDesk | Falta confirmar |
+|---|---|---|
+| Encerramento | `endDate` | Se é a data em que o chamado foi encerrado, e não um prazo |
+| Primeiro atendimento | `statusAlterations[]` (`checkIn`/`checkOut` de cada situação): quando o chamado sai da primeira situação | Se a primeira situação é a de abertura |
+| Prioridade | `priority` | As opções, e qual delas é a emergencial |
+| Situação | `statusType` / `statusDescription` | Quais opções significam "encerrado" |
+| Tipo do chamado | `requestTypeDescription` | — |
+
+Perguntas:
+1. **Prioridade:** quais opções existem e qual é a emergencial (prazo de 4 h de expediente, RN-35)? As outras seriam "normal" (48 h)?
+2. **Situação:** quais opções existem, e quais significam chamado encerrado?
+3. **Data de fim:** no AuvoDesk, a data de fim do chamado de outubro é quando ele foi encerrado?
+4. **Primeiro atendimento:** contar como a saída da situação de abertura? As interações (`interactions`) vieram vazias, então não servem para isso.
+5. **Volume:** quantos chamados por mês a equipe abre no AuvoDesk? Com poucos, o SLA de chamados pesa pouco no relatório.
+
+Atalho: rodar o comando de novo numa competência com 3 chamados ou mais mostra os valores de prioridade e de situação, e responde às perguntas 1 e 2.
 
 ---
 
