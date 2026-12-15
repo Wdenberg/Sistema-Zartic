@@ -20,7 +20,7 @@ const KINDS: readonly (readonly ['' | OperationKind, string])[] = [
   ['task', 'Visitas / tarefas'],
 ];
 
-/** UUID como a API aceita (`z.uuid()`: versão 1 a 8 e variante RFC 9562). */
+/** UUID de versão 1 a 8 e variante RFC 9562, como `z.uuid()` da API (que aceita também o nulo e o máximo, que nenhum cliente tem). */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** Dia `YYYY-MM-DD` que existe no calendário, como a API aceita (`z.iso.date()`): `2026-02-30` não passa. */
@@ -71,9 +71,10 @@ export function RecordsPage({ me }: { me: Me }) {
   const customerName =
     customerId === null ? null : chosenName?.id === customerId ? chosenName.name : (list.find((op) => op.customerId === customerId)?.customerName ?? null);
   // A situação (atrasado, concluído) é a do momento da leitura, a mesma para todas as linhas. Enquanto a lista do filtro
-  // anterior fica na tela, a leitura nova ainda não tem hora: vale a abertura da tela.
-  const [openedAt] = useState(() => Date.now());
-  const now = operations.dataUpdatedAt || openedAt;
+  // anterior fica na tela, a leitura nova ainda não tem hora: vale a última leitura (ou a abertura da tela).
+  const [lastRead, setLastRead] = useState(() => Date.now());
+  if (operations.dataUpdatedAt > lastRead) setLastRead(operations.dataUpdatedAt);
+  const now = operations.dataUpdatedAt || lastRead;
 
   // Mudanças seguidas (limpar o tipo e logo escolher uma data) não se desfazem: `useSearchParam`.
   const setFilter = (key: 'kind' | 'from' | 'to' | 'customerId', value: string) => setParam(key, value);

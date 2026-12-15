@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { QueryClient } from '@tanstack/react-query';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onSessionEnded } from '../../../api/client.ts';
@@ -219,6 +219,26 @@ describe('credenciais', () => {
     expect(cacheText(client)).not.toContain('token-ficticio');
     fireEvent.click(within(box).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Fechada a janela, a mutação sai do cache (`gcTime: 0`).
+    await waitFor(() => expect(client.getMutationCache().getAll()).toHaveLength(0));
+  });
+
+  it('sem rede: o envio não fica pausado com a credencial; sai na hora e a janela pode ser fechada', async () => {
+    const sent = stubIntegrations(EDIT, {
+      extra: (request, url) => (isPut(request, url) ? apiError(502, 'UPSTREAM_ERROR', 'O Auvo recusou a API Key ou o API Token.') : undefined),
+    });
+    renderAt('/integrations', <AppRoutes />);
+    const box = await openForm();
+    onlineManager.setOnline(false);
+    try {
+      fill(box, 'chave-ficticia', 'token-ficticio');
+
+      expect(await within(box).findByRole('alert')).toBeTruthy();
+      expect(sent.filter((request) => request.method === 'PUT')).toHaveLength(1);
+      expect((within(box).getByRole('button', { name: 'Cancelar' }) as HTMLButtonElement).disabled).toBe(false);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('salvas: a janela fecha, a tela avisa e mostra "Conexão testada"; o digitado não fica no cache', async () => {

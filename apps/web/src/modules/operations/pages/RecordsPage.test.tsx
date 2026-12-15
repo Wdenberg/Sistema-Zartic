@@ -266,6 +266,43 @@ describe('lista', () => {
   });
 });
 
+describe('situação na hora da leitura', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('enquanto a lista do filtro anterior fica na tela, a situação é a da última leitura, não a da abertura', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-20T12:00:00Z'));
+    const late = operation({
+      kind: 'ticket',
+      title: 'Chamado com prazo',
+      scheduledAt: null,
+      openedAt: '2026-11-20T11:00:00.000Z',
+      slaDue: '2026-11-20T13:00:00.000Z',
+      needsMapping: false,
+      finished: null,
+    });
+    const filtered = deferred<Response>();
+    stubRecords(VIEW, (request, url) => {
+      if (!isList(request, url)) return undefined;
+      return url.searchParams.get('kind') === 'ticket' ? filtered.promise : page([late]);
+    });
+    renderAt('/records', <AppRoutes />);
+    expect(within(await row('Chamado com prazo')).getByText('Aguardando atendimento')).toBeTruthy();
+
+    // O prazo vence; "Atualizar" lê de novo e a linha fica atrasada.
+    vi.setSystemTime(new Date('2026-11-20T14:00:00Z'));
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+    await waitFor(async () => expect(within(await row('Chamado com prazo')).getByText('Atendimento atrasado')).toBeTruthy());
+
+    // Outro filtro: a lista anterior fica na tela enquanto a nova não chega, ainda atrasada.
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'ticket' } });
+    expect(await screen.findByText('Buscando…')).toBeTruthy();
+    expect(within(await row('Chamado com prazo')).getByText('Atendimento atrasado')).toBeTruthy();
+    filtered.resolve(page([late]));
+    await waitFor(() => expect(screen.queryByText('Buscando…')).toBeNull());
+  });
+});
+
 describe('filtros', () => {
   it('tipo e período vão para a URL e para a API; período invertido avisa e não consulta', async () => {
     const sent = stubRecords(VIEW, (request, url) => (isList(request, url) ? page([operation({})]) : undefined));

@@ -32,6 +32,9 @@ export function CredentialsDialog({ replacing, onClose, onSaved }: { replacing: 
       pending.current = null;
       return saveAuvoCredentials(body);
     },
+    // Sem rede, o React Query pausaria o envio com a credencial guardada e o mandaria sozinho quando a rede voltasse,
+    // mesmo com a janela fechada. Assim ele sai na hora e, sem rede, volta o erro de conexão.
+    networkMode: 'always',
     gcTime: 0,
     onSuccess: (status) => {
       queryClient.setQueryData(integrationsKeys.auvo, status);
