@@ -57,35 +57,44 @@ export const technicalDetailSchema = z
   })
   .meta({ id: 'TechnicalDetail' });
 
-/** `Operation` de docs/spec/auvo-atendimentos.md: colunas + campos da versão Sites guardados em `payload`. */
-export const operationSchema = z
-  .object({
-    id: z.uuid(),
-    kind: z.enum(operationKinds),
-    source: z.string(),
-    sourceId: z.string(),
-    sourcePeriod: z.string(),
-    customerId: z.uuid().nullable(),
-    customerSourceId: z.string().nullable(),
-    title: z.string(),
-    status: z.string().nullable(),
-    /** Agendamento da tarefa. Sempre `null` em chamado (use `openedAt`). */
-    scheduledAt: z.iso.datetime().nullable(),
-    openedAt: z.iso.datetime().nullable(),
-    /** RN-27: `firstAt`, `closedAt`, `slaDue` e `priority` ficam nulos até o mapeamento do chamado ser conferido. */
-    firstAt: z.iso.datetime().nullable(),
-    closedAt: z.iso.datetime().nullable(),
-    slaDue: z.iso.datetime().nullable(),
-    priority: z.string().nullable(),
-    owner: z.string(),
-    system: z.string(),
-    finished: z.boolean().nullable(),
-    linkedTaskIds: z.array(z.string()),
-    ticketId: z.string().nullable(),
-    needsMapping: z.boolean(),
-    technicalDetail: technicalDetailSchema.nullable(),
-    createdAt: z.iso.datetime(),
-    updatedAt: z.iso.datetime(),
+/**
+ * Campos do atendimento gravado: colunas + campos da versão Sites guardados em `payload`. São os do `ReportOperation`
+ * (relatórios), que já traz o cliente no topo do relatório.
+ */
+export const operationFieldsSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(operationKinds),
+  source: z.string(),
+  sourceId: z.string(),
+  sourcePeriod: z.string(),
+  customerId: z.uuid().nullable(),
+  customerSourceId: z.string().nullable(),
+  title: z.string(),
+  status: z.string().nullable(),
+  /** Agendamento da tarefa. Sempre `null` em chamado (use `openedAt`). */
+  scheduledAt: z.iso.datetime().nullable(),
+  openedAt: z.iso.datetime().nullable(),
+  /** RN-27: `firstAt`, `closedAt`, `slaDue` e `priority` ficam nulos até o mapeamento do chamado ser conferido. */
+  firstAt: z.iso.datetime().nullable(),
+  closedAt: z.iso.datetime().nullable(),
+  slaDue: z.iso.datetime().nullable(),
+  priority: z.string().nullable(),
+  owner: z.string(),
+  system: z.string(),
+  finished: z.boolean().nullable(),
+  linkedTaskIds: z.array(z.string()),
+  ticketId: z.string().nullable(),
+  needsMapping: z.boolean(),
+  technicalDetail: technicalDetailSchema.nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type OperationFieldsDto = z.infer<typeof operationFieldsSchema>;
+
+/** `Operation` de docs/spec/auvo-atendimentos.md: os campos gravados e o nome do cliente vinculado. */
+export const operationSchema = operationFieldsSchema
+  .extend({
+    customerName: z.string().nullable().describe('Nome do cliente vinculado (`customerId`); `null` sem vínculo.'),
   })
   .meta({ id: 'Operation' });
 export type OperationDto = z.infer<typeof operationSchema>;

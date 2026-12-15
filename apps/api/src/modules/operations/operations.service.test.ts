@@ -8,7 +8,7 @@ import { encodeCursor } from '../../shared/pagination.js';
 import type { UserPrincipal } from '../access/principal.js';
 import type { AuvoTaskDetail } from '../integrations/auvo/auvo.service.js';
 import { normalizeOperation } from '../integrations/auvo/auvo.operations.js';
-import type { OperationRecord } from './operations.repository.js';
+import type { StoredOperation } from './operations.repository.js';
 import { listOperationsQuerySchema } from './operations.schemas.js';
 import {
   DETAIL_MISMATCH_MESSAGE,
@@ -56,10 +56,11 @@ describe('OperationsService', () => {
   const query = (q: Record<string, unknown> = {}) => listOperationsQuerySchema.parse(q);
   const seed = async (org: string, raws: { kind: 'task' | 'ticket'; raw: unknown }[], period = '2026-10') => {
     uow.state.customers.set(`${org}:auvo:10`, CUSTOMER_10);
+    uow.state.customerNames.set(CUSTOMER_10, 'Cliente Fictício 10');
     const rows = raws.map(({ kind, raw }) => normalizeOperation(kind, raw, { timeZone: SP, now: clock() }));
     await uow.run(({ operations }) => operations.upsertMany(org, 'auvo', period, rows, clock()));
   };
-  const bySource = (sourceId: string, kind = 'task') => [...uow.state.operations.values()].find((o) => o.sourceId === sourceId && o.kind === kind) as OperationRecord;
+  const bySource = (sourceId: string, kind = 'task') => [...uow.state.operations.values()].find((o) => o.sourceId === sourceId && o.kind === kind) as StoredOperation;
 
   beforeEach(() => {
     clock = fakeClock();
@@ -124,6 +125,15 @@ describe('OperationsService', () => {
       expect(page.items.map((o) => o.sourceId)).toEqual(['77', '501', '503']);
     });
 
+    it('cada atendimento traz o nome do cliente vinculado; sem vínculo, `null`', async () => {
+      const page = await service.list(principal(), query({ kind: 'task' }));
+      expect(page.items.map((o) => [o.sourceId, o.customerId, o.customerName])).toEqual([
+        ['502', null, null],
+        ['501', CUSTOMER_10, 'Cliente Fictício 10'],
+        ['503', CUSTOMER_10, 'Cliente Fictício 10'],
+      ]);
+    });
+
     it('paginação por cursor percorre tudo sem repetir, inclusive os sem data', async () => {
       const seen: string[] = [];
       let cursor: string | undefined;
@@ -155,7 +165,7 @@ describe('OperationsService', () => {
       const task = bySource('501');
       const dto = await service.fetchTechnicalDetail(principal(), task.id);
       expect(fetchCalls).toEqual(['501']);
-      expect(dto).toMatchObject({ id: task.id, ticketId: '77', technicalDetail: fetched.detail });
+      expect(dto).toMatchObject({ id: task.id, ticketId: '77', technicalDetail: fetched.detail, customerName: 'Cliente Fictício 10' });
       expect(bySource('501').technicalDetail).toEqual(fetched.detail);
       expect(await cache.get(CacheKeys.reportPeriodVersion(ORG_A, '2026-10'))).toEqual(expect.any(String));
     });
@@ -194,7 +204,7 @@ describe('OperationsService', () => {
     });
   });
 
-  it('toOperationDto lê o payload com defesa contra formato inesperado', () => {
+  it('toOperationDto lê o payload com defesa contra formato inesperado e repassa o nome do cliente', () => {
     const dto = toOperationDto({
       id: '00000000-0000-4000-b000-000000000001',
       organizationId: ORG_A,
@@ -210,7 +220,17 @@ describe('OperationsService', () => {
       technicalDetail: { report: 'sem campos obrigatórios' },
       createdAt: clock(),
       updatedAt: clock(),
+      customerName: 'Cliente Fictício',
     });
-    expect(dto).toMatchObject({ title: 'Tarefa 1', openedAt: null, linkedTaskIds: ['1'], finished: null, needsMapping: true, technicalDetail: null, owner: 'Não informado' });
+    expect(dto).toMatchObject({
+      title: 'Tarefa 1',
+      openedAt: null,
+      linkedTaskIds: ['1'],
+      finished: null,
+      needsMapping: true,
+      technicalDetail: null,
+      owner: 'Não informado',
+      customerName: 'Cliente Fictício',
+    });
   });
 });

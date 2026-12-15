@@ -5,8 +5,8 @@ import { Errors } from '../../shared/errors.js';
 import { decodeCursor, toPage, type Page } from '../../shared/pagination.js';
 import { startOfDay, startOfNextDay } from '../../shared/time-zone.js';
 import type { Principal } from '../access/principal.js';
-import type { OperationRecord, OperationsUnitOfWork } from './operations.repository.js';
-import { technicalDetailSchema, type ListOperationsQuery, type OperationDto } from './operations.schemas.js';
+import type { OperationRecord, OperationsUnitOfWork, StoredOperation } from './operations.repository.js';
+import { technicalDetailSchema, type ListOperationsQuery, type OperationDto, type OperationFieldsDto } from './operations.schemas.js';
 import type { OperationsSource } from './sync.service.js';
 
 export const OPERATION_NOT_FOUND_MESSAGE = 'Atendimento não encontrado.';
@@ -19,8 +19,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const text = (v: unknown) => (typeof v === 'string' ? v : null);
 const iso = (v: unknown) => (typeof v === 'string' && isoDateTime.safeParse(v).success ? v : null);
 
-/** Colunas + `payload` (campos da versão Sites). Leitura defensiva: o `payload` é jsonb. */
-export function toOperationDto(r: OperationRecord): OperationDto {
+/** Colunas + `payload` (campos da versão Sites). Leitura defensiva: o `payload` é jsonb. Também usada pelos relatórios. */
+export function toOperationFields(r: StoredOperation): OperationFieldsDto {
   const p = isRecord(r.payload) ? r.payload : {};
   const detail = technicalDetailSchema.safeParse(r.technicalDetail);
   return {
@@ -50,6 +50,11 @@ export function toOperationDto(r: OperationRecord): OperationDto {
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };
+}
+
+/** `Operation` da API: os campos gravados e o nome do cliente vinculado. */
+export function toOperationDto(r: OperationRecord): OperationDto {
+  return { ...toOperationFields(r), customerName: r.customerName };
 }
 
 const cursorError = () =>

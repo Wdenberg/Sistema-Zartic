@@ -13,6 +13,7 @@ type OperationBody = {
   sourceId: string;
   customerId: string | null;
   customerSourceId: string | null;
+  customerName: string | null;
   scheduledAt: string | null;
   openedAt: string | null;
   title: string;
@@ -388,8 +389,23 @@ describe('sincronização e atendimentos (integração)', () => {
     it('por cliente e período, da data mais recente; chamado com scheduledAt nulo e openedAt', async () => {
       const page = await list(`customerId=${customer40}&from=2025-05-01&to=2025-05-31`);
       expect(page.items.map((o) => `${o.kind}:${o.sourceId}`)).toEqual(['task:1002', 'ticket:1004', 'task:1001']);
-      expect(page.items[0]).toMatchObject({ customerId: customer40, customerSourceId: '40', scheduledAt: '2025-06-01T01:00:00.000Z', technicalDetail: null });
+      expect(page.items[0]).toMatchObject({
+        customerId: customer40,
+        customerSourceId: '40',
+        customerName: 'Cliente Auvo 40',
+        scheduledAt: '2025-06-01T01:00:00.000Z',
+        technicalDetail: null,
+      });
       expect(page.items[1]).toMatchObject({ kind: 'ticket', scheduledAt: null, openedAt: '2025-05-20T11:00:00.000Z', title: 'Chamado fictício 1004' });
+    });
+
+    it('o nome do cliente vem do cadastro vinculado; cliente ainda não importado → `null`', async () => {
+      const page = await list('from=2025-05-01&to=2025-05-31&kind=task');
+      expect(page.items.map((o) => [o.sourceId, o.customerName])).toEqual([
+        ['1002', 'Cliente Auvo 40'],
+        ['1003', null],
+        ['1001', 'Cliente Auvo 40'],
+      ]);
     });
 
     it('o dia é contado no fuso configurado: 22h de 31/05 em São Paulo ainda é 31/05', async () => {
@@ -425,6 +441,7 @@ describe('sincronização e atendimentos (integração)', () => {
     let ops: Map<string, string>;
 
     beforeAll(async () => {
+      await importCustomers(owner, 'auvo', [{ sourceId: '50', name: 'Cliente Auvo 50' }]);
       auvo.tasks = [rawAuvoTask(701, { customerId: 50 }), rawAuvoTask(703, { customerId: 50 }), rawAuvoTask(704, { customerId: 50 })];
       auvo.tickets = [rawAuvoTicket(702, { customerId: 50 })];
       await sync(owner, 'tasks', '2026-04');
@@ -445,7 +462,7 @@ describe('sincronização e atendimentos (integração)', () => {
       const res = await send(owner, 'POST', detailUrl(opId('task:701')));
       expect(res.statusCode, res.body).toBe(200);
       const body = json<OperationBody>(res);
-      expect(body).toMatchObject({ id: opId('task:701'), ticketId: '702' });
+      expect(body).toMatchObject({ id: opId('task:701'), ticketId: '702', customerName: 'Cliente Auvo 50' });
       expect(body.technicalDetail).toEqual({
         collectedAt: ctx.clock().toISOString(),
         report: 'Relatório fictício',

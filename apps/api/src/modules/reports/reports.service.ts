@@ -3,7 +3,7 @@ import { CacheKeys, CacheTtl, type Cache } from '../../infra/cache/cache.js';
 import { Errors } from '../../shared/errors.js';
 import { startOfNextDay } from '../../shared/time-zone.js';
 import type { UserPrincipal } from '../access/principal.js';
-import { toOperationDto } from '../operations/operations.service.js';
+import { toOperationFields } from '../operations/operations.service.js';
 import { analyze, coverage, type ReportAnalysis, type ReportRecord } from './report.calculator.js';
 import { reportCsv } from './report.csv.js';
 import type { NotesRecord, ReportsUnitOfWork, ReviewRecord } from './reports.repository.js';
@@ -135,7 +135,7 @@ export class ReportsService {
     const notes = await repo.findNotes(org, customerId, query.from, query.to);
 
     const items = rows.map(({ operation, review }) => {
-      const dto = toOperationDto(operation);
+      const dto = toOperationFields(operation);
       const content = review ? this.readReview(review) : null;
       return { dto, review: review && content ? this.toReviewDto(review, content) : null, content };
     });

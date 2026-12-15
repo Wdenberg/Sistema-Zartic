@@ -15,6 +15,12 @@ const AdminModule = lazy(() => import('../modules/admin/AdminModule.tsx').then((
 const CustomersModule = lazy(() =>
   import('../modules/customers/CustomersModule.tsx').then((module) => ({ default: module.CustomersModule })),
 );
+const OperationsModule = lazy(() =>
+  import('../modules/operations/OperationsModule.tsx').then((module) => ({ default: module.OperationsModule })),
+);
+const IntegrationsModule = lazy(() =>
+  import('../modules/integrations/IntegrationsModule.tsx').then((module) => ({ default: module.IntegrationsModule })),
+);
 
 /**
  * Rotas do app (ADR-013 §2.6), as mesmas do `routes.ts`, que o proxy confere:
@@ -43,6 +49,22 @@ export function AppRoutes() {
           element={
             <ModuleRoute id="customers">
               <CustomersModule />
+            </ModuleRoute>
+          }
+        />
+        <Route
+          path="records/*"
+          element={
+            <ModuleRoute id="records">
+              <OperationsModule />
+            </ModuleRoute>
+          }
+        />
+        <Route
+          path="integrations/*"
+          element={
+            <ModuleRoute id="integrations">
+              <IntegrationsModule />
             </ModuleRoute>
           }
         />

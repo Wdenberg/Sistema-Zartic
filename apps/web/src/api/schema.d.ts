@@ -5149,6 +5149,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Nome do cliente vinculado (`customerId`); `null` sem vínculo. */
+            customerName: string | null;
         };
         OperationListInput: {
             items: components["schemas"]["OperationInput"][];
@@ -6266,6 +6268,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Nome do cliente vinculado (`customerId`); `null` sem vínculo. */
+            customerName: string | null;
         };
         OperationList: {
             items: components["schemas"]["Operation"][];

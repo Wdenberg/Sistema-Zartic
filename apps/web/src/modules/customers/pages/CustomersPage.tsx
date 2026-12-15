@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { useId, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { hasScope, type Me } from '../../../auth/session.ts';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
@@ -11,6 +11,7 @@ import { customersQuery, loadedCustomers } from '../api.ts';
 import { CustomerFormDialog } from '../components/CustomerFormDialog.tsx';
 import { CustomerTable } from '../components/CustomerTable.tsx';
 import { ImportDialog, importSummary } from '../components/ImportDialog.tsx';
+import { wantsImport } from '../open-import.ts';
 
 /** Filtro de situação, enviado à API (`?active`). Não identifica ninguém: pode ficar na URL (ADR-013 §2.5). */
 const ACTIVE_FILTERS: readonly (readonly ['' | 'true' | 'false', string])[] = [
@@ -27,7 +28,8 @@ const SEARCH_MAX = 120;
 /**
  * Carteira de clientes (RF-20 a RF-23): lista paginada por cursor, com a busca (nome ou documento) e a situação
  * filtradas na API. A busca é texto livre e não vai para a URL (ADR-013 §2.5): sai da tela ao recarregar. Cadastro e
- * importação dependem de `customers:edit`; a consulta ao Auvo, também de `integrations:edit`.
+ * importação dependem de `customers:edit`; a consulta ao Auvo, também de `integrations:edit`. Vindo do "Importar
+ * clientes" de Integrações (`OPEN_IMPORT_STATE`), a janela de importação já abre.
  */
 export function CustomersPage({ me }: { me: Me }) {
   const canEdit = hasScope(me.scopes, 'customers', 'edit');
@@ -40,7 +42,13 @@ export function CustomersPage({ me }: { me: Me }) {
   const filters = useMemo(() => ({ q, active }), [q, active]);
   // Enquanto a busca nova não chega, a lista anterior continua na tela (sem piscar "Carregando" a cada tecla).
   const customers = useInfiniteQuery({ ...customersQuery(filters), placeholderData: keepPreviousData });
-  const [open, setOpen] = useState<'new' | 'import' | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState<'new' | 'import' | null>(() => (canEdit && wantsImport(location.state) ? 'import' : null));
+  // O pedido de abrir a importação vale uma vez: sai do histórico, e voltar ou recarregar não abre a janela de novo.
+  useEffect(() => {
+    if (wantsImport(location.state)) void navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
+  }, [location, navigate]);
   const [flash, setFlash] = useState<string | null>(null);
   const list = loadedCustomers(customers.data);
   const filtered = q !== '' || active !== null;

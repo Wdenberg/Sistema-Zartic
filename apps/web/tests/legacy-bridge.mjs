@@ -20,13 +20,6 @@ vm.runInNewContext(readFileSync('public/legacy/recruitment.js','utf8'),recruitme
 const recruitment=recruitmentContext.window.ZarticRecruitment.create({esc:s=>String(s??''),head:(a,b,c,d)=>d,toast(){},openModal(){},closeModal(){},render:()=>{recruitmentHtml=recruitment.page();},can:()=>true});
 await recruitment.load();assert.match(recruitmentHtml,MISSING);
 
-// Falha do Auvo na sincronização: o ApiError da ponte traz o status do Auvo em `details.upstreamStatus` (SPEC §8.3).
-let modal='';
-const sync=vm.createContext({busy:false,mode:'real',reportMonth:'',form:{querySelector:()=>({disabled:false})},
- FormData:class{get(key){return {month:'2026-11',scope:'tickets'}[key];}},document:{getElementById:()=>null},
- api:async()=>{const error=new Error('O Auvo não respondeu.');error.details={resource:'tickets',upstreamStatus:503};throw error;},
- loadReal:async()=>true,shell(){},openModal:(title,subtitle,body)=>{modal=body;},monthLabel:m=>m,esc:s=>String(s??''),icon:()=>'',toast(){}});
-vm.runInContext(block('async function runSync('),sync);
-await vm.runInContext('runSync(form)',sync);
-assert.match(modal,/O Auvo não respondeu\./);assert.match(modal,/HTTP 503/);
-console.log('Missing bridge message in internal, processes and recruitment; Auvo upstream status read from ApiError details.');
+// A sincronização com o Auvo saiu do legado (F04): o status do Auvo em `details.upstreamStatus` é conferido em
+// src/modules/integrations/sync-state.test.ts.
+console.log('Missing bridge message in internal, processes and recruitment.');

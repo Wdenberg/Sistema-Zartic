@@ -6,6 +6,7 @@ import type {
   OperationsTxScope,
   OperationsUnitOfWork,
   OperationUpsert,
+  StoredOperation,
   SyncOutcome,
   SyncStateRecord,
   SyncStateRepository,
@@ -13,10 +14,12 @@ import type {
 } from '../../src/modules/operations/operations.repository.js';
 
 interface State {
-  operations: Map<string, OperationRecord>;
+  operations: Map<string, StoredOperation>;
   syncState: Map<string, SyncStateRecord & { organizationId: string }>;
   /** `organizationId:source:sourceId` → id do cliente (o que o repositório real lê de `customers`). */
   customers: Map<string, string>;
+  /** id do cliente → nome (o que o join com `customers` traz na leitura). */
+  customerNames: Map<string, string>;
   audit: { actor: AuditActor; entry: AuditEntry }[];
 }
 
@@ -26,14 +29,19 @@ const clone = (s: State): State => ({
   operations: new Map([...s.operations].map(([k, v]) => [k, { ...v }])),
   syncState: new Map([...s.syncState].map(([k, v]) => [k, { ...v }])),
   customers: new Map(s.customers),
+  customerNames: new Map(s.customerNames),
   audit: [...s.audit],
 });
 
 class FakeOperationsRepository implements OperationsRepository {
   constructor(private readonly state: () => State) {}
 
+  private read(r: StoredOperation): OperationRecord {
+    return { ...r, customerName: (r.customerId && this.state().customerNames.get(r.customerId)) || null };
+  }
+
   async list(organizationId: string, filter: ListOperationsFilter) {
-    const key = (r: OperationRecord) => [r.scheduledAt?.getTime() ?? -Infinity, r.id] as const;
+    const key = (r: StoredOperation) => [r.scheduledAt?.getTime() ?? -Infinity, r.id] as const;
     return [...this.state().operations.values()]
       .filter((r) => r.organizationId === organizationId)
       .filter((r) => !filter.customerId || r.customerId === filter.customerId)
@@ -52,12 +60,13 @@ class FakeOperationsRepository implements OperationsRepository {
         const as = after.scheduledAt?.getTime() ?? -Infinity;
         return s < as || (s === as && id < after.id);
       })
-      .slice(0, filter.take);
+      .slice(0, filter.take)
+      .map((r) => this.read(r));
   }
 
   async findById(organizationId: string, id: string) {
     const r = this.state().operations.get(id);
-    return r && r.organizationId === organizationId ? { ...r } : null;
+    return r && r.organizationId === organizationId ? this.read(r) : null;
   }
 
   async upsertMany(organizationId: string, source: string, period: string, rows: OperationUpsert[], at: Date) {
@@ -110,7 +119,7 @@ class FakeOperationsRepository implements OperationsRepository {
     r.technicalDetail = detail;
     if (ticketId) r.payload = { ...(r.payload as object), ticketId };
     r.updatedAt = at;
-    return { ...r };
+    return this.read(r);
   }
 }
 
@@ -142,7 +151,7 @@ class FakeSyncStateRepository implements SyncStateRepository {
 
 /** Unidade de trabalho em memória: `run` trabalha numa cópia e só publica se o callback terminar sem erro. */
 export class FakeOperationsUnitOfWork implements OperationsUnitOfWork {
-  state: State = { operations: new Map(), syncState: new Map(), customers: new Map(), audit: [] };
+  state: State = { operations: new Map(), syncState: new Map(), customers: new Map(), customerNames: new Map(), audit: [] };
   readonly operations = new FakeOperationsRepository(() => this.state);
   readonly syncState = new FakeSyncStateRepository(() => this.state);
 

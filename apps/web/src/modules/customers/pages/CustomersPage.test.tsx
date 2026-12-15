@@ -452,7 +452,8 @@ describe('importação', () => {
 
     fireEvent.click(within(box).getByRole('button', { name: /Consultar clientes do Auvo/ }));
     expect(await within(box).findByText('Configure a API Key e o API Token para conectar o Auvo.')).toBeTruthy();
-    expect(within(box).getByRole('link', { name: 'Abrir Integrações' }).getAttribute('href')).toBe('/#/integrations');
+    // Integrações migrou (F04): o link vai à tela nova, sem passar pelo legado.
+    expect(within(box).getByRole('link', { name: 'Abrir Integrações' }).getAttribute('href')).toBe('/integrations');
   });
 
   it('Auvo com mais de 1000: grava em lotes; falha no segundo diz o que o primeiro gravou e aponta o ID', async () => {
