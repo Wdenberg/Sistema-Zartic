@@ -49,7 +49,7 @@ O RF-23 é atendido pela rota `POST /api/integrations/auvo/customers-preview`, e
   - Upsert por (`organization_id`, `source`, `source_id`), em blocos de até 500 linhas, numa única transação (tudo ou nada). O mesmo `sourceId` em `csv` e em `auvo` gera clientes distintos, e documento igual não mescla.
   - A reimportação substitui nome, documento, `active`, contato, endereço e `attributes`. Cliente idêntico ao gravado não é tocado e não incrementa `revision`. `updated` conta só os que mudaram; `total` = tamanho do lote.
   - Corpo de até 4 MiB nesta rota. Auditoria `customer.imported` com `after` = `{ source, created, updated, total }`, sem a lista de clientes.
-- **Cache:** cadastro e importação invalidam `overview:v1:{orgId}` depois do commit.
+- **Cache:** cadastro e importação invalidam `overview:v1:{orgId}` depois do commit. A importação também troca a versão `report-data:v1:{orgId}`, porque pode mudar o nome de um cliente que o relatório pronto mostra.
 
 ## Modelo de dados
 
@@ -65,4 +65,4 @@ O RF-23 é atendido pela rota `POST /api/integrations/auvo/customers-preview`, e
 
 ## Cache
 
-Sem chaves próprias. Cadastro e importação invalidam `overview:v1:{orgId}` ([artigos e visão geral](artigos-visao-geral.md)).
+Sem chaves próprias. Cadastro e importação invalidam `overview:v1:{orgId}` ([artigos e visão geral](artigos-visao-geral.md)); a importação troca `report-data:v1:{orgId}` ([relatórios](relatorios.md)).
