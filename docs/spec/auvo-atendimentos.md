@@ -71,6 +71,12 @@
   - chamado: `id` → `sourceId`; `title`/`description` → `title`; `tasks[].taskID` → `linkedTaskIds`; `responsableUserName` → `owner`. A abertura (`creationDate`) também vai para `scheduled_at`, como **data de referência** para filtrar e ordenar; na resposta, `scheduledAt` do chamado é sempre `null`;
   - ambos: `creationDate` → `openedAt`; `taskStatus`/`status` → `status` (até 60 caracteres); `customerId` → `customerSourceId`; `ticketId`. Sem ID → `502`;
   - RN-27: `firstAt`, `closedAt`, `slaDue` e `priority` ficam `null` e `needsMapping = true` até o mapeamento do chamado ser conferido. Nada disso é derivado de check-out ou `finished` da tarefa.
+  - Para conferir o mapeamento (decisão D3), o operador do servidor roda o CLI `auvo:ticket-fields` (`DEVELOPER.md` §5):
+    - lê até `--pages` páginas (1 a 40, padrão 3) dos chamados de uma competência, com a credencial gravada da organização. Só `POST /v2/login` e `GET /v2/tickets` (RN-22). Nada é gravado nem auditado, como na pré-visualização de clientes;
+    - imprime só a estrutura de cada campo: os tipos, quantos itens o preenchem e quantos valores parecem data, com o formato (dígitos trocados por 9);
+    - valores só aparecem em campos que são lista curta de opções, como prioridade e situação: até 20 valores diferentes, de até 40 caracteres, que se repetem;
+    - nunca aparecem os valores de campos com dado pessoal em qualquer parte do caminho (e-mail, telefone, documento, endereço, usuário, responsável, solicitante, cliente), de texto livre (título, descrição, observação) ou de identificadores. Também não aparecem valores com cara de e-mail, telefone, documento ou nome próprio;
+    - com mais de uma organização configurada, exige `--org`.
 - **Execução (RF-31/32):**
   - grava `running` (auditoria `auvo.sync_started`), lê até 40 páginas da competência e faz o upsert. Termina `succeeded` com `count` = registros lidos e `upstreamStatus = 200` (auditoria `auvo.sync_finished`, `after` = `{ resource, period, count, created, updated }`);
   - qualquer falha grava `failed` com `count = null`, o HTTP do Auvo (ou `null`) e a mensagem do erro, ou "Falha ao consultar ou salvar esta etapa. A sincronização precisa ser repetida." para erro inesperado (auditoria `auvo.sync_failed`, `after` = `{ resource, period, upstreamStatus, code }`). A resposta é o próprio erro (`502`, `422` sem credencial...);
