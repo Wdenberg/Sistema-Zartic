@@ -358,3 +358,153 @@ Operação
 - **Orçamento:** o chunk de Clientes tem 6,4 KiB. O limite de +15% sobre o legado é da F06 e compara o grupo do `internal.js` inteiro quando o último módulo dele migrar; os números vão na descrição do PR.
 - **E2E fora da CI**, como na Administração: precisa de um PostgreSQL de serviço no job, decisão do mantenedor.
 - **`eslint .` local** analisa arquivos ignorados pelo git (o ESLint *flat* não lê o `.gitignore`). Pôr `playwright-report/` nos `ignores` do `eslint.config.js` evitaria isso, numa tarefa à parte.
+
+## Relatório de entrega: `atendimentos-integracoes`
+
+A F04 de Atendimentos e Integrações está pronta em `feat/web-atendimentos-integracoes`, a partir da `Developer` (`4e398d4`).
+
+**Verificado no último commit de código (`b06984c`):**
+- front: `typecheck`, `lint`, `test` (Vitest: 31 arquivos, 317 testes; legados: 10 de 10), `build` e `bundle:check`:
+  - o vendor continua com 91,0 KiB (limite 100). A carga inicial de `/records` é de 109,8 KiB e a de `/integrations`, de 110,3 KiB (limite 150);
+  - os chunks de Atendimentos (4,2 KiB) e Integrações (4,9 KiB) só carregam na rota. Os estados de tela (`States`, 4,1 KiB) e o pedido de importação (0,1 KiB) viraram chunks compartilhados. `/customers` ficou em 109,4 KiB (era 108,1) e `/admin` em 114,2 KiB (era 113,2);
+- API: `typecheck` e `lint` limpos, e `test` com 71 arquivos, 810 testes, 12 pulados, no `4dfee26`. A API não mudou depois dele.
+
+**E2E com Playwright (Chromium), contra a API local e um PostgreSQL descartável:** seed e 17 cenários verdes, três deles novos (`e2e/operations.spec.ts`). Rodou no `90316df`, no `72fed68`, no `7630526` e no `b06984c`, cada vez com banco novo. No `72fed68` ele pegou um defeito real que o Vitest não via: com dois filtros mudados em sequência rápida, o segundo desfazia o primeiro (corrigido no `7630526`).
+
+**Testes que provam o que dizem:** mutações no código novo (o código volta ao defeito e a suíte falha):
+- 7 antes da revisão. Uma passou de verdade: o botão "Configurar Auvo" escondido sem `integrations:edit`, sem teste para quem importa clientes mas não edita Integrações. O teste entrou e a mutação passou a ser pega. Outra mexia só num tipo e foi refeita na linha do cálculo, pega;
+- 17 depois da revisão: as 13 que a revisão apontou, a credencial de volta às `variables` da mutação, e a validação de dia, de UUID e o aviso de substituição. Todas pegas. Para a do pedido de importação (I18), o `LocationProbe` dos testes passou a expor o `state` da navegação;
+- 1 na correção dos filtros seguidos, pega no teste do hook e no da tela;
+- 3 depois da revisão curta (R1 a R3), todas pegas.
+
+**Conferência visual** no `7630526` (desktop 1440 px e celular 390 px), 15 telas em cada: Integrações (estado, credencial com `400`, sincronização e resultado, conferência, ajuda) e Atendimentos (lista, busca de cliente, filtros, ficha gravada, ficha com `422`, período invertido, chamado). Dela saiu um ajuste: no celular, a conferência rolava de lado e escondia a coluna das visitas, onde aparece a falha. Agora cada mês empilha chamados e visitas, com o nome de cada um. A visão geral legada mostra "Recurso não encontrado.", como antes desta branch: ela ainda chama `/api/internal/data` (painel, "Rotas antigas").
+
+**Revisão independente** (sessão nova, sem o histórico desta, `DEVELOPER.md` §7.3) da branch inteira (`90316df`): [relatório](../../reviews/2026-12-15-feat-web-atendimentos-integracoes.md). Nenhum achado alto, um médio e quatro baixos, todos corrigidos no `72fed68`:
+- **médio:** depois de um `400` ou `502`, a API Key e o API Token ficavam nas `variables` da mutação, no cache do React Query, enquanto a janela ficava aberta. Agora o envio passa por uma referência que a requisição lê e zera, e os testes conferem o cache com a janela aberta;
+- a situação da linha calculada com hora zero enquanto a lista do filtro anterior fica na tela;
+- dia e UUID da URL que a API recusaria passavam no front;
+- treze proteções sem teste;
+- a busca de cliente testada no relógio real.
+
+**Revisão curta do `72fed68`** (outra sessão nova), por tocar o tratamento da credencial: seção "Revisão do commit de correções" no mesmo relatório. O achado médio está corrigido: a credencial não fica em `variables`, cache, erro, `Request` nem DOM depois do envio. Nenhum achado alto ou médio. Três baixos, corrigidos no `b06984c`:
+- **R1:** sem rede, o React Query pausava o envio antes de chamá-lo, com a credencial guardada, e o mandava sozinho quando a rede voltasse, mesmo com a janela fechada. Agora sai na hora (`networkMode: 'always'`);
+- **R2:** durante o "Buscando…", a situação voltava à hora da abertura da tela, e não à da última leitura;
+- **R3:** o teste já não falhava sem o `gcTime: 0`.
+
+Dois commits ficaram sem revisão:
+- O `7630526` não toca área sensível (filtros na URL e CSS). As duas mudanças têm teste conferido por mutação e passaram no E2E e na conferência visual.
+- O `b06984c` toca a janela de credenciais, mas aplica a correção que a revisão curta propôs e validou numa cópia. Cada mudança tem teste conferido por mutação.
+
+1. Resumo
+
+- **Atendimentos em React** em `/records` e **Integrações** em `/integrations`, carregados sob demanda, pelo cliente da F02 e pelo TanStack Query.
+- **Atendimentos:**
+  - lista paginada por cursor, com "Carregar mais"; cada linha mostra título, número no Auvo, cliente, data, situação e responsável;
+  - filtros de tipo, período (dias) e cliente enviados à API. Na URL vão só o tipo, as datas e o UUID do cliente; o texto da busca de cliente fica na tela;
+  - o atendimento abre numa janela com os dados e a ficha técnica. "Consultar ficha do Auvo" só na tarefa e só com `records:edit` ou `reports:edit`.
+- **Integrações:**
+  - estado da conexão; credenciais testadas e salvas pela API, em campos de senha limpos a cada tentativa, sem nada guardado no navegador;
+  - sincronização por competência, chamados e depois visitas: a falha de uma etapa não bloqueia a outra, e o resultado de cada uma fica na tela;
+  - conferência por competência, e o atalho "Importar clientes", que abre a importação na tela de Clientes.
+- **API:** `Operation` ganhou `customerName`, o nome do cliente vinculado, para a lista mostrar o cliente sem outra consulta (decisão do mantenedor). Especificação e fragmento do changelog atualizados.
+- **`409`: N/A.** Nada editável aqui tem `revision`: a credencial é "a última gravação vence" (`docs/spec/auvo-atendimentos.md`), e o `409` da sincronização (outra execução em andamento) aparece na etapa.
+- **Saíram** do `internal.js` as telas, janelas, formulários e ações de Atendimentos e Integrações, e o CSS que ficou sem uso.
+
+2. Arquivos
+
+Criados
+- `apps/web/src/modules/operations/`:
+  - `OperationsModule.tsx`, `api.ts` e `status.ts` (situação, número e cliente da linha);
+  - `pages/RecordsPage.tsx`;
+  - `components/`: `OperationList.tsx`, `OperationDialog.tsx` e `CustomerFilter.tsx`;
+  - testes: `status.test.ts` e `pages/RecordsPage.test.tsx`.
+- `apps/web/src/modules/integrations/`:
+  - `IntegrationsModule.tsx`, `api.ts` e `sync-state.ts` (selos da sincronização e conferência por mês);
+  - `pages/IntegrationsPage.tsx`;
+  - `components/`: `CredentialsDialog.tsx`, `SyncDialog.tsx`, `SyncCoverage.tsx` e `HelpDialog.tsx`;
+  - testes: `sync-state.test.ts` e `pages/IntegrationsPage.test.tsx`.
+- `apps/web/src/modules/customers/open-import.ts`.
+- `apps/web/src/lib/`: `period.ts` e `use-search-param.ts`, com testes.
+- `apps/web/e2e/operations.spec.ts`.
+- `docs/changelog/unreleased/feat-web-atendimentos-integracoes.md` e `docs/reviews/2026-12-15-feat-web-atendimentos-integracoes.md`.
+
+Alterados
+- `apps/api/`:
+  - `src/modules/operations/`: `operations.schemas.ts`, `operations.repository.ts`, `operations.service.ts` e `operations.service.test.ts`;
+  - `src/modules/reports/`: `reports.schemas.ts` e `reports.service.ts` (continuam com o `Operation` sem o nome);
+  - `test/fakes/operations-uow.ts`, `test/integration/operations.test.ts` e `openapi.json`.
+- `apps/web/`:
+  - `src/api/schema.d.ts` (gerado);
+  - `src/app/App.tsx`, `routes.ts` e `Shell.test.tsx` (o exemplo de módulo legado passou para Relatórios);
+  - `src/modules/customers/pages/CustomersPage.tsx` e o teste;
+  - `src/styles/app.css`, `internal.css` e `styles.css`;
+  - `src/test/render.tsx` (o `state` da navegação no `LocationProbe`);
+  - `public/legacy/internal.js`;
+  - `e2e/env.ts`, `e2e/seed.setup.ts`, `tests/legacy-session.mjs`, `tests/legacy-bridge.mjs` e `README.md`.
+- `docs/spec/auvo-atendimentos.md`.
+- Este prompt (relatório).
+
+3. Decisões que não estavam na documentação
+
+- **`customerName` na API** (mudança aditiva de contrato, escolhida pelo mantenedor): nome atual do cliente vinculado ou `null`, na lista e na resposta da ficha técnica, por junção com `customers` filtrada pela organização. O `ReportOperation` não muda. Está em `docs/spec/auvo-atendimentos.md` e no fragmento do changelog.
+- **Endereços e diretórios:** `/records` e `/integrations`; os diretórios seguem o ADR-013 §2.2 (`operations` e `integrations`). Qualquer sub-rota volta à raiz do módulo.
+- **Filtros de Atendimentos:**
+  - tipo ("Todos os registros", "Chamados", "Visitas / tarefas"), período em dias inclusivos (`from`/`to`) e cliente, todos na API e na URL. Período invertido avisa e não consulta. Valor da URL que a API recusaria é ignorado;
+  - o cliente é escolhido numa busca por nome ou documento (`GET /api/customers`, 8 resultados, 300 ms sem digitar), com `customers:view` ou `reports:view`, como a rota. O nome mostrado vem da escolha ou do `customerName` dos atendimentos;
+  - mudanças seguidas na URL não se desfazem (`useSearchParam`).
+- **Saíram do legado sem substituto** (item 5):
+  - a busca livre (número, título, responsável), porque a API não tem `q` em `/api/operations`;
+  - os filtros de situação ("Em aberto", "Atrasados", "Concluídos"), que o legado aplicava no navegador sobre a base inteira;
+  - o contador de registros e o "Histórico de importações", substituído pela conferência por competência.
+- **Situação na linha** (`status.ts`), a partir dos campos da API: tarefa finalizada, aberta ou "A conferir"; chamado "A conferir" enquanto `needsMapping` (RN-27), senão concluído, atrasado ou em andamento, pela hora da leitura.
+- **Ficha técnica:** consultada no Auvo só a pedido, substitui a anterior, mostra relato, respostas e horários, e relê a lista. O `422` e o `502` aparecem na janela, com o código.
+- **Credenciais:** campos `password` com `autoComplete="new-password"`, limpos a cada envio; o corpo não vira `variables` da mutação, e a mutação sai do cache ao fechar. O `400` vai ao campo, com foco. A janela não fecha durante o teste. Com o estado da conexão desconhecido, avisa que a conexão nova substitui a atual.
+- **Sincronização:** competência sugerida é o mês corrente no fuso da empresa, entre `2020-01` e ele; chamados e depois visitas, ou só um. O `400` para na primeira etapa; os outros erros ficam na etapa. A janela não fecha durante a execução. Ao terminar, relê a conferência e as listas de Atendimentos.
+- **Conferência:** uma linha por competência, com chamados e visitas lado a lado (empilhados no celular); a carteira de clientes fica de fora. Em Atendimentos, um resumo com as seis etapas mais recentes.
+- **"Importar clientes":** link para `/customers` com `state` de navegação (fora da URL) que abre a importação, com `customers:edit`. O pedido sai do histórico ao chegar: recarregar ou voltar não reabre a janela.
+- **Visão geral legada:** os cartões levam à lista sem filtro e as linhas de "Atendimentos em destaque" deixaram de abrir o atendimento legado (item 5).
+
+4. Checklist do `AGENTS.md` §6
+
+Build e qualidade
+- ✅ `pnpm --filter @zartic360/api typecheck` sem erros.
+- ✅ `pnpm --filter @zartic360/api lint` sem erros.
+- ✅ `pnpm --filter @zartic360/api test`: 71 arquivos, 810 testes, 12 pulados.
+- ✅ Sem `console.log`, `any` ou `TODO` no código novo. Front: `typecheck`, `lint`, `test`, `build` e `bundle:check` limpos. Nenhuma dependência nova.
+
+Segurança
+- N/A `config.access`: nenhuma rota nova nem escopo alterado. A rota de atendimentos só ganhou um campo na resposta. Na tela, as ações seguem os escopos do `/me`, e a API continua decidindo (`403` forçado no E2E em credenciais, sincronização e ficha).
+- ✅ `organization_id`: a junção nova com `customers` compara a organização do atendimento e a do cliente, além da FK composta; o teste de integração confere o nome.
+- ✅ Nenhum segredo nem dado pessoal em resposta, log, auditoria, URL ou teste:
+  - a credencial não fica em estado, cache nem URL depois do envio (teste com a janela aberta e fechada);
+  - na URL vão só tipo, datas e UUID; a busca de cliente fica na tela;
+  - o E2E nunca envia credencial que pareça válida, e os testes usam dados fictícios.
+- ✅ Zod: o schema de resposta de `Operation` declara `customerName`. No front, os limites são os da API (credencial 2000, busca 120).
+
+Banco
+- N/A migration: nenhuma tabela ou coluna nova; só uma junção na leitura.
+- N/A nomes e transações: idem.
+
+Contratos e documentação
+- ✅ Schema de resposta, `openapi.json` e `schema.d.ts` atualizados; o teste do arquivo OpenAPI confere.
+- ✅ Especificação: `docs/spec/auvo-atendimentos.md` (contrato de `Operation`) e o fragmento `docs/changelog/unreleased/feat-web-atendimentos-integracoes.md`.
+- ✅ ADR: nenhum ADR alterado e nenhuma decisão arquitetural nova.
+- N/A `.env.example` e `config/env.ts`: nenhuma variável nova.
+
+Operação
+- N/A auditoria: o front não audita; credencial, sincronização e ficha já são auditadas pela API.
+- N/A logs e métricas: nenhuma integração externa nova.
+- N/A cache de servidor: nenhum novo. No React Query, sincronização e ficha invalidam as consultas de Atendimentos e da conferência.
+
+5. Pendências e riscos
+
+- **Painel:** depois do merge, marcar em `docs/TAREFAS-RESTANTES.md` a F04 de Atendimentos e Integrações como feita.
+- **Decisões para o mantenedor** (nota 6 da revisão; nenhuma muda o código desta branch):
+  - **busca livre em Atendimentos** (número da OS ou do chamado, título, responsável): exige `q` em `GET /api/operations`, mudança da API e do RF-35, numa tarefa própria;
+  - **filtros de situação** ("Em aberto", "Atrasados", "Concluídos"): dependem do mapeamento dos campos do AuvoDesk (RN-27); hoje todo chamado fica "A conferir";
+  - **visão geral:** os cartões não filtram mais a lista e as linhas de destaque não abrem o atendimento. Fica para a F04 de `artigos-visao-geral`, que pode levar a `/records?kind=ticket` e abrir o atendimento por id.
+- **Ficha técnica no relatório:** o relatório legado ainda chama `/api/internal/auvo/technical-detail`. Sai na F04 de `relatorios`.
+- **Dados fictícios do `internal.js` (`demo()`, `status`, `chip`):** ficam, porque a visão geral e os relatórios legados ainda os usam (ADR-013 §2.13).
+- **Orçamento:** os chunks de Atendimentos (4,2 KiB) e Integrações (4,9 KiB). O limite de +15% sobre o legado é da F06 e mede o grupo do `internal.js` inteiro quando o último módulo dele migrar.
+- **E2E fora da CI**, como nos módulos anteriores: precisa de um PostgreSQL de serviço no job, decisão do mantenedor.
+- **Campo de data no Chromium do E2E** aparece como `mm/dd/yyyy` (o idioma do navegador de teste); no navegador da equipe segue o idioma dele.
