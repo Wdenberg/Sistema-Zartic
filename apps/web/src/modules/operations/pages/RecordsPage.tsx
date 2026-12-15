@@ -20,12 +20,19 @@ const KINDS: readonly (readonly ['' | OperationKind, string])[] = [
   ['task', 'Visitas / tarefas'],
 ];
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** UUID como a API aceita (`z.uuid()`: versão 1 a 8 e variante RFC 9562). */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Dia `YYYY-MM-DD` que existe no calendário, como a API aceita (`z.iso.date()`): `2026-02-30` não passa. */
+function isDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 
 /**
- * Filtros da URL (ADR-013 §2.5: tipo, dias e o UUID do cliente, nada que identifique pessoa). Valor fora do formato é
- * ignorado, em vez de ir para a API e voltar 400.
+ * Filtros da URL (ADR-013 §2.5: tipo, dias e o UUID do cliente, nada que identifique pessoa). Valor que a API recusaria
+ * é ignorado, em vez de ir para a API e voltar 400.
  */
 function filtersOf(params: URLSearchParams): OperationFilters {
   const kind = params.get('kind');
@@ -34,8 +41,8 @@ function filtersOf(params: URLSearchParams): OperationFilters {
   const customerId = params.get('customerId') ?? '';
   return {
     kind: kind === 'task' || kind === 'ticket' ? kind : null,
-    from: DAY.test(from) ? from : '',
-    to: DAY.test(to) ? to : '',
+    from: isDay(from) ? from : '',
+    to: isDay(to) ? to : '',
     customerId: UUID.test(customerId) ? customerId.toLowerCase() : null,
   };
 }
@@ -63,8 +70,10 @@ export function RecordsPage({ me }: { me: Me }) {
   // O nome do cliente do filtro: o escolhido nesta tela ou, vindo da URL, o dos atendimentos (todos são dele).
   const customerName =
     customerId === null ? null : chosenName?.id === customerId ? chosenName.name : (list.find((op) => op.customerId === customerId)?.customerName ?? null);
-  // A situação (atrasado, concluído) é a do momento da leitura, o mesmo para todas as linhas.
-  const now = operations.dataUpdatedAt;
+  // A situação (atrasado, concluído) é a do momento da leitura, a mesma para todas as linhas. Enquanto a lista do filtro
+  // anterior fica na tela, a leitura nova ainda não tem hora: vale a abertura da tela.
+  const [openedAt] = useState(() => Date.now());
+  const now = operations.dataUpdatedAt || openedAt;
 
   function setFilter(key: 'kind' | 'from' | 'to' | 'customerId', value: string) {
     const next = new URLSearchParams(params);

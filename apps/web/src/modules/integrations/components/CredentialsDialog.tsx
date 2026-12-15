@@ -17,15 +17,21 @@ const FORM_ID = 'auvo-credentials-form';
 /**
  * Conectar o Auvo (RF-30): a API testa o login e uma consulta de clientes antes de gravar, cifrada, a API Key e o
  * API Token. As credenciais nunca voltam ao navegador (RN-28), então a janela sempre abre vazia, e os campos são limpos
- * a cada envio, com sucesso ou falha. A mutação não fica no cache (`gcTime: 0`), para o que foi digitado não durar além
- * da janela. `400` vira a mensagem no campo; o teste recusado (`502`) fica no aviso.
+ * a cada envio, com sucesso ou falha. O que foi digitado não vira `variables` da mutação, que o React Query guarda no
+ * cache enquanto a janela está aberta: vai por uma referência que o envio lê e zera. E a mutação sai do cache ao fechar
+ * a janela (`gcTime: 0`). `400` vira a mensagem no campo; o teste recusado (`502`) fica no aviso.
  */
 export function CredentialsDialog({ replacing, onClose, onSaved }: { replacing: boolean; onClose: () => void; onSaved: (status: AuvoStatus) => void }) {
   const queryClient = useQueryClient();
   const idPrefix = useId();
   const [values, setValues] = useState(EMPTY);
+  const pending = useRef<AuvoCredentials | null>(null);
   const save = useMutation({
-    mutationFn: saveAuvoCredentials,
+    mutationFn: () => {
+      const body = pending.current ?? EMPTY;
+      pending.current = null;
+      return saveAuvoCredentials(body);
+    },
     gcTime: 0,
     onSuccess: (status) => {
       queryClient.setQueryData(integrationsKeys.auvo, status);
@@ -41,8 +47,9 @@ export function CredentialsDialog({ replacing, onClose, onSaved }: { replacing: 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (save.isPending) return;
+    pending.current = { apiKey: values.apiKey, apiToken: values.apiToken };
     setValues(EMPTY);
-    save.mutate({ apiKey: values.apiKey, apiToken: values.apiToken });
+    save.mutate();
   }
 
   const field = (key: Field, label: string, placeholder: string, hint?: string) => {

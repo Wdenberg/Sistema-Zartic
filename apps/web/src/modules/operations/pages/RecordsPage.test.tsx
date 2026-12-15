@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onSessionEnded } from '../../../api/client.ts';
 import { AppRoutes } from '../../../app/App.tsx';
 import { apiError, callsOf, deferred, json, stubModuleApi, type Route } from '../../../test/api-stub.ts';
 import { installDialogPolyfill } from '../../../test/dialog.ts';
 import { renderAt, setBrowserPath } from '../../../test/render.tsx';
+import type { SyncState } from '../../integrations/api.ts';
 import type { Operation } from '../api.ts';
 
 /**
@@ -72,9 +73,38 @@ const page = (items: Operation[], nextCursor: string | null = null) => json(200,
 const isList = (request: Request, url: URL) => request.method === 'GET' && url.pathname === '/api/operations';
 const isSyncState = (request: Request, url: URL) => request.method === 'GET' && url.pathname === '/api/integrations/auvo/sync-state';
 
-/** API de Atendimentos: a conferência vazia e as rotas do teste. */
+/** API de Atendimentos: as rotas do teste e, se elas não responderem, a conferência vazia. */
 function stubRecords(scopes: string[], route: Route) {
-  return stubModuleApi(scopes, (request, url) => (isSyncState(request, url) ? json(200, { items: [] }) : route(request, url)));
+  return stubModuleApi(scopes, async (request, url) => (await route(request, url)) ?? (isSyncState(request, url) ? json(200, { items: [] }) : undefined));
+}
+
+const syncState = (overrides: Partial<SyncState>): SyncState => ({
+  resource: 'tasks',
+  period: '2026-11',
+  status: 'succeeded',
+  count: 3,
+  upstreamStatus: 200,
+  errorMessage: null,
+  startedAt: '2026-11-20T15:00:00.000Z',
+  finishedAt: '2026-11-20T15:00:04.000Z',
+  updatedAt: '2026-11-20T15:00:04.000Z',
+  ...overrides,
+});
+
+/**
+ * Digita no filtro de cliente e passa os 300 ms do debounce num relógio falso, só do `setTimeout` e só nesse trecho
+ * (ADR-013 §2.8). O resto (respostas, React Query, `findBy`) volta ao relógio normal.
+ */
+function typeCustomer(value: string) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    fireEvent.change(screen.getByLabelText('Filtrar por cliente'), { target: { value } });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 const listCalls = (sent: Request[]) => callsOf(sent).filter((call) => call.startsWith('GET /api/operations'));
@@ -161,6 +191,64 @@ describe('lista', () => {
     expect(await screen.findByText('Visita recuperada')).toBeTruthy();
   });
 
+  it('"Atualizar" relê a lista e a conferência; a falha ao reler avisa e mantém a lista; o resumo deixa a carteira de fora', async () => {
+    let fail = false;
+    const sent = stubRecords(VIEW, (request, url) => {
+      if (isSyncState(request, url)) {
+        return json(200, {
+          items: [
+            syncState({ resource: 'customers', period: '2026-11', count: 40 }),
+            syncState({ resource: 'tasks', status: 'failed', count: null, upstreamStatus: 401, errorMessage: 'O Auvo recusou a consulta.' }),
+          ],
+        });
+      }
+      if (!isList(request, url)) return undefined;
+      return fail ? apiError(500, 'INTERNAL_ERROR', 'Erro interno ao reler.', 'req-reler') : page([operation({ title: 'Visita mantida' })]);
+    });
+    renderAt('/records', <AppRoutes />);
+
+    const summary = await screen.findByRole('region', { name: 'Conferência da sincronização' });
+    expect(summary.querySelectorAll('.sync-result')).toHaveLength(1);
+    expect(within(summary).getByText('Visitas / tarefas Auvo')).toBeTruthy();
+    expect(within(summary).getByText('HTTP 401')).toBeTruthy();
+    await screen.findByText('Visita mantida');
+
+    fail = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Erro interno ao reler.');
+    expect(screen.getByText('Visita mantida')).toBeTruthy();
+    expect(callsOf(sent).filter((call) => call.startsWith('GET /api/integrations/auvo/sync-state'))).toHaveLength(2);
+  });
+
+  it('falha ao ler a conferência: o aviso no lugar do resumo, e a lista continua', async () => {
+    stubRecords(VIEW, (request, url) => {
+      if (isSyncState(request, url)) return apiError(500, 'INTERNAL_ERROR', 'Erro interno. Tente novamente.', 'req-sync');
+      return isList(request, url) ? page([operation({ title: 'Visita sem resumo' })]) : undefined;
+    });
+    renderAt('/records', <AppRoutes />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.querySelector('details code')?.textContent).toBe('req-sync');
+    expect(await screen.findByText('Visita sem resumo')).toBeTruthy();
+  });
+
+  it('"Carregar mais" com falha: o aviso, e a primeira página fica', async () => {
+    stubRecords(VIEW, (request, url) => {
+      if (!isList(request, url)) return undefined;
+      return url.searchParams.get('cursor') ? apiError(500, 'INTERNAL_ERROR', 'Erro interno. Tente novamente.', 'req-mais') : page([operation({ title: 'Visita da primeira página' })], 'cursor-2');
+    });
+    renderAt('/records', <AppRoutes />);
+    await screen.findByText('Visita da primeira página');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Carregar mais' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.querySelector('details code')?.textContent).toBe('req-mais');
+    expect(screen.getByText('Visita da primeira página')).toBeTruthy();
+  });
+
   it('"Carregar mais" envia o cursor e acrescenta a página; some na última', async () => {
     const sent = stubRecords(VIEW, (request, url) => {
       if (!isList(request, url)) return undefined;
@@ -208,6 +296,13 @@ describe('filtros', () => {
     await screen.findByText('Nenhum atendimento nesta seleção.');
     expect(listCalls(sent)).toEqual(['GET /api/operations?kind=ticket&to=2026-11-30']);
     expect((screen.getByLabelText('Tipo') as HTMLSelectElement).value).toBe('ticket');
+    cleanup();
+
+    // Dia que não existe e UUID sem versão também ficam de fora: a API os recusaria com 400.
+    const again = stubRecords(VIEW, (request, url) => (isList(request, url) ? page([]) : undefined));
+    renderAt('/records?from=2026-02-30&to=2026-03-01&customerId=00000000-0000-0000-0000-0000000000c1', <AppRoutes />);
+    await screen.findByText('Nenhum atendimento nesta seleção.');
+    expect(listCalls(again)).toEqual(['GET /api/operations?to=2026-03-01']);
   });
 
   it('cliente: a busca fica na tela e só o UUID escolhido vai para a URL e a API; "Limpar cliente" tira o filtro', async () => {
@@ -228,7 +323,7 @@ describe('filtros', () => {
     renderAt('/records', <AppRoutes />);
     await screen.findByText('Visita preventiva');
 
-    fireEvent.change(screen.getByLabelText('Filtrar por cliente'), { target: { value: 'Azul' } });
+    typeCustomer('Azul');
     fireEvent.click(await screen.findByRole('button', { name: /Condomínio Fictício Azul/ }));
 
     expect(await screen.findByText('Visita do Azul')).toBeTruthy();
@@ -252,7 +347,8 @@ describe('filtros', () => {
 
     expect(await screen.findByText('Residencial Fictício', { selector: '.customer-chosen strong' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Limpar cliente' }));
-    fireEvent.change(await screen.findByLabelText('Filtrar por cliente'), { target: { value: 'Inexistente' } });
+    await screen.findByLabelText('Filtrar por cliente');
+    typeCustomer('Inexistente');
     expect(await screen.findByText('Nenhum cliente encontrado.')).toBeTruthy();
   });
 });
@@ -293,6 +389,32 @@ describe('atendimento e ficha técnica', () => {
     expect(within(box).getByRole('button', { name: 'Atualizar ficha do Auvo' })).toBeTruthy();
     expect(callsOf(sent)).toContain(`POST /api/operations/${visit.id}/technical-detail`);
     await waitFor(() => expect(listCalls(sent)).toHaveLength(2));
+  });
+
+  it('durante a consulta: nada fecha a janela e o botão não repete a chamada', async () => {
+    const visit = operation({ title: 'Visita em consulta' });
+    const detail = deferred<Response>();
+    const sent = stubRecords(EDIT, (request, url) => {
+      if (isList(request, url)) return page([visit]);
+      if (isDetail(request, url)) return detail.promise;
+      return undefined;
+    });
+    renderAt('/records', <AppRoutes />);
+    fireEvent.click(await row('Visita em consulta'));
+    const box = await screen.findByRole('dialog', { name: 'Visita em consulta' });
+
+    fireEvent.click(within(box).getByRole('button', { name: 'Consultar ficha do Auvo' }));
+
+    const busy = await within(box).findByRole('button', { name: 'Consultando o Auvo…' });
+    expect((busy as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(busy);
+    expect((within(box).getByRole('button', { name: 'Fechar' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(box).getByRole('button', { name: 'Fechar janela' }));
+    expect(screen.getByRole('dialog', { name: 'Visita em consulta' })).toBeTruthy();
+    expect(callsOf(sent).filter((call) => call.startsWith('POST'))).toHaveLength(1);
+
+    detail.resolve(json(200, { ...visit, technicalDetail: { collectedAt: '2026-11-21T13:00:00.000Z', report: 'Relato recebido.', answers: [], times: [] } }));
+    expect(await within(box).findByText('Relato recebido.')).toBeTruthy();
   });
 
   it('falha na consulta (422/502): a mensagem da API na janela, com o código', async () => {

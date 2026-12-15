@@ -163,7 +163,8 @@ export function IntegrationsPage({ me }: { me: Me }) {
 
       {open === 'credentials' && (
         <CredentialsDialog
-          replacing={configured}
+          // Sem saber o estado (erro ao ler), avisa como se houvesse conexão: a nova só substitui a atual se passar no teste.
+          replacing={configured || status.isError}
           onClose={() => setOpen(null)}
           onSaved={() => {
             setFlash('Conexão testada e salva. Agora importe os clientes e sincronize os atendimentos.');

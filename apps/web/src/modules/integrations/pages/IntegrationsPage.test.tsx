@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { QueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onSessionEnded } from '../../../api/client.ts';
@@ -6,6 +7,7 @@ import { AppRoutes } from '../../../app/App.tsx';
 import { apiError, callsOf, deferred, json, stubModuleApi, validationError } from '../../../test/api-stub.ts';
 import { installDialogPolyfill } from '../../../test/dialog.ts';
 import { renderAt, setBrowserPath } from '../../../test/render.tsx';
+import { operationsKeys } from '../../operations/api.ts';
 import type { SyncState } from '../api.ts';
 
 /**
@@ -52,6 +54,10 @@ const syncState = (overrides: Partial<SyncState>): SyncState => ({
   updatedAt: '2026-11-20T15:00:04.000Z',
   ...overrides,
 });
+
+/** Tudo o que o React Query guarda: estado das mutações (com `variables`) e dados das consultas. */
+const cacheText = (client: QueryClient) =>
+  JSON.stringify([client.getMutationCache().getAll().map((mutation) => mutation.state), client.getQueryCache().getAll().map((query) => query.state.data)]);
 
 const is = (request: Request, url: URL, method: string, path: string) => request.method === method && url.pathname === path;
 const dialog = (name: string) => screen.findByRole('dialog', { name });
@@ -128,6 +134,20 @@ describe('conexão com o Auvo', () => {
     expect(await screen.findByText('Conexão testada')).toBeTruthy();
   });
 
+  it('erro ao ler a conexão, para quem edita: "Configurar Auvo" segue disponível e avisa que pode substituir uma conexão', async () => {
+    stubModuleApi(EDIT, (request, url) => {
+      if (is(request, url, 'GET', STATUS)) return apiError(500, 'INTERNAL_ERROR', 'Erro interno. Tente novamente.');
+      if (is(request, url, 'GET', STATE)) return json(200, { items: [] });
+      return undefined;
+    });
+    renderAt('/integrations', <AppRoutes />);
+
+    await screen.findByRole('button', { name: 'Tentar novamente' });
+    fireEvent.click(screen.getByRole('button', { name: 'Configurar Auvo' }));
+    const box = await dialog('Conectar sua conta Auvo');
+    expect(within(box).getByText(/A conexão nova substitui a atual só se passar no teste\./)).toBeTruthy();
+  });
+
   it('/#/integrations vai para a tela nova; sem integrations:view, "Área sem permissão" sem chamar a API', async () => {
     stubIntegrations(VIEW);
     renderAt('/#/integrations', <AppRoutes />);
@@ -162,7 +182,7 @@ describe('credenciais', () => {
     const sent = stubIntegrations(EDIT, {
       extra: (request, url) => (isPut(request, url) ? validationError([{ field: 'body.apiKey', message: 'Preencha a API Key e o API Token.' }]) : undefined),
     });
-    renderAt('/integrations', <AppRoutes />);
+    const { client } = renderAt('/integrations', <AppRoutes />);
     const box = await openForm();
     const key = within(box).getByLabelText('API Key / APP KEY') as HTMLInputElement;
     const token = within(box).getByLabelText('API Token') as HTMLInputElement;
@@ -176,13 +196,16 @@ describe('credenciais', () => {
     expect([key.value, token.value]).toEqual(['', '']);
     const put = sent.find((request) => request.method === 'PUT');
     expect(put && (await bodyOf(put))).toEqual({ apiKey: '   ', apiToken: 'token-ficticio' });
+    // Com a janela ainda aberta, o que foi digitado não está em nenhum cache.
+    expect(screen.getByRole('dialog', { name: 'Conectar sua conta Auvo' })).toBeTruthy();
+    expect(cacheText(client)).not.toContain('token-ficticio');
   });
 
   it('teste recusado pelo Auvo (502): a mensagem na janela, e a conexão continua como estava', async () => {
     stubIntegrations(EDIT, {
       extra: (request, url) => (isPut(request, url) ? apiError(502, 'UPSTREAM_ERROR', 'O Auvo recusou a API Key ou o API Token.', 'req-502') : undefined),
     });
-    renderAt('/integrations', <AppRoutes />);
+    const { client } = renderAt('/integrations', <AppRoutes />);
     const box = await openForm();
 
     fill(box, 'chave-ficticia', 'token-ficticio');
@@ -191,6 +214,11 @@ describe('credenciais', () => {
     expect(alert.textContent).toContain('O Auvo recusou a API Key ou o API Token.');
     expect(alert.querySelector('details code')?.textContent).toBe('req-502');
     expect(screen.getByText('Aguardando configuração')).toBeTruthy();
+    // A janela segue aberta para nova tentativa, sem guardar o que foi enviado.
+    expect(cacheText(client)).not.toContain('chave-ficticia');
+    expect(cacheText(client)).not.toContain('token-ficticio');
+    fireEvent.click(within(box).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('salvas: a janela fecha, a tela avisa e mostra "Conexão testada"; o digitado não fica no cache', async () => {
@@ -204,6 +232,8 @@ describe('credenciais', () => {
     // Enquanto testa, os campos e os botões ficam travados, e a janela não fecha.
     expect(await within(box).findByText('Testando a conexão com o Auvo. Pode levar alguns segundos.')).toBeTruthy();
     expect((within(box).getByRole('button', { name: 'Testando a conexão…' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(box).getByRole('button', { name: 'Cancelar' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(cacheText(client)).not.toContain('chave-ficticia');
     fireEvent.click(within(box).getByRole('button', { name: 'Fechar janela' }));
     expect(screen.getByRole('dialog', { name: 'Conectar sua conta Auvo' })).toBeTruthy();
 
@@ -273,6 +303,28 @@ describe('sincronização', () => {
     expect(within(row).getByText('HTTP 401')).toBeTruthy();
     expect(within(row).getByText('O Auvo recusou a consulta.')).toBeTruthy();
     expect(within(row).getByText('3 recebidos')).toBeTruthy();
+  });
+
+  it('em andamento: a janela não fecha nem cancela; ao terminar, a lista de Atendimentos em cache é relida', async () => {
+    at('2026-11-20T15:00:00Z');
+    const run = deferred<Response>();
+    stubIntegrations(EDIT, { extra: (request, url) => (isSync(request, url) ? run.promise : undefined) });
+    const { client } = renderAt('/integrations', <AppRoutes />);
+    const listKey = operationsKeys.list({ kind: null, from: '', to: '', customerId: null });
+    client.setQueryData(listKey, { pages: [{ items: [], nextCursor: null }], pageParams: [null] });
+
+    const box = await start('tasks');
+
+    expect(await within(box).findByText('Consultando visitas e tarefas Auvo…')).toBeTruthy();
+    expect((within(box).getByRole('button', { name: 'Cancelar' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(box).getByRole('button', { name: /Sincronizando/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(box).getByRole('button', { name: 'Fechar janela' }));
+    expect(screen.getByRole('dialog', { name: 'Sincronizar atendimentos' })).toBeTruthy();
+    expect(client.getQueryState(listKey)?.isInvalidated).toBe(false);
+
+    run.resolve(json(200, syncState({ resource: 'tasks', count: 2 })));
+    expect(await within(box).findByText('Consultas concluídas para conferência · novembro de 2026')).toBeTruthy();
+    expect(client.getQueryState(listKey)?.isInvalidated).toBe(true);
   });
 
   it('só um recurso, quando escolhido; sem credencial (422) e com outra execução (409), cada etapa mostra a mensagem', async () => {
@@ -357,6 +409,8 @@ describe('atalho para a importação de clientes', () => {
 
     expect(await dialog('Importar clientes')).toBeTruthy();
     expect(screen.getByTestId('location').textContent).toBe('/customers');
+    // O pedido sai do histórico ao chegar: recarregar ou voltar a esta entrada não reabre a janela.
+    await waitFor(() => expect(screen.getByTestId('location').dataset.state).toBe('null'));
     // Fechar não reabre: o pedido sai do histórico ao chegar.
     fireEvent.click(screen.getByRole('button', { name: 'Fechar janela' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
