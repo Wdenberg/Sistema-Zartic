@@ -15,7 +15,7 @@ export interface TicketFieldsDeps {
 
 /**
  * Corpo do comando `auvo:ticket-fields` (D3): valida os argumentos, escolhe a organização com o Auvo configurado,
- * lê a amostra de chamados e imprime só a estrutura deles (`auvo.fields.ts`). O log leva só contagens.
+ * lê a amostra de chamados e imprime a estrutura deles, com as regras de `auvo.fields.ts`. O log leva só contagens.
  */
 export async function runTicketFields(argv: string[], deps: TicketFieldsDeps): Promise<void> {
   const values = parseCliArgs({ period: { type: 'string' }, pages: { type: 'string' }, org: { type: 'string' } }, TICKET_FIELDS_USAGE, argv);
@@ -38,6 +38,7 @@ export async function runTicketFields(argv: string[], deps: TicketFieldsDeps): P
 
   const tickets = await deps.auvo.sampleTickets(organizationId, values.period, pages);
   deps.log.info({ organizationId, period: values.period, pages, count: tickets.length }, 'auvo_ticket_fields_read');
-  for (const line of formatFieldReport(describeFields(tickets), { period: values.period, count: tickets.length, maxPages: pages })) deps.out(line);
+  const report = formatFieldReport(describeFields(tickets), { period: values.period, count: tickets.length, maxPages: pages });
+  for (const line of report) deps.out(line);
   if (tickets.length === 0) deps.out('Nenhum chamado nesta competência. Tente outra, com chamados abertos ou encerrados.');
 }

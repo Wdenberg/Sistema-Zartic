@@ -1,199 +1,252 @@
 import { describe, expect, it } from 'vitest';
-import { describeFields, formatFieldReport, type FieldSummary } from './auvo.fields.js';
+import { describeFields, formatFieldReport, MIN_TICKETS_PER_VALUE, type FieldReport } from './auvo.fields.js';
 
-const field = (fields: FieldSummary[], path: string) => {
-  const found = fields.find((f) => f.path === path);
+const field = (report: FieldReport, path: string) => {
+  const found = report.fields.find((f) => f.path === path);
   if (!found) throw new Error(`campo ${path} ausente`);
   return found;
 };
-
-/** Chamados fictícios no formato cru, com dados que nunca podem aparecer na saída. */
-const PRIVATE = [
-  'Portão da garagem travado',
-  'Câmera 3 sem imagem desde ontem',
-  'Atendente Fictícia',
-  'Pessoa Solicitante',
-  'solicitante@cliente.invalid',
-  '(00) 90000-0000',
-  '123.456.789-00',
-  'Rua Exemplo, 100',
-  'Observação livre do chamado',
-];
-
-const tickets = [
-  {
-    id: 1,
-    title: PRIVATE[0],
-    priority: 'Alta',
-    status: 'Aberto',
-    creationDate: '2026-11-03T08:00:00',
-    closeDate: null,
-    responsableUserName: PRIVATE[2],
-    requester: { name: PRIVATE[3], email: PRIVATE[4], phone: PRIVATE[5] },
-    document: PRIVATE[6],
-    extra: PRIVATE[8],
-    tasks: [{ taskID: 501, checkInDate: '2026-11-03T09:10:00' }],
-    tags: ['portao', 'urgente'],
-  },
-  {
-    id: 2,
-    title: PRIVATE[1],
-    priority: 'Média',
-    status: 'Fechado',
-    creationDate: '2026-11-04T10:00:00',
-    closeDate: '05/11/2026 16:00',
-    responsableUserName: PRIVATE[2],
-    requester: { name: PRIVATE[3], email: PRIVATE[4], phone: PRIVATE[5] },
-    document: PRIVATE[6],
-    extra: 'Outra observação',
-    tasks: [{ taskID: 502 }, { taskID: 503, checkInDate: '' }],
-    tags: ['camera'],
-  },
-  {
-    id: 3,
-    title: 'Interfone mudo',
-    priority: 'Média',
-    status: 'Aberto',
-    creationDate: '2026-11-05T11:00:00Z',
-    responsableUserName: 'Outra Atendente',
-    address: PRIVATE[7],
-    document: PRIVATE[6],
-    extra: 'Terceira observação',
-    tasks: [],
-  },
-  {
-    id: 4,
-    title: 'Cerca sem energia',
-    priority: 'Alta',
-    status: 'Fechado',
-    creationDate: '2026-11-06T12:00:00',
-    closeDate: '2026-11-07T09:00:00',
-    responsableUserName: 'Outra Atendente',
-    document: PRIVATE[6],
-    extra: 'Quarta observação',
-  },
-];
+const print = (items: readonly unknown[]) => formatFieldReport(describeFields(items), { period: '2026-11', count: items.length, maxPages: 3 }).join('\n');
+const times = <T>(n: number, make: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => make(i));
+const shown = (report: FieldReport, path: string) => field(report, path).values.map((v) => v.value);
 
 describe('auvo.fields: estrutura dos chamados sem os dados (D3)', () => {
-  const fields = describeFields(tickets);
-  const output = formatFieldReport(fields, { period: '2026-11', count: tickets.length, maxPages: 3 }).join('\n');
-
-  it('nunca imprime texto livre, nome, e-mail, telefone, documento ou endereço', () => {
-    for (const value of PRIVATE) expect(output, value).not.toContain(value);
-    expect(field(fields, 'title')).toMatchObject({ values: null, hiddenReason: 'o nome indica texto livre' });
-    // Qualquer parte do caminho conta: `requester.*` inteiro é dado pessoal.
-    expect(field(fields, 'requester.email')).toMatchObject({ values: null, hiddenReason: 'o nome indica dado pessoal' });
-    expect(field(fields, 'requester.name')).toMatchObject({ values: null, hiddenReason: 'o nome indica dado pessoal' });
-    expect(field(fields, 'responsableUserName')).toMatchObject({ values: null, hiddenReason: 'o nome indica dado pessoal' });
-    // O nome do campo não denuncia, mas o valor tem cara de documento.
-    expect(field(fields, 'document')).toMatchObject({ values: null });
-    // Nome neutro e texto que não se repete: muitos valores diferentes.
-    expect(field(fields, 'extra')).toMatchObject({ values: null, hiddenReason: 'muitos valores diferentes' });
-    // Identificadores e valores genéricos (campos personalizados) ficam ocultos mesmo se repetidos.
-    expect(field(fields, 'id')).toMatchObject({ values: null, hiddenReason: 'identificador' });
-    expect(field(fields, 'tasks[].taskID')).toMatchObject({ values: null, hiddenReason: 'identificador' });
-    const custom = describeFields([{ customFields: [{ value: 'Síndica Fictícia' }] }, { customFields: [{ value: 'Síndica Fictícia' }] }]);
-    expect(field(custom, 'customFields[].value')).toMatchObject({ present: 2, values: null, hiddenReason: 'o nome indica texto livre' });
-  });
-
-  it('nome de pessoa repetido: oculto pelo nome do campo ou pela cara do valor', () => {
-    const people = describeFields(
-      Array.from({ length: 6 }, (_, i) => ({
-        owner: i % 2 ? 'Pessoa Fictícia' : 'Outra Pessoa',
-        customerName: 'Condomínio Fictício',
-        createdBy: 'Atendente Teste',
-        // Nome neutro: só a cara do valor denuncia.
-        atendimento: i % 2 ? 'Carlos da Silva' : 'Ana Souza',
-      })),
-    );
-    for (const path of ['owner', 'customerName', 'createdBy']) expect(field(people, path), path).toMatchObject({ values: null, hiddenReason: 'o nome indica dado pessoal' });
-    expect(field(people, 'atendimento')).toMatchObject({ values: null, hiddenReason: 'valores com cara de dado pessoal' });
-    const output = formatFieldReport(people, { period: '2026-11', count: 6, maxPages: 1 }).join('\n');
-    for (const name of ['Pessoa Fictícia', 'Outra Pessoa', 'Condomínio', 'Atendente Teste', 'Carlos', 'Ana Souza']) expect(output, name).not.toContain(name);
-  });
-
-  it('campo de nome neutro: e-mail, telefone, documento e texto longo ficam ocultos pela cara do valor', () => {
-    const repeated = (value: string) => describeFields([{ extra: value }, { extra: value }, { extra: value }]);
-    for (const value of ['portaria@cliente.invalid', '(00) 90000-0000', '123.456.789-00', '00000000000']) {
-      expect(repeated(value)[0], value).toMatchObject({ values: null, hiddenReason: 'valores com cara de dado pessoal' });
-    }
-    expect(repeated('Texto repetido com mais de quarenta caracteres no total')[0]).toMatchObject({ values: null, hiddenReason: 'valores longos' });
-    // Curto e repetido, sem cara de dado pessoal: aparece.
-    expect(repeated('Portaria')[0]?.values).toEqual([{ value: 'Portaria', count: 3 }]);
-  });
-
-  it('lista de opções: descrição, nome e id da prioridade ou da situação aparecem', () => {
-    const choices = describeFields(
-      Array.from({ length: 6 }, (_, i) => ({
-        priority: { id: i % 3, description: ['Baixa', 'Normal', 'Emergencial'][i % 3] },
-        priorityId: i % 3,
-        ticketStatusDescription: i < 4 ? 'Em Andamento' : 'Finalizado',
-        type: { name: 'Corretiva' },
-      })),
-    );
-    expect(field(choices, 'priority.description').values).toEqual([
-      { value: 'Baixa', count: 2 },
-      { value: 'Emergencial', count: 2 },
-      { value: 'Normal', count: 2 },
+  it('estrutura: tipos, preenchimento e total de campos, listas e objetos internos', () => {
+    const report = describeFields([
+      { id: 1, closeDate: null, requester: { name: 'Pessoa A' }, tasks: [{ taskID: 501, checkInDate: '2026-11-03T09:10:00' }], tags: ['a', 'b'] },
+      { id: 2, closeDate: '05/11/2026 16:00', requester: { name: 'Pessoa B' }, tasks: [{ taskID: 502 }, { taskID: 503, checkInDate: '' }], tags: ['c'] },
+      { id: 3, address: 'Rua Exemplo, 100', tasks: [] },
+      { id: 4, closeDate: '2026-11-07T09:00:00' },
     ]);
-    expect(field(choices, 'priority.id').values?.map((v) => v.value)).toEqual(['0', '1', '2']);
-    expect(field(choices, 'priorityId').values).toHaveLength(3);
-    // Título com iniciais maiúsculas não é confundido com nome próprio numa lista de opções.
-    expect(field(choices, 'ticketStatusDescription').values).toEqual([
-      { value: 'Em Andamento', count: 4 },
-      { value: 'Finalizado', count: 2 },
-    ]);
-    expect(field(choices, 'type.name').values).toEqual([{ value: 'Corretiva', count: 6 }]);
+    expect(field(report, 'id')).toMatchObject({ types: ['number'], present: 4, total: 4, choice: false, values: [] });
+    // Nulo e ausente não contam como preenchido; os dois formatos de data aparecem.
+    expect(field(report, 'closeDate')).toMatchObject({ types: ['null', 'string'], present: 2, total: 4, dates: 2 });
+    expect(field(report, 'closeDate').dateFormats.map((d) => d.format).sort()).toEqual(['99/99/9999 99:99', '9999-99-99T99:99:99']);
+    // Lista vazia não conta como preenchida; os campos dos elementos contam sobre os 3 elementos.
+    expect(field(report, 'tasks')).toMatchObject({ types: ['array'], present: 2, total: 4 });
+    expect(field(report, 'tasks[].taskID')).toMatchObject({ present: 3, total: 3 });
+    expect(field(report, 'tasks[].checkInDate')).toMatchObject({ present: 1, total: 3, dates: 1 });
+    expect(field(report, 'requester.name')).toMatchObject({ present: 2, total: 2 });
+    expect(field(report, 'tags[]')).toMatchObject({ present: 3, total: 3 });
+    expect(field(report, 'address')).toMatchObject({ present: 1, total: 4 });
   });
 
-  it('mostra os valores de campos que são lista curta de opções', () => {
-    expect(field(fields, 'priority')).toMatchObject({
-      present: 4,
-      total: 4,
-      values: [
-        { value: 'Alta', count: 2 },
-        { value: 'Média', count: 2 },
-      ],
-    });
-    expect(field(fields, 'status').values).toEqual([
-      { value: 'Aberto', count: 2 },
-      { value: 'Fechado', count: 2 },
-    ]);
-    expect(output).toContain('| priority | string | 4/4 | - | "Alta" ×2 · "Média" ×2 |');
-  });
-
-  it('datas: conta e mostra só o formato, nunca o valor', () => {
-    expect(field(fields, 'creationDate')).toMatchObject({
-      present: 4,
+  it('datas: conta e mostra só o formato, nunca o valor, nem em campo de opção', () => {
+    const items = times(4, (i) => ({ creationDate: i < 3 ? '2026-11-03T08:00:00' : '2026-11-05T11:00:00Z', statusDate: '2026-11-04' }));
+    const report = describeFields(items);
+    expect(field(report, 'creationDate')).toMatchObject({
       dates: 4,
-      values: null,
-      hiddenReason: 'datas',
       dateFormats: [
         { format: '9999-99-99T99:99:99', count: 3 },
         { format: '9999-99-99T99:99:99Z', count: 1 },
       ],
     });
-    // Nulo e ausente não contam como preenchido; os dois formatos aparecem.
-    expect(field(fields, 'closeDate')).toMatchObject({ types: ['null', 'string'], present: 2, total: 4, dates: 2 });
-    expect(field(fields, 'closeDate').dateFormats.map((d) => d.format).sort()).toEqual(['99/99/9999 99:99', '9999-99-99T99:99:99']);
-    expect(output).not.toContain('2026-11-03');
+    expect(field(report, 'statusDate')).toMatchObject({ dates: 4, values: [], hiddenValues: 0 });
+    expect(print(items)).not.toContain('2026-11-0');
   });
 
-  it('listas e objetos: campos dos elementos e dos objetos internos, com o total certo', () => {
-    // 3 elementos em `tasks`: o check-in falta em um e está vazio em outro.
-    expect(field(fields, 'tasks[].taskID')).toMatchObject({ present: 3, total: 3 });
-    expect(field(fields, 'tasks[].checkInDate')).toMatchObject({ present: 1, total: 3, dates: 1 });
-    // Lista vazia não conta como preenchida.
-    expect(field(fields, 'tasks')).toMatchObject({ types: ['array'], present: 2, total: 4 });
-    expect(field(fields, 'requester.name')).toMatchObject({ present: 2, total: 2, values: null });
-    expect(field(fields, 'tags[]')).toMatchObject({ present: 3, total: 3, values: null, hiddenReason: 'muitos valores diferentes' });
-    // Campo que só alguns chamados têm.
-    expect(field(fields, 'address')).toMatchObject({ present: 1, total: 4 });
+  it('campos de opção: valores de prioridade, situação, tipo, nível e SLA que se repetem aparecem', () => {
+    const report = describeFields(
+      times(12, (i) => ({
+        priority: ['Baixa', 'Normal', 'Emergencial'][i % 3],
+        priorityId: i % 3,
+        ticketStatusDescription: i < 8 ? 'Em Andamento' : 'Finalizado',
+        status: { id: i % 2, description: i % 2 ? 'Aberto' : 'Fechado' },
+        type: { name: 'Corretiva' },
+        situação: 'Aguardando',
+        state: i % 2 ? 'Em Atendimento' : 'Aguardando Cliente',
+        fase: 'Concluído',
+        criticidade: 'Alta',
+        firstResponseSla: i % 2 ? 'No prazo' : 'Atrasado',
+        exceptionKind: 'Nenhuma',
+        finished: i % 2 === 0,
+      })),
+    );
+    expect(field(report, 'priority')).toMatchObject({
+      choice: true,
+      hiddenValues: 0,
+      values: [
+        { value: 'Baixa', count: 4 },
+        { value: 'Emergencial', count: 4 },
+        { value: 'Normal', count: 4 },
+      ],
+    });
+    expect(shown(report, 'priorityId')).toEqual(['0', '1', '2']);
+    // Iniciais maiúsculas não são confundidas com nome de pessoa num campo de opção.
+    expect(shown(report, 'ticketStatusDescription')).toEqual(['Em Andamento', 'Finalizado']);
+    expect(shown(report, 'status.description')).toEqual(['Aberto', 'Fechado']);
+    expect(shown(report, 'status.id')).toEqual(['0', '1']);
+    expect(shown(report, 'type.name')).toEqual(['Corretiva']);
+    // Acento no nome do campo; termos que antes caíam como dado pessoal por trecho (`cidade`, `respons`, `cep`).
+    expect(shown(report, 'situação')).toEqual(['Aguardando']);
+    expect(shown(report, 'state')).toEqual(['Aguardando Cliente', 'Em Atendimento']);
+    expect(shown(report, 'fase')).toEqual(['Concluído']);
+    expect(shown(report, 'criticidade')).toEqual(['Alta']);
+    expect(shown(report, 'firstResponseSla')).toEqual(['Atrasado', 'No prazo']);
+    expect(shown(report, 'exceptionKind')).toEqual(['Nenhuma']);
+    // Booleano fora da lista de opções: só a estrutura.
+    expect(field(report, 'finished')).toMatchObject({ choice: false, values: [] });
   });
 
-  it('tabela pronta para colar, com `|` escapado', () => {
-    const lines = formatFieldReport(describeFields([{ status: 'A|B' }, { status: 'A|B' }]), { period: '2026-11', count: 2, maxPages: 1 });
-    expect(lines[0]).toBe('Chamados do Auvo · competência 2026-11 · 2 lido(s), até 1 página(s)');
-    expect(lines).toContain('| status | string | 2/2 | - | "A\\|B" ×2 |');
+  it(`valor raro não aparece: precisa estar em ${MIN_TICKETS_PER_VALUE} chamados distintos`, () => {
+    const items = times(30, (i) => ({
+      status: i < 20 ? 'Aberto' : i < 29 ? 'Fechado' : 'Aguardando MARIA SOUZA',
+      type: i < 29 ? 'Corretiva' : 'Outro: portão da casa 12',
+      // Em 2 chamados não basta; em 3, aparece.
+      priority: i < 2 ? 'Duas vezes' : i < 5 ? 'Três vezes' : 'Normal',
+      // Repetido 3 vezes dentro de um só chamado não conta como 3 chamados.
+      statusChanges: i === 0 ? [{ status: 'Texto do chamado 1' }, { status: 'Texto do chamado 1' }, { status: 'Texto do chamado 1' }] : [{ status: 'Aberto' }],
+    }));
+    const report = describeFields(items);
+    expect(field(report, 'status')).toMatchObject({
+      values: [
+        { value: 'Aberto', count: 20 },
+        { value: 'Fechado', count: 9 },
+      ],
+      hiddenValues: 1,
+    });
+    expect(field(report, 'type')).toMatchObject({ values: [{ value: 'Corretiva', count: 29 }], hiddenValues: 1 });
+    expect(shown(report, 'priority')).toEqual(['Normal', 'Três vezes']);
+    expect(field(report, 'statusChanges[].status')).toMatchObject({ values: [{ value: 'Aberto', count: 29 }], hiddenValues: 3 });
+    const output = print(items);
+    for (const text of ['MARIA SOUZA', 'portão da casa 12', 'Duas vezes', 'Texto do chamado 1']) expect(output, text).not.toContain(text);
+    expect(output).toContain('| status | string | 30/30 | - | "Aberto" ×20 · "Fechado" ×9 · +1 oculto(s) |');
+
+    // Competência com um só chamado: nenhum valor aparece.
+    expect(describeFields([{ status: 'Aberto', priority: 'Alta' }]).fields.flatMap((f) => f.values)).toEqual([]);
+  });
+
+  it('fora dos campos de opção, nenhum valor aparece: nomes de pessoa e texto livre repetidos', () => {
+    const items = times(12, (i) => ({
+      status: { id: 1, description: 'Aberto', changedBy: i % 2 ? 'Maria Souza' : 'Carlos Lima' },
+      statusChangedBy: i % 2 ? 'Maria Souza' : 'Carlos Lima',
+      team: { id: 3, name: 'Suporte', leader: 'Ana Paula Souza' },
+      teamMember: i % 3 ? 'João Pereira' : 'Bruna Alves',
+      priorityUpdatedBy: 'Ricardo Gomes',
+      closedBy: i % 2 ? 'MARIA SOUZA' : 'CARLOS LIMA',
+      finishedBy: 'maria souza',
+      attendedBy: 'Maria',
+      resolvedBy: 'Maria S.',
+      lastModifiedBy: "Pedro D'Ávila",
+      subject: 'Portão travado no bloco C',
+      assunto: 'Falar com a síndica Joana',
+      motivo: 'Inadimplência do morador',
+      local: 'Torre 2, apto 51',
+      vehicle: 'ABC1D23',
+      lat: -23.5505,
+      ramal: '4021',
+      tasks: [{ taskID: 501, orientation: 'Chave com o Sr. Carlos' }],
+    }));
+    const report = describeFields(items);
+    const output = print(items);
+    for (const text of ['Maria', 'MARIA', 'maria', 'Carlos', 'CARLOS', 'Ana Paula', 'João', 'Bruna', 'Ricardo', 'Pedro', 'Portão', 'Joana', 'Inadimplência', 'Torre', 'ABC1D23', '23.5505', '4021', 'Suporte']) {
+      expect(output, text).not.toContain(text);
+    }
+    for (const path of ['status.changedBy', 'statusChangedBy', 'team.name', 'team.leader', 'teamMember', 'priorityUpdatedBy', 'closedBy', 'subject', 'tasks[].orientation']) {
+      expect(field(report, path), path).toMatchObject({ choice: false, values: [], hiddenValues: 0 });
+    }
+    expect(output).toContain('| closedBy | string | 12/12 | - | não mostrados |');
+    // O campo de opção vizinho continua aparecendo.
+    expect(shown(report, 'status.description')).toEqual(['Aberto']);
+  });
+
+  it('palavra de pessoa no caminho bloqueia até um campo de opção', () => {
+    const report = describeFields(
+      times(6, () => ({
+        customerType: 'Condomínio',
+        requester: { status: 'Ativo' },
+        userStatus: 'Ativo',
+        endereço: { tipo: 'Residencial' },
+        responsibleType: 'Interno',
+        closedBy: { type: 'Técnico' },
+      })),
+    );
+    for (const path of ['customerType', 'requester.status', 'userStatus', 'endereço.tipo', 'responsibleType', 'closedBy.type']) {
+      expect(field(report, path), path).toMatchObject({ choice: false, values: [] });
+    }
+  });
+
+  it('em campo de opção, valor com cara de e-mail, telefone ou documento, ou longo, fica oculto', () => {
+    const values = ['portaria@cliente.invalid', '3333-4444', '(11) 3333-4444', '123.456.789-00', 'Aguardando retorno do cliente para agendamento', 'Aberto'];
+    const items = times(18, (i) => ({ status: values[i % values.length] }));
+    expect(field(describeFields(items), 'status')).toMatchObject({ values: [{ value: 'Aberto', count: 3 }], hiddenValues: 15 });
+    for (const value of values.slice(0, 5)) expect(print(items), value).not.toContain(value);
+  });
+
+  it('no máximo 20 valores por campo; os outros contam como ocultos', () => {
+    const report = describeFields(times(75, (i) => ({ status: `Situação ${String(i % 25).padStart(2, '0')}` })));
+    expect(field(report, 'status').values).toHaveLength(20);
+    expect(field(report, 'status').hiddenValues).toBe(15);
+  });
+
+  it('rótulo genérico só vale quando o pai direto é campo de opção', () => {
+    const report = describeFields(
+      times(6, () => ({
+        priority: { description: 'Alta', history: [{ note: 'Cliente pediu urgência', description: 'Revisado pela equipe' }] },
+        statusChanges: [{ status: 'Fechado', description: 'Encerrado pelo atendente' }],
+      })),
+    );
+    expect(shown(report, 'priority.description')).toEqual(['Alta']);
+    expect(field(report, 'priority.history[].note')).toMatchObject({ choice: false, values: [] });
+    expect(field(report, 'priority.history[].description')).toMatchObject({ choice: false, values: [] });
+    expect(field(report, 'statusChanges[].description')).toMatchObject({ choice: false, values: [] });
+    expect(shown(report, 'statusChanges[].status')).toEqual(['Fechado']);
+  });
+
+  it('campos personalizados: o rótulo aparece, e o valor de um rótulo de opção vira campo à parte', () => {
+    const items = times(6, (i) => ({
+      customFields: [
+        { id: 9, description: 'Prioridade', value: i % 2 ? 'Alta' : 'Baixa' },
+        { id: 10, description: 'Nome do síndico', value: 'Joana Fictícia' },
+        { id: 11, description: 'Tipo de chamado', value: 'Corretiva' },
+        { id: 12, description: 'Tipo de cliente', value: 'Pessoa Física' },
+        { id: 13, description: 'Bloco', value: 'A' },
+      ],
+    }));
+    const report = describeFields(items);
+    expect(shown(report, 'customFields[].description')).toEqual(['Bloco', 'Nome do síndico', 'Prioridade', 'Tipo de chamado', 'Tipo de cliente']);
+    expect(field(report, 'customFields[].value «Prioridade»')).toMatchObject({
+      present: 6,
+      total: 6,
+      values: [
+        { value: 'Alta', count: 3 },
+        { value: 'Baixa', count: 3 },
+      ],
+    });
+    expect(shown(report, 'customFields[].value «Tipo de chamado»')).toEqual(['Corretiva']);
+    // Rótulo sem termo de opção, ou com palavra de pessoa: o valor fica só na estrutura.
+    expect(report.fields.map((f) => f.path)).not.toContain('customFields[].value «Bloco»');
+    expect(report.fields.map((f) => f.path)).not.toContain('customFields[].value «Nome do síndico»');
+    expect(report.fields.map((f) => f.path)).not.toContain('customFields[].value «Tipo de cliente»');
+    expect(field(report, 'customFields[].value')).toMatchObject({ choice: false, values: [] });
+    const output = print(items);
+    expect(output).not.toContain('Joana');
+    expect(output).not.toContain('Pessoa Física');
+  });
+
+  it('chaves que não parecem nome de campo viram <chave>, com o total pelas ocorrências', () => {
+    const items = times(4, () => ({ answers: { 'Maria Souza': 'Sim', 'joana@cliente.invalid': 'Não', 'Qual o telefone? (11) 98888-7777': 'x', '12345': 1, ok: true } }));
+    const report = describeFields(items);
+    expect(report.fields.map((f) => f.path)).toEqual(['answers', 'answers.<chave>', 'answers.ok']);
+    expect(field(report, 'answers.<chave>')).toMatchObject({ present: 16, total: 16 });
+    expect(field(report, 'answers.ok')).toMatchObject({ present: 4, total: 4 });
+    const output = print(items);
+    for (const text of ['Maria', 'joana', '98888', '12345']) expect(output, text).not.toContain(text);
+  });
+
+  it('no máximo 400 campos listados; o resto é contado', () => {
+    const item = Object.fromEntries(times(450, (i) => [`campo${String(i).padStart(3, '0')}`, 1]));
+    const report = describeFields([item]);
+    expect(report.fields).toHaveLength(400);
+    expect(report.omittedFields).toBe(50);
+    expect(print([item])).toContain('+50 campo(s) além do limite de 400 linhas, não listados.');
+  });
+
+  it('tabela pronta para colar, com `|` escapado e o aviso no cabeçalho', () => {
+    const lines = formatFieldReport(describeFields(times(3, () => ({ status: 'A|B', tasks: [] }))), { period: '2026-11', count: 3, maxPages: 1 });
+    expect(lines[0]).toBe('Chamados do Auvo · competência 2026-11 · 3 lido(s), até 1 página(s)');
+    expect(lines[2]).toBe('Confira cada valor antes de compartilhar: um texto digitado num campo de opção aparece se estiver repetido.');
+    expect(lines).toContain('| status | string | 3/3 | - | "A\\|B" ×3 |');
+    expect(lines).toContain('| tasks | array | 0/3 | - | - |');
   });
 });

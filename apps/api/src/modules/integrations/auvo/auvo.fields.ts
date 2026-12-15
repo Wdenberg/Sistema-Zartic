@@ -2,41 +2,61 @@
  * Estrutura dos chamados do Auvo, sem os dados deles, para a decisão D3 (mapeamento do AuvoDesk, RN-27): quais campos
  * trazem a prioridade, o primeiro atendimento e o encerramento. Usado pelo comando `auvo:ticket-fields`.
  *
- * Para cada campo (inclusive os de listas, como `tasks[].taskID`), mostra os tipos, quantos itens o preenchem e
- * quantos valores parecem data, com o formato (dígitos trocados por 9). Valores só aparecem quando o campo é uma lista
- * curta de opções, como prioridade e situação. As condições são todas estas:
- * - nenhuma parte do caminho indica dado pessoal (`requester.email`, `customerName`, `userToName`);
- * - o nome do campo não indica texto livre (`title`, `description`, `value`) nem identificador (`id`, `taskID`), a menos
- *   que ele ou o pai indiquem uma lista de opções (`priority.description`, `ticketStatusDescription`, `priorityId`);
- * - os valores não parecem data nem dado pessoal (e-mail, telefone, documento; nome próprio, fora das listas de opções);
- * - há até 20 valores diferentes, de até 40 caracteres;
- * - os valores se repetem: no máximo um valor diferente para cada dois itens.
+ * Para cada campo (inclusive os de listas e objetos internos, como `tasks[].taskID`), mostra os tipos, quantos itens o
+ * preenchem e quantos valores parecem data, com o formato (dígitos trocados por 9).
+ *
+ * Valores só aparecem em **campos de opção**, por lista de permissão, e só os que passam em todas as condições:
+ * - o nome do campo termina num termo de prioridade, situação, tipo, categoria, nível, urgência, criticidade ou SLA,
+ *   com ou sem `Id`, `Name`, `Description` ou `Code` (`priority`, `ticketStatusDescription`, `priorityId`); ou o campo é
+ *   um rótulo genérico (`id`, `name`, `description`...) cujo pai direto é um desses (`priority.description`);
+ * - nenhuma palavra do caminho indica pessoa ou dado pessoal (`requester.*`, `customerType`, `statusChangedBy`);
+ * - o valor aparece em pelo menos `MIN_TICKETS_PER_VALUE` chamados, tem até 40 caracteres e não tem cara de e-mail,
+ *   telefone ou documento.
+ * Os outros valores de um campo de opção só entram na conta dos ocultos.
+ *
+ * Campos personalizados (pai com `custom` ou `personaliz`): o rótulo de cada um (`name`, `description`...) conta
+ * como campo de opção. O valor de um rótulo de opção ("Prioridade", "Tipo de chamado") vira um campo à parte,
+ * `customFields[].value «Prioridade»`, com as mesmas regras.
+ * Chaves que não parecem nome de campo (com espaço, `@`, começando por dígito) aparecem como `<chave>`.
  */
 
-const MAX_DEPTH = 4;
-const MAX_DISTINCT_TRACKED = 200;
+const MAX_DEPTH = 5;
+const MAX_FIELDS = 400;
+const MAX_DISTINCT_TRACKED = 500;
 const MAX_SHOWN_VALUES = 20;
 const MAX_VALUE_LENGTH = 40;
+/** Chamados distintos em que um valor precisa aparecer para ser mostrado. */
+export const MIN_TICKETS_PER_VALUE = 3;
 
-// Nomes sem acento e minúsculos (`normalizeName`); os trechos casam em qualquer posição (`customerName`).
-/** Dado pessoal ou segredo, em qualquer parte do caminho: os valores nunca aparecem. */
-const PERSONAL_NAME =
-  /(mail|phone|fone|celular|whats|cpf|cnpj|rg$|document|address|endereco|street|rua|cep|zip|city|cidade|user|usuario|login|token|key|chave|password|senha|secret|signature|assinatura|photo|foto|image|imagem|url|link|latitude|longitude|geo|contact|contato|manager|gestor|respons|requester|solicitante|owner|attendant|atendente|technician|tecnico|agent|assignee|operator|operador|author|autor|createdby|person|pessoa|employee|funcionario|colaborador|sindico|morador|resident|client|customer|cliente)/;
-/** Texto livre ou valor genérico: oculto, a menos que o campo ou o pai indique uma lista de opções. */
-const FREE_TEXT_NAME =
-  /(name|nome|description|descri|title|titulo|message|mensagem|note|nota|comment|coment|obs|report|relato|text|answer|resposta|question|pergunta|value|valor|content|conteudo|label)/;
-/** Lista de opções: prioridade, situação, tipo... */
-const CHOICE_NAME =
-  /(priorit|prioridade|status|situation|situac|stage|etapa|type|tipo|categor|origin|origem|channel|canal|department|departamento|team|equipe|queue|fila|urgen|severit|gravidade|level|nivel|sla|kind)/;
-/** Identificadores (`id`, `customerId`, `taskID`, `ticket_id`), no nome original. */
-const ID_NAME = /(^id$|Id$|ID$|_id$)/;
-/** Duas ou mais palavras com inicial maiúscula, como um nome próprio. */
-const PROPER_NAME = /^\p{Lu}\p{Ll}+( (d[aeo]s?|\p{Lu}\p{Ll}+))+$/u;
+const CHOICE_TERMS =
+  'priority|prioridade|status|situacao|situation|state|estado|fase|phase|stage|etapa|type|tipo|category|categoria|level|nivel|urgency|urgencia|severity|severidade|criticality|criticidade|gravidade|sla|kind';
+/** Campo de opção pelo próprio nome (palavras sem acento, minúsculas e juntas: `ticketstatusdescription`). */
+const CHOICE_FIELD = new RegExp(`(${CHOICE_TERMS})(id|name|nome|description|descricao|desc|code|codigo|label)?$`);
+/** Termo de opção como palavra inteira, para os rótulos de campos personalizados ("Tipo de chamado"). */
+const CHOICE_WORD = new RegExp(`^(${CHOICE_TERMS})$`);
+/** Rótulo genérico: é campo de opção quando o pai direto é. */
+const GENERIC_LABEL = /^(id|code|codigo|name|nome|description|descricao|desc|title|titulo|label|rotulo|value|valor)$/;
+const CUSTOM_PARENT = /(custom|personaliz)/;
+const CUSTOM_LABEL = /^(name|nome|description|descricao|label|rotulo|title|titulo|question|pergunta|fieldname|campo)$/;
+const CUSTOM_VALUE = /^(value|valor|answer|resposta|response)$/;
+/** Palavras de pessoa ou dado pessoal, inteiras e sem acento (`responsableUserName` → `responsable`, `user`, `name`). */
+const PERSONAL_WORDS = new Set(
+  (
+    'mail email phone telephone telefone fone celular cell mobile whatsapp whats cpf cnpj rg document documento address ' +
+    'endereco street rua cep zip zipcode city cidade neighborhood bairro complement complemento user usuario username login ' +
+    'token key chave password senha secret signature assinatura photo foto image imagem url link latitude longitude lat lng ' +
+    'lon geo geolocation contact contato manager gestor responsible responsable responsavel requester requestor solicitante ' +
+    'owner dono attendant atendente technician tecnico agent agente assignee operator operador author autor person pessoa ' +
+    'people employee funcionario collaborator colaborador sindico morador resident client cliente customer by member membro ' +
+    'leader lider'
+  ).split(' '),
+);
+const SAFE_KEY = /^[\p{L}_][\p{L}\p{N}_-]{0,39}$/u;
 const DATE = /^(\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?(Z|[+-]\d{2}:?\d{2})?|\d{2}\/\d{2}\/\d{4}( \d{2}:\d{2}(:\d{2})?)?)$/;
-const PERSONAL_VALUE = (value: string) => value.includes('@') || value.replace(/\D/g, '').length >= 8;
+const looksPersonal = (text: string) => text.includes('@') || text.replace(/\D/g, '').length >= 8;
 
 export interface FieldSummary {
-  /** Caminho do campo: `priority`, `tasks[].taskID`, `customer.id`. */
+  /** Caminho do campo: `priority`, `tasks[].taskID`, `customer.id`, `customFields[].value «Prioridade»`. */
   path: string;
   /** Tipos vistos, em ordem alfabética: `array`, `boolean`, `null`, `number`, `object`, `string`. */
   types: string[];
@@ -48,24 +68,39 @@ export interface FieldSummary {
   dates: number;
   /** Formatos das datas, com os dígitos trocados por 9, e quantas vezes aparecem. */
   dateFormats: { format: string; count: number }[];
-  /** Valores e contagem, só de campos que são lista curta de opções; senão `null` e o motivo em `hiddenReason`. */
-  values: { value: string; count: number }[] | null;
-  hiddenReason: string | null;
+  /** Campo de opção sem palavra de pessoa no caminho: só nele algum valor pode aparecer. */
+  choice: boolean;
+  /** Valores mostrados e quantas vezes aparecem, do mais comum ao menos comum. */
+  values: { value: string; count: number }[];
+  /** Ocorrências preenchidas de um campo de opção, fora as datas, que não aparecem. */
+  hiddenValues: number;
+}
+
+export interface FieldReport {
+  fields: FieldSummary[];
+  /** Campos além do limite de linhas, não listados. */
+  omittedFields: number;
+}
+
+interface ValueCount {
+  count: number;
+  tickets: number;
+  lastTicket: number;
 }
 
 interface Acc {
-  /** Vezes que o campo apareceu, preenchido ou não. */
+  /** Prefixo do objeto que contém o campo (`''`, `tasks[].`); `null` = o total é o número de vezes que apareceu. */
+  parent: string | null;
+  choice: boolean;
   seen: number;
   types: Set<string>;
   present: number;
+  primitive: boolean;
   dates: number;
   dateFormats: Map<string, number>;
-  values: Map<string, number>;
-  overflow: boolean;
-  longValue: boolean;
-  personalValue: boolean;
-  properName: boolean;
-  primitive: boolean;
+  values: Map<string, ValueCount>;
+  /** Ocorrências de valores além do limite de valores distintos acompanhados. */
+  untracked: number;
 }
 
 const normalizeName = (name: string) =>
@@ -73,45 +108,75 @@ const normalizeName = (name: string) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
+/** Palavras de um nome de campo ou rótulo: separa camelCase, siglas, `_`, `-` e espaços. */
+const wordsOf = (name: string) =>
+  name
+    .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, '$1 $2')
+    .replace(/(\p{Lu}+)(\p{Lu}\p{Ll})/gu, '$1 $2')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map(normalizeName);
+const joined = (name: string | undefined) => (name === undefined ? '' : wordsOf(name).join(''));
 const typeOf = (value: unknown) => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const safeKey = (key: string) => (SAFE_KEY.test(key) && !looksPersonal(key) ? key : '<chave>');
+const segmentsOf = (path: string) => path.split(/\.|\[\]/).filter(Boolean);
+const hasPersonalWord = (name: string) => wordsOf(name).some((word) => PERSONAL_WORDS.has(word));
 
-/** Por que os valores do campo não aparecem; `null` quando ele é uma lista curta de opções. */
-function hiddenReasonOf(path: string, acc: Acc): string | null {
-  const segments = path.split(/\.|\[\]/).filter(Boolean);
-  const key = segments.at(-1) ?? path;
-  if (segments.some((segment) => PERSONAL_NAME.test(normalizeName(segment)))) return 'o nome indica dado pessoal';
-  const choice = segments.slice(-2).some((segment) => CHOICE_NAME.test(normalizeName(segment)));
-  if (!choice && FREE_TEXT_NAME.test(normalizeName(key))) return 'o nome indica texto livre';
-  if (!choice && ID_NAME.test(key)) return 'identificador';
-  if (acc.dates > 0) return 'datas';
-  if (acc.personalValue || (!choice && acc.properName)) return 'valores com cara de dado pessoal';
-  if (acc.longValue) return 'valores longos';
-  if (acc.overflow || acc.values.size > MAX_SHOWN_VALUES || acc.values.size > Math.max(1, Math.floor(acc.present / 2))) return 'muitos valores diferentes';
-  return null;
+/** Campo de opção pelo nome (lista de permissão), sem palavra de pessoa no caminho. */
+function isChoiceField(path: string): boolean {
+  const segments = segmentsOf(path);
+  if (segments.some(hasPersonalWord)) return false;
+  const key = joined(segments.at(-1));
+  const parent = joined(segments.at(-2));
+  return CHOICE_FIELD.test(key) || (GENERIC_LABEL.test(key) && CHOICE_FIELD.test(parent)) || (CUSTOM_LABEL.test(key) && CUSTOM_PARENT.test(parent));
 }
 
-export function describeFields(items: readonly unknown[]): FieldSummary[] {
+export function describeFields(items: readonly unknown[]): FieldReport {
   const fields = new Map<string, Acc>();
   /** Quantas vezes cada objeto pai foi visto (`''` = os chamados; `tasks[].` = os elementos de `tasks`). */
   const parents = new Map<string, number>();
+  const omitted = new Set<string>();
 
-  const accOf = (path: string): Acc => {
+  const accOf = (path: string, parent: string | null, choice: boolean): Acc | null => {
     let acc = fields.get(path);
     if (!acc) {
-      acc = { seen: 0, types: new Set(), present: 0, dates: 0, dateFormats: new Map(), values: new Map(), overflow: false, longValue: false, personalValue: false, properName: false, primitive: false };
+      if (fields.size >= MAX_FIELDS) {
+        omitted.add(path);
+        return null;
+      }
+      acc = { parent, choice, seen: 0, types: new Set(), present: 0, primitive: false, dates: 0, dateFormats: new Map(), values: new Map(), untracked: 0 };
       fields.set(path, acc);
     }
     return acc;
   };
 
-  const visitObject = (object: Record<string, unknown>, prefix: string, depth: number) => {
+  const visitObject = (object: Record<string, unknown>, prefix: string, depth: number, ticket: number) => {
     parents.set(prefix, (parents.get(prefix) ?? 0) + 1);
-    for (const [key, value] of Object.entries(object)) record(`${prefix}${key}`, value, depth);
+    for (const [key, value] of Object.entries(object)) {
+      const safe = safeKey(key);
+      const path = `${prefix}${safe}`;
+      // Várias chaves viram a mesma `<chave>`: o total passa a ser o número de ocorrências.
+      record(path, value, depth, ticket, safe === key ? prefix : null, isChoiceField(path));
+    }
+    if (prefix.endsWith('[].') && CUSTOM_PARENT.test(joined(segmentsOf(prefix).at(-1)))) customField(object, prefix, depth, ticket);
   };
 
-  const record = (path: string, value: unknown, depth: number) => {
-    const acc = accOf(path);
+  /** Campo personalizado com rótulo de opção: o valor vira o campo `<lista>[].value «Rótulo»`. */
+  const customField = (object: Record<string, unknown>, prefix: string, depth: number, ticket: number) => {
+    const entries = Object.entries(object);
+    const label = entries.find(([key, value]) => CUSTOM_LABEL.test(joined(key)) && typeof value === 'string')?.[1];
+    const answer = entries.find(([key]) => CUSTOM_VALUE.test(joined(key)));
+    if (typeof label !== 'string' || !answer) return;
+    const text = label.trim();
+    if (text.length > MAX_VALUE_LENGTH || looksPersonal(text) || hasPersonalWord(text)) return;
+    if (!wordsOf(text).some((word) => CHOICE_WORD.test(word))) return;
+    record(`${prefix}${safeKey(answer[0])} «${text}»`, answer[1], depth, ticket, null, true);
+  };
+
+  const record = (path: string, value: unknown, depth: number, ticket: number, parent: string | null, choice: boolean) => {
+    const acc = accOf(path, parent, choice);
+    if (!acc) return;
     acc.seen++;
     acc.types.add(typeOf(value));
     const filled = value !== null && value !== undefined && !(typeof value === 'string' && value.trim() === '') && !(Array.isArray(value) && value.length === 0);
@@ -120,69 +185,87 @@ export function describeFields(items: readonly unknown[]): FieldSummary[] {
     if (Array.isArray(value)) {
       if (depth >= MAX_DEPTH) return;
       for (const element of value) {
-        if (isRecord(element)) visitObject(element, `${path}[].`, depth + 1);
-        else record(`${path}[]`, element, depth + 1);
+        if (isRecord(element)) visitObject(element, `${path}[].`, depth + 1, ticket);
+        else record(`${path}[]`, element, depth + 1, ticket, null, isChoiceField(`${path}[]`));
       }
       return;
     }
     if (isRecord(value)) {
-      if (depth < MAX_DEPTH) visitObject(value, `${path}.`, depth + 1);
+      if (depth < MAX_DEPTH) visitObject(value, `${path}.`, depth + 1, ticket);
       return;
     }
     acc.primitive = true;
-    const text = String(value);
-    if (typeof value === 'string' && DATE.test(text.trim())) {
+    const text = String(value).trim();
+    if (typeof value === 'string' && DATE.test(text)) {
       acc.dates++;
-      const format = text.trim().replace(/\d/g, '9');
+      const format = text.replace(/\d/g, '9');
       acc.dateFormats.set(format, (acc.dateFormats.get(format) ?? 0) + 1);
       return;
     }
-    if (text.length > MAX_VALUE_LENGTH) acc.longValue = true;
-    if (PERSONAL_VALUE(text)) acc.personalValue = true;
-    if (PROPER_NAME.test(text.trim())) acc.properName = true;
-    if (acc.values.has(text) || acc.values.size < MAX_DISTINCT_TRACKED) acc.values.set(text, (acc.values.get(text) ?? 0) + 1);
-    else acc.overflow = true;
+    // Fora dos campos de opção, o valor nem é guardado.
+    if (!acc.choice) return;
+    const known = acc.values.get(text);
+    if (known) {
+      known.count++;
+      if (known.lastTicket !== ticket) {
+        known.tickets++;
+        known.lastTicket = ticket;
+      }
+    } else if (acc.values.size < MAX_DISTINCT_TRACKED) {
+      acc.values.set(text, { count: 1, tickets: 1, lastTicket: ticket });
+    } else {
+      acc.untracked++;
+    }
   };
 
-  for (const item of items) if (isRecord(item)) visitObject(item, '', 0);
+  items.forEach((item, ticket) => {
+    if (isRecord(item)) visitObject(item, '', 0, ticket);
+  });
 
-  return [...fields.entries()]
-    .map(([path, acc]) => {
-      // Elemento de lista simples (`tags[]`): conta os elementos. Campo de objeto: conta os objetos que podiam tê-lo.
-      const total = path.endsWith('[]') ? acc.seen : (parents.get(path.slice(0, path.lastIndexOf('.') + 1)) ?? 0);
-      const hiddenReason = acc.primitive ? hiddenReasonOf(path, acc) : null;
-      const values =
-        acc.primitive && hiddenReason === null
-          ? [...acc.values.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value, 'pt-BR'))
-          : null;
-      return {
-        path,
-        types: [...acc.types].sort(),
-        present: acc.present,
-        total,
-        dates: acc.dates,
-        dateFormats: [...acc.dateFormats.entries()].map(([format, count]) => ({ format, count })).sort((a, b) => b.count - a.count || a.format.localeCompare(b.format)),
-        values,
-        hiddenReason,
-      };
-    })
-    .sort((a, b) => a.path.localeCompare(b.path));
+  const summaries = [...fields.entries()].map(([path, acc]): FieldSummary => {
+    const choice = acc.choice && acc.primitive;
+    const shown = choice
+      ? [...acc.values.entries()]
+          .filter(([value, c]) => c.tickets >= MIN_TICKETS_PER_VALUE && value.length <= MAX_VALUE_LENGTH && !looksPersonal(value))
+          .map(([value, c]) => ({ value, count: c.count }))
+          .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value, 'pt-BR'))
+          .slice(0, MAX_SHOWN_VALUES)
+      : [];
+    const occurrences = [...acc.values.values()].reduce((sum, c) => sum + c.count, 0) + acc.untracked;
+    return {
+      path,
+      types: [...acc.types].sort(),
+      present: acc.present,
+      total: acc.parent === null ? acc.seen : (parents.get(acc.parent) ?? 0),
+      dates: acc.dates,
+      dateFormats: [...acc.dateFormats.entries()].map(([format, count]) => ({ format, count })).sort((a, b) => b.count - a.count || a.format.localeCompare(b.format)),
+      choice,
+      values: shown,
+      hiddenValues: choice ? occurrences - shown.reduce((sum, v) => sum + v.count, 0) : 0,
+    };
+  });
+  return { fields: summaries.sort((a, b) => a.path.localeCompare(b.path)), omittedFields: omitted.size };
 }
 
 /** Linhas para o operador: um cabeçalho e uma tabela Markdown, pronta para colar. */
-export function formatFieldReport(fields: readonly FieldSummary[], meta: { period: string; count: number; maxPages: number }): string[] {
+export function formatFieldReport(report: FieldReport, meta: { period: string; count: number; maxPages: number }): string[] {
   const cell = (text: string) => text.replace(/\|/g, '\\|');
   const lines = [
     `Chamados do Auvo · competência ${meta.period} · ${meta.count} lido(s), até ${meta.maxPages} página(s)`,
-    'Só a estrutura: nenhum texto livre, nome, e-mail, telefone ou documento é impresso. Confira antes de compartilhar.',
+    `Só a estrutura dos campos. Valores aparecem apenas em campos de prioridade, situação, tipo, categoria, nível e SLA, e só os que se repetem em ${MIN_TICKETS_PER_VALUE} chamados ou mais; os outros contam como ocultos.`,
+    'Confira cada valor antes de compartilhar: um texto digitado num campo de opção aparece se estiver repetido.',
     '',
     '| Campo | Tipos | Preenchido | Datas (formato) | Valores |',
     '|---|---|---|---|---|',
   ];
-  for (const f of fields) {
+  for (const f of report.fields) {
     const dates = f.dates ? `${f.dates} (${f.dateFormats.map((d) => `${d.format} ×${d.count}`).join(', ')})` : '-';
-    const values = f.values ? f.values.map((v) => `"${v.value}" ×${v.count}`).join(' · ') : f.hiddenReason ? `(oculto: ${f.hiddenReason})` : '-';
+    const parts = f.values.map((v) => `"${v.value}" ×${v.count}`);
+    if (f.hiddenValues > 0) parts.push(`+${f.hiddenValues} oculto(s)`);
+    const scalar = f.types.some((t) => t === 'string' || t === 'number' || t === 'boolean');
+    const values = f.choice ? parts.join(' · ') || '-' : scalar ? 'não mostrados' : '-';
     lines.push(`| ${cell(f.path)} | ${f.types.join(', ')} | ${f.present}/${f.total} | ${cell(dates)} | ${cell(values)} |`);
   }
+  if (report.omittedFields > 0) lines.push('', `+${report.omittedFields} campo(s) além do limite de ${MAX_FIELDS} linhas, não listados.`);
   return lines;
 }

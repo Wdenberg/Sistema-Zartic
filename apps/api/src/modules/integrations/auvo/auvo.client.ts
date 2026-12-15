@@ -98,6 +98,8 @@ export interface AuvoPagesOptions {
   maxPages?: number;
   /** Amostra: no limite de páginas, devolve o que leu em vez de recusar a carga incompleta. */
   sample?: boolean;
+  /** Chamados com interações, mudanças de situação e campos personalizados (só a amostra da D3; a sync não pede). */
+  ticketDetails?: boolean;
 }
 
 const LABELS: Record<AuvoResource, string> = { customers: 'clientes', tickets: 'chamados', tasks: 'visitas / tarefas' };
@@ -113,8 +115,11 @@ function readPage(url: URL): number | undefined {
   return Number.isInteger(page) && page > 0 ? page : undefined;
 }
 
-/** Filtro por competência da versão Sites: chamados por data e hora; tarefas finalizadas (`status: 4`) por data. */
-export function operationFilter(month: string, resource: 'tickets' | 'tasks') {
+/**
+ * Filtro por competência da versão Sites: chamados por data e hora; tarefas finalizadas (`status: 4`) por data.
+ * `ticketDetails` pede também as interações, as mudanças de situação e os campos personalizados dos chamados.
+ */
+export function operationFilter(month: string, resource: 'tickets' | 'tasks', opts: { ticketDetails?: boolean } = {}) {
   const match = /^(20\d{2})-(0[1-9]|1[0-2])$/.exec(month);
   if (!match) throw Errors.validation('Selecione uma competência válida.');
   const lastDay = new Date(Date.UTC(Number(match[1]), Number(match[2]), 0)).getUTCDate();
@@ -125,10 +130,10 @@ export function operationFilter(month: string, resource: 'tickets' | 'tasks') {
         startDate: `${start}T00:00:00`,
         endDate: `${end}T23:59:59`,
         searchTasks: true,
-        searchInteractions: false,
+        searchInteractions: opts.ticketDetails === true,
         searchModifications: false,
-        searchCustomFields: false,
-        searchStatusChanges: false,
+        searchCustomFields: opts.ticketDetails === true,
+        searchStatusChanges: opts.ticketDetails === true,
       }
     : { startDate: start, endDate: end, status: 4 };
 }
@@ -190,8 +195,9 @@ export class AuvoClient {
       url.searchParams.set('page', String(page));
       url.searchParams.set('pageSize', String(pageSize));
       url.searchParams.set('order', 'asc');
-      if (options.month && resource !== 'customers') url.searchParams.set('paramFilter', JSON.stringify(operationFilter(options.month, resource)));
-      else if (resource === 'tasks') url.searchParams.set('paramFilter', JSON.stringify({ status: 4 }));
+      if (options.month && resource !== 'customers') {
+        url.searchParams.set('paramFilter', JSON.stringify(operationFilter(options.month, resource, { ticketDetails: options.ticketDetails })));
+      } else if (resource === 'tasks') url.searchParams.set('paramFilter', JSON.stringify({ status: 4 }));
       else if (resource === 'tickets') url.searchParams.set('paramFilter', '{}');
 
       const response = await this.get(url);

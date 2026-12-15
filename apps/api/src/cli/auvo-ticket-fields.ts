@@ -1,9 +1,9 @@
 /**
- * Decisão D3 (mapeamento dos chamados do AuvoDesk, RN-27): lê os chamados de uma competência no Auvo, com a
- * credencial já gravada da organização, e imprime **só a estrutura** dos campos: tipos, preenchimento, formato das
- * datas e os valores de campos que são lista curta de opções (prioridade, situação). Nenhum texto livre, nome,
- * e-mail, telefone ou documento é impresso (`auvo.fields.ts`). Somente leitura: `POST /v2/login` e
- * `GET /v2/tickets` (RN-22). Nada é gravado no banco.
+ * Decisão D3 (mapeamento dos chamados do AuvoDesk, RN-27): lê uma amostra dos chamados de uma competência no Auvo,
+ * com a credencial já gravada da organização, e imprime a estrutura dos campos: tipos, preenchimento e formato das
+ * datas. Valores só aparecem em campos de opção (prioridade, situação, tipo...), e só os repetidos em 3 chamados ou
+ * mais (regras em `auvo.fields.ts`). Somente leitura: `POST /v2/login` e `GET /v2/tickets` (RN-22). Nada é gravado
+ * no banco.
  *
  *   pnpm --filter @zartic360/api auvo:ticket-fields -- --period 2026-11 [--pages 3] [--org <uuid>]
  */

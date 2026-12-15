@@ -110,7 +110,7 @@ export class AuvoService {
 
   /**
    * D3 (mapeamento do AuvoDesk, RN-27): chamados crus da competência, até `maxPages` páginas, para o comando
-   * `auvo:ticket-fields`, que imprime só a estrutura deles. Somente leitura no Auvo (RN-22).
+   * `auvo:ticket-fields`, que imprime a estrutura deles (`auvo.fields.ts`). Somente leitura no Auvo (RN-22).
    */
   async sampleTickets(organizationId: string, period: string, maxPages: number): Promise<unknown[]> {
     const credentials = await this.credentialsOf(organizationId);

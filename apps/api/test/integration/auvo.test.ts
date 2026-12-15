@@ -274,6 +274,13 @@ describe('integração Auvo (integração)', () => {
     it('lê a credencial gravada no banco, exige --org com duas organizações e não grava nada', async () => {
       await configure(owner);
       await configure(otherOwner);
+      // Segredo de outro provedor não conta como Auvo configurado.
+      const now = ctx.clock();
+      await ctx.db.db
+        .insert(connectionSecrets)
+        .values({ organizationId: owner.organizationId, provider: 'outro-provedor', sealed: 'envelope-ficticio', testedAt: null, createdAt: now, updatedAt: now })
+        .onConflictDoNothing();
+      expect(await createAuvoUnitOfWork(ctx.db.db).repo.organizationsWith('outro-provedor')).toEqual([owner.organizationId]);
       expect(await createAuvoUnitOfWork(ctx.db.db).repo.organizationsWith('auvo')).toEqual([owner.organizationId, otherOwner.organizationId].sort());
       auvo.tickets = Array.from({ length: 12 }, (_, i) => rawAuvoTicket(i + 1, { priority: i % 3 ? 'Normal' : 'Alta' }));
       const secretsBefore = await ctx.db.db.select().from(connectionSecrets);

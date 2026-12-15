@@ -141,7 +141,16 @@ describe('AuvoClient', () => {
       await client().pages('tickets', { month: '2028-02' });
       const [tasks, tickets] = auvo.gets().map((c) => JSON.parse(c.url.searchParams.get('paramFilter') ?? 'null'));
       expect(tasks).toEqual({ startDate: '2028-02-01', endDate: '2028-02-29', status: 4 });
-      expect(tickets).toMatchObject({ startDate: '2028-02-01T00:00:00', endDate: '2028-02-29T23:59:59', searchTasks: true });
+      // A sync não pede interações, mudanças de situação nem campos personalizados (só a amostra da D3).
+      expect(tickets).toEqual({
+        startDate: '2028-02-01T00:00:00',
+        endDate: '2028-02-29T23:59:59',
+        searchTasks: true,
+        searchInteractions: false,
+        searchModifications: false,
+        searchCustomFields: false,
+        searchStatusChanges: false,
+      });
       expect(auvo.gets()[1]?.url.searchParams.get('pageSize')).toBe('10');
       expect(() => operationFilter('2028-13', 'tasks')).toThrow('Selecione uma competência válida.');
     });

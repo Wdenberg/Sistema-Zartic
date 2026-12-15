@@ -73,10 +73,14 @@
   - RN-27: `firstAt`, `closedAt`, `slaDue` e `priority` ficam `null` e `needsMapping = true` até o mapeamento do chamado ser conferido. Nada disso é derivado de check-out ou `finished` da tarefa.
   - Para conferir o mapeamento (decisão D3), o operador do servidor roda o CLI `auvo:ticket-fields` (`DEVELOPER.md` §5):
     - lê até `--pages` páginas (1 a 40, padrão 3) dos chamados de uma competência, com a credencial gravada da organização. Só `POST /v2/login` e `GET /v2/tickets` (RN-22). Nada é gravado nem auditado, como na pré-visualização de clientes;
-    - imprime só a estrutura de cada campo: os tipos, quantos itens o preenchem e quantos valores parecem data, com o formato (dígitos trocados por 9);
-    - valores só aparecem em campos que são lista curta de opções, como prioridade e situação: até 20 valores diferentes, de até 40 caracteres, que se repetem;
-    - nunca aparecem os valores de campos com dado pessoal em qualquer parte do caminho (e-mail, telefone, documento, endereço, usuário, responsável, solicitante, cliente), de texto livre (título, descrição, observação) ou de identificadores. Também não aparecem valores com cara de e-mail, telefone, documento ou nome próprio;
-    - com mais de uma organização configurada, exige `--org`.
+    - só nessa leitura, o filtro pede também as interações, as mudanças de situação e os campos personalizados (`searchInteractions`, `searchStatusChanges`, `searchCustomFields`), onde devem estar o primeiro atendimento, o encerramento e a prioridade. A sync continua com o filtro da versão Sites;
+    - imprime a estrutura de cada campo: os tipos, quantos itens o preenchem e quantos valores parecem data, com o formato (dígitos trocados por 9);
+    - valores só aparecem em **campos de opção**, por lista de permissão: o nome termina num termo de prioridade, situação, tipo, categoria, nível, urgência, criticidade ou SLA, com ou sem `Id`/`Name`/`Description`/`Code` (`priority`, `ticketStatusDescription`, `priorityId`), ou é um rótulo genérico (`id`, `name`, `description`...) com pai direto desses (`priority.description`). Nos campos personalizados, o rótulo conta como campo de opção, e o valor de um rótulo de opção ("Prioridade") vira um campo à parte;
+    - um campo deixa de ser de opção quando alguma palavra do caminho indica pessoa ou dado pessoal (`requester`, `customer`, `user`, `...By`, `member`...);
+    - num campo de opção, cada valor só aparece se estiver em pelo menos 3 chamados, tiver até 40 caracteres e não tiver cara de e-mail, telefone ou documento; no máximo 20 por campo. Os outros só entram na contagem de ocultos;
+    - chaves de objeto que não parecem nome de campo (com espaço, `@`, começando por dígito) aparecem como `<chave>`;
+    - a saída avisa que um texto digitado num campo de opção aparece se estiver repetido: o operador confere cada valor antes de compartilhar;
+    - sem principal, o comando lista as organizações com o Auvo configurado (só o provedor `auvo`) e, com mais de uma, exige `--org`. Nenhuma rota usa essa listagem.
 - **Execução (RF-31/32):**
   - grava `running` (auditoria `auvo.sync_started`), lê até 40 páginas da competência e faz o upsert. Termina `succeeded` com `count` = registros lidos e `upstreamStatus = 200` (auditoria `auvo.sync_finished`, `after` = `{ resource, period, count, created, updated }`);
   - qualquer falha grava `failed` com `count = null`, o HTTP do Auvo (ou `null`) e a mensagem do erro, ou "Falha ao consultar ou salvar esta etapa. A sincronização precisa ser repetida." para erro inesperado (auditoria `auvo.sync_failed`, `after` = `{ resource, period, upstreamStatus, code }`). A resposta é o próprio erro (`502`, `422` sem credencial...);

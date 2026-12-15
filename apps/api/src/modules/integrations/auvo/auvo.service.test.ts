@@ -211,8 +211,18 @@ describe('AuvoService', () => {
       const sample = await service.sampleTickets(ORG_A, '2026-11', 2);
       expect(sample).toHaveLength(20); // 2 páginas de 10
       expect(auvo.calls.map((c) => `${c.method} ${c.url.pathname}`)).toEqual(['POST /v2/login', 'GET /v2/tickets', 'GET /v2/tickets']);
+      // A amostra pede também interações, mudanças de situação e campos personalizados (onde devem estar o primeiro
+      // atendimento, o encerramento e a prioridade).
       const filter = JSON.parse(auvo.calls[1]?.url.searchParams.get('paramFilter') ?? '{}') as Record<string, unknown>;
-      expect(JSON.stringify(filter)).toContain('2026-11-01');
+      expect(filter).toEqual({
+        startDate: '2026-11-01T00:00:00',
+        endDate: '2026-11-30T23:59:59',
+        searchTasks: true,
+        searchInteractions: true,
+        searchModifications: false,
+        searchCustomFields: true,
+        searchStatusChanges: true,
+      });
       expect(uow.state.audit).toHaveLength(auditBefore);
       expect(uow.state.secrets).toEqual(secretsBefore);
     });
@@ -227,6 +237,15 @@ describe('AuvoService', () => {
       await service.configureCredentials(principal(), FAKE_CREDENTIALS);
       auvo.tickets = Array.from({ length: 401 }, (_, i) => rawAuvoTicket(i + 1));
       await expect(service.fetchOperations(ORG_A, 'tickets', '2026-11')).rejects.toThrow('O volume excede o limite desta primeira carga.');
+    });
+
+    it('a sync continua sem os detalhes dos chamados', async () => {
+      await service.configureCredentials(principal(), FAKE_CREDENTIALS);
+      auvo.tickets = [rawAuvoTicket(1)];
+      auvo.calls.length = 0;
+      await service.fetchOperations(ORG_A, 'tickets', '2026-11');
+      const filter = JSON.parse(auvo.gets()[0]?.url.searchParams.get('paramFilter') ?? '{}') as Record<string, unknown>;
+      expect(filter).toMatchObject({ searchInteractions: false, searchCustomFields: false, searchStatusChanges: false });
     });
 
     it('isolamento: a organização sem credencial não usa a de outra', async () => {
