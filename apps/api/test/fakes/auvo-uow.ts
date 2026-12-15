@@ -14,6 +14,13 @@ class FakeConnectionSecretsRepository implements ConnectionSecretsRepository {
     return this.state().secrets.get(`${organizationId}:${provider}`) ?? null;
   }
 
+  async organizationsWith(provider: string) {
+    return [...this.state().secrets.keys()]
+      .filter((key) => key.endsWith(`:${provider}`))
+      .map((key) => key.slice(0, -provider.length - 1))
+      .sort();
+  }
+
   async upsert(organizationId: string, provider: string, sealed: string, testedAt: Date) {
     const key = `${organizationId}:${provider}`;
     const replaced = this.state().secrets.has(key);

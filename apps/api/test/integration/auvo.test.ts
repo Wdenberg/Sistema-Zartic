@@ -1,7 +1,12 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { runTicketFields } from '../../src/cli/auvo/ticket-fields.js';
+import { createSecretVault } from '../../src/infra/crypto/vault.js';
 import { auditLog, connectionSecrets, customers } from '../../src/infra/db/schema/index.js';
-import { FAKE_CREDENTIALS, fakeAuvo, jsonResponse, rawAuvoCustomer, type FakeAuvo } from '../fakes/auvo.js';
+import { createAuvoGateway } from '../../src/modules/integrations/auvo/auvo.gateway.js';
+import { createAuvoUnitOfWork } from '../../src/modules/integrations/auvo/auvo.repository.js';
+import { AuvoService } from '../../src/modules/integrations/auvo/auvo.service.js';
+import { FAKE_CREDENTIALS, fakeAuvo, jsonResponse, rawAuvoCustomer, rawAuvoTicket, type FakeAuvo } from '../fakes/auvo.js';
 import { createTestContext, json, ORIGIN, seedOwner, storeCookies, type CookieJar, type TestContext } from './helpers.js';
 
 type ErrorBody = { error: { code: string; message: string; details: { resource?: string; upstreamStatus?: number | null; fields?: { field: string; message: string }[] } | null; requestId: string } };
@@ -78,6 +83,7 @@ describe('integração Auvo (integração)', () => {
     auvo.intercept = undefined;
     auvo.credentials = { ...FAKE_CREDENTIALS };
     auvo.customers = [];
+    auvo.tickets = [];
   });
 
   describe('autenticação e autorização', () => {
@@ -245,6 +251,53 @@ describe('integração Auvo (integração)', () => {
       expect(res.body).toMatch(/auvo_requests_total\{resource="customers",status="429"\} \d+/);
       expect(res.body).toMatch(/auvo_request_duration_seconds_count\{resource="customers"\} \d+/);
       expect(res.body).not.toContain(FAKE_CREDENTIALS.apiToken);
+    });
+  });
+
+  describe('comando auvo:ticket-fields (D3)', () => {
+    /** O comando como o `src/cli/auvo-ticket-fields.ts` o monta, com o Auvo fictício no lugar da rede. */
+    async function runCommand(...argv: string[]) {
+      const lines: string[] = [];
+      const logs: object[] = [];
+      const service = new AuvoService(
+        createAuvoUnitOfWork(ctx.db.db),
+        createAuvoGateway({ fetch: auvo.fetch, clock: ctx.clock, requestId: () => undefined }),
+        createSecretVault(ctx.env.INTEGRATION_VAULT_KEY),
+        { error: () => undefined },
+        ctx.clock,
+        ctx.env.AUVO_TIMEZONE,
+      );
+      await runTicketFields(argv, { auvo: service, log: { info: (obj) => logs.push(obj) }, out: (l) => lines.push(l) });
+      return { lines, logs };
+    }
+
+    it('lê a credencial gravada no banco, exige --org com duas organizações e não grava nada', async () => {
+      await configure(owner);
+      await configure(otherOwner);
+      // Segredo de outro provedor não conta como Auvo configurado.
+      const now = ctx.clock();
+      await ctx.db.db
+        .insert(connectionSecrets)
+        .values({ organizationId: owner.organizationId, provider: 'outro-provedor', sealed: 'envelope-ficticio', testedAt: null, createdAt: now, updatedAt: now })
+        .onConflictDoNothing();
+      expect(await createAuvoUnitOfWork(ctx.db.db).repo.organizationsWith('outro-provedor')).toEqual([owner.organizationId]);
+      expect(await createAuvoUnitOfWork(ctx.db.db).repo.organizationsWith('auvo')).toEqual([owner.organizationId, otherOwner.organizationId].sort());
+      auvo.tickets = Array.from({ length: 12 }, (_, i) => rawAuvoTicket(i + 1, { priority: i % 3 ? 'Normal' : 'Alta' }));
+      const secretsBefore = await ctx.db.db.select().from(connectionSecrets);
+      const auditBefore = await ctx.db.db.select({ id: auditLog.id }).from(auditLog);
+
+      await expect(runCommand('--period', '2026-11')).rejects.toThrow('Há 2 organizações com o Auvo configurado: informe --org.');
+      expect(auvo.calls).toHaveLength(0);
+
+      const { lines, logs } = await runCommand('--', '--period', '2026-11', '--pages', '1', '--org', otherOwner.organizationId);
+      expect(auvo.calls.map((c) => `${c.method} ${c.url.pathname}`)).toEqual(['POST /v2/login', 'GET /v2/tickets']);
+      expect(lines[0]).toBe('Chamados do Auvo · competência 2026-11 · 10 lido(s), até 1 página(s)');
+      expect(lines).toContain('| priority | string | 10/10 | - | "Normal" ×6 · "Alta" ×4 |');
+      expect(lines.join('\n')).not.toMatch(/Chamado fictício|Atendente Fictícia|chave-ficticia|token-ficticio/);
+      expect(logs).toEqual([{ organizationId: otherOwner.organizationId, period: '2026-11', pages: 1, count: 10 }]);
+
+      expect(await ctx.db.db.select().from(connectionSecrets)).toEqual(secretsBefore);
+      expect(await ctx.db.db.select({ id: auditLog.id }).from(auditLog)).toEqual(auditBefore);
     });
   });
 
