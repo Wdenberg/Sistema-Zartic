@@ -96,6 +96,8 @@ export interface AuvoPagesOptions {
   month?: string;
   pageSize?: number;
   maxPages?: number;
+  /** Amostra: no limite de páginas, devolve o que leu em vez de recusar a carga incompleta. */
+  sample?: boolean;
 }
 
 const LABELS: Record<AuvoResource, string> = { customers: 'clientes', tickets: 'chamados', tasks: 'visitas / tarefas' };
@@ -173,7 +175,10 @@ export class AuvoClient {
     return response;
   }
 
-  /** Percorre as páginas de um recurso. Para na última página, em 204 ou numa página menor que `pageSize`. */
+  /**
+   * Percorre as páginas de um recurso. Para na última página, em 204 ou numa página menor que `pageSize`.
+   * Passar do limite de páginas é erro (carga incompleta), exceto numa amostra (`sample`).
+   */
   async pages(resource: AuvoResource, options: AuvoPagesOptions = {}): Promise<unknown[]> {
     const all: unknown[] = [];
     const seen = new Set<string>();
@@ -229,6 +234,7 @@ export class AuvoClient {
         return all;
       }
     }
+    if (options.sample) return all;
     throw new AuvoError('O volume excede o limite desta primeira carga. É necessário dividir a importação por período.', {
       resource,
       upstreamStatus: null,

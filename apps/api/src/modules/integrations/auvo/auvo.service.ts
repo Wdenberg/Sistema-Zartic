@@ -108,6 +108,20 @@ export class AuvoService {
     };
   }
 
+  /**
+   * D3 (mapeamento do AuvoDesk, RN-27): chamados crus da competência, até `maxPages` páginas, para o comando
+   * `auvo:ticket-fields`, que imprime só a estrutura deles. Somente leitura no Auvo (RN-22).
+   */
+  async sampleTickets(organizationId: string, period: string, maxPages: number): Promise<unknown[]> {
+    const credentials = await this.credentialsOf(organizationId);
+    return this.gateway.sampleTickets(organizationId, credentials, period, maxPages);
+  }
+
+  /** Organizações com a credencial do Auvo gravada (comandos de operação). */
+  configuredOrganizations(): Promise<string[]> {
+    return this.uow.repo.organizationsWith(AUVO_PROVIDER);
+  }
+
   private async credentialsOf(organizationId: string): Promise<AuvoCredentials> {
     const secret = await this.uow.repo.find(organizationId, AUVO_PROVIDER);
     if (!secret) throw Errors.unprocessable(NOT_CONFIGURED_MESSAGE);

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FAKE_CREDENTIALS, fakeAuvo, jsonResponse, rawAuvoCustomer, type FakeAuvo } from '../../../../test/fakes/auvo.js';
+import { FAKE_CREDENTIALS, fakeAuvo, jsonResponse, rawAuvoCustomer, rawAuvoTicket, type FakeAuvo } from '../../../../test/fakes/auvo.js';
 import { FakeAuvoUnitOfWork } from '../../../../test/fakes/auvo-uow.js';
 import { fakeClock, type FakeClock } from '../../../../test/fakes/clock.js';
 import { createSecretVault } from '../../../infra/crypto/vault.js';
@@ -196,6 +196,52 @@ describe('AuvoService', () => {
       auvo.intercept = (call) => (call.method === 'GET' ? jsonResponse({}, 429) : undefined);
       const err = await appErrorOf(service.previewCustomers(principal()));
       expect(err).toMatchObject({ code: 'UPSTREAM_ERROR', statusCode: 502, details: { resource: 'customers', upstreamStatus: 429 } });
+    });
+  });
+
+  describe('amostra de chamados para o mapeamento (D3, comando auvo:ticket-fields)', () => {
+    it('só login e GET de chamados da competência, até o limite de páginas; nada gravado', async () => {
+      await service.configureCredentials(principal(), FAKE_CREDENTIALS);
+      auvo.tickets = Array.from({ length: 35 }, (_, i) => rawAuvoTicket(i + 1));
+      const auditBefore = uow.state.audit.length;
+      const secretsBefore = new Map(uow.state.secrets);
+      auvo.calls.length = 0;
+
+      // Passa do limite sem erro: é uma amostra, não a carga da sync.
+      const sample = await service.sampleTickets(ORG_A, '2026-11', 2);
+      expect(sample).toHaveLength(20); // 2 páginas de 10
+      expect(auvo.calls.map((c) => `${c.method} ${c.url.pathname}`)).toEqual(['POST /v2/login', 'GET /v2/tickets', 'GET /v2/tickets']);
+      const filter = JSON.parse(auvo.calls[1]?.url.searchParams.get('paramFilter') ?? '{}') as Record<string, unknown>;
+      expect(JSON.stringify(filter)).toContain('2026-11-01');
+      expect(uow.state.audit).toHaveLength(auditBefore);
+      expect(uow.state.secrets).toEqual(secretsBefore);
+    });
+
+    it('competência com menos chamados que o limite: lê até a última página', async () => {
+      await service.configureCredentials(principal(), FAKE_CREDENTIALS);
+      auvo.tickets = Array.from({ length: 12 }, (_, i) => rawAuvoTicket(i + 1));
+      expect(await service.sampleTickets(ORG_A, '2026-11', 40)).toHaveLength(12);
+    });
+
+    it('a sync continua recusando a carga que passa do limite de páginas', async () => {
+      await service.configureCredentials(principal(), FAKE_CREDENTIALS);
+      auvo.tickets = Array.from({ length: 401 }, (_, i) => rawAuvoTicket(i + 1));
+      await expect(service.fetchOperations(ORG_A, 'tickets', '2026-11')).rejects.toThrow('O volume excede o limite desta primeira carga.');
+    });
+
+    it('isolamento: a organização sem credencial não usa a de outra', async () => {
+      await service.configureCredentials(principal(ORG_A), FAKE_CREDENTIALS);
+      auvo.calls.length = 0;
+      await expect(service.sampleTickets(ORG_B, '2026-11', 1)).rejects.toThrow(NOT_CONFIGURED_MESSAGE);
+      expect(auvo.calls).toHaveLength(0);
+    });
+
+    it('lista só as organizações com o Auvo configurado', async () => {
+      expect(await service.configuredOrganizations()).toEqual([]);
+      await service.configureCredentials(principal(ORG_B), FAKE_CREDENTIALS);
+      await service.configureCredentials(principal(ORG_A), FAKE_CREDENTIALS);
+      uow.state.secrets.set(`${ORG_A}:outro-provedor`, { sealed: 'x', testedAt: null });
+      expect(await service.configuredOrganizations()).toEqual([ORG_A, ORG_B]);
     });
   });
 });

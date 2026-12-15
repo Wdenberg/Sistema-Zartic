@@ -86,8 +86,8 @@ export async function runCommand(name: string, fn: (ctx: CliBaseContext) => Prom
     const known = error instanceof AppError ? error : mapPgError(error);
     if (error instanceof EnvValidationError) {
       writeError(error.message);
-    } else if (known && (known.statusCode < 500 || known.code === 'SERVICE_UNAVAILABLE')) {
-      // Indisponibilidade: a mensagem orienta o operador, e a causa técnica fica no log.
+    } else if (known && (known.statusCode < 500 || known.code === 'SERVICE_UNAVAILABLE' || known.code === 'UPSTREAM_ERROR')) {
+      // Indisponibilidade ou recusa do serviço externo (Auvo): a mensagem orienta o operador, e a causa técnica fica no log.
       if (known.statusCode >= 500) log.warn({ err: error }, 'cli_dependency_unavailable');
       writeError(`Erro: ${known.message}`);
       const fields = (known.details as { fields?: { field: string; message: string }[] } | undefined)?.fields;
