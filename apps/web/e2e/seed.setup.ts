@@ -11,6 +11,9 @@ const MEMBER_PERMISSIONS = { home: 'view', customers: 'view', records: 'none', r
 /** Administração só para consulta (F04): vê os usuários, mas não convida nem altera. */
 const ADMIN_VIEWER = { email: 'consulta.admin@e2e.invalid', name: 'Consulta da Administração', password: 'pinguim sereno conta nuvens' };
 const ADMIN_VIEWER_PERMISSIONS = { ...MEMBER_PERMISSIONS, customers: 'none', admin: 'view' };
+/** Atendimentos, Integrações e Clientes só para consulta (F04): vê, filtra por cliente, mas não configura nem sincroniza. */
+const RECORDS_VIEWER = { email: 'consulta.atendimentos@e2e.invalid', name: 'Consulta de Atendimentos', password: 'tucano calmo lava janelas' };
+const RECORDS_VIEWER_PERMISSIONS = { ...MEMBER_PERMISSIONS, records: 'view', integrations: 'view' };
 
 function run(args: string[], extraEnv: Record<string, string> = {}): string {
   const result = spawnSync(process.execPath, args, { cwd: API_DIR, env: { ...process.env, ...apiEnv(), ...extraEnv }, encoding: 'utf8' });
@@ -52,6 +55,41 @@ await client.end();
 if (rows[0].total !== 0) throw new Error('O banco do E2E já tem organização: use um PostgreSQL descartável e vazio.');
 `;
 
+/**
+ * Atendimentos já sincronizados (F04): o E2E não chama o Auvo, então grava direto no banco o que a sincronização
+ * gravaria. 52 visitas de novembro de 2026 de um cliente importado (mais de uma página), um chamado de cliente não
+ * importado e uma visita de outubro com a ficha técnica já consultada. O cliente fica fora da busca "Condomínio E2E"
+ * do teste de Clientes.
+ */
+const SEED_OPERATIONS = `
+import pg from 'pg';
+const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+await client.connect();
+const { rows: [org] } = await client.query('select id from organizations');
+const { rows: [customer] } = await client.query(
+  "insert into customers (organization_id, source, source_id, name, city) values ($1, 'auvo', 'AT-E2E-1', 'Residencial Atendimento E2E', 'Recife') returning id",
+  [org.id],
+);
+const insert = (kind, customerId, sourceId, period, status, scheduledAt, payload, detail = null) =>
+  client.query(
+    'insert into operations (organization_id, customer_id, kind, source_id, source_period, status, scheduled_at, payload, technical_detail) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb)',
+    [org.id, customerId, kind, sourceId, period, status, scheduledAt, JSON.stringify(payload), detail && JSON.stringify(detail)],
+  );
+const visit = { owner: 'Técnico E2E', system: 'CFTV', finished: true, customerSourceId: 'AT-E2E-1', needsMapping: false };
+for (let i = 1; i <= 52; i++) {
+  const n = String(i).padStart(3, '0');
+  const day = String(1 + Math.floor((i - 1) / 2)).padStart(2, '0');
+  await insert('task', customer.id, String(9000 + i), '2026-11', 'Finalizada', '2026-11-' + day + 'T1' + (i % 2) + ':00:00Z', { ...visit, title: 'Visita E2E ' + n });
+}
+await insert('ticket', null, '7001', '2026-11', 'Aberto', '2026-11-10T12:00:00Z', {
+  title: 'Chamado E2E sem imagem', openedAt: '2026-11-10T12:00:00Z', owner: 'Central E2E', customerSourceId: '999', needsMapping: true,
+});
+await insert('task', customer.id, '8001', '2026-10', 'Finalizada', '2026-10-15T13:00:00Z', { ...visit, title: 'Visita E2E de outubro' }, {
+  collectedAt: '2026-10-16T12:00:00Z', report: 'Relato fictício de outubro.', answers: [{ question: 'Equipamento testado?', answer: 'Sim' }], times: [],
+});
+await client.end();
+`;
+
 /** Vence o convite no banco: o menor prazo aceito pela API é de 10 minutos (INVITE_TTL_SECONDS). */
 const EXPIRE_INVITE = `
 import pg from 'pg';
@@ -78,11 +116,13 @@ setup('semeia o banco descartável', async () => {
   const expiredInviteToken = await invite(ownerApi, csrfToken, 'Convite Vencido', 'convite.vencido@e2e.invalid');
   const freshInviteToken = await invite(ownerApi, csrfToken, 'Convite Novo', 'convite.novo@e2e.invalid');
   const adminViewerToken = await invite(ownerApi, csrfToken, ADMIN_VIEWER.name, ADMIN_VIEWER.email, ADMIN_VIEWER_PERMISSIONS);
+  const recordsViewerToken = await invite(ownerApi, csrfToken, RECORDS_VIEWER.name, RECORDS_VIEWER.email, RECORDS_VIEWER_PERMISSIONS);
   await ownerApi.dispose();
 
   for (const [token, password] of [
     [memberToken, MEMBER.password],
     [adminViewerToken, ADMIN_VIEWER.password],
+    [recordsViewerToken, RECORDS_VIEWER.password],
   ] as const) {
     const userApi = await newApi();
     await accept(userApi, token, password);
@@ -90,7 +130,8 @@ setup('semeia o banco descartável', async () => {
   }
 
   run(['--input-type=module', '-e', EXPIRE_INVITE], { E2E_EXPIRE_EMAIL: 'convite.vencido@e2e.invalid' });
+  run(['--input-type=module', '-e', SEED_OPERATIONS]);
 
-  const seed: Seed = { owner: OWNER, member: MEMBER, adminViewer: ADMIN_VIEWER, expiredInviteToken, freshInviteToken };
+  const seed: Seed = { owner: OWNER, member: MEMBER, adminViewer: ADMIN_VIEWER, recordsViewer: RECORDS_VIEWER, expiredInviteToken, freshInviteToken };
   writeFileSync(SEED_FILE, JSON.stringify(seed, null, 2));
 });

@@ -53,7 +53,7 @@ apps/web/
 │  ├─ components/      # compartilhados: aviso de erro, ícones, marca, janela, estados de carga, campo para copiar
 │  ├─ lib/             # utilitários sem regra de módulo: datas no fuso da empresa, debounce, baixar um texto como arquivo
 │  ├─ legacy/          # pontes para os scripts legados (window.ZarticApi, window.ZarticSession) e LegacyHost
-│  ├─ modules/<m>/     # módulos migrados na F04 (ADR-013 §2.2): api.ts, pages/, components/; hoje admin e customers
+│  ├─ modules/<m>/     # módulos migrados na F04 (ADR-013 §2.2): api.ts, pages/, components/; hoje admin, customers, operations (/records) e integrations
 │  ├─ test/            # apoio dos testes de componente (API simulada no fetch, render com os provedores)
 │  └─ styles/          # CSS atual, importado pelo Vite
 ├─ public/             # copiado sem build
@@ -75,7 +75,7 @@ apps/web/
 
 ## E2E (Playwright)
 
-Os cenários de `e2e/` sobem a API (com as migrations) e o Vite, semeiam um banco **descartável e vazio** e testam login, convite, renovação da sessão, menu por escopo e logout (F03) e as telas migradas na F04: a Administração (convite com o link copiado, edição com `409`, suspensão, histórico, consulta sem `admin:edit` e `403`) e Clientes (cadastro com erro de campo, importação e reimportação de CSV, modelo para baixar, busca e situação na API, "Carregar mais", Auvo sem credencial com `422`, consulta sem `customers:edit` e `403`). O Auvo de verdade nunca é chamado.
+Os cenários de `e2e/` sobem a API (com as migrations) e o Vite, semeiam um banco **descartável e vazio** e testam login, convite, renovação da sessão, menu por escopo e logout (F03) e as telas migradas na F04: a Administração (convite com o link copiado, edição com `409`, suspensão, histórico, consulta sem `admin:edit` e `403`) e Clientes (cadastro com erro de campo, importação e reimportação de CSV, modelo para baixar, busca e situação na API, "Carregar mais", Auvo sem credencial com `422`, consulta sem `customers:edit` e `403`), Integrações (credenciais em branco com `400` no campo, sincronização sem credencial com `422` gravada na conferência, atalho para a importação de Clientes) e Atendimentos (lista com "Carregar mais", tipo, período e cliente na API, a ficha técnica sem credencial com `422`, consulta sem `records:edit`/`integrations:edit` e `403`). Os atendimentos vêm do seed, gravados direto no banco. O Auvo de verdade nunca é chamado.
 
 - Portas: a API em `:3333` (o alvo do proxy do Vite) e o front em `:3100`, que é o `PUBLIC_APP_URL` do E2E. As duas precisam estar livres: o Playwright nunca reaproveita um servidor de pé (seria o de desenvolvimento, com o seu banco).
 - O access dura 60 s nesse ambiente (o mínimo aceito), e os segredos são fixos e só de teste (`e2e/env.ts`).
