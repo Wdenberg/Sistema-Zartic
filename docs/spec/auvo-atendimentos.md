@@ -88,7 +88,7 @@
   - ficha cujo `taskID` ou `customerId` não confere com o atendimento → `502` "A ficha retornada não corresponde à OS / cliente solicitado.". Auvo sem a ficha → `502`;
   - substitui a ficha anterior (é um pedido explícito) e atualiza `ticketId` quando a ficha traz um. Sem auditoria (não está na seção Auditoria deste arquivo);
   - limite de 30 pedidos por minuto por IP.
-- **Cache:** a sync apaga `overview:v1:{orgId}` ao terminar, com sucesso ou falha (a visão geral conta as falhas). A bem-sucedida também troca a versão `report-period:v1:{orgId}:{period}`; a ficha técnica troca a versão da competência do atendimento (seção Cache de [relatórios](relatorios.md)).
+- **Cache:** a sync apaga `overview:v1:{orgId}` ao terminar, com sucesso ou falha (a visão geral conta as falhas). Ela troca a versão `report-data:v1:{orgId}` ao começar e ao terminar, com sucesso ou falha (a cobertura do relatório mostra a competência em andamento e a falha); a ficha técnica também troca essa versão (seção Cache de [relatórios](relatorios.md)).
 
 ## Modelo de dados
 
@@ -107,4 +107,4 @@
 
 ## Cache
 
-Sem chaves próprias no Redis. O JWT do Auvo fica na memória do processo, por organização (ADR-009). A sincronização e a ficha técnica invalidam chaves de outros módulos: `overview:v1` ([artigos e visão geral](artigos-visao-geral.md)) e `report-period:v1` ([relatórios](relatorios.md)).
+Sem chaves próprias no Redis. O JWT do Auvo fica na memória do processo, por organização (ADR-009). A sincronização e a ficha técnica invalidam chaves de outros módulos: `overview:v1` ([artigos e visão geral](artigos-visao-geral.md)) e `report-data:v1` ([relatórios](relatorios.md)).

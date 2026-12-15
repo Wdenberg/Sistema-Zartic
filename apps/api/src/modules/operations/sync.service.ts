@@ -77,6 +77,8 @@ export class SyncService {
       if (!claimed) throw Errors.conflict(`Já há uma sincronização de ${LABELS[resource]} de ${period} em andamento. Aguarde ela terminar.`);
       await audit(actor, { action: 'auvo.sync_started', ...entity, after: { resource, period } });
     });
+    // A cobertura do relatório mostra a competência em andamento (RN-25).
+    await this.bumpReportData(organizationId);
 
     try {
       const rows = await this.source.fetchOperations(organizationId, resource, period);
@@ -87,7 +89,7 @@ export class SyncService {
         await audit(actor, { action: 'auvo.sync_finished', ...entity, after: { resource, period, count: rows.length, created, updated } });
         return done;
       });
-      await this.invalidate(organizationId, period);
+      await this.invalidate(organizationId);
       return toSyncStateDto(state);
     } catch (err) {
       await this.recordFailure(ctx, input, err);
@@ -120,17 +122,25 @@ export class SyncService {
           after: { resource: input.resource, period: input.period, upstreamStatus, code },
         });
       });
-      // Depois do commit: a visão geral conta as sincronizações com falha.
-      await this.cache.del(CacheKeys.overview(ctx.organizationId));
+      // Depois do commit: a visão geral conta as sincronizações com falha, e a cobertura do relatório as mostra.
+      await this.invalidate(ctx.organizationId);
     } catch (recordErr) {
       // O erro original continua sendo o que volta ao cliente; o estado fica `running` até ficar velho.
       this.log.error({ err: recordErr, resource: input.resource, period: input.period }, 'auvo_sync_state_save_failed');
     }
   }
 
-  /** Depois do commit: visão geral e versão da competência (os relatórios que a cobrem deixam de ser lidos). */
-  private async invalidate(organizationId: string, period: string) {
+  /** Depois do commit: visão geral e versão dos dados dos relatórios (os relatórios prontos deixam de ser lidos). */
+  private async invalidate(organizationId: string) {
     await this.cache.del(CacheKeys.overview(organizationId));
-    await this.cache.set(CacheKeys.reportPeriodVersion(organizationId, period), randomUUID(), CacheTtl.reportPeriodVersion);
+    await this.bumpReportData(organizationId);
+  }
+
+  /**
+   * Troca a versão dos dados dos relatórios da organização (`report-data:v1`). Vale para todos os períodos: o relatório
+   * lê o histórico do cliente antes do período, então uma competência antiga também muda os relatórios seguintes.
+   */
+  private async bumpReportData(organizationId: string) {
+    await this.cache.set(CacheKeys.reportDataVersion(organizationId), randomUUID(), CacheTtl.reportDataVersion);
   }
 }

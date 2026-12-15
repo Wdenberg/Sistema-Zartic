@@ -161,13 +161,13 @@ describe('OperationsService', () => {
       ]);
     });
 
-    it('busca a ficha da OS, grava, atualiza o chamado vinculado e troca a versão da competência', async () => {
+    it('busca a ficha da OS, grava, atualiza o chamado vinculado e troca a versão dos dados dos relatórios', async () => {
       const task = bySource('501');
       const dto = await service.fetchTechnicalDetail(principal(), task.id);
       expect(fetchCalls).toEqual(['501']);
       expect(dto).toMatchObject({ id: task.id, ticketId: '77', technicalDetail: fetched.detail, customerName: 'Cliente Fictício 10' });
       expect(bySource('501').technicalDetail).toEqual(fetched.detail);
-      expect(await cache.get(CacheKeys.reportPeriodVersion(ORG_A, '2026-10'))).toEqual(expect.any(String));
+      expect(await cache.get(CacheKeys.reportDataVersion(ORG_A))).toEqual(expect.any(String));
     });
 
     it('sem `ticketId` na ficha, mantém o do atendimento', async () => {

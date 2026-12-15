@@ -4,7 +4,7 @@ import { Errors } from '../../shared/errors.js';
 import { startOfNextDay } from '../../shared/time-zone.js';
 import type { UserPrincipal } from '../access/principal.js';
 import { toOperationFields } from '../operations/operations.service.js';
-import { analyze, coverage, type ReportAnalysis, type ReportRecord } from './report.calculator.js';
+import { analyze, coverage, unchangedUntil, type ReportAnalysis, type ReportRecord } from './report.calculator.js';
 import { reportCsv } from './report.csv.js';
 import type { NotesRecord, ReportsUnitOfWork, ReviewRecord } from './reports.repository.js';
 import {
@@ -24,7 +24,7 @@ export const OPERATION_NOT_FOUND_MESSAGE = 'Atendimento não encontrado.';
 
 type LoggerLike = { warn: (obj: object, msg: string) => void };
 
-/** Resumo curto das versões que compõem a chave do relatório (cliente + competências). */
+/** Resumo curto das versões que compõem a chave do relatório (cliente + dados da organização). */
 const versionsDigest = (versions: (string | undefined)[]) =>
   createHash('sha256')
     .update(versions.map((v) => v ?? '-').join('|'))
@@ -44,22 +44,33 @@ export class ReportsService {
   ) {}
 
   /**
-   * Relatório com cache (`report:v1`, 10 min). As versões do cliente e de cada competência são lidas antes dos
-   * dados: uma revisão, nota, sync ou ficha gravada no meio do cálculo muda a chave, e o resultado antigo não é lido.
+   * Relatório com cache (`report:v2`, D2). As versões do cliente e dos dados da organização são lidas antes dos dados:
+   * uma revisão, nota, sync, ficha ou importação gravada no meio do cálculo muda a chave, e o resultado antigo não é lido.
+   * Período em curso: 10 min, porque "agora" entra no cálculo. Período encerrado: 24 h, ou até o próximo prazo de ação
+   * aberta, quando ela passa a vencida (`unchangedUntil`).
    */
   async get(principal: UserPrincipal, customerId: string, query: ReportQuery): Promise<ReportDto> {
     const org = principal.organizationId;
     const months = monthsBetween(query.from, query.to);
     const versions = await Promise.all([
       this.cache.get<string>(CacheKeys.reportCustomerVersion(org, customerId)),
-      ...months.map((m) => this.cache.get<string>(CacheKeys.reportPeriodVersion(org, m))),
+      this.cache.get<string>(CacheKeys.reportDataVersion(org)),
     ]);
     const key = CacheKeys.reportSummary(org, customerId, query.from, query.to, versionsDigest(versions));
     const hit = await this.cache.get<ReportDto>(key);
     if (hit) return hit;
     const report = await this.build(org, customerId, query, months);
-    await this.cache.set(key, report, CacheTtl.reportSummary);
+    await this.cache.set(key, report, this.cacheTtl(report));
     return report;
+  }
+
+  /** TTL do relatório pronto, em segundos (`get`). */
+  private cacheTtl(report: ReportDto): number {
+    const until = unchangedUntil(report.analysis, this.timeZone);
+    if (until === null) return CacheTtl.reportSummary;
+    // Para baixo: o relatório pronto nunca passa do prazo. No pior caso, é calculado de novo um segundo antes.
+    const seconds = Math.floor((until - Date.parse(report.generatedAt)) / 1000);
+    return Math.max(1, Math.min(CacheTtl.reportSummaryClosed, seconds));
   }
 
   async exportCsv(principal: UserPrincipal, customerId: string, query: ReportQuery): Promise<{ filename: string; content: string }> {

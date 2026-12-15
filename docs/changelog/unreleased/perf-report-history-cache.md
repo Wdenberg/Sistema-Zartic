@@ -1,0 +1,5 @@
+- Relatórios (`docs/spec/relatorios.md`), decisão D2 do mantenedor: o relatório carrega todo o histórico do cliente, sem limite de meses, como a versão Sites. O cálculo do vínculo das OS deixou de ser quadrático, com o mesmo resultado. O relatório sem cache de um cliente com 3.600 atendimentos caiu de 2,1 s para 0,33 s (p50; `docs/perf/2026-12-15-relatorio-historico.md`).
+- Cache do relatório: `report:v2`, com a versão do cliente e a nova versão dos dados da organização (`report-data:v1`), que substitui as versões por competência (`report-period:v1`).
+  - TTL de 10 min com o período em curso ou futuro. Com ele encerrado, 24 h ou até o prazo da próxima ação aberta.
+  - A versão dos dados é trocada no início e no fim de cada sync (sucesso ou falha), na ficha técnica e na importação de clientes.
+  - Corrige o relatório que continuava no cache depois da sync de uma competência anterior ao período, e depois de uma sync que falhava.
