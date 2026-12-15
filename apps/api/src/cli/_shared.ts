@@ -66,13 +66,17 @@ export async function runCli(name: string, fn: (ctx: CliContext) => Promise<void
  * Executa um comando: valida o ambiente e traduz erros conhecidos em mensagem legível (sem detalhe técnico).
  * Código de saída 1 em qualquer falha. `connectionHint` orienta o operador quando a dependência não responde.
  * Erros de configuração (`EnvValidationError`) e `AppError` de validação ou indisponibilidade viram mensagem;
- * o resto vai para o log.
+ * o resto vai para o log. `envSource` é o ambiente a validar: `process.env`, salvo nos testes.
  */
-export async function runCommand(name: string, fn: (ctx: CliBaseContext) => Promise<void>, opts: { connectionHint: string }): Promise<void> {
+export async function runCommand(
+  name: string,
+  fn: (ctx: CliBaseContext) => Promise<void>,
+  opts: { connectionHint: string; envSource?: NodeJS.ProcessEnv },
+): Promise<void> {
   configureZodLocale();
   let env: Env;
   try {
-    env = loadEnv();
+    env = loadEnv(opts.envSource);
   } catch (error) {
     if (error instanceof EnvValidationError) writeError(error.message);
     else writeError('Falha ao ler a configuração.');

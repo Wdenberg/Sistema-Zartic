@@ -7,28 +7,38 @@
  *
  * Valores de texto e número só aparecem em **campos de opção**, por lista de permissão, e só os que passam em todas
  * as condições:
- * - o nome do campo termina num termo de prioridade, situação, tipo, categoria, nível, urgência, criticidade ou SLA,
- *   no singular ou no plural, com ou sem `Id`, `Name`, `Description` ou `Code` (`priority`, `ticketStatusDescription`,
- *   `priorityId`); ou o campo é um rótulo genérico (`id`, `name`, `description`...) cujo pai direto é um desses
- *   (`priority.description`);
+ * - o nome do campo termina num termo de prioridade, importância, impacto, situação, tipo, categoria, nível, urgência,
+ *   criticidade ou SLA, no singular ou no plural, com ou sem `Id`, `Name`, `Description` ou `Code` (`priority`,
+ *   `ticketStatusDescription`, `priorityId`); ou o campo é um rótulo genérico (`id`, `name`, `description`...) cujo pai
+ *   direto é um desses (`priority.description`);
  * - nenhuma palavra do caminho indica pessoa ou dado pessoal, no singular ou no plural (`requester.*`, `customers[].*`,
- *   `statusChangedBy`). Exceção: no próprio nome do campo, antes de um termo de tipo (`userType`, `customerType`);
+ *   `statusChangedBy`). Exceção, o tipo da pessoa: o termo de tipo como última palavra do nome, ou antes de um sufixo
+ *   de rótulo (`userType`, `customerTypeDescription`), ou como pai direto de um rótulo genérico (`authorType.description`);
  * - o valor aparece em pelo menos `MIN_TICKETS_PER_VALUE` chamados, tem até 40 caracteres e não tem cara de e-mail,
  *   telefone ou documento.
  * Os outros valores de um campo de opção só entram na conta dos ocultos.
  *
  * Campos personalizados (lista com a palavra `custom` ou `personalizado` no nome, sem palavra de pessoa no caminho):
- * a primeira chave de rótulo de cada item (`description`, `name`, `customFieldDescription`...) conta como campo de
- * opção. O valor de um rótulo de opção ("Prioridade", "Tipo de chamado") vira um campo à parte,
- * `customFields[].value «Prioridade»`, se o rótulo estiver em `MIN_TICKETS_PER_VALUE` chamados, com as mesmas regras.
+ * - a chave de rótulo do item (`description`, `name`, `customFieldDescription`...) é campo de opção quando o item tem
+ *   uma só; com duas ou mais, não se sabe qual guarda a resposta, e nenhuma mostra valores;
+ * - o valor de um rótulo de opção ("Prioridade", "Tipo de chamado") vira um campo à parte,
+ *   `customFields[].value «Prioridade»`, com as mesmas regras, se o rótulo estiver em `MIN_TICKETS_PER_VALUE` chamados.
+ *   Com mais de uma chave de rótulo, vale a primeira.
  *
- * Chaves que não parecem nome de campo (com espaço, `@`, começando por dígito) aparecem como `<chave>`, e também todas
- * as de um objeto com mais de 30 chaves diferentes na amostra (um mapa por nome ou login, não um cadastro de campos).
+ * Chaves que não parecem nome de campo (com espaço, `@`, começando por dígito, com 8 dígitos ou mais) aparecem como
+ * `<chave>`. Um objeto interno cujas chaves variam de um item para outro (mais de 30 diferentes na amostra e mais do
+ * dobro do maior objeto), ou com mais de 100 chaves, é um mapa por nome ou login: todas as chaves dele viram `<chave>`,
+ * e os campos de dentro não mostram valores. O chamado em si nunca é mapa.
  */
 
 const MAX_DEPTH = 5;
 const MAX_FIELDS = 400;
-const MAX_KEYS_PER_OBJECT = 30;
+/** Campos guardados no percurso; o limite de linhas vale depois de juntar as chaves dos mapas. */
+const MAX_TRACKED_FIELDS = 2000;
+/** Objeto interno com mais chaves diferentes que isto na amostra, e mais do dobro do maior objeto visto, é mapa por dado. */
+const MAP_MIN_KEYS = 30;
+/** Objeto interno com mais chaves diferentes que isto é mapa, mesmo com as mesmas chaves em todos os itens. */
+const MAP_MAX_KEYS = 100;
 const MAX_DISTINCT_TRACKED = 500;
 const MAX_SHOWN_VALUES = 20;
 const MAX_VALUE_LENGTH = 40;
@@ -37,34 +47,36 @@ export const MIN_TICKETS_PER_VALUE = 3;
 const HIDDEN_KEY = '<chave>';
 
 const CHOICE_TERMS = [
-  'priority|priorities|prioridade|prioridades',
+  'priority|priorities|prioridade|prioridades|importance|importancia|impact|impacto',
   'status|statuses|situacao|situacoes|situation|situations|state|states|estado|estados',
   'fase|fases|phase|phases|stage|stages|etapa|etapas',
   'type|types|tipo|tipos|kind|kinds|category|categories|categoria|categorias',
   'level|levels|nivel|niveis|urgency|urgencia|severity|severidade|criticality|criticidade|gravidade|sla',
 ].join('|');
-const LABEL_SUFFIX = '(id|name|nome|description|descricao|desc|code|codigo|label)?';
+const LABEL_TERMS = 'id|name|nome|description|descricao|desc|code|codigo|label';
 /** Campo de opção pelo próprio nome (palavras sem acento, minúsculas e juntas: `ticketstatusdescription`). */
-const CHOICE_FIELD = new RegExp(`(${CHOICE_TERMS})${LABEL_SUFFIX}$`);
-/** Termo de tipo no fim do nome: aceita palavra de pessoa antes, no próprio nome (`usertype`, `authortype`). */
-const KIND_FIELD = new RegExp(`(type|types|tipo|tipos|kind|kinds)${LABEL_SUFFIX}$`);
+const CHOICE_FIELD = new RegExp(`(${CHOICE_TERMS})(${LABEL_TERMS})?$`);
 /** Termo de opção como palavra inteira, para os rótulos de campos personalizados ("Tipo de chamado"). */
 const CHOICE_WORD = new RegExp(`^(${CHOICE_TERMS})$`);
+/** Termo de tipo e sufixo de rótulo como palavras inteiras, para a exceção do tipo de pessoa. */
+const KIND_WORD = /^(type|types|tipo|tipos|kind|kinds)$/;
+const LABEL_WORD = new RegExp(`^(${LABEL_TERMS})$`);
 /** Rótulo genérico: é campo de opção quando o pai direto é. */
 const GENERIC_LABEL = /^(id|code|codigo|name|nome|description|descricao|desc|title|titulo|label|rotulo|value|valor)$/;
-/** Chave de rótulo e de valor num item de campo personalizado, pelo fim do nome (`customfielddescription`). */
-const CUSTOM_LABEL = /(name|nome|description|descricao|label|rotulo|title|titulo|question|pergunta|campo)$/;
-const CUSTOM_VALUE = /(value|valor|answer|resposta|response)$/;
+/** Chaves de rótulo e de valor num item de campo personalizado: o nome exato, ou com `custom`/`field` antes (`customFieldDescription`). */
+const CUSTOM_LABEL = /^(custom)?(field|campo)?(name|nome|description|descricao|label|rotulo|title|titulo|question|pergunta)$|^campo$/;
+const CUSTOM_VALUE = /^(custom)?(field|campo)?(value|valor|answer|resposta|response)$/;
 /** Palavras de pessoa ou dado pessoal, inteiras e sem acento (`responsableUserName` → `responsable`, `user`, `name`). */
 const PERSONAL_WORDS = new Set(
   (
     'mail email phone telephone telefone fone celular cell mobile whatsapp whats cpf cnpj rg document documento address ' +
     'endereco street rua cep zip zipcode city cidade neighborhood bairro complement complemento user usuario username login ' +
     'token key chave password senha secret signature assinatura photo foto image imagem url link latitude longitude lat lng ' +
-    'lon geo geolocation contact contato manager gestor responsible responsable responsavel responsaveis requester ' +
-    'requestor solicitante owner dono attendant atendente technician tecnico agent agente assignee operator operador ' +
-    'author autor person pessoa people employee funcionario collaborator colaborador sindico morador resident client ' +
-    'cliente customer by member membro leader lider'
+    'lon geo geolocation contact contato manager gestor responsible responsable responsavel requester requestor solicitante ' +
+    'owner dono attendant atendente technician tecnico agent agente assignee operator operador author autor person pessoa ' +
+    'people employee funcionario collaborator colaborador sindico morador resident client cliente customer by member membro ' +
+    'leader lider recipient destinatario approver aprovador tenant inquilino visitor visitante guest hospede creator criador ' +
+    'sender remetente receiver recebedor reporter relator signer signatario'
   ).split(' '),
 );
 const SAFE_KEY = /^[\p{L}_][\p{L}\p{N}_-]{0,39}$/u;
@@ -123,11 +135,7 @@ interface Acc {
   values: Map<string, ValueCount>;
 }
 
-const normalizeName = (name: string) =>
-  name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
+const normalizeName = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 /** Palavras de um nome de campo ou rótulo: separa camelCase, siglas, `_`, `-` e espaços. */
 const wordsOf = (name: string) =>
   name
@@ -137,28 +145,40 @@ const wordsOf = (name: string) =>
     .filter(Boolean)
     .map(normalizeName);
 const joined = (name: string | undefined) => (name === undefined ? '' : wordsOf(name).join(''));
-/** Palavra de pessoa, também no plural (`customers`, `clientes`, `atendentes`). */
-const isPersonalWord = (word: string) => PERSONAL_WORDS.has(word) || PERSONAL_WORDS.has(word.replace(/s$/, '')) || PERSONAL_WORDS.has(word.replace(/es$/, ''));
+/** Palavra de pessoa, também no plural (`customers`, `clientes`, `atendentes`, `responsaveis`). */
+const isPersonalWord = (word: string) =>
+  [word, word.replace(/s$/, ''), word.replace(/es$/, ''), word.replace(/eis$/, 'el')].some((form) => PERSONAL_WORDS.has(form));
 const hasPersonalWord = (name: string) => wordsOf(name).some(isPersonalWord);
+/** Tipo de pessoa: o termo de tipo é a última palavra do nome, ou a penúltima antes de um sufixo de rótulo (`authorTypeId`). */
+const isKindName = (name: string) => {
+  const words = wordsOf(name);
+  const last = words.at(-1) ?? '';
+  return KIND_WORD.test(last) || (LABEL_WORD.test(last) && KIND_WORD.test(words.at(-2) ?? ''));
+};
 const isCustomList = (name: string) => wordsOf(name).some((word) => word === 'custom' || /^personalizad[ao]s?$/.test(word));
 const typeOf = (value: unknown) => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const safeKey = (key: string) => (SAFE_KEY.test(key) && !looksPersonal(key) ? key : HIDDEN_KEY);
 const segmentsOf = (path: string) => path.split(/\.|\[\]/).filter(Boolean);
 
-/** Campo de opção pelo nome (lista de permissão), sem palavra de pessoa no caminho. */
+/** Campo de opção pelo nome (lista de permissão), sem palavra de pessoa no caminho, salvo o tipo da pessoa. */
 function isChoiceField(path: string): boolean {
   const segments = segmentsOf(path);
   const key = segments.at(-1) ?? '';
-  if (segments.slice(0, -1).some(hasPersonalWord)) return false;
+  const parent = segments.at(-2);
   const name = joined(key);
-  if (hasPersonalWord(key) && !KIND_FIELD.test(name)) return false;
-  return CHOICE_FIELD.test(name) || (GENERIC_LABEL.test(name) && CHOICE_FIELD.test(joined(segments.at(-2))));
+  // Rótulo genérico de um tipo de pessoa (`authorType.description`): o pai direto pode ter a palavra de pessoa.
+  const kindLabel = parent !== undefined && GENERIC_LABEL.test(name) && isKindName(parent);
+  if (segments.slice(0, kindLabel ? -2 : -1).some(hasPersonalWord)) return false;
+  if (hasPersonalWord(key) && !isKindName(key)) return false;
+  return CHOICE_FIELD.test(name) || (GENERIC_LABEL.test(name) && CHOICE_FIELD.test(joined(parent)));
 }
 
-/** A primeira chave de rótulo de um item de campo personalizado, com texto. */
-const customLabelKey = (object: Record<string, unknown>) =>
-  Object.entries(object).find(([key, value]) => typeof value === 'string' && CUSTOM_LABEL.test(joined(key)) && !hasPersonalWord(key))?.[0];
+/** Chaves de rótulo com texto de um item de campo personalizado, na ordem do item. */
+const customLabelKeys = (object: Record<string, unknown>) =>
+  Object.entries(object)
+    .filter(([key, value]) => typeof value === 'string' && safeKey(key) === key && CUSTOM_LABEL.test(joined(key)))
+    .map(([key]) => key);
 
 const newAcc = (parent: string | null, choice: boolean): Acc => ({
   parent,
@@ -186,20 +206,33 @@ function mergeAcc(into: Acc, from: Acc): void {
   for (const [format, count] of from.dateFormats) into.dateFormats.set(format, (into.dateFormats.get(format) ?? 0) + count);
 }
 
-export function describeFields(items: readonly unknown[]): FieldReport {
-  let fields = new Map<string, Acc>();
+interface Scan {
+  fields: Map<string, Acc>;
   /** Quantas vezes cada objeto pai foi visto (`''` = os chamados; `tasks[].` = os elementos de `tasks`). */
-  let parents = new Map<string, number>();
-  /** Chaves diferentes de cada objeto pai, até `MAX_KEYS_PER_OBJECT + 1`. */
-  const childKeys = new Map<string, Set<string>>();
-  /** Chamados em que aparece o rótulo de cada campo personalizado à parte. */
-  const customLabels = new Map<string, { tickets: number; lastTicket: number }>();
+  parents: Map<string, number>;
+  /** Chaves diferentes de cada objeto interno, até `MAP_MAX_KEYS + 1`, e o maior número de chaves num objeto só. */
+  objectKeys: Map<string, { keys: Set<string>; largest: number }>;
+  /** Chamados em que aparece o rótulo de cada campo personalizado à parte (contados na primeira passada). */
+  labelTickets: Map<string, { tickets: number; lastTicket: number }>;
+  /** Campos além de `MAX_TRACKED_FIELDS`, não guardados. */
+  omitted: Set<string>;
+}
+
+/**
+ * Percorre a amostra. `labels`: os campos personalizados à parte que podem nascer; `null` na primeira passada, que só
+ * conta em quantos chamados aparece cada rótulo.
+ */
+function scan(items: readonly unknown[], labels: ReadonlySet<string> | null): Scan {
+  const fields = new Map<string, Acc>();
+  const parents = new Map<string, number>();
+  const objectKeys = new Map<string, { keys: Set<string>; largest: number }>();
+  const labelTickets = new Map<string, { tickets: number; lastTicket: number }>();
   const omitted = new Set<string>();
 
   const accOf = (path: string, parent: string | null, choice: boolean): Acc | null => {
     let acc = fields.get(path);
     if (!acc) {
-      if (fields.size >= MAX_FIELDS) {
+      if (fields.size >= MAX_TRACKED_FIELDS) {
         omitted.add(path);
         return null;
       }
@@ -215,20 +248,27 @@ export function describeFields(items: readonly unknown[]): FieldReport {
     parents.set(prefix, (parents.get(prefix) ?? 0) + 1);
     const segments = segmentsOf(prefix);
     const custom = prefix.endsWith('[].') && isCustomList(segments.at(-1) ?? '') && !segments.some(hasPersonalWord);
-    const labelKey = custom ? customLabelKey(object) : undefined;
-    let keys = childKeys.get(prefix);
-    if (!keys) {
-      keys = new Set();
-      childKeys.set(prefix, keys);
+    const labelKeys = custom ? customLabelKeys(object) : [];
+    // Com duas ou mais chaves de rótulo, não se sabe qual guarda a resposta: nenhuma mostra valores na própria linha.
+    const ownLabel = labelKeys.length === 1 ? labelKeys[0] : undefined;
+    // O chamado em si nunca é mapa: só os objetos internos têm as chaves contadas.
+    let known: { keys: Set<string>; largest: number } | undefined;
+    if (prefix !== '') {
+      known = objectKeys.get(prefix) ?? { keys: new Set(), largest: 0 };
+      known.largest = Math.max(known.largest, Object.keys(object).length);
+      objectKeys.set(prefix, known);
     }
     for (const [key, value] of Object.entries(object)) {
       let safe = safeKey(key);
-      if (keys.size <= MAX_KEYS_PER_OBJECT) keys.add(safe);
-      else if (!keys.has(safe)) safe = HIDDEN_KEY; // mapa por dado: o resto das chaves já entra oculto
+      if (known) {
+        if (known.keys.size <= MAP_MAX_KEYS) known.keys.add(safe);
+        else if (!known.keys.has(safe)) safe = HIDDEN_KEY; // já é mapa: o resto das chaves entra oculto
+      }
       const path = `${prefix}${safe}`;
       // Várias chaves viram a mesma `<chave>`: o total passa a ser o número de ocorrências.
-      record(path, value, depth, ticket, safe === key ? prefix : null, (labelKey !== undefined && key === labelKey) || isChoiceField(path));
+      record(path, value, depth, ticket, safe === key ? prefix : null, (ownLabel !== undefined && key === ownLabel) || isChoiceField(path));
     }
+    const labelKey = labelKeys[0];
     if (labelKey !== undefined) customField(object, prefix, labelKey, depth, ticket);
   };
 
@@ -237,17 +277,21 @@ export function describeFields(items: readonly unknown[]): FieldReport {
     const label = object[labelKey];
     const answer = Object.entries(object).find(([key]) => key !== labelKey && CUSTOM_VALUE.test(joined(key)));
     if (typeof label !== 'string' || !answer) return;
-    const text = label.trim().replace(/\s+/g, ' ');
+    // `.`, `[`, `]`, `«` e `»` marcam partes do caminho: no rótulo, viram espaço.
+    const text = label.replace(/[.[\]«»]/g, ' ').trim().replace(/\s+/g, ' ');
     if (text.length > MAX_VALUE_LENGTH || looksPersonal(text) || hasPersonalWord(text)) return;
     if (!wordsOf(text).some((word) => CHOICE_WORD.test(word))) return;
     const path = `${prefix}${safeKey(answer[0])} «${text}»`;
-    const seen = customLabels.get(path) ?? { tickets: 0, lastTicket: -1 };
-    if (seen.lastTicket !== ticket) customLabels.set(path, { tickets: seen.tickets + 1, lastTicket: ticket });
-    record(path, answer[1], depth, ticket, null, true);
+    if (labels === null) {
+      const seen = labelTickets.get(path) ?? { tickets: 0, lastTicket: -1 };
+      if (seen.lastTicket !== ticket) labelTickets.set(path, { tickets: seen.tickets + 1, lastTicket: ticket });
+    } else if (labels.has(path)) {
+      record(path, answer[1], depth, ticket, null, true);
+    }
   };
 
   const record = (path: string, value: unknown, depth: number, ticket: number, parent: string | null, choice: boolean) => {
-    // Além do limite, o campo não é guardado, mas o percurso segue para contar os campos internos não listados.
+    // Além do limite, o campo não é guardado, mas o percurso segue para contar os campos internos não guardados.
     const acc = accOf(path, parent, choice) ?? newAcc(parent, false);
     acc.seen++;
     acc.types.add(typeOf(value));
@@ -296,9 +340,20 @@ export function describeFields(items: readonly unknown[]): FieldReport {
   items.forEach((item, ticket) => {
     if (isRecord(item)) visitObject(item, '', 0, ticket);
   });
+  return { fields, parents, objectKeys, labelTickets, omitted };
+}
 
-  // Objetos com mais de `MAX_KEYS_PER_OBJECT` chaves diferentes são mapas por dado: as primeiras chaves, que entraram
-  // com o próprio nome, também viram `<chave>`, e os campos que coincidem se juntam, sem valores.
+export function describeFields(items: readonly unknown[]): FieldReport {
+  // Primeira passada: em quantos chamados aparece cada rótulo de campo personalizado. Na segunda, o campo à parte (e os
+  // campos de dentro dele) só nasce para os rótulos que chegam a `MIN_TICKETS_PER_VALUE` chamados.
+  const counted = scan(items, null).labelTickets;
+  const labels = new Set([...counted].filter(([, seen]) => seen.tickets >= MIN_TICKETS_PER_VALUE).map(([path]) => path));
+  const result = scan(items, labels);
+  let fields = result.fields;
+  let parents = result.parents;
+
+  // Mapas por dado: as chaves que entraram com o próprio nome também viram `<chave>`, e os campos que coincidem se
+  // juntam, sem valores.
   const mapPrefixes: string[] = [];
   const collapse = (path: string) =>
     mapPrefixes.reduce((out, prefix) => {
@@ -307,8 +362,8 @@ export function describeFields(items: readonly unknown[]): FieldReport {
       const head = /^[^.[]+/.exec(rest)?.[0];
       return head === undefined || head === HIDDEN_KEY ? out : `${prefix}${HIDDEN_KEY}${rest.slice(head.length)}`;
     }, path);
-  for (const [prefix, keys] of [...childKeys].sort(([a], [b]) => a.length - b.length)) {
-    if (keys.size > MAX_KEYS_PER_OBJECT) mapPrefixes.push(collapse(prefix));
+  for (const [prefix, { keys, largest }] of [...result.objectKeys].sort(([a], [b]) => a.length - b.length)) {
+    if (keys.size > MAP_MAX_KEYS || (keys.size > MAP_MIN_KEYS && keys.size > 2 * largest)) mapPrefixes.push(collapse(prefix));
   }
   if (mapPrefixes.length > 0) {
     const merged = new Map<string, Acc>();
@@ -328,11 +383,10 @@ export function describeFields(items: readonly unknown[]): FieldReport {
     parents = mergedParents;
   }
 
-  const summaries: FieldSummary[] = [];
-  for (const [path, acc] of fields) {
-    // Campo personalizado à parte cujo rótulo não chegou a `MIN_TICKETS_PER_VALUE` chamados: fica de fora.
-    const label = customLabels.get(path);
-    if (label && label.tickets < MIN_TICKETS_PER_VALUE) continue;
+  // O limite de linhas vale depois da junção, na ordem em que os campos apareceram.
+  const entries = [...fields];
+  const notTracked = new Set([...result.omitted].map(collapse).filter((path) => !fields.has(path)));
+  const summaries: FieldSummary[] = entries.slice(0, MAX_FIELDS).map(([path, acc]) => {
     const choice = acc.choice && acc.others > 0;
     const shown = choice
       ? [...acc.values.entries()]
@@ -341,7 +395,7 @@ export function describeFields(items: readonly unknown[]): FieldReport {
           .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value, 'pt-BR'))
           .slice(0, MAX_SHOWN_VALUES)
       : [];
-    summaries.push({
+    return {
       path,
       types: [...acc.types].sort(),
       present: acc.present,
@@ -353,9 +407,12 @@ export function describeFields(items: readonly unknown[]): FieldReport {
       choice,
       values: shown,
       hiddenValues: choice ? acc.others - shown.reduce((sum, v) => sum + v.count, 0) : 0,
-    });
-  }
-  return { fields: summaries.sort((a, b) => a.path.localeCompare(b.path)), omittedFields: omitted.size };
+    };
+  });
+  return {
+    fields: summaries.sort((a, b) => a.path.localeCompare(b.path)),
+    omittedFields: entries.length - summaries.length + notTracked.size,
+  };
 }
 
 /** Linhas para o operador: um cabeçalho e uma tabela Markdown, pronta para colar. */
@@ -364,7 +421,7 @@ export function formatFieldReport(report: FieldReport, meta: { period: string; c
   const lines = [
     `Chamados do Auvo · competência ${meta.period} · ${meta.count} lido(s), até ${meta.maxPages} página(s)`,
     `Só a estrutura dos campos. Textos e números aparecem apenas em campos de prioridade, situação, tipo, categoria, nível e SLA e nos rótulos dos campos personalizados, e só os que se repetem em ${MIN_TICKETS_PER_VALUE} chamados ou mais; os outros contam como ocultos.`,
-    'Confira cada valor antes de compartilhar: um texto digitado num campo de opção aparece se estiver repetido.',
+    'Confira cada valor antes de compartilhar: um texto digitado num campo de opção aparece se estiver repetido, em especial nas descrições de situação e de tipo de pessoa.',
     '',
     '| Campo | Tipos | Preenchido | Datas (formato) | Valores |',
     '|---|---|---|---|---|',
