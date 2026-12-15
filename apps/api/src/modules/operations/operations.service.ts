@@ -115,8 +115,8 @@ export class OperationsService {
 
     const saved = await this.uow.operations.saveTechnicalDetail(organizationId, id, fetched.detail, fetched.ticketId, this.clock());
     if (!saved) throw Errors.notFound(OPERATION_NOT_FOUND_MESSAGE);
-    // A ficha alimenta o relatório da competência.
-    await this.cache.set(CacheKeys.reportPeriodVersion(organizationId, saved.sourcePeriod), randomUUID(), CacheTtl.reportPeriodVersion);
+    // A ficha alimenta os relatórios do cliente: o do período dela e os seguintes, que a leem como histórico.
+    await this.cache.set(CacheKeys.reportDataVersion(organizationId), randomUUID(), CacheTtl.reportDataVersion);
     return toOperationDto(saved);
   }
 }

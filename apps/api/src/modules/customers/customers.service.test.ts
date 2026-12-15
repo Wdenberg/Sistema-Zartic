@@ -142,13 +142,17 @@ describe('CustomersService', () => {
       expect(JSON.stringify(uow.state.audit)).not.toContain('contato@cliente.invalid');
     });
 
-    it('grava na organização do principal e invalida a visão geral depois do commit', async () => {
+    it('grava na organização do principal e invalida a visão geral e os relatórios (nome do cliente) depois do commit', async () => {
       await cache.set(CacheKeys.overview(ORG_A), { customers: 0 }, 60);
       await cache.set(CacheKeys.overview(ORG_B), { customers: 9 }, 60);
+      await cache.set(CacheKeys.reportDataVersion(ORG_A), 'versao-anterior', 60);
+      await cache.set(CacheKeys.reportDataVersion(ORG_B), 'versao-da-b', 60);
       await service.import(principal(ORG_A), { source: 'csv', customers: [item('1')] });
       expect(uow.repo.upsertCalls[0]?.organizationId).toBe(ORG_A);
       expect(await cache.get(CacheKeys.overview(ORG_A))).toBeUndefined();
       expect(await cache.get(CacheKeys.overview(ORG_B))).toEqual({ customers: 9 });
+      expect(await cache.get(CacheKeys.reportDataVersion(ORG_A))).not.toBe('versao-anterior');
+      expect(await cache.get(CacheKeys.reportDataVersion(ORG_B))).toBe('versao-da-b');
     });
 
     it('falha na gravação: nada fica gravado nem auditado, e a visão geral não é invalidada', async () => {
@@ -159,6 +163,7 @@ describe('CustomersService', () => {
       await expect(service.import(principal(), { source: 'csv', customers: [item('1')] })).rejects.toThrow('db down');
       expect(uow.state.audit).toEqual([]);
       expect(await cache.get(CacheKeys.overview(ORG_A))).toEqual({ customers: 0 });
+      expect(await cache.get(CacheKeys.reportDataVersion(ORG_A))).toBeUndefined();
     });
   });
 

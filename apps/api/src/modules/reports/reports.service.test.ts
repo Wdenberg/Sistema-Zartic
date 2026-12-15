@@ -121,7 +121,7 @@ describe('ReportsService', () => {
       expect(warnings).toEqual(['report_review_unreadable']);
     });
 
-    it('cache: segunda leitura não consulta o banco; revisão, notas e sync da competência invalidam', async () => {
+    it('cache: segunda leitura não consulta o banco; revisão, notas e dados da organização invalidam', async () => {
       await service.get(principal(), CUSTOMER, OCTOBER);
       await service.get(principal(), CUSTOMER, OCTOBER);
       expect(uow.reports.calls.listOperations).toBe(1);
@@ -135,14 +135,77 @@ describe('ReportsService', () => {
       expect((await service.get(principal(), CUSTOMER, OCTOBER)).notes?.notes.conclusion).toBe('Conclusão fictícia');
       expect(uow.reports.calls.listOperations).toBe(3);
 
-      // B05: a sync troca a versão da competência.
-      await cache.set(CacheKeys.reportPeriodVersion(ORG_A, '2026-10'), 'nova-versao', 60);
+      // D2: sync (de qualquer competência, inclusive anterior ao período), ficha e importação trocam a versão dos dados.
+      await cache.set(CacheKeys.reportDataVersion(ORG_A), 'nova-versao', 60);
       await service.get(principal(), CUSTOMER, OCTOBER);
       expect(uow.reports.calls.listOperations).toBe(4);
-      // Sync de outra competência não invalida este período.
-      await cache.set(CacheKeys.reportPeriodVersion(ORG_A, '2026-11'), 'outra', 60);
+      // A versão de outra organização não invalida.
+      await cache.set(CacheKeys.reportDataVersion(ORG_B), 'outra', 60);
       await service.get(principal(), CUSTOMER, OCTOBER);
       expect(uow.reports.calls.listOperations).toBe(4);
+    });
+
+    describe('cache: TTL pelo que muda com o tempo (D2)', () => {
+      let timed: ReportsService;
+      beforeEach(() => {
+        timed = new ReportsService(uow, new MemoryCache(() => clock().getTime()), { warn: () => undefined }, clock, SP);
+      });
+      const reads = () => uow.reports.calls.listOperations;
+
+      it('período em curso: 10 min', async () => {
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        clock.advanceSeconds(10 * 60 - 1);
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(1);
+        clock.advanceSeconds(1);
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(2);
+      });
+
+      it('período encerrado: 24 h', async () => {
+        clock.set('2026-11-05T15:00:00Z');
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        clock.advanceSeconds(24 * 3600 - 1);
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(1);
+        clock.advanceSeconds(1);
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(2);
+      });
+
+      it('período encerrado com ação aberta: até o prazo dela, quando passa a vencida', async () => {
+        uow.setReview(
+          ORG_A,
+          OP(2),
+          review({ action: { description: 'Trocar o leitor', owner: 'Equipe fictícia', dueAt: '2026-11-05T15:00:00-03:00', status: 'open' } }).review,
+        );
+        clock.set('2026-11-05T15:00:00Z');
+        const before = await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(before.analysis.actions).toMatchObject([{ operationId: OP(2), overdue: false }]);
+        clock.advanceSeconds(3 * 3600 - 1);
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(1);
+        // No prazo, a ação ainda não venceu (`dueAt < agora`); 1 s depois, sim.
+        clock.advanceSeconds(2);
+        const after = await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(2);
+        expect(after.analysis.actions).toMatchObject([{ operationId: OP(2), overdue: true }]);
+      });
+
+      it('ação já vencida ou concluída não encurta o período encerrado', async () => {
+        const action = (dueAt: string, status: string) => review({ action: { description: 'Ação fictícia', owner: 'Equipe fictícia', dueAt, status } }).review;
+        uow.setReview(ORG_A, OP(1), action('2026-11-01T09:00:00-03:00', 'open'));
+        uow.setReview(ORG_A, OP(2), action('2026-11-05T13:00:00-03:00', 'done'));
+        clock.set('2026-11-05T15:00:00Z');
+        const report = await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(report.analysis.actions).toMatchObject([
+          { operationId: OP(1), overdue: true },
+          { operationId: OP(2), overdue: false, status: 'done' },
+        ]);
+        clock.advanceSeconds(24 * 3600 - 1);
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(1);
+      });
     });
 
     it('cache não vaza entre organizações', async () => {

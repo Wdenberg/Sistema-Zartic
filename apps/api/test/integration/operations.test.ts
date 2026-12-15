@@ -304,14 +304,14 @@ describe('sincronização e atendimentos (integração)', () => {
       expect(failed.map((a) => a.after)).toEqual([{ resource: 'tickets', period: '2026-08', upstreamStatus: 429, code: 'UPSTREAM_ERROR' }]);
     });
 
-    it('invalida a visão geral e troca a versão da competência', async () => {
+    it('invalida a visão geral e troca a versão dos dados dos relatórios', async () => {
       await ctx.cache.set(CacheKeys.overview(owner.organizationId), { customers: 1 }, 60);
       await sync(owner, 'tasks', '2026-06');
       expect(await ctx.cache.get(CacheKeys.overview(owner.organizationId))).toBeUndefined();
-      const version = await ctx.cache.get<string>(CacheKeys.reportPeriodVersion(owner.organizationId, '2026-06'));
+      const version = await ctx.cache.get<string>(CacheKeys.reportDataVersion(owner.organizationId));
       expect(version).toEqual(expect.any(String));
       await sync(owner, 'tasks', '2026-06');
-      expect(await ctx.cache.get(CacheKeys.reportPeriodVersion(owner.organizationId, '2026-06'))).not.toBe(version);
+      expect(await ctx.cache.get(CacheKeys.reportDataVersion(owner.organizationId))).not.toBe(version);
     });
 
     it('outra execução em andamento → 409; execução abandonada há mais de 15 min é retomada', async () => {

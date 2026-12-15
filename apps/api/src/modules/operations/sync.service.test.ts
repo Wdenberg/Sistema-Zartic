@@ -116,15 +116,59 @@ describe('SyncService', () => {
     expect(uow.state.audit.at(-1)?.entry.after).toMatchObject({ created: 0, updated: 2 });
   });
 
-  it('invalida a visão geral e troca a versão da competência depois do commit', async () => {
+  it('troca a versão dos dados dos relatórios no início e no fim, com sucesso ou falha, e invalida a visão geral', async () => {
+    const version = () => cache.get<string>(CacheKeys.reportDataVersion(ORG_A));
+    let atFetch: string | undefined;
+    const watching = new SyncService(
+      uow,
+      {
+        ...source,
+        async fetchOperations(org, resource, period) {
+          atFetch = await version();
+          return source.fetchOperations(org, resource, period);
+        },
+      },
+      cache,
+      { warn: () => undefined, error: () => undefined },
+      clock,
+    );
     await cache.set(CacheKeys.overview(ORG_A), { customers: 1 }, 60);
-    await service.sync(ctxA, { resource: 'tasks', period: '2026-10' });
+    await cache.set(CacheKeys.reportDataVersion(ORG_B), 'versao-da-b', 60);
+
+    await watching.sync(ctxA, { resource: 'tasks', period: '2026-10' });
+    // No início: a cobertura do relatório mostra a competência em andamento.
+    expect(atFetch).toEqual(expect.any(String));
+    const afterSuccess = await version();
+    expect(afterSuccess).toEqual(expect.any(String));
+    expect(afterSuccess).not.toBe(atFetch);
     expect(await cache.get(CacheKeys.overview(ORG_A))).toBeUndefined();
-    const v1 = await cache.get<string>(CacheKeys.reportPeriodVersion(ORG_A, '2026-10'));
-    expect(v1).toEqual(expect.any(String));
-    await service.sync(ctxA, { resource: 'tickets', period: '2026-10' });
-    expect(await cache.get<string>(CacheKeys.reportPeriodVersion(ORG_A, '2026-10'))).not.toBe(v1);
-    expect(await cache.get(CacheKeys.reportPeriodVersion(ORG_A, '2026-09'))).toBeUndefined();
+
+    // Uma competência antiga também troca: os relatórios dos períodos seguintes a leem como histórico.
+    failure.tickets = Errors.upstream('Falha fictícia do Auvo.', { resource: 'tickets', upstreamStatus: 503 });
+    await cache.set(CacheKeys.overview(ORG_A), { customers: 1 }, 60);
+    await appErrorOf(watching.sync(ctxA, { resource: 'tickets', period: '2026-02' }));
+    expect(atFetch).not.toBe(afterSuccess);
+    expect(await version()).not.toBe(atFetch);
+    expect(await cache.get(CacheKeys.overview(ORG_A))).toBeUndefined();
+    expect(await cache.get(CacheKeys.reportDataVersion(ORG_B))).toBe('versao-da-b');
+  });
+
+  it('409 (outra execução): não troca a versão dos dados dos relatórios', async () => {
+    await cache.set(CacheKeys.reportDataVersion(ORG_A), 'versao-atual', 60);
+    uow.state.syncState.set(`${ORG_A}:tasks:2026-10`, {
+      organizationId: ORG_A,
+      resource: 'tasks',
+      period: '2026-10',
+      status: 'running',
+      count: null,
+      upstreamStatus: null,
+      errorMessage: null,
+      startedAt: clock(),
+      finishedAt: null,
+      updatedAt: clock(),
+    });
+    expect((await appErrorOf(service.sync(ctxA, { resource: 'tasks', period: '2026-10' }))).statusCode).toBe(409);
+    expect(await cache.get(CacheKeys.reportDataVersion(ORG_A))).toBe('versao-atual');
   });
 
   it('RN-24: falha de chamados grava `failed` só para chamados; tarefas continuam como estavam', async () => {

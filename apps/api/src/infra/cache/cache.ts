@@ -26,10 +26,11 @@ export const CacheKeys = {
   /** Marca de revogação de sessão (família de refresh). TTL = vida do access token. */
   revokedSession: (familyId: string) => `session-revoked:v1:${familyId}`,
   /**
-   * Relatório de um cliente/período. `versions` = resumo das versões do cliente (`reportCustomerVersion`) e de cada
-   * competência coberta (`reportPeriodVersion`), lidas ANTES de carregar os dados: quando uma muda, a chave muda.
+   * Relatório de um cliente/período. `versions` = resumo da versão do cliente (`reportCustomerVersion`) e da versão
+   * dos dados da organização (`reportDataVersion`), lidas ANTES de carregar os dados: quando uma muda, a chave muda.
+   * TTL: `reportSummary` com o período em curso; `reportSummaryClosed` (ou até o próximo prazo de ação) com ele encerrado.
    */
-  reportSummary: (orgId: string, customerId: string, start: string, end: string, versions: string) => `report:v1:${orgId}:${customerId}:${start}:${end}:${versions}`,
+  reportSummary: (orgId: string, customerId: string, start: string, end: string, versions: string) => `report:v2:${orgId}:${customerId}:${start}:${end}:${versions}`,
   /** Versão das revisões e notas de um cliente: trocada ao salvar revisão de atendimento dele ou notas de relatório. */
   reportCustomerVersion: (orgId: string, customerId: string) => `report-customer:v1:${orgId}:${customerId}`,
   /**
@@ -38,19 +39,21 @@ export const CacheKeys = {
    */
   overview: (orgId: string) => `overview:v1:${orgId}`,
   /**
-   * Versão dos dados de uma competência (`YYYY-MM`). A chave do relatório inclui a versão de cada competência
-   * que ele cobre; sync do período e ficha técnica trocam a versão, e os relatórios antigos deixam de ser lidos
-   * sem varrer chaves. TTL maior que o do relatório: quando a versão expira, os relatórios dela já expiraram.
+   * Versão dos dados que os relatórios da organização leem: atendimentos, estado das sincronizações e nomes dos
+   * clientes. Trocada no início e no fim de cada sync (sucesso ou falha), na ficha técnica e na importação de clientes.
+   * Vale para a organização inteira porque o relatório lê o histórico do cliente antes do período, não só as
+   * competências dele. TTL maior que o do relatório: quando a versão expira, os relatórios dela já expiraram.
    */
-  reportPeriodVersion: (orgId: string, period: string) => `report-period:v1:${orgId}:${period}`,
+  reportDataVersion: (orgId: string) => `report-data:v1:${orgId}`,
 } as const;
 
 export const CacheTtl = {
   principal: 60,
   reportSummary: 10 * 60,
+  reportSummaryClosed: 24 * 3600,
   overview: 60,
-  reportPeriodVersion: 24 * 3600,
-  reportCustomerVersion: 24 * 3600,
+  reportDataVersion: 48 * 3600,
+  reportCustomerVersion: 48 * 3600,
 } as const;
 
 type LoggerLike = { warn: (obj: object, msg: string) => void };
