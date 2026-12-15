@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-15 (F04 de Atendimentos e Integrações concluída: PR #26) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-15 (D2 resolvida: PR #28; D3, etapa 1: PR #29) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -57,13 +57,14 @@
 
 ---
 
-## 2. Próximo passo: F04 (Relatórios mensais), decisões D8 a D10, decisão do relatório (D2) e ensaio no servidor
+## 2. Próximo passo: F04 (Relatórios mensais), D3 no servidor, D10, decisões D8 e D9 e ensaio no servidor
 
-- **Próxima tarefa: F04 do módulo `relatorios`**, o quarto da ordem do ADR-013 (`docs/prompts/frontend/F04-migrar-chamadas-por-modulo.md`), a partir da `Developer` (`abbcc2f` ou depois). Ela reescreve os Relatórios mensais em React contra a API nova, com a análise vinda pronta da API, reaproveita as peças dos módulos já migrados e apaga o código legado da tela, inclusive `reporting.js`/`report360.js` no cálculo (seção 3, "F04 — Front" e "F02 / F04 — Front"). A D2 afeta o desempenho da tela, mas não bloqueia a tarefa. A F05 também já pode começar. Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
-- **Decisões D8 a D10 (seção 4):** busca de clientes pelo ID do Auvo, colunas extras do CSV e busca livre em Atendimentos. Vieram das F04 de Clientes e de Atendimentos e não bloqueiam a próxima tarefa.
+- **Próxima tarefa: F04 do módulo `relatorios`**, o quarto da ordem do ADR-013 (`docs/prompts/frontend/F04-migrar-chamadas-por-modulo.md`), a partir da `Developer` (`2b20ae4` ou depois). Ela reescreve os Relatórios mensais em React contra a API nova, com a análise vinda pronta da API, reaproveita as peças dos módulos já migrados e apaga o código legado da tela, inclusive `reporting.js`/`report360.js` no cálculo (seção 3, "F04 — Front" e "F02 / F04 — Front"). A D2 já está resolvida (PR #28): o relatório carrega o histórico inteiro, e o do cliente antigo abre sem cache em 0,33 s (p50). A F05 também já pode começar. Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
+- **Decisões D8 e D9 (seção 4):** busca de clientes pelo ID do Auvo e colunas extras do CSV. Vieram da F04 de Clientes e não bloqueiam a próxima tarefa.
+- **D10, decidida em 2026-12-15:** a busca em Atendimentos volta, por número da OS ou do chamado, responsável e nome do cliente (o título fica de fora). A tarefa `feat/operations-search` (API e front) vem depois da F04 de relatórios. Ela copia o responsável do `payload` para uma coluna, numa migration que pede o seu aceite, e tira a query string do log das requisições.
 - **Branch padrão do GitHub:** mude para `Developer` (Settings → General → Default branch). O PR #18 entrou na `main` porque o link de PR que o `git push` mostra abre contra a branch padrão.
 - **B11** está na `Developer` (PR #11) sem a revisão independente. Ela pode ser feita a qualquer momento sobre `git diff dd33c28..3725791`. Marque o job `deploy` como obrigatório depois de corrigir o `shellcheck` (seção 3).
-- **Decisão D2 (seção 4), agora com medição:** o relatório sem cache de um cliente com 5 anos de histórico leva 4,4 s (p95).
+- **D3, etapa 2 (seção 4):** quando a API nova estiver no servidor com a credencial do Auvo configurada, rode `deploy/compose.sh --profile app run --rm api node dist/cli/auvo-ticket-fields.js --period AAAA-MM`, numa competência com chamados abertos e encerrados (`DEVELOPER.md` §5). Confira cada valor e cada nome de campo e cole só a tabela numa conversa. Com ela, decidimos com a operação quais campos trazem a prioridade, o primeiro atendimento e o encerramento.
 - **Ensaio no servidor real** (seção 5), antes do corte.
 
 ---
@@ -86,11 +87,6 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 ### Depois do aceite da migração (B10)
 - [ ] **Remover a tabela `legacy_id_map`** por uma migration nova, depois do aceite e do desligamento do D1 (SPEC §11). Até lá, ela garante que rodar de novo não duplica nada.
 - [ ] **Apagar os arquivos sensíveis da migração:** o export do D1, o `convites.csv` (depois de enviar os links) e o `selecoes-renomeadas.csv` (depois de passá-lo ao operador do robô).
-
-### Desempenho do relatório (depois da decisão D2)
-- [ ] **Relatório sem cache de cliente antigo: p95 4,4 s** (5 anos, 3.540 atendimentos; `docs/perf/2026-12-11-ensaio-local.md`). A consulta leva 38 ms. O custo é o laço quadrático do vínculo das OS em `report.calculator.ts`: para cada tarefa, ele percorre todas as tarefas e todos os chamados do histórico. Caminhos possíveis, combináveis:
-  - tirar o laço quadrático (chamados indexados por id e tarefas por data, calculados uma vez), sem mudar o resultado, com os testes do calculador como rede;
-  - limitar o histórico (D2).
 
 ### F05 — Front (herdado do B11, da F01 e da F03)
 - [ ] **Cabeçalhos do front:** pelo proxy, o front sai só com HSTS e `nosniff`. Falta a CSP e o `frame-ancestors`.
@@ -173,13 +169,12 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 | # | Decisão | Origem | Impacto se adiar |
 |---|---|---|---|
 | D1 | **CSV do relatório (RNF-11):** o motivo do plano sugerido inclui trecho do relato do Auvo, e há campos extraídos do questionário. Isso pode expor dados de moradores? Manter, resumir ou remover? | B06 | Risco de privacidade em arquivo enviado a clientes |
-| D2 | **Histórico do relatório:** carregar todo o histórico do cliente (como o legado) ou limitar o período anterior (ex.: 24 meses)? **Medido no B11:** sem cache, 4,4 s (p95) para um cliente com 5 anos e 3.540 atendimentos, e 11 a 31 ms para um cliente comum. Dá para tirar a maior parte do custo sem mudar o resultado (seção 3, "Desempenho do relatório") | B06, B11 | Primeira abertura de cada período lenta em clientes antigos (depois, cache de 10 min) |
-| D3 | **Chamados (needsMapping):** qual campo do AuvoDesk é o primeiro atendimento, qual é o encerramento, e qual é a regra de SLA por prioridade? Enquanto não houver definição, o SLA de chamados fica "A conferir" | B05, B06, F04 `atendimentos-integracoes` | Relatório sem SLA de chamados. Em Atendimentos, todo chamado aparece "A conferir", e os filtros de situação do legado ("Em aberto", "Atrasados", "Concluídos") não voltam |
+| D3 | **Chamados (needsMapping):** qual campo do AuvoDesk é o primeiro atendimento, qual é o encerramento, e qual é a regra de SLA por prioridade? Enquanto não houver definição, o SLA de chamados fica "A conferir". **Etapa 1 feita (PR #29):** o comando `auvo:ticket-fields` mostra a estrutura dos chamados sem os dados. Falta rodá-lo no servidor e decidir com a operação (seção 2); o mapeamento (etapa 3) vem depois | B05, B06, F04 `atendimentos-integracoes` | Relatório sem SLA de chamados. Em Atendimentos, todo chamado aparece "A conferir", e os filtros de situação do legado ("Em aberto", "Atrasados", "Concluídos") não voltam |
 | D4 | **Ficha técnica:** o pedido manual substitui a ficha anterior sem auditoria. Deve ser auditado? | B05 | Baixo |
 | D6 | ⚠️ **Seleções antigas do recrutamento: regra provisória** (implementada no B10; `docs/spec/recrutamento.md`, "Migração (B10)"). Encerradas mantêm o id. Ativas com id fora do padrão são renomeadas, com tabela de correspondência, e o id novo é comunicado ao operador do robô. **Falta você confirmar quais seleções estarão abertas no corte**: a lista vira o parâmetro `--active-selections` da migração | B08 | Sem a lista, a migração real para nas seleções fora do padrão |
 | D7 | **Como fazer o merge dos PRs na `Developer`:** o `DEVELOPER.md` §7.3 pede *Squash and merge* e apagar a branch depois, mas os PRs #1 a #5 entraram com *merge commit*. Seguir o documento ou ajustá-lo ao que está sendo feito? | PRs #1–#5 | Baixo: os dois funcionam, mas o documento e a prática divergem |
 | D8 | **Busca de clientes pelo ID do Auvo, cidade e contato:** a tela nova busca na API, que procura só nome e documento (RF-20). O legado filtrava no navegador também por ID de origem, cidade e contato. Buscar pelo ID que a equipe vê no Auvo vale uma mudança na API e no RF-20 (`q` também em `source_id`)? | F04 `clientes` | A equipe acha o cliente pelo nome ou documento, não pelo ID do Auvo |
-| D10 | **Busca livre em Atendimentos:** o legado buscava no navegador por número da OS ou do chamado, título e responsável. A API não tem `q` em `GET /api/operations` (RF-35), então a tela nova filtra só por tipo, período e cliente. Pôr a busca de volta exige mudar a API e o RF-35, numa tarefa própria. Vale fazer? | F04 `atendimentos-integracoes` | Para achar um atendimento pelo número ou pelo título, a equipe filtra por cliente e período e procura na lista |
+| D10 | **Busca livre em Atendimentos:** o legado buscava no navegador por número da OS ou do chamado, título e responsável. A API não tem `q` em `GET /api/operations` (RF-35), então a tela nova filtra só por tipo, período e cliente. Pôr a busca de volta exige mudar a API e o RF-35, numa tarefa própria. **Decidida em 2026-12-15: sim**, por número da OS ou do chamado, responsável e nome do cliente; falta a implementação (seção 2) | F04 `atendimentos-integracoes` | Para achar um atendimento pelo número ou pelo título, a equipe filtra por cliente e período e procura na lista |
 | D9 | **Colunas extras do CSV de clientes:** o leitor ignora colunas fora das conhecidas, como o legado. Um cliente vindo da consulta ao Auvo guarda `attributes.externalId`, e reimportá-lo por CSV com `auvo_id` apaga esse campo (hoje nada o lê). Levar as colunas extras para `attributes` ou dizer na especificação que o CSV não preserva o campo? | F04 `clientes` | Baixo hoje; vira perda de dado se algo passar a ler `attributes` |
 
 ---
@@ -231,6 +226,8 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 
 | Pendência | Resolvida em |
 |---|---|
+| D3, etapa 1: comando `auvo:ticket-fields`, somente leitura, que mostra a estrutura dos chamados do AuvoDesk (com interações, mudanças de situação e campos personalizados) sem os dados. Valores só em campos de opção, repetidos em 3 chamados ou mais. Quatro revisões independentes (`docs/reviews/2026-12-15-chore-auvo-ticket-fields*.md`) | D3 (PR #29) |
+| D2, histórico do relatório: o histórico inteiro do cliente, como o legado, com cache. O vínculo das OS perdeu o laço quadrático sem mudar o resultado (teste de equivalência contra a versão antiga). O período fechado fica 24 h em cache, e uma chave de dados por organização, trocada a cada sync e ficha técnica, invalida também o histórico anterior ao período. Sem cache, o relatório do cliente antigo caiu de 2,1 s para 0,33 s (p50; `docs/perf/2026-12-15-relatorio-historico.md`) | D2 (PR #28) |
 | Atendimentos e Integrações sem o legado: saíram do `internal.js` as duas telas, a ficha técnica dos atendimentos, a configuração da credencial, a sincronização e as chamadas a `/api/internal/auvo/configure` e `/api/internal/auvo/operations`, com o CSS que só elas usavam. Os avisos das duas telas mostram o `requestId` em "Detalhes" | F04 `atendimentos-integracoes` (PR #26) |
 | Atendimentos e Integrações em React (`/records`, `/integrations`): contrato novo de `Operation` (com `customerName`), credencial ausente → `422` e falhas do Auvo → `502` com `details: { resource, upstreamStatus }` mostrados na etapa, sincronização com progresso por etapa e sem disparo duplo (o `409` aparece na etapa), conferência que separa falha de zero (RN-25); `/#/records` e `/#/integrations` redirecionados | F04 `atendimentos-integracoes` (PR #26) |
 | "Importar clientes" em Integrações abre a importação de Clientes direto, pelo `state` da navegação (fora da URL e do histórico) | F04 `atendimentos-integracoes` (PR #26) |
