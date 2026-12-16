@@ -29,8 +29,9 @@ export const CacheKeys = {
    * Relatório de um cliente/período. `versions` = resumo da versão do cliente (`reportCustomerVersion`) e da versão
    * dos dados da organização (`reportDataVersion`), lidas ANTES de carregar os dados: quando uma muda, a chave muda.
    * TTL: `reportSummary` com o período em curso; `reportSummaryClosed` (ou até o próximo prazo de ação) com ele encerrado.
+   * v3: o `Report` ganhou `customer.address` e `customer.city`; um relatório da v2 não passaria no schema da resposta.
    */
-  reportSummary: (orgId: string, customerId: string, start: string, end: string, versions: string) => `report:v2:${orgId}:${customerId}:${start}:${end}:${versions}`,
+  reportSummary: (orgId: string, customerId: string, start: string, end: string, versions: string) => `report:v3:${orgId}:${customerId}:${start}:${end}:${versions}`,
   /** Versão das revisões e notas de um cliente: trocada ao salvar revisão de atendimento dele ou notas de relatório. */
   reportCustomerVersion: (orgId: string, customerId: string) => `report-customer:v1:${orgId}:${customerId}`,
   /**

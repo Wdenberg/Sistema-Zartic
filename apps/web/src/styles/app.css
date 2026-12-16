@@ -118,3 +118,14 @@ a.tab{text-decoration:none}
   .sync-table td:last-child{padding-bottom:16px}
   .sync-table td::before{content:attr(data-label);display:block;font-size:9px;text-transform:uppercase;letter-spacing:1px;color:#96a4b5;margin-bottom:6px}
 }
+/* Relatórios (F04): o documento usa as classes .report-* do internal.css, que já trazem a impressão. */
+.report-text{white-space:pre-line}
+.report-line{display:block}
+.report-line+.report-line{margin-top:4px}
+.report360-controls .customer-filter,.report360-controls .customer-chosen{flex:2;min-width:240px;align-self:stretch}
+.report360-controls .customer-chosen{flex-direction:column;align-items:flex-start;justify-content:center}
+.review-source-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.review-source h4{font-size:12px;margin:14px 0 6px;color:#365a81}
+.technical-modal .notice{margin:0 0 16px}
+/* Na impressão a célula do registro cai para 8px (internal.css); o texto secundário acompanha, menor que a linha principal. */
+@media print{.report-page-notice{display:none!important}.report360 .report-ledger td small{font-size:7px!important}}

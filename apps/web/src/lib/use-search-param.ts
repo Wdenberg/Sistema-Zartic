@@ -8,19 +8,30 @@ import { useSearchParams } from 'react-router';
  *
  * Por isso a função guarda os endereços que pediu e o router ainda não desenhou. Enquanto o endereço na tela for um
  * deles, a próxima mudança parte do último pedido. Endereço fora da cadeia (outra navegação) recomeça dele.
+ *
+ * Valor vazio tira o parâmetro. Várias chaves de uma vez (`{ month: '2026-11', from: '', to: '' }`) mudam numa só
+ * navegação.
  */
-export function useSearchParam(): [URLSearchParams, (key: string, value: string) => void] {
+export type SetSearchParam = {
+  (key: string, value: string): void;
+  (changes: Readonly<Record<string, string>>): void;
+};
+
+export function useSearchParam(): [URLSearchParams, SetSearchParam] {
   const [params, setParams] = useSearchParams();
   const requested = useRef<string[]>([]);
   const setParam = useCallback(
-    (key: string, value: string) => {
+    (keyOrChanges: string | Readonly<Record<string, string>>, value = '') => {
       const shown = params.toString();
       const pending = requested.current;
       const at = pending.indexOf(shown);
       const base = at >= 0 ? (pending[pending.length - 1] ?? shown) : shown;
       const next = new URLSearchParams(base);
-      if (value) next.set(key, value);
-      else next.delete(key);
+      const changes = typeof keyOrChanges === 'string' ? { [keyOrChanges]: value } : keyOrChanges;
+      for (const [key, change] of Object.entries(changes)) {
+        if (change) next.set(key, change);
+        else next.delete(key);
+      }
       requested.current = [...(at >= 0 ? pending.slice(at) : [shown]), next.toString()];
       setParams(next, { replace: true });
     },

@@ -1,22 +1,24 @@
 // Gera golden.json: as saídas esperadas do relatório (B06), produzidas pelo código da versão Sites.
 //
-// Uso, na raiz do repositório:
-//   node apps/api/test/fixtures/reports/generate-golden.cjs [pasta-do-front] [arquivo-de-saída]
-// Padrões: apps/web e apps/api/test/fixtures/reports/golden.json. Depois, rode os testes do relatório:
+// O código da versão Sites saiu do repositório com a F04 de Relatórios (o último commit com ele é o dac471a). Para
+// regenerar, extraia-o do histórico numa pasta temporária e passe a pasta do front. Na raiz do repositório:
+//   git archive dac471a apps/web/public/legacy apps/web/tests/fixtures | tar -x -C <pasta-temporária>
+//   node apps/api/test/fixtures/reports/generate-golden.cjs <pasta-temporária>/apps/web [arquivo-de-saída]
+// Saída padrão: apps/api/test/fixtures/reports/golden.json. Depois, rode os testes do relatório:
 //   pnpm --filter @zartic360/api exec vitest run src/modules/reports/report.calculator.test.ts
 //
-// Como funciona: carrega apps/web/public/core.js, reporting.js e report360.js num `vm`, roda `analyze` sobre
-// apps/web/tests/fixtures/report.json e report360.json com um `now` fixo e converte o resultado para o formato
+// Como funciona: carrega public/legacy/core.js, reporting.js e report360.js da pasta do front num `vm`, roda
+// `analyze` sobre tests/fixtures/report.json e report360.json com um `now` fixo e converte o resultado para o formato
 // da API (ids, datas ISO UTC). report.calculator.test.ts compara report.calculator.ts com esse resultado.
-// As cópias report.json e report360.json desta pasta precisam continuar idênticas às do front.
+// As cópias report.json e report360.json desta pasta são as do front naquele commit.
 // Só regenere quando a referência mudar de propósito; diferenças de cálculo aceitas (ex.: RN-31) ficam nos
 // testes, não aqui.
 /* global __dirname, process, console -- script CommonJS do Node, fora do TypeScript */
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const root = path.resolve(__dirname, '../../../../..');
-const [web = path.join(root, 'apps/web'), out = path.join(__dirname, 'golden.json')] = process.argv.slice(2);
+const [web, out = path.join(__dirname, 'golden.json')] = process.argv.slice(2);
+if (!web) throw new Error('Informe a pasta do front extraída do histórico (instruções no início deste arquivo).');
 const ctx = { window: {} }; vm.createContext(ctx);
-for (const f of ['core.js', 'reporting.js', 'report360.js']) vm.runInContext(fs.readFileSync(path.join(web, 'public', f), 'utf8'), ctx);
+for (const f of ['core.js', 'reporting.js', 'report360.js']) vm.runInContext(fs.readFileSync(path.join(web, 'public', 'legacy', f), 'utf8'), ctx);
 const A = ctx.window.Zartic360, R = ctx.window.ZarticReporting;
 const iso = (ms) => new Date(ms).toISOString();
 const id = (r) => r.id;

@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import type { Customer, CustomerSource } from '../api.ts';
 
 export const SOURCE_LABELS: Record<CustomerSource, string> = {
@@ -15,8 +16,11 @@ export const initials = (name: string) =>
     .map((word) => word[0])
     .join('');
 
-/** A carteira (RF-20): nome e local, documento, ID e origem, situação. Só texto: nada vindo da API vira HTML. */
-export function CustomerTable({ customers }: { customers: Customer[] }) {
+/**
+ * A carteira (RF-20): nome e local, documento, ID e origem, situação. Só texto: nada vindo da API vira HTML. Com
+ * `reports:view` (`showReport`), cada linha leva ao relatório do cliente (`/reports?customerId=<uuid>`).
+ */
+export function CustomerTable({ customers, showReport = false }: { customers: Customer[]; showReport?: boolean }) {
   return (
     <div className="panel table-overflow">
       <table className="client-table">
@@ -27,6 +31,11 @@ export function CustomerTable({ customers }: { customers: Customer[] }) {
             <th scope="col">Documento</th>
             <th scope="col">ID / origem</th>
             <th scope="col">Situação</th>
+            {showReport && (
+              <th scope="col">
+                <span className="sr-only">Relatório</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -51,6 +60,13 @@ export function CustomerTable({ customers }: { customers: Customer[] }) {
               <td>
                 <span className={`chip ${customer.active ? 'green' : 'blue'}`}>{customer.active ? 'Ativo' : 'Inativo'}</span>
               </td>
+              {showReport && (
+                <td>
+                  <Link className="text-link" to={`/reports?customerId=${customer.id}`} aria-label={`Ver relatório de ${customer.name}`}>
+                    Ver relatório
+                  </Link>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

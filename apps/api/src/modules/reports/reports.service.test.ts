@@ -65,7 +65,7 @@ describe('ReportsService', () => {
     clock = fakeClock(new Date('2026-10-26T17:00:00Z'));
     warnings = [];
     service = new ReportsService(uow, cache, { warn: (_obj, msg) => warnings.push(msg) }, clock, SP);
-    uow.addCustomer(ORG_A, CUSTOMER, 'Condomínio Fictício');
+    uow.addCustomer(ORG_A, CUSTOMER, 'Condomínio Fictício', '101', 'Recife');
     uow.addCustomer(ORG_B, CUSTOMER_B, 'Cliente da B');
     const task = (n: number, scheduledAt: string | null, extra: Record<string, unknown> = {}) =>
       uow.addOperation({
@@ -91,7 +91,7 @@ describe('ReportsService', () => {
     it('atendimentos do período com revisão, cobertura por competência (RN-25) e análise', async () => {
       uow.setReview(ORG_A, OP(1), review().review);
       const report = await service.get(principal(), CUSTOMER, OCTOBER);
-      expect(report.customer).toEqual({ id: CUSTOMER, name: 'Condomínio Fictício', source: 'auvo', sourceId: '101' });
+      expect(report.customer).toEqual({ id: CUSTOMER, name: 'Condomínio Fictício', source: 'auvo', sourceId: '101', address: null, city: 'Recife' });
       expect(report.months).toEqual(['2026-10']);
       expect(report.generatedAt).toBe('2026-10-26T17:00:00.000Z');
       expect(report.coverage.tasks).toMatchObject({ available: true, count: 4 });

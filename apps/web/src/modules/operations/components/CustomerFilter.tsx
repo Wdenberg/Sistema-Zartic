@@ -12,13 +12,20 @@ const SEARCH_MAX = 120;
  * Filtro por cliente (RF-35): a pessoa busca por nome ou documento (na API, depois de 300 ms sem digitar) e escolhe
  * um da lista. O texto da busca fica só na tela; o que vai para a URL é o UUID do cliente escolhido, que não
  * identifica ninguém (ADR-013 §2.5). Com um cliente escolhido, o filtro mostra o nome e o botão para limpar.
+ * Os textos mudam por tela (Relatórios usa a mesma busca para escolher o cliente do relatório).
  */
 export function CustomerFilter({
   selected,
   onSelect,
+  label = 'Filtrar por cliente',
+  placeholder = 'Filtrar por cliente (nome ou documento)…',
+  clearLabel = 'Limpar cliente',
 }: {
   selected: { id: string; name: string | null } | null;
   onSelect: (customer: CustomerOption | null) => void;
+  label?: string;
+  placeholder?: string;
+  clearLabel?: string;
 }) {
   const inputId = useId();
   const listId = useId();
@@ -32,7 +39,7 @@ export function CustomerFilter({
         <span>Cliente</span>
         <strong>{selected.name ?? 'Cliente escolhido'}</strong>
         <button type="button" className="text-link" onClick={() => onSelect(null)}>
-          Limpar cliente
+          {clearLabel}
         </button>
       </div>
     );
@@ -43,14 +50,14 @@ export function CustomerFilter({
     <div className="customer-filter">
       <label className="search-wrap" htmlFor={inputId}>
         <Icon name="search" size={18} />
-        <span className="sr-only">Filtrar por cliente</span>
+        <span className="sr-only">{label}</span>
         <input
           id={inputId}
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           maxLength={SEARCH_MAX}
-          placeholder="Filtrar por cliente (nome ou documento)…"
+          placeholder={placeholder}
           autoComplete="off"
           aria-controls={showList ? listId : undefined}
         />

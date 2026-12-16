@@ -39,7 +39,8 @@
 
 ## Contratos e regras
 
-`Report` = `{ customer: { id, name, source, sourceId }, from, to, months, generatedAt, coverage, notes, operations, analysis }`:
+`Report` = `{ customer: { id, name, source, sourceId, address, city }, from, to, months, generatedAt, coverage, notes, operations, analysis }`:
+- `customer.address` e `customer.city` = os do cadastro (ou `null`), para a identificação do relatório impresso;
 - `coverage` = `{ tasks, tickets, months }`. Cada recurso: `{ available, status: "succeeded"|"failed"|"not_synced", count, error, upstreamStatus, missingMonths, updatedAt }`; disponível só se todas as competências do período tiverem sync `succeeded` (RN-25). `months` = `[{ period, tasks, tickets }]` com o status de cada competência;
 - `notes` = `ReportNotes` do período exato, ou `null`;
 - `operations` = `Operation` + `review` (`ReportReview` ou `null`) dos atendimentos citados na análise: do período e anteriores ligados a ele;
@@ -80,6 +81,6 @@
 
 | Chave | Conteúdo | TTL | Invalidação |
 |---|---|---|---|
-| `report:v2:{orgId}:{customerId}:{from}:{to}:{versões}` | relatório completo (`Report`); `{versões}` = resumo (sha256) da versão do cliente e da versão dos dados da organização | 10 min com o período em curso ou futuro; com ele encerrado, 24 h ou até o prazo mais próximo de ação aberta ainda não vencida | Troca de versão: revisão e notas (cliente); sync, ficha técnica e importação de clientes (dados) |
+| `report:v3:{orgId}:{customerId}:{from}:{to}:{versões}` | relatório completo (`Report`); `{versões}` = resumo (sha256) da versão do cliente e da versão dos dados da organização | 10 min com o período em curso ou futuro; com ele encerrado, 24 h ou até o prazo mais próximo de ação aberta ainda não vencida | Troca de versão: revisão e notas (cliente); sync, ficha técnica e importação de clientes (dados) |
 | `report-customer:v1:{orgId}:{customerId}` | versão (aleatória) das revisões e notas do cliente | 48 h (maior que a do relatório) | Trocada após salvar revisão de atendimento do cliente ou notas |
-| `report-data:v1:{orgId}` | versão (aleatória) dos dados que os relatórios da organização leem: atendimentos, estado das sincronizações e nome dos clientes | 48 h (maior que a do relatório) | Trocada no início e no fim de cada sync (sucesso ou falha), na ficha técnica e na importação de clientes; relatórios com a versão antiga deixam de ser lidos, sem varrer chaves |
+| `report-data:v1:{orgId}` | versão (aleatória) dos dados que os relatórios da organização leem: atendimentos, estado das sincronizações e nome, endereço e cidade dos clientes | 48 h (maior que a do relatório) | Trocada no início e no fim de cada sync (sucesso ou falha), na ficha técnica e na importação de clientes; relatórios com a versão antiga deixam de ser lidos, sem varrer chaves |

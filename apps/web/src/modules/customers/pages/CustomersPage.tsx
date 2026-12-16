@@ -147,7 +147,7 @@ export function CustomersPage({ me }: { me: Me }) {
         )
       ) : (
         <>
-          <CustomerTable customers={list} />
+          <CustomerTable customers={list} showReport={hasScope(me.scopes, 'reports')} />
           <LoadMore
             hasNextPage={customers.hasNextPage}
             isFetchingNextPage={customers.isFetchingNextPage}

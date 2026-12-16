@@ -1,8 +1,8 @@
 import type { ImportItem, ImportSource } from './api.ts';
 
 /**
- * Leitura do CSV de clientes no navegador (RF-22), com as regras da versão Sites (`public/legacy/reporting.js`, que
- * esta função substitui): separador `;` ou `,`, aspas com `""`, cabeçalho por apelido (`auvo_id`, `id`, `nome`,
+ * Leitura do CSV de clientes no navegador (RF-22), com as regras da versão Sites (o `parseCsv` do antigo
+ * `public/legacy/reporting.js`, que esta função substitui): separador `;` ou `,`, aspas com `""`, cabeçalho por apelido (`auvo_id`, `id`, `nome`,
  * `cnpj`…), coluna `auvo_id` (ou `id_auvo`) = clientes do Auvo, senão `csv`. A API valida limites e campos; aqui só o
  * que ela não tem como ver: o arquivo em si.
  */

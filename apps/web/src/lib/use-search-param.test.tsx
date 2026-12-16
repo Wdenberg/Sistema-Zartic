@@ -3,13 +3,14 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Link, MemoryRouter, useLocation } from 'react-router';
-import { useSearchParam } from './use-search-param.ts';
+import { useSearchParam, type SetSearchParam } from './use-search-param.ts';
 
 afterEach(cleanup);
 
 /** A função do último desenho, como a que um evento da tela usaria. */
-const latest: { set: (key: string, value: string) => void } = { set: () => undefined };
+const latest: { set: SetSearchParam } = { set: () => undefined };
 const setParam = (key: string, value: string) => latest.set(key, value);
+const setParams = (changes: Record<string, string>) => latest.set(changes);
 
 function Probe() {
   const [params, set] = useSearchParam();
@@ -56,6 +57,15 @@ describe('useSearchParam', () => {
     expect(search()).toBe('?from=2026-11-25&to=2026-11-26');
     act(() => setParam('from', ''));
     expect(search()).toBe('?to=2026-11-26');
+  });
+
+  it('várias chaves numa só mudança, depois de outra ainda não desenhada', () => {
+    renderAt('/reports?customerId=c1&from=2026-10-01&to=2026-11-30');
+    act(() => {
+      setParam('customerId', 'c2');
+      setParams({ month: '2026-11', from: '', to: '' });
+    });
+    expect(search()).toBe('?customerId=c2&month=2026-11');
   });
 
   it('outra navegação recomeça do endereço novo', () => {

@@ -6,6 +6,7 @@ import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { PageHead } from '../../../components/PageHead.tsx';
 import { useSearchParam } from '../../../lib/use-search-param.ts';
+import { uuidOrNull } from '../../../lib/uuid.ts';
 import { EmptyState, ErrorState, LoadingState, LoadMore } from '../../../components/States.tsx';
 import { integrationsKeys } from '../../integrations/api.ts';
 import { SyncSummary } from '../../integrations/components/SyncCoverage.tsx';
@@ -19,9 +20,6 @@ const KINDS: readonly (readonly ['' | OperationKind, string])[] = [
   ['ticket', 'Chamados'],
   ['task', 'Visitas / tarefas'],
 ];
-
-/** UUID de versão 1 a 8 e variante RFC 9562, como `z.uuid()` da API (que aceita também o nulo e o máximo, que nenhum cliente tem). */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** Dia `YYYY-MM-DD` que existe no calendário, como a API aceita (`z.iso.date()`): `2026-02-30` não passa. */
 function isDay(value: string): boolean {
@@ -43,7 +41,7 @@ function filtersOf(params: URLSearchParams): OperationFilters {
     kind: kind === 'task' || kind === 'ticket' ? kind : null,
     from: isDay(from) ? from : '',
     to: isDay(to) ? to : '',
-    customerId: UUID.test(customerId) ? customerId.toLowerCase() : null,
+    customerId: uuidOrNull(customerId),
   };
 }
 
