@@ -69,3 +69,50 @@ export function dayRangeIso(fromDay: string, untilDay: string, timeZone = APP_TI
   }
   return range;
 }
+
+const INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/;
+
+/** Relógio de parede de um instante no fuso dado, em partes numéricas. */
+function wallClock(instant: number, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).formatToParts(new Date(instant));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
+  return { year: part('year'), month: part('month'), day: part('day'), hour: part('hour'), minute: part('minute') };
+}
+
+/**
+ * Instante da API (ISO-8601) → valor de um `<input type="datetime-local">` no fuso da empresa (`2026-12-02T17:46`),
+ * para a pessoa ver e corrigir a hora de Recife, qualquer que seja o fuso do computador. Vazio ou inválido → `''`.
+ */
+export function toZonedInput(iso: string | null | undefined, timeZone = APP_TIME_ZONE): string {
+  if (!iso) return '';
+  const instant = Date.parse(iso);
+  if (!Number.isFinite(instant)) return '';
+  const { year, month, day, hour, minute } = wallClock(instant, timeZone);
+  return `${year}-${month}-${day}T${hour}:${minute}`;
+}
+
+/**
+ * Valor de um `<input type="datetime-local">`, lido como hora do fuso da empresa → instante em ISO-8601 UTC, como a
+ * API grava. Vazio → `null`; data ou hora que não existe (`2026-02-30T10:00`) → `undefined`, para quem chama avisar.
+ */
+export function fromZonedInput(value: string, timeZone = APP_TIME_ZONE): string | null | undefined {
+  const text = value.trim();
+  if (!text) return null;
+  const match = INPUT.exec(text);
+  if (!match) return undefined;
+  const [year, month, day, hour, minute] = match.slice(1, 6).map(Number) as [number, number, number, number, number];
+  if (hour > 23 || minute > 59 || utcDay(text.slice(0, 10)) === null) return undefined;
+  const wall = Date.UTC(year, month - 1, day, hour, minute);
+  // Duas passadas, como em `dayStartIso`: o deslocamento é o do instante procurado.
+  let instant = wall - zoneOffsetMs(wall, timeZone);
+  instant = wall - zoneOffsetMs(instant, timeZone);
+  return new Date(instant).toISOString();
+}

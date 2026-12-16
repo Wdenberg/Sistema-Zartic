@@ -218,6 +218,18 @@ describe('escopos', () => {
     expect(screen.queryByRole('button', { name: /Novo cliente/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Importar clientes/ })).toBeNull();
     expect(screen.getByRole('button', { name: /Atualizar/ })).toBeTruthy();
+    // Sem reports:view, nenhuma linha leva ao relatório.
+    expect(screen.queryByRole('link', { name: /Ver relatório/ })).toBeNull();
+  });
+
+  it('com reports:view, "Ver relatório" abre /reports com o cliente (só o UUID na URL)', async () => {
+    stubModuleApi([...VIEW, 'reports:view'], (request, url) => (isList(request, url) ? page([condominio]) : undefined));
+    renderAt('/customers', <AppRoutes />);
+
+    const link = await screen.findByRole('link', { name: 'Ver relatório de Condomínio Fictício Aurora' });
+    expect(link.getAttribute('href')).toBe(`/reports?customerId=${condominio.id}`);
+    fireEvent.click(link);
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toMatch(new RegExp(`^/reports\\?customerId=${condominio.id}`)));
   });
 
   it('sem customers:view: "Área sem permissão" e nenhuma chamada a /api/customers', async () => {

@@ -57,6 +57,7 @@ export interface Seed {
   member: { email: string; password: string; name: string };
   adminViewer: { email: string; password: string; name: string };
   recordsViewer: { email: string; password: string; name: string };
+  reportsViewer: { email: string; password: string; name: string };
   expiredInviteToken: string;
   freshInviteToken: string;
 }

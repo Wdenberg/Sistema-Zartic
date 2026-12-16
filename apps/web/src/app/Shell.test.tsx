@@ -41,34 +41,34 @@ afterAll(() => setBrowserPath('/'));
 
 describe('bootstrap e shell', () => {
   it('menu por escopo: só os módulos com <módulo>:view; a sessão vai para a ponte antes da montagem do legado', async () => {
-    stubApi(() => json(200, fakeMe(['home:view', 'reports:edit', 'reports:view'])));
+    stubApi(() => json(200, fakeMe(['home:view', 'processes:edit', 'processes:view'])));
     const legacy = stubLegacyMount();
     renderAt('/', <AppRoutes />);
 
     const nav = await screen.findByRole('navigation', { name: 'Principal' });
     expect([...nav.querySelectorAll('a')].map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
       ['Visão geral', '/#/home'],
-      ['Relatórios mensais', '/#/reports'],
+      ['Processos e prazos', '/#/processes'],
     ]);
     expect(screen.queryByText('Administração')).toBeNull();
 
     expect(legacy.mount).toHaveBeenCalledTimes(1);
-    expect(legacy.calls[0]?.scopes).toEqual(['home:view', 'reports:edit', 'reports:view']);
+    expect(legacy.calls[0]?.scopes).toEqual(['home:view', 'processes:edit', 'processes:view']);
     expect(legacy.calls[0]?.container.textContent).toBe('Tela legada');
     expect(legacy.calls[0]?.container.closest('main')?.id).toBe('main');
   });
 
   it('a página atual vem do legado: item ativo e trilha', async () => {
-    stubApi(() => json(200, fakeMe(['home:view', 'reports:view'])));
+    stubApi(() => json(200, fakeMe(['home:view', 'processes:view'])));
     const legacy = stubLegacyMount();
     renderAt('/', <AppRoutes />);
     await screen.findByRole('navigation', { name: 'Principal' });
 
-    act(() => legacy.calls[0]?.onPage('reports'));
+    act(() => legacy.calls[0]?.onPage('processes'));
 
-    expect(screen.getByRole('link', { name: 'Relatórios mensais' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Processos e prazos' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'Visão geral' }).getAttribute('aria-current')).toBeNull();
-    expect(document.querySelector('.crumb strong')?.textContent).toBe('Relatórios mensais');
+    expect(document.querySelector('.crumb strong')?.textContent).toBe('Processos e prazos');
   });
 
   it('sair do shell desmonta o legado', async () => {
@@ -158,7 +158,7 @@ describe('rotas (ADR-013 §2.6)', () => {
   const emptyList = () => json(200, { items: [], nextCursor: null });
 
   it.each([
-    ['/reports', '/#/reports'],
+    ['/processes', '/#/processes'],
     ['/qualquer', '/'],
   ])('%s → %s (módulo ainda não migrado: a tela é a legada)', async (path, target) => {
     stubApi(() => json(200, fakeMe(['home:view'])));
@@ -207,12 +207,23 @@ describe('rotas (ADR-013 §2.6)', () => {
     expect(sent.map(pathOf)).toEqual(['/api/auth/me']);
   });
 
-  it('/#/reports continua no legado, mesmo com os módulos migrados liberados', async () => {
-    stubApi(() => json(200, fakeMe(['admin:view', 'customers:view', 'integrations:view', 'records:view', 'reports:view'])));
+  it('/#/processes continua no legado, mesmo com os módulos migrados liberados', async () => {
+    stubApi(() => json(200, fakeMe(['admin:view', 'customers:view', 'integrations:view', 'processes:view', 'records:view', 'reports:view'])));
+    const legacy = stubLegacyMount();
+    renderAt('/#/processes', <AppRoutes />);
+
+    await waitFor(() => expect(legacy.mount).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('location').textContent).toBe('/#/processes');
+  });
+
+  it('/#/reports (Relatórios migrado): vai para /reports, sem montar o legado', async () => {
+    stubApi(() => json(200, fakeMe(['home:view', 'reports:view'])));
     const legacy = stubLegacyMount();
     renderAt('/#/reports', <AppRoutes />);
 
-    await waitFor(() => expect(legacy.mount).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId('location').textContent).toBe('/#/reports');
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/reports'));
+    expect(await screen.findByRole('heading', { name: 'Relatórios técnicos' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Relatórios mensais' }).getAttribute('href')).toBe('/reports');
+    expect(legacy.mount).not.toHaveBeenCalled();
   });
 });
