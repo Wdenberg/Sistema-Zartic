@@ -508,3 +508,122 @@ Operação
 - **Orçamento:** os chunks de Atendimentos (4,2 KiB) e Integrações (4,9 KiB). O limite de +15% sobre o legado é da F06 e mede o grupo do `internal.js` inteiro quando o último módulo dele migrar.
 - **E2E fora da CI**, como nos módulos anteriores: precisa de um PostgreSQL de serviço no job, decisão do mantenedor.
 - **Campo de data no Chromium do E2E** aparece como `mm/dd/yyyy` (o idioma do navegador de teste); no navegador da equipe segue o idioma dele.
+
+## Relatório de entrega: `relatorios`
+
+A F04 de Relatórios está pronta em `feat/web-relatorios`, a partir da `Developer` (`dac471a`).
+
+**Verificado no último commit de código (`007b315`):**
+- front: `typecheck`, `lint`, `test` (Vitest: 36 arquivos, 387 testes; legados: 6 de 6), `build` e `bundle:check`:
+  - o vendor continua com 91,0 KiB (limite 100). A carga inicial de `/reports` é de 124,7 KiB (limite 150), com o chunk de Relatórios (18,5 KiB) só na rota;
+  - `/customers` ficou em 109,7 KiB (era 109,4), `/records` e `/integrations` em 110,9 KiB (eram 109,8 e 110,3) e `/admin` em 114,8 KiB (era 114,2): o filtro de cliente e o download viraram chunks compartilhados, e o `format` ganhou as horas do formulário;
+  - os scripts legados carregados caíram de 47,9 KiB para 24,5 KiB (gzip);
+- API: `typecheck` e `lint` limpos, e `test` com 74 arquivos, 909 testes, 12 pulados.
+
+**E2E com Playwright (Chromium), contra a API local e um PostgreSQL descartável:** seed e 20 cenários verdes, três deles novos (`e2e/reports.spec.ts`), com banco novo. O de Relatórios rodou de novo, sozinho e com banco novo, depois de um ajuste só de tipos no spec.
+
+**Conferência visual** (desktop 1440 px e celular 390 px, e a mídia de impressão): tela vazia, controles, aviso de cobertura, as 12 seções do documento com uma ficha conferida, as duas janelas e a versão impressa. Dela saiu um ajuste: na impressão, o texto secundário das linhas do registro saía maior que a linha principal (CSS legado); agora acompanha. A janela da ficha, contra a API real, mostrou o `400` no campo certo ("Toda ação precisa de responsável e prazo.").
+
+**Não rodaram nesta entrega:** a revisão independente (fica a critério do mantenedor) e os testes de mutação que os módulos anteriores fizeram.
+
+1. Resumo
+
+- **Relatórios em React** em `/reports`, carregado sob demanda, com `/#/reports` redirecionado e o item do menu apontando para ele.
+- **O relatório vem pronto da API** (`GET /api/reports/{customerId}`): o navegador só mostra. Saíram do front o cálculo (`reporting.js`, `report360.js`), a tela, os formulários e o CSV montado no navegador.
+- **Cliente e período na URL** só como UUID e datas (`?customerId&month` ou `?customerId&from&to`). Período que a API recusaria mostra a mensagem dela e não vira consulta.
+- **Ficha conferida por OS e revisão do período** com `reports:edit`: `revision` enviada, `400` no campo com foco, `409` com "Recarregar" que reaplica o rascunho parte a parte sem perder o texto.
+- **"Consultar fichas completas e reanalisar"** com `records:edit` ou `reports:edit`: uma OS por vez, para na primeira falha.
+- **CSV da API** (bytes e nome como vieram) e **impressão** com o registro inteiro e o título do documento.
+- **Clientes:** "Ver relatório" em cada linha, com `reports:view`.
+- **API:** o `Report` ganhou o endereço e a cidade do cliente, para a identificação do relatório impresso (mudança aditiva; cache `report:v3`).
+
+2. Arquivos
+
+Criados
+- `apps/web/src/modules/reports/`:
+  - `ReportsModule.tsx`, `api.ts`, `period.ts` (período da URL e regras da API), `labels.ts` (textos e rótulos, registro consolidado) e `draft.ts` (rascunho da ficha, corpo da revisão, reaplicação depois do `409`);
+  - `pages/ReportsPage.tsx`;
+  - `components/`: `ReportDocument.tsx`, `ReportOverview.tsx` (seções 1 a 3), `ReportRecords.tsx` (4 e 5), `ReportAppendix.tsx` (6 a 12), `report-parts.tsx`, `form-fields.tsx`, `ReviewDialog.tsx` e `NotesDialog.tsx`;
+  - testes: `period.test.ts`, `labels.test.ts`, `draft.test.ts`, `pages/ReportsPage.test.tsx` e o relatório fictício `test-report.ts`.
+- `apps/web/src/lib/`: `safe-url.ts` (com teste) e `uuid.ts`.
+- `apps/web/e2e/reports.spec.ts`.
+- `docs/changelog/unreleased/feat-web-relatorios.md`.
+
+Alterados
+- `apps/api/`:
+  - `src/modules/reports/`: `reports.repository.ts`, `reports.schemas.ts`, `reports.service.ts` e `reports.service.test.ts`;
+  - `src/infra/cache/cache.ts` (chave `report:v3`);
+  - `test/fakes/reports-uow.ts`, `test/integration/reports.test.ts`, `openapi.json` e `test/fixtures/reports/generate-golden.cjs` (lê o código da versão Sites do histórico).
+- `apps/web/`:
+  - `src/api/schema.d.ts` (gerado);
+  - `src/app/App.tsx`, `routes.ts` e `Shell.test.tsx` (o exemplo de módulo legado passou para Processos);
+  - `src/lib/`: `download.ts`, `format.ts` (horas do formulário no fuso da empresa) e `use-search-param.ts` (várias chaves numa só navegação), com os testes;
+  - `src/modules/customers/`: `components/CustomerTable.tsx`, `pages/CustomersPage.tsx` e o teste, e `csv.ts` (comentário);
+  - `src/modules/operations/`: `components/CustomerFilter.tsx` (rótulos por parâmetro) e `pages/RecordsPage.tsx` (`uuidOrNull`);
+  - `src/styles/app.css` e `internal.css`;
+  - `index.html`, `public/legacy/internal.js`, `tests/legacy-session.mjs`, `e2e/env.ts`, `e2e/seed.setup.ts` e `README.md`.
+- `docs/spec/relatorios.md`.
+- Este prompt (relatório).
+
+Removidos
+- `apps/web/public/legacy/`: `reporting.js`, `report360.js`, `report360-ui.js` e `report360-forms.js`.
+- `apps/web/tests/`: `report-view.cjs`, `report360.cjs`, `report-cases.cjs`, `reporting.cjs` e `fixtures/` (`report.json`, `report360.json`). O cálculo que eles cobriam é testado na API, pelos golden tests contra o código da versão Sites.
+
+3. Decisões que não estavam na documentação
+
+- **Endereço e cidade no `Report`** (mudança aditiva de contrato, decisão minha, a confirmar pelo mantenedor): o relatório legado mostrava o endereço do cliente, e o `Report` só trazia o nome. `customer.address` e `customer.city` vêm do cadastro (ou `null`), na mesma consulta filtrada pela organização. A chave do cache passou a `report:v3`, porque um relatório guardado na `v2` não passaria no schema da resposta. Está em `docs/spec/relatorios.md` e no fragmento do changelog. Na tela: endereço, senão cidade, senão "Não informado no cadastro".
+- **Período:** "Mês" (competência, de `2020-01` ao mês corrente) ou "Intervalo de datas". Sem nada na URL, o mês corrente no fuso da empresa. Trocar de modo leva as datas junto.
+- **Filtros do registro consolidado** (sistema, situação, busca): valem dentro do relatório carregado, sem nova consulta e fora da URL, como na versão Sites. Os indicadores continuam sendo do período inteiro. Voltam ao padrão ao trocar de cliente ou período, e a impressão sai sempre sem eles.
+- **Ficha conferida:**
+  - sem revisão gravada, o formulário abre com a revisão sugerida pela análise da API (RN-37), com aviso. O plano de ação sugerido (RN-39) aparece só como referência, nunca preenchido;
+  - "Preencher campos vazios com as sugestões" (RN-34) só aparece sem revisão gravada;
+  - as horas são de Recife no formulário e vão em UTC para a API. Data que não existe fica no campo, com a mensagem da API, sem enviar;
+  - "Consultar ficha / questionário no Auvo" dentro da janela grava a ficha nova e relê o relatório.
+- **`409`:** "Recarregar" relê o relatório e reaplica o rascunho parte a parte (cada lista é uma parte): o que a pessoa não mexeu passa a ser o atual, o que ela mexeu fica. O aviso diz o que mudou na outra sessão e o que ficou como ela deixou.
+- **Seção 2:** o texto segue a RN-31 (só horários conferidos entram nas médias). O legado dizia que os horários extraídos também entravam.
+- **Botões "Analisar / completar ficha"** levam o número da OS no nome acessível ("… da OS 9001"), porque o mesmo botão aparece em várias seções.
+- **CSV:** os bytes vêm da API como estão (BOM incluído), e o nome é o do `Content-Disposition`.
+- **Golden tests:** o gerador do `golden.json` lê o código da versão Sites do histórico (`dac471a`), porque os scripts saíram do repositório. Rodado de novo, ele gera o `golden.json` atual idêntico (fora o fim de linha).
+- **Legado:** a visão geral ainda usa `R.ms`, que ficou local no `internal.js`. O `actionAllowed` passou a liberar todas as ações restantes, porque só as de Relatórios pediam escopo.
+
+4. Checklist do `AGENTS.md` §6
+
+Build e qualidade
+- ✅ `pnpm --filter @zartic360/api typecheck` sem erros.
+- ✅ `pnpm --filter @zartic360/api lint` sem erros.
+- ✅ `pnpm --filter @zartic360/api test`: 74 arquivos, 909 testes, 12 pulados.
+- ✅ Sem `console.log`, `any` ou `TODO` no código novo. Front: `typecheck`, `lint`, `test`, `build` e `bundle:check` limpos. Nenhuma dependência nova.
+
+Segurança
+- N/A `config.access`: nenhuma rota nova nem escopo alterado. A resposta do `GET /api/reports/{customerId}` só ganhou dois campos. Na tela, as ações seguem os escopos do `/me`, e a API continua decidindo (`403` forçado no E2E na ficha e nas notas).
+- ✅ `organization_id`: endereço e cidade vêm da mesma consulta do cliente, filtrada pela organização; o fake devolve `null` para outra organização.
+- ✅ Nenhum segredo nem dado pessoal em URL, log, auditoria ou teste:
+  - na URL vão só o UUID do cliente e as datas; a busca de cliente e a do registro ficam na tela;
+  - links de evidência só viram `href` se forem `https:` (`safeExternalUrl`); o resto aparece como "Link inválido";
+  - os testes usam dados fictícios.
+- ✅ Zod: o schema de resposta declara `address` e `city`. No front, os limites são os da API (busca de cliente e do registro 120).
+
+Banco
+- N/A migration: nenhuma tabela ou coluna nova; os dois campos já existiam em `customers`.
+- N/A nomes e transações: idem.
+
+Contratos e documentação
+- ✅ Schema de resposta, `openapi.json` e `schema.d.ts` atualizados; o teste do arquivo OpenAPI confere.
+- ✅ Especificação: `docs/spec/relatorios.md` (contrato do `Report` e chave do cache) e o fragmento `docs/changelog/unreleased/feat-web-relatorios.md`.
+- ✅ ADR: nenhum ADR alterado e nenhuma decisão arquitetural nova.
+- N/A `.env.example` e `config/env.ts`: nenhuma variável nova.
+
+Operação
+- N/A auditoria: o front não audita; a ficha e as notas já são auditadas pela API.
+- N/A logs e métricas: nenhuma integração externa nova.
+- ✅ Cache: a chave do relatório passou a `report:v3`, com o mesmo TTL e a mesma invalidação (documentado na spec). No React Query, gravar a ficha, as notas ou consultar fichas invalida o relatório (e os Atendimentos, na consulta).
+
+5. Pendências e riscos
+
+- **Painel:** depois do merge, marcar em `docs/TAREFAS-RESTANTES.md` a F04 de Relatórios como feita, e o item "Remover `reporting.js`/`report360.js` do cálculo".
+- **Decisão para o mantenedor:** confirmar o endereço e a cidade no `Report` (item 3). Se preferir sem, o front cai para "Não informado no cadastro" e a API volta a `report:v2`.
+- **Revisão independente:** não rodou. A branch muda um contrato da API e a chave de um cache, mas não toca autenticação, autorização nem criptografia.
+- **Corrida rara na ficha:** reabrir a ficha logo depois de salvar, antes de o relatório ser relido, envia a `revision` antiga. A API responde `409`, e "Recarregar" resolve.
+- **Testes de tela sob carga:** numa das rodadas da suíte inteira, dois testes que não mudaram (`AuditPage`, `RecordsPage`) passaram do 1 s do `findBy`. Sozinhos e em duas rodadas inteiras seguidas, passaram. A suíte cresceu (23 testes de tela novos); se voltar a acontecer, aumentar o tempo do `findBy` nesses testes.
+- **Visão geral legada** (`demo()`, `status`, `R.ms`) continua até a F04 de `artigos-visao-geral`. O link "Relatório mensal" dela leva a `/#/reports`, que o app redireciona.
+- **E2E fora da CI**, como nos módulos anteriores.
