@@ -571,7 +571,7 @@ Removidos
 
 3. Decisões que não estavam na documentação
 
-- **Endereço e cidade no `Report`** (mudança aditiva de contrato, decisão minha, a confirmar pelo mantenedor): o relatório legado mostrava o endereço do cliente, e o `Report` só trazia o nome. `customer.address` e `customer.city` vêm do cadastro (ou `null`), na mesma consulta filtrada pela organização. A chave do cache passou a `report:v3`, porque um relatório guardado na `v2` não passaria no schema da resposta. Está em `docs/spec/relatorios.md` e no fragmento do changelog. Na tela: endereço, senão cidade, senão "Não informado no cadastro".
+- **Endereço e cidade no `Report`** (mudança aditiva de contrato, proposta na entrega e aprovada pelo mantenedor no PR #32): o relatório legado mostrava o endereço do cliente, e o `Report` só trazia o nome. `customer.address` e `customer.city` vêm do cadastro (ou `null`), na mesma consulta filtrada pela organização. A chave do cache passou a `report:v3`, porque um relatório guardado na `v2` não passaria no schema da resposta. Está em `docs/spec/relatorios.md` e no fragmento do changelog. Na tela: endereço, senão cidade, senão "Não informado no cadastro".
 - **Período:** "Mês" (competência, de `2020-01` ao mês corrente) ou "Intervalo de datas". Sem nada na URL, o mês corrente no fuso da empresa. Trocar de modo leva as datas junto.
 - **Filtros do registro consolidado** (sistema, situação, busca): valem dentro do relatório carregado, sem nova consulta e fora da URL, como na versão Sites. Os indicadores continuam sendo do período inteiro. Voltam ao padrão ao trocar de cliente ou período, e a impressão sai sempre sem eles.
 - **Ficha conferida:**
@@ -621,7 +621,7 @@ Operação
 5. Pendências e riscos
 
 - **Painel:** depois do merge, marcar em `docs/TAREFAS-RESTANTES.md` a F04 de Relatórios como feita, e o item "Remover `reporting.js`/`report360.js` do cálculo".
-- **Decisão para o mantenedor:** confirmar o endereço e a cidade no `Report` (item 3). Se preferir sem, o front cai para "Não informado no cadastro" e a API volta a `report:v2`.
+- **Endereço e cidade no `Report`** (item 3): aprovados pelo mantenedor no PR #32.
 - **Revisão independente:** não rodou. A branch muda um contrato da API e a chave de um cache, mas não toca autenticação, autorização nem criptografia.
 - **Corrida rara na ficha:** reabrir a ficha logo depois de salvar, antes de o relatório ser relido, envia a `revision` antiga. A API responde `409`, e "Recarregar" resolve.
 - **Testes de tela sob carga:** numa das rodadas da suíte inteira, dois testes que não mudaram (`AuditPage`, `RecordsPage`) passaram do 1 s do `findBy`. Sozinhos e em duas rodadas inteiras seguidas, passaram. A suíte cresceu (23 testes de tela novos); se voltar a acontecer, aumentar o tempo do `findBy` nesses testes.
