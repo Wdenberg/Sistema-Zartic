@@ -5322,13 +5322,28 @@
                   "string",
                   "null"
                 ]
+              },
+              "address": {
+                "description": "Endereço do cadastro, para a identificação do relatório impresso.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "city": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "id",
               "name",
               "source",
-              "sourceId"
+              "sourceId",
+              "address",
+              "city"
             ]
           },
           "from": {
@@ -11145,13 +11160,28 @@
                   "string",
                   "null"
                 ]
+              },
+              "address": {
+                "description": "Endereço do cadastro, para a identificação do relatório impresso.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "city": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "id",
               "name",
               "source",
-              "sourceId"
+              "sourceId",
+              "address",
+              "city"
             ],
             "additionalProperties": false
           },

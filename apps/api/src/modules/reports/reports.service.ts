@@ -44,7 +44,7 @@ export class ReportsService {
   ) {}
 
   /**
-   * Relatório com cache (`report:v2`, D2). As versões do cliente e dos dados da organização são lidas antes dos dados:
+   * Relatório com cache (`report:v3`, D2). As versões do cliente e dos dados da organização são lidas antes dos dados:
    * uma revisão, nota, sync, ficha ou importação gravada no meio do cálculo muda a chave, e o resultado antigo não é lido.
    * Período em curso: 10 min, porque "agora" entra no cálculo. Período encerrado: 24 h, ou até o próximo prazo de ação
    * aberta, quando ela passa a vencida (`unchangedUntil`).
@@ -176,7 +176,14 @@ export class ReportsService {
     const analysis = analyze({ customerId, from: query.from, to: query.to, records, now, timeZone: this.timeZone });
     const cited = citedOperationIds(analysis);
     return {
-      customer: { id: customer.id, name: customer.name, source: customer.source, sourceId: customer.sourceId },
+      customer: {
+        id: customer.id,
+        name: customer.name,
+        source: customer.source,
+        sourceId: customer.sourceId,
+        address: customer.address,
+        city: customer.city,
+      },
       from: query.from,
       to: query.to,
       months,

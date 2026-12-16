@@ -35,7 +35,8 @@ class FakeReportsRepository implements ReportsRepository {
 
   async findCustomer(organizationId: string, customerId: string) {
     const c = this.state().customers.get(customerId);
-    return c && c.organizationId === organizationId ? { id: c.id, name: c.name, source: c.source, sourceId: c.sourceId } : null;
+    if (!c || c.organizationId !== organizationId) return null;
+    return { id: c.id, name: c.name, source: c.source, sourceId: c.sourceId, address: c.address, city: c.city };
   }
 
   async listOperations(organizationId: string, customerId: string, end: Date, months: string[]) {
@@ -121,8 +122,8 @@ export class FakeReportsUnitOfWork implements ReportsUnitOfWork {
     return result;
   }
 
-  addCustomer(organizationId: string, id: string, name = 'Cliente fictício', sourceId: string | null = '101') {
-    this.state.customers.set(id, { organizationId, id, name, source: 'auvo', sourceId });
+  addCustomer(organizationId: string, id: string, name = 'Cliente fictício', sourceId: string | null = '101', city: string | null = null) {
+    this.state.customers.set(id, { organizationId, id, name, source: 'auvo', sourceId, address: null, city });
   }
 
   addOperation(op: Partial<ReportOperationRecord> & Pick<ReportOperationRecord, 'id' | 'organizationId' | 'sourceId'>) {

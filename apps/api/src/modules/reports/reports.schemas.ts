@@ -251,7 +251,14 @@ export const reportOperationSchema = z.object({ ...operationFieldsSchema.shape, 
 
 export const reportSchema = z
   .object({
-    customer: z.object({ id: z.uuid(), name: z.string(), source: z.string(), sourceId: z.string().nullable() }),
+    customer: z.object({
+      id: z.uuid(),
+      name: z.string(),
+      source: z.string(),
+      sourceId: z.string().nullable(),
+      address: z.string().nullable().describe('Endereço do cadastro, para a identificação do relatório impresso.'),
+      city: z.string().nullable(),
+    }),
     from: z.iso.date(),
     to: z.iso.date(),
     months: z.array(z.string()),

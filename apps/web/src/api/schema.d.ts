@@ -5918,6 +5918,9 @@ export interface components {
                 name: string;
                 source: string;
                 sourceId: string | null;
+                /** @description Endereço do cadastro, para a identificação do relatório impresso. */
+                address: string | null;
+                city: string | null;
             };
             /** Format: date */
             from: string;
@@ -7037,6 +7040,9 @@ export interface components {
                 name: string;
                 source: string;
                 sourceId: string | null;
+                /** @description Endereço do cadastro, para a identificação do relatório impresso. */
+                address: string | null;
+                city: string | null;
             };
             /** Format: date */
             from: string;

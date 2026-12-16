@@ -1,0 +1,2 @@
+- Relatórios (`docs/spec/relatorios.md`): o `Report` traz `customer.address` e `customer.city`, do cadastro do cliente (ou `null`), para a identificação do relatório impresso, como na versão Sites. Mudança aditiva de contrato.
+- Cache do relatório: a chave passa a `report:v3`, porque um relatório guardado na `v2`, sem esses campos, não passaria no schema da resposta.
