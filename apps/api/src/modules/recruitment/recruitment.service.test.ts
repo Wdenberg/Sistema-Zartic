@@ -8,11 +8,16 @@ import catalogJson from './questionnaire-catalog.json' with { type: 'json' };
 import { loadQuestionnaireCatalog, QuestionnaireMessages } from './questionnaires.js';
 import { importedCandidateId } from './recruitment.rules.js';
 import {
+  assessmentsQuerySchema,
   createCandidateBodySchema,
+  EXPORT_MAX_ROWS,
+  exportQuerySchema,
   importCandidatesBodySchema,
   importQuestionnairesBodySchema,
   RecruitmentMessages,
   reviewAssessmentBodySchema,
+  triageQuerySchema,
+  triageSummaryQuerySchema,
   updateCandidateBodySchema,
   type CandidateDto,
 } from './recruitment.schemas.js';
@@ -396,6 +401,140 @@ describe('RecruitmentService', () => {
 
   it('questionnaires lista o catálogo', () => {
     expect(service.questionnaires().items).toHaveLength(7);
+  });
+
+  describe('triagem (RF-62 a RF-64, RN-54)', () => {
+    const SEL = 'selecao-2026-11';
+    const idOf = (externalId: string, selection = SEL, org = ORG_A) => importedCandidateId(org, selection, externalId);
+    const triage = (query: Record<string, unknown> = {}, org = ORG_A) => service.triage(user(org), triageQuerySchema.parse(query));
+    const names = async (query: Record<string, unknown> = {}) => (await triage(query)).items.map((c) => c.name);
+
+    async function measure(externalId: string, km: number) {
+      const id = idOf(externalId);
+      await service.updateCandidate(user(), id, updateCandidateBodySchema.parse({ revision: 1, distance: { Olinda: km }, distanceEvidence: { Olinda: 'Rota fictícia, 01/12/2026' } }));
+    }
+
+    beforeEach(async () => {
+      // Pontuação: a 85, b 30, c e e 80 (empate, vale o nome), d 100.
+      await service.importCandidates(
+        robot(),
+        importBody([
+          candidate('a', { name: 'Ana', stability: 1, operations: 3, education: null }),
+          candidate('b', { name: 'Bruno', stability: 0, operations: 1, education: 2 }),
+          candidate('c', { name: 'Carla', stability: 1, operations: 2, education: 1 }),
+          candidate('d', { name: 'Davi', stability: 1, operations: 3, education: 2 }),
+          candidate('e', { name: 'Caio', stability: 1, operations: 2, education: 1 }),
+        ]),
+      );
+      await measure('a', 4);
+      await measure('b', 10);
+      await measure('d', 25);
+      // Outra seleção e outra organização não entram.
+      await service.importCandidates(robot(), importBody([candidate('x', { name: 'Xavier' })], { id: 'outra-selecao' }));
+      await service.importCandidates(robot(ORG_B), importBody([candidate('a', { name: 'Ana de B' })]));
+    });
+
+    it('ordena por grupo de distância, pontuação e nome, com a pontuação e o grupo na resposta', async () => {
+      const page = await triage({ selection: SEL });
+      expect(page.items.map((c) => [c.name, c.distanceGroup, c.score])).toEqual([
+        ['Ana', 0, 85],
+        ['Bruno', 0, 30],
+        ['Caio', 1, 80],
+        ['Carla', 1, 80],
+        ['Davi', 2, 100],
+      ]);
+      expect(page.nextCursor).toBeNull();
+      // A base muda o grupo: ninguém tem distância até Paiva.
+      expect(await names({ selection: SEL, base: 'Paiva' })).toEqual(['Davi', 'Ana', 'Caio', 'Carla', 'Bruno']);
+      // Sem seleção: todas as seleções da organização, nunca a outra organização.
+      expect(await names()).toEqual(['Ana', 'Bruno', 'Xavier', 'Caio', 'Carla', 'Davi']);
+    });
+
+    it('filtra por critério e etapa', async () => {
+      expect(await names({ selection: SEL, criterion: 'near' })).toEqual(['Ana', 'Bruno']);
+      expect(await names({ selection: SEL, criterion: 'pending' })).toEqual(['Caio', 'Carla']);
+      expect(await names({ selection: SEL, criterion: 'far' })).toEqual(['Davi']);
+      expect(await names({ selection: SEL, criterion: 'stable' })).toEqual(['Ana', 'Caio', 'Carla', 'Davi']);
+      await service.updateCandidate(user(), idOf('c'), updateCandidateBodySchema.parse({ revision: 1, reviewStatus: 'Entrevistar' }));
+      expect(await names({ selection: SEL, reviewStatus: 'Entrevistar' })).toEqual(['Carla']);
+      expect(await names({ selection: 'selecao-inexistente' })).toEqual([]);
+    });
+
+    it('pagina por posição, sem repetir nem pular, e recusa cursor adulterado', async () => {
+      const first = await triage({ selection: SEL, limit: 2 });
+      const second = await triage({ selection: SEL, limit: 2, cursor: first.nextCursor });
+      const third = await triage({ selection: SEL, limit: 2, cursor: second.nextCursor });
+      expect([...first.items, ...second.items, ...third.items].map((c) => c.name)).toEqual(['Ana', 'Bruno', 'Caio', 'Carla', 'Davi']);
+      expect(third.nextCursor).toBeNull();
+      // O cursor não carrega nada do candidato.
+      expect(Buffer.from(first.nextCursor as string, 'base64url').toString('utf8')).toBe('["p","2"]');
+
+      for (const values of [['p', '0'], ['x', '2'], ['p', 'abc'], ['p', '99999999'], ['p']]) {
+        const error = await rejection(triage({ cursor: encodeCursor(values) }));
+        expect(error.statusCode, values.join(',')).toBe(400);
+      }
+    });
+
+    it('resumo: contadores da seleção, com as distâncias pendentes até a base', async () => {
+      const summary = (query: Record<string, unknown>) => service.triageSummary(user(), triageSummaryQuerySchema.parse(query));
+      expect(await summary({ selection: SEL })).toEqual({ total: 5, stable: 4, directOperations: 2, distancePending: 2 });
+      expect(await summary({ selection: SEL, base: 'Paiva' })).toMatchObject({ distancePending: 5 });
+      expect(await summary({})).toMatchObject({ total: 6 });
+      expect(await service.triageSummary(user(ORG_B), triageSummaryQuerySchema.parse({}))).toMatchObject({ total: 1 });
+    });
+
+    it('consulta um candidato com a base pedida; de outra organização é 404', async () => {
+      expect(await service.getCandidate(user(), idOf('a'), 'Olinda')).toMatchObject({ name: 'Ana', score: 85, distanceGroup: 0 });
+      expect(await service.getCandidate(user(), idOf('a'), 'Paiva')).toMatchObject({ distanceGroup: 1 });
+      expect((await rejection(service.getCandidate(user(), idOf('a', SEL, ORG_B), 'Olinda'))).statusCode).toBe(404);
+    });
+
+    it('CSV: as colunas da versão Sites, na ordem da triagem; a exportação é auditada sem dado pessoal', async () => {
+      const csv = await service.exportTriage(user(), exportQuerySchema.parse({ selection: SEL, criterion: 'near' }));
+      expect(csv.filename).toBe('zartic-recrutamento-olinda.csv');
+      const lines = csv.content.replace(/^\uFEFF/, '').split('\r\n');
+      expect(lines).toEqual([
+        '"Nome";"Local";"Base";"Pontuação";"24 meses";"Formação";"Distância km";"Etapa";"Resumo"',
+        '"Ana";"Bairro Fictício";"Olinda";"85";"24+ meses declarados";"Formação a confirmar";"4";"A revisar";"Resumo fictício da análise."',
+        '"Bruno";"Bairro Fictício";"Olinda";"30";"Sem vínculo de 24 meses";"Superior concluído";"10";"A revisar";"Resumo fictício da análise."',
+      ]);
+      const audit = uow.state.audit.at(-1);
+      expect(audit?.entry).toEqual({
+        action: 'recruitment.candidates_exported',
+        entityType: 'recruitment_candidate',
+        after: { rows: 2, base: 'Olinda', criterion: 'near', selection: SEL },
+      });
+      expect(JSON.stringify(audit)).not.toMatch(/Bruno|Fictício|exemplo\.invalid/);
+    });
+
+    it(`CSV acima de ${EXPORT_MAX_ROWS} linhas: 422, sem auditar`, async () => {
+      const [row] = await uow.repo.triage(ORG_A, { base: 'Olinda', id: idOf('a') }, { offset: 0, take: 1 });
+      for (let i = 0; i <= EXPORT_MAX_ROWS; i += 1) uow.seed(ORG_A, 'candidate', `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, row?.payload, clock());
+      const audits = uow.state.audit.length;
+      const error = await rejection(service.exportTriage(user(), exportQuerySchema.parse({})));
+      expect(error).toMatchObject({ statusCode: 422, message: RecruitmentMessages.exportTooLarge });
+      expect(uow.state.audit).toHaveLength(audits);
+    });
+
+    it('avaliações por vaga: filtro e ordem vaga → nota → nome; 404 de outra organização', async () => {
+      const [first, second] = Object.keys(roles) as [string, string];
+      const imported = await service.importQuestionnaires(
+        user(),
+        importQuestionnairesBodySchema.parse({ responses: [roleResponse(second, 'Zélia'), roleResponse(first, 'Mateus'), roleResponse(first, 'Lia')] }),
+      );
+      const list = (query: Record<string, unknown>) => service.listAssessments(user(), assessmentsQuerySchema.parse(query));
+      const sorted = [first, second].sort();
+      const all = await list({});
+      expect(all.items.map((a) => a.role)).toEqual(sorted[0] === first ? [first, first, second] : [second, first, first]);
+      expect((await list({ role: first })).items.map((a) => a.name)).toEqual(['Lia', 'Mateus']);
+      const paged = await list({ role: first, limit: 1 });
+      expect(paged.items.map((a) => a.name)).toEqual(['Lia']);
+      expect((await list({ role: first, limit: 1, cursor: paged.nextCursor })).items.map((a) => a.name)).toEqual(['Mateus']);
+
+      const id = imported.ids[0] as string;
+      expect(await service.getAssessment(user(), id)).toMatchObject({ id, name: 'Zélia' });
+      expect((await rejection(service.getAssessment(user(ORG_B), id))).statusCode).toBe(404);
+    });
   });
 });
 

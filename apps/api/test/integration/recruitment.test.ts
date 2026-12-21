@@ -111,6 +111,10 @@ describe('recrutamento (integração)', () => {
     ['GET', '/api/recruitment', undefined],
     ['GET', '/api/recruitment/questionnaires', undefined],
     ['GET', '/api/recruitment/settings', undefined],
+    ['GET', '/api/recruitment/candidates', undefined],
+    ['GET', '/api/recruitment/candidates/summary', undefined],
+    ['GET', '/api/recruitment/candidates/export.csv', undefined],
+    ['GET', '/api/recruitment/assessments', undefined],
     ['POST', '/api/recruitment/candidates', { name: 'Pessoa' }],
     ['PATCH', '/api/recruitment/candidates/00000000-0000-4000-8000-000000000001', { revision: 1, notes: 'x' }],
     ['POST', '/api/recruitment/questionnaires/import', { responses: [roleResponse('supervisor')] }],
@@ -389,6 +393,138 @@ describe('recrutamento (integração)', () => {
     });
   });
 
+  describe('triagem (RF-62 a RF-64, RN-54)', () => {
+    type Triage = { id: string; name: string; score: number; distanceGroup: number; reviewStatus: string; revision: number };
+    type TriageBody = { items: Triage[]; nextCursor: string | null };
+    let tri: Browser;
+    const ids = new Map<string, string>();
+    const triage = async (query = '', b: Browser = tri) => {
+      const res = await send(b, 'GET', `/api/recruitment/candidates${query}`);
+      expect(res.statusCode, res.body).toBe(200);
+      return json<TriageBody>(res);
+    };
+    const names = async (query = '') => (await triage(query)).items.map((c) => c.name);
+
+    beforeAll(async () => {
+      // Organização própria: os outros blocos deste arquivo gravam candidatos na organização da `owner`.
+      tri = await accept((await seedOwner(ctx, 'dona-triagem@empresa.invalid')).token);
+      const key = (await seedServiceAccount(ctx, tri.organizationId, ['recruitment:import'], 'Robô da triagem')).key;
+      const imported = await asService(
+        key,
+        'POST',
+        '/api/recruitment/import',
+        robotBatch([
+          candidate('a', { name: 'Ana', stability: 1, operations: 3, education: null }),
+          candidate('b', { name: 'Bruno', stability: 0, operations: 1, education: 2 }),
+          candidate('c', { name: 'Carla', stability: 1, operations: 2, education: 1 }),
+          candidate('d', { name: 'Davi', stability: 1, operations: 3, education: 2 }),
+          candidate('e', { name: 'Caio', stability: 1, operations: 2, education: 1 }),
+        ]),
+      );
+      expect(imported.statusCode, imported.body).toBe(200);
+      expect((await asService(key, 'POST', '/api/recruitment/import', robotBatch([candidate('x', { name: 'Xavier' })], 'outra-selecao'))).statusCode).toBe(200);
+      for (const c of (await triage('?limit=100')).items) ids.set(c.name, c.id);
+      for (const [name, km] of [['Ana', 4], ['Bruno', 10], ['Davi', 25]] as const) {
+        const res = await send(tri, 'PATCH', `/api/recruitment/candidates/${ids.get(name)}`, { revision: 1, distance: { Olinda: km }, distanceEvidence: { Olinda: 'Rota fictícia, 01/12/2026' } });
+        expect(res.statusCode, res.body).toBe(200);
+      }
+    });
+
+    it('ordem da RN-54 calculada no banco: grupo de distância, pontuação e nome', async () => {
+      const page = await triage('?selection=selecao-2026-11');
+      expect(page.items.map((c) => [c.name, c.distanceGroup, c.score])).toEqual([
+        ['Ana', 0, 85],
+        ['Bruno', 0, 30],
+        ['Caio', 1, 80],
+        ['Carla', 1, 80],
+        ['Davi', 2, 100],
+      ]);
+      expect(await names('?selection=selecao-2026-11&base=Paiva')).toEqual(['Davi', 'Ana', 'Caio', 'Carla', 'Bruno']);
+      // Xavier tem 80 e entra no empate do grupo 1, pelo nome.
+      expect(await names()).toEqual(['Ana', 'Bruno', 'Caio', 'Carla', 'Xavier', 'Davi']);
+    });
+
+    it('critérios e etapa vão à API', async () => {
+      const sel = '?selection=selecao-2026-11';
+      expect(await names(`${sel}&criterion=near`)).toEqual(['Ana', 'Bruno']);
+      expect(await names(`${sel}&criterion=pending`)).toEqual(['Caio', 'Carla']);
+      expect(await names(`${sel}&criterion=far`)).toEqual(['Davi']);
+      expect(await names(`${sel}&criterion=stable`)).toEqual(['Ana', 'Caio', 'Carla', 'Davi']);
+      const res = await send(tri, 'PATCH', `/api/recruitment/candidates/${ids.get('Carla')}`, { revision: 1, reviewStatus: 'Entrevistar' });
+      expect(res.statusCode, res.body).toBe(200);
+      expect(await names(`${sel}&reviewStatus=Entrevistar`)).toEqual(['Carla']);
+      expect(await names('?selection=selecao-inexistente')).toEqual([]);
+    });
+
+    it('pagina por posição sem repetir; o cursor não leva dado do candidato; entradas inválidas → 400', async () => {
+      const seen: string[] = [];
+      let url: string | null = '/api/recruitment/candidates?limit=2';
+      while (url) {
+        const res = await send(tri, 'GET', url);
+        expect(res.statusCode, res.body).toBe(200);
+        const page = json<TriageBody>(res);
+        seen.push(...page.items.map((c) => c.name));
+        url = page.nextCursor ? `/api/recruitment/candidates?limit=2&cursor=${page.nextCursor}` : null;
+        if (page.nextCursor) expect(Buffer.from(page.nextCursor, 'base64url').toString('utf8')).toMatch(/^\["p","\d+"\]$/);
+      }
+      expect(seen).toEqual(['Ana', 'Bruno', 'Caio', 'Carla', 'Xavier', 'Davi']);
+      for (const query of ['cursor=abc', 'base=Recife', 'criterion=perto', 'reviewStatus=Aprovado', 'limit=101', 'selection=com%20espa%C3%A7o']) {
+        expect((await send(tri, 'GET', `/api/recruitment/candidates?${query}`)).statusCode, query).toBe(400);
+      }
+    });
+
+    it('resumo da seleção, com as distâncias pendentes até a base', async () => {
+      const summary = async (query: string) => json(await send(tri, 'GET', `/api/recruitment/candidates/summary${query}`));
+      expect(await summary('?selection=selecao-2026-11')).toEqual({ total: 5, stable: 4, directOperations: 2, distancePending: 2 });
+      expect(await summary('?selection=selecao-2026-11&base=Paiva')).toMatchObject({ distancePending: 5 });
+      expect(await summary('')).toMatchObject({ total: 6 });
+    });
+
+    it('um candidato, com a base pedida; outra organização recebe 404', async () => {
+      const res = await send(tri, 'GET', `/api/recruitment/candidates/${ids.get('Ana')}?base=Paiva`);
+      expect(json(res)).toMatchObject({ name: 'Ana', score: 85, distanceGroup: 1, revision: 2 });
+      const other = await send(otherOwner, 'GET', `/api/recruitment/candidates/${ids.get('Ana')}`);
+      expect(other.statusCode).toBe(404);
+      expect(json<ErrorBody>(other).error.message).toBe('Candidato não encontrado.');
+      expect((await send(tri, 'GET', '/api/recruitment/candidates/nao-e-uuid')).statusCode).toBe(400);
+    });
+
+    it('CSV com os filtros da tela, auditado sem dado pessoal; outra organização não vê os candidatos', async () => {
+      const res = await send(tri, 'GET', '/api/recruitment/candidates/export.csv?selection=selecao-2026-11&criterion=near');
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
+      expect(res.headers['content-disposition']).toBe('attachment; filename="zartic-recrutamento-olinda.csv"');
+      const lines = res.body.replace(/^\uFEFF/, '').split('\r\n');
+      expect(lines.map((l) => l.split(';')[0])).toEqual(['"Nome"', '"Ana"', '"Bruno"']);
+      expect(res.body).not.toContain('exemplo.invalid');
+
+      const [audit] = await ctx.db.db.select().from(auditLog).where(and(eq(auditLog.action, 'recruitment.candidates_exported'), eq(auditLog.organizationId, tri.organizationId)));
+      expect(audit).toMatchObject({ entityType: 'recruitment_candidate', after: { rows: 2, base: 'Olinda', criterion: 'near', selection: 'selecao-2026-11' } });
+      expect(JSON.stringify(audit)).not.toMatch(/Ana|Bruno|Fictício/);
+
+      const other = await send(otherOwner, 'GET', '/api/recruitment/candidates/export.csv');
+      expect(other.body).not.toMatch(/Ana|Bruno/);
+      expect((await triage('', otherOwner)).items.map((c) => c.name)).not.toContain('Ana');
+    });
+
+    it('avaliações por vaga, em ordem de vaga e nome; 404 de outra organização', async () => {
+      const imported = await send(tri, 'POST', '/api/recruitment/questionnaires/import', { responses: [roleResponse('supervisor', 'Zélia'), roleResponse('manutencao', 'Mateus'), roleResponse('manutencao', 'Lia')] });
+      expect(imported.statusCode, imported.body).toBe(200);
+      const list = async (query: string) => json<{ items: { name: string; role: string }[]; nextCursor: string | null }>(await send(tri, 'GET', `/api/recruitment/assessments${query}`));
+      expect((await list('')).items.map((a) => [a.role, a.name])).toEqual([['manutencao', 'Lia'], ['manutencao', 'Mateus'], ['supervisor', 'Zélia']]);
+      expect((await list('?role=supervisor')).items.map((a) => a.name)).toEqual(['Zélia']);
+      const first = await list('?role=manutencao&limit=1');
+      expect((await list(`?role=manutencao&limit=1&cursor=${first.nextCursor}`)).items.map((a) => a.name)).toEqual(['Mateus']);
+      expect((await send(tri, 'GET', '/api/recruitment/assessments?role=com%20espa%C3%A7o')).statusCode).toBe(400);
+
+      const id = json<{ ids: string[] }>(imported).ids[0];
+      expect(json(await send(tri, 'GET', `/api/recruitment/assessments/${id}`))).toMatchObject({ id, name: 'Zélia' });
+      expect((await send(otherOwner, 'GET', `/api/recruitment/assessments/${id}`)).statusCode).toBe(404);
+      expect((await send(outsider, 'GET', `/api/recruitment/assessments/${id}`)).statusCode).toBe(403);
+      expect((await send(null, 'GET', `/api/recruitment/candidates/${ids.get('Ana')}`)).statusCode).toBe(401);
+    });
+  });
+
   it('/docs/json documenta as rotas; a importação aceita só a chave de serviço', async () => {
     const doc = json<OpenApi>(await ctx.app.inject({ method: 'GET', url: '/docs/json' }));
     expect(Object.keys(doc.paths)).toEqual(
@@ -397,6 +533,10 @@ describe('recrutamento (integração)', () => {
         '/api/recruitment/questionnaires',
         '/api/recruitment/candidates',
         '/api/recruitment/candidates/{id}',
+        '/api/recruitment/candidates/summary',
+        '/api/recruitment/candidates/export.csv',
+        '/api/recruitment/assessments',
+        '/api/recruitment/assessments/{id}',
         '/api/recruitment/questionnaires/import',
         '/api/recruitment/assessments/{id}/review',
         '/api/recruitment/settings',

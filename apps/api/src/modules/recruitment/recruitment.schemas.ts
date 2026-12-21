@@ -23,6 +23,17 @@ export type Base = (typeof BASES)[number];
 /** Raio de triagem em km. Fixo na versão Sites; a tela só exibe. */
 export const RADIUS_KM = 10;
 
+/**
+ * RN-54: critérios da triagem (versão Sites). `near`, `pending` e `far` são os grupos de distância até a base escolhida;
+ * `stable`, ao menos um vínculo de 24 meses.
+ */
+export const triageCriteria = ['all', 'near', 'pending', 'far', 'stable'] as const;
+export type TriageCriterion = (typeof triageCriteria)[number];
+/** RN-54: grupo de distância até a base. 0 = confirmada até o raio; 1 = sem medição; 2 = acima do raio. */
+export type DistanceGroup = 0 | 1 | 2;
+/** RF-63: o CSV sai inteiro, até este número de linhas; acima, a pessoa filtra por seleção. */
+export const EXPORT_MAX_ROWS = 2000;
+
 /** Tipos gravados em `recruitment_items.kind`. `settings` não aparece na listagem: tem rota própria. */
 export const recruitmentKinds = ['candidate', 'assessment', 'selection', 'run', 'settings'] as const;
 export type RecruitmentKind = (typeof recruitmentKinds)[number];
@@ -77,6 +88,9 @@ export const RecruitmentMessages = {
   assessmentNotFound: 'Resultado não encontrado.',
   selectionNotFound: 'Seleção não encontrada.',
   emptyUpdate: 'Informe ao menos um campo da revisão.',
+  invalidBase: 'Base inválida.',
+  invalidCriterion: 'Critério inválido.',
+  exportTooLarge: `O CSV passa de ${EXPORT_MAX_ROWS} candidatos. Escolha uma seleção ou filtre por etapa e critério.`,
 } as const;
 
 const tooLong = (max: number) => `Use no máximo ${max} caracteres.`;
@@ -255,6 +269,39 @@ export const recruitmentListSchema = z
   .object({ items: z.array(recruitmentItemSchema), nextCursor: z.string().nullable() })
   .meta({ id: 'RecruitmentItemList' });
 
+/** RF-62: candidato na triagem, com a pontuação e o grupo de distância da RN-54 calculados pela API. */
+export const triageCandidateSchema = candidateSchema
+  .extend({
+    /** Pontuação de triagem, de 0 a 100. Regra de triagem, não previsão de desempenho. */
+    score: z.int(),
+    /** 0 = distância confirmada até o raio; 1 = sem medição; 2 = acima do raio (até a base pedida). */
+    distanceGroup: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+  })
+  .meta({ id: 'RecruitmentTriageCandidate' });
+export type TriageCandidateDto = z.infer<typeof triageCandidateSchema>;
+
+export const triageListSchema = z
+  .object({ items: z.array(triageCandidateSchema), nextCursor: z.string().nullable() })
+  .meta({ id: 'RecruitmentTriageList' });
+
+export const triageSummarySchema = z
+  .object({
+    /** Candidatos da seleção (ou de todas). */
+    total: z.int(),
+    /** Com ao menos um vínculo de 24 meses. */
+    stable: z.int(),
+    /** Com experiência operacional direta (`operations = 3`). */
+    directOperations: z.int(),
+    /** Sem distância medida até a base pedida. */
+    distancePending: z.int(),
+  })
+  .meta({ id: 'RecruitmentTriageSummary' });
+export type TriageSummaryDto = z.infer<typeof triageSummarySchema>;
+
+export const assessmentListSchema = z
+  .object({ items: z.array(assessmentSchema), nextCursor: z.string().nullable() })
+  .meta({ id: 'RecruitmentAssessmentList' });
+
 export const settingsSchema = z
   .object({
     Olinda: z.string(),
@@ -275,6 +322,38 @@ export const listRecruitmentQuerySchema = z.object({
   cursor: cursorSchema.optional(),
 });
 export type ListRecruitmentQuery = z.infer<typeof listRecruitmentQuerySchema>;
+
+const positionCursorHint = 'Cursor opaco: a posição na ordem da triagem, nunca dado do candidato.';
+
+/** RF-62: triagem de candidatos. Os filtros vão à API; a ordem é a da RN-54. Sem busca livre: dado pessoal fica fora da URL (D12). */
+export const triageQuerySchema = z.object({
+  selection: selectionIdSchema.optional(),
+  reviewStatus: z.enum(candidateStatuses, { error: RecruitmentMessages.invalidStatus }).optional(),
+  base: z.enum(BASES, { error: RecruitmentMessages.invalidBase }).default('Olinda'),
+  criterion: z.enum(triageCriteria, { error: RecruitmentMessages.invalidCriterion }).default('all'),
+  limit: limitSchema,
+  cursor: cursorSchema.optional().describe(positionCursorHint),
+});
+export type TriageQuery = z.infer<typeof triageQuerySchema>;
+
+/** RF-63: o CSV usa os mesmos filtros da triagem, sem paginação (até `EXPORT_MAX_ROWS`). */
+export const exportQuerySchema = triageQuerySchema.omit({ limit: true, cursor: true });
+export type ExportQuery = z.infer<typeof exportQuerySchema>;
+
+/** RF-63: contadores da seleção (ou de todas), como na versão Sites. A base muda só `distancePending`. */
+export const triageSummaryQuerySchema = triageQuerySchema.pick({ selection: true, base: true });
+export type TriageSummaryQuery = z.infer<typeof triageSummaryQuerySchema>;
+
+/** A base decide o grupo de distância do candidato aberto. */
+export const candidateQuerySchema = triageQuerySchema.pick({ base: true });
+
+/** RF-64: avaliações por vaga, em ordem vaga → nota ↓ → nome. */
+export const assessmentsQuerySchema = z.object({
+  role: z.string().trim().min(1).max(60).regex(/^[A-Za-z0-9_-]+$/, 'Vaga inválida.').optional(),
+  limit: limitSchema,
+  cursor: cursorSchema.optional().describe(positionCursorHint),
+});
+export type AssessmentsQuery = z.infer<typeof assessmentsQuerySchema>;
 
 export const candidateIdParamsSchema = z.object({ id: z.uuid() });
 export const assessmentIdParamsSchema = z.object({ id: z.string().regex(ASSESSMENT_ID_PATTERN, 'Avaliação inválida.') });

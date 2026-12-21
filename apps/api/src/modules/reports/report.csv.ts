@@ -1,8 +1,9 @@
+import { toCsv } from '../../shared/csv.js';
 import { zonedWallTime } from '../../shared/time-zone.js';
 import type { ReportDto } from './reports.schemas.js';
 
 /**
- * CSV de conferência (RF-43) — porte de `Zartic360UI.csv` (versão Sites). UTF-8 com BOM, separador `;`, CRLF.
+ * CSV de conferência (RF-43) — porte de `Zartic360UI.csv` (versão Sites). Formato em `shared/csv.ts`.
  * Mesmas seções e colunas. RNF-11: sem identificadores internos (OS pelo número do Auvo, nada de UUID, usuário
  * ou organização), sem contato/documento do cliente e sem o relato e o questionário completos da ficha Auvo
  * (só os campos conferidos ou extraídos dela).
@@ -11,17 +12,6 @@ import type { ReportDto } from './reports.schemas.js';
 
 const TYPE_LABELS: Record<string, string> = { preventive: 'Preventiva', corrective: 'Corretiva', other: 'Outro serviço', unknown: 'Tipo a confirmar' };
 const RESULT_LABELS: Record<string, string> = { normalized: 'Normalizado', partial: 'Parcialmente normalizado', pending: 'Pendente', unknown: 'Não documentado' };
-
-type Cell = string | number | null | undefined;
-
-/** Aspas sempre; prefixo `'` contra fórmula (`=`, `+`, `-`, `@`, tab, CR) ao abrir em planilha. */
-export function csvCell(value: Cell): string {
-  let s = String(value ?? '');
-  if (/^\s*[=+@-]/.test(s) || /^[\t\r]/.test(s)) s = `'${s}`;
-  return `"${s.replace(/"/g, '""')}"`;
-}
-
-export const toCsv = (rows: Cell[][]) => `\uFEFF${rows.map((row) => row.map(csvCell).join(';')).join('\r\n')}`;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 

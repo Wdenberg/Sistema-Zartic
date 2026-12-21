@@ -1,14 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { AppError, Errors } from '../../shared/errors.js';
-import { decodeCursor, toPage, type Page } from '../../shared/pagination.js';
+import { decodeCursor, encodeCursor, toPage, type Page } from '../../shared/pagination.js';
 import type { ServicePrincipal, UserPrincipal } from '../access/principal.js';
 import { analyzeQuestionnaire, questionnaireId, type QuestionnaireAnalysis, type QuestionnaireCatalog, type QuestionnaireSummary } from './questionnaires.js';
-import type { NewRecruitmentItem, RecruitmentItemRecord, RecruitmentUnitOfWork } from './recruitment.repository.js';
+import { triageCsv, triageCsvFilename } from './recruitment.csv.js';
+import type { NewRecruitmentItem, RecruitmentItemRecord, RecruitmentUnitOfWork, TriageRecord } from './recruitment.repository.js';
 import { applyCandidateReview, changedReviewFields, importedCandidateId } from './recruitment.rules.js';
 import {
   assessmentPayloadSchema,
   candidatePayloadSchema,
+  EXPORT_MAX_ROWS,
   LIMITS,
   listedKinds,
   RADIUS_KM,
@@ -18,9 +20,12 @@ import {
   settingsPayloadSchema,
   type AssessmentDto,
   type AssessmentPayload,
+  type AssessmentsQuery,
+  type Base,
   type CandidateDto,
   type CandidatePayload,
   type CreateCandidateInput,
+  type ExportQuery,
   type ImportCandidatesInput,
   type ImportCandidatesResult,
   type ImportQuestionnairesInput,
@@ -35,6 +40,10 @@ import {
   type SelectionPayload,
   type SettingsDto,
   type SettingsPayload,
+  type TriageCandidateDto,
+  type TriageQuery,
+  type TriageSummaryDto,
+  type TriageSummaryQuery,
   type UpdateCandidateInput,
 } from './recruitment.schemas.js';
 
@@ -47,6 +56,8 @@ const INVALID_CURSOR = 'Cursor de paginação inválido. Recomece a listagem.';
 const SETTINGS_ID = 'bases';
 const DEFAULT_IMPORT_SOURCE = 'Importação assistida';
 const MAX_REPORTED_DUPLICATES = 50;
+/** Teto da posição no cursor da triagem e das avaliações: nenhuma organização chega perto; acima disso é adulteração. */
+const MAX_POSITION = 1_000_000;
 
 const payloadSchemas = {
   candidate: candidatePayloadSchema,
@@ -101,6 +112,71 @@ export class RecruitmentService {
     const rows = await this.uow.repo.list(actor.organizationId, { kinds: query.kind ? [query.kind] : listedKinds, take: query.limit + 1, before });
     const page = toPage(rows, query.limit, (r) => [r.cursorAt, r.kind, r.id]);
     return { items: page.items.map((r) => this.toItemDto(r)), nextCursor: page.nextCursor };
+  }
+
+  /** RF-62: triagem na ordem da RN-54, com os filtros da tela. O cursor guarda só a posição (nada do candidato na URL). */
+  async triage(actor: UserPrincipal, query: TriageQuery): Promise<Page<TriageCandidateDto>> {
+    const offset = this.decodePosition(query.cursor);
+    const rows = await this.uow.repo.triage(
+      actor.organizationId,
+      { base: query.base, selection: query.selection, reviewStatus: query.reviewStatus, criterion: query.criterion },
+      { offset, take: query.limit + 1 },
+    );
+    return this.positionPage(rows, query.limit, offset, (row) => this.toTriageDto(row));
+  }
+
+  /** RF-63: contadores dos candidatos da seleção (ou de todas). Etapa e critério não mudam os números (versão Sites). */
+  async triageSummary(actor: UserPrincipal, query: TriageSummaryQuery): Promise<TriageSummaryDto> {
+    return this.uow.repo.triageCounts(actor.organizationId, { base: query.base, selection: query.selection });
+  }
+
+  /** Um candidato, com a pontuação e o grupo de distância até a base pedida. */
+  async getCandidate(actor: UserPrincipal, id: string, base: Base): Promise<TriageCandidateDto> {
+    const [row] = await this.uow.repo.triage(actor.organizationId, { base, id }, { offset: 0, take: 1 });
+    if (!row) throw Errors.notFound(RecruitmentMessages.candidateNotFound);
+    return this.toTriageDto(row);
+  }
+
+  /**
+   * RF-63: CSV da triagem, na mesma ordem e com os mesmos filtros, até `EXPORT_MAX_ROWS` linhas (acima, 422).
+   * A exportação de dados de candidatos é auditada, só com os filtros e o número de linhas (RNF-11).
+   */
+  async exportTriage(actor: UserPrincipal, query: ExportQuery): Promise<{ filename: string; content: string }> {
+    return this.uow.run(async ({ repo, audit }) => {
+      const rows = await repo.triage(
+        actor.organizationId,
+        { base: query.base, selection: query.selection, reviewStatus: query.reviewStatus, criterion: query.criterion },
+        { offset: 0, take: EXPORT_MAX_ROWS + 1 },
+      );
+      if (rows.length > EXPORT_MAX_ROWS) throw Errors.unprocessable(RecruitmentMessages.exportTooLarge);
+      const candidates = rows.map((row) => this.toTriageDto(row));
+      await audit(actor, {
+        action: 'recruitment.candidates_exported',
+        entityType: 'recruitment_candidate',
+        after: {
+          rows: candidates.length,
+          base: query.base,
+          criterion: query.criterion,
+          ...(query.selection ? { selection: query.selection } : {}),
+          ...(query.reviewStatus ? { reviewStatus: query.reviewStatus } : {}),
+        },
+      });
+      return { filename: triageCsvFilename(query.base), content: triageCsv(query.base, candidates) };
+    });
+  }
+
+  /** RF-64: avaliações por vaga, em ordem vaga → nota ↓ → nome. */
+  async listAssessments(actor: UserPrincipal, query: AssessmentsQuery): Promise<Page<AssessmentDto>> {
+    const offset = this.decodePosition(query.cursor);
+    const rows = await this.uow.repo.assessments(actor.organizationId, { role: query.role }, { offset, take: query.limit + 1 });
+    return this.positionPage(rows, query.limit, offset, (row) => ({ kind: 'assessment' as const, id: row.id, ...this.readPayload('assessment', row), ...itemMeta(row) }));
+  }
+
+  /** Uma avaliação (a janela e o "Recarregar" do 409). */
+  async getAssessment(actor: UserPrincipal, id: string): Promise<AssessmentDto> {
+    const row = await this.uow.repo.find(actor.organizationId, 'assessment', id);
+    if (!row) throw Errors.notFound(RecruitmentMessages.assessmentNotFound);
+    return { kind: 'assessment', id, ...this.readPayload('assessment', row), ...itemMeta(row) };
   }
 
   /** RF-60: cadastro manual de um candidato, na etapa "A revisar". */
@@ -375,6 +451,26 @@ export class RecruitmentService {
         this.log.error({ kind: row.kind, id: row.id }, 'recruitment_unexpected_kind');
         throw Errors.internal();
     }
+  }
+
+  private toTriageDto(row: TriageRecord): TriageCandidateDto {
+    return { kind: 'candidate', id: row.id, ...this.readPayload('candidate', row), ...itemMeta(row), score: row.score, distanceGroup: row.distanceGroup };
+  }
+
+  /** Cursor por posição: `["p", "<offset>"]`. Adulterado → 400, como os outros cursores. */
+  private decodePosition(cursor: string | undefined): number {
+    if (!cursor) return 0;
+    const [tag, value] = decodeCursor(cursor, 2) as [string, string];
+    const offset = /^\d{1,7}$/.test(value) ? Number(value) : NaN;
+    if (tag !== 'p' || !Number.isInteger(offset) || offset < 1 || offset > MAX_POSITION) {
+      throw Errors.validation(INVALID_CURSOR, { fields: [{ field: 'querystring.cursor', message: 'Cursor inválido.' }] });
+    }
+    return offset;
+  }
+
+  private positionPage<R, T>(rows: R[], limit: number, offset: number, map: (row: R) => T): Page<T> {
+    const items = rows.slice(0, limit).map(map);
+    return { items, nextCursor: rows.length > limit ? encodeCursor(['p', String(offset + limit)]) : null };
   }
 
   private toSettingsDto(row: Pick<RecruitmentItemRecord, 'revision' | 'updatedAt'>, payload: SettingsPayload): SettingsDto {

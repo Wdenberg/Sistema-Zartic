@@ -5,10 +5,14 @@ import { can, requireService, requireUser, type RouteAccess } from '../access/gu
 import { questionnaireSummarySchema } from './questionnaires.js';
 import {
   assessmentIdParamsSchema,
+  assessmentListSchema,
   assessmentSchema,
+  assessmentsQuerySchema,
   candidateIdParamsSchema,
+  candidateQuerySchema,
   candidateSchema,
   createCandidateBodySchema,
+  exportQuerySchema,
   importCandidatesBodySchema,
   importCandidatesResultSchema,
   importQuestionnairesBodySchema,
@@ -18,6 +22,11 @@ import {
   reviewAssessmentBodySchema,
   saveSettingsBodySchema,
   settingsSchema,
+  triageCandidateSchema,
+  triageListSchema,
+  triageQuerySchema,
+  triageSummaryQuerySchema,
+  triageSummarySchema,
   updateCandidateBodySchema,
 } from './recruitment.schemas.js';
 import type { RecruitmentService } from './recruitment.service.js';
@@ -55,6 +64,109 @@ export const recruitmentRoutes: FastifyPluginAsyncZod<RecruitmentRoutesOptions> 
       },
     },
     async (request) => recruitment.list(requireUser(request), request.query),
+  );
+
+  // RF-62 a RF-64. As rotas fixas vêm antes de `/candidates/:id` e `/assessments/:id`.
+  const TRIAGE_RULE =
+    'Ordem da RN-54: distância confirmada até 10 km, depois sem medição, depois acima de 10 km; em cada grupo, pontuação ' +
+    '(vínculo de 24 meses 40, experiência operacional até 45, superior concluído 15 ou cursando 10) e nome. Sem busca livre: ' +
+    'dado do candidato não vai para a URL.';
+
+  app.get(
+    '/candidates',
+    {
+      config: { access: can('recruitment:view') },
+      schema: {
+        tags,
+        summary: 'Triagem de candidatos',
+        description: `${TRIAGE_RULE} Filtros: seleção, etapa e critério (\`near\`, \`pending\`, \`far\`, \`stable\`), com a distância até \`base\`. Cursor opaco por posição: um item revisado entre páginas pode mudar de lugar.`,
+        querystring: triageQuerySchema,
+        response: { 200: triageListSchema, ...stdErrors },
+      },
+    },
+    async (request) => recruitment.triage(requireUser(request), request.query),
+  );
+
+  app.get(
+    '/candidates/summary',
+    {
+      config: { access: can('recruitment:view') },
+      schema: {
+        tags,
+        summary: 'Resumo da triagem',
+        description: 'Contadores dos candidatos da seleção (ou de todas): total, vínculo de 24 meses, experiência operacional direta e distâncias a confirmar até `base`.',
+        querystring: triageSummaryQuerySchema,
+        response: { 200: triageSummarySchema, ...stdErrors },
+      },
+    },
+    async (request) => recruitment.triageSummary(requireUser(request), request.query),
+  );
+
+  app.get(
+    '/candidates/export.csv',
+    {
+      config: { access: can('recruitment:view') },
+      schema: {
+        tags,
+        summary: 'Exportar a triagem (CSV)',
+        description:
+          'Os candidatos da triagem, com os mesmos filtros e a mesma ordem, até 2000 linhas (acima, 422). UTF-8 com BOM, separador `;`. ' +
+          'Sem e-mail, texto do currículo, observações ou identificadores (RNF-11). A exportação é auditada.',
+        querystring: exportQuerySchema,
+        response: { 200: z.string().describe('text/csv'), 422: errorResponseSchema, ...stdErrors },
+      },
+    },
+    async (request, reply) => {
+      const csv = await recruitment.exportTriage(requireUser(request), request.query);
+      reply.header('content-type', 'text/csv; charset=utf-8');
+      reply.header('content-disposition', `attachment; filename="${csv.filename}"`);
+      return csv.content;
+    },
+  );
+
+  app.get(
+    '/candidates/:id',
+    {
+      config: { access: can('recruitment:view') },
+      schema: {
+        tags,
+        summary: 'Consultar candidato',
+        description: 'Um candidato, com a pontuação e o grupo de distância até `base` (RN-54).',
+        params: candidateIdParamsSchema,
+        querystring: candidateQuerySchema,
+        response: { 200: triageCandidateSchema, 404: errorResponseSchema, ...stdErrors },
+      },
+    },
+    async (request) => recruitment.getCandidate(requireUser(request), request.params.id, request.query.base),
+  );
+
+  app.get(
+    '/assessments',
+    {
+      config: { access: can('recruitment:view') },
+      schema: {
+        tags,
+        summary: 'Avaliações por vaga',
+        description: 'Resultados de questionários em ordem vaga → nota (maior primeiro) → nome. `role` filtra pela vaga do catálogo. Cursor opaco por posição.',
+        querystring: assessmentsQuerySchema,
+        response: { 200: assessmentListSchema, ...stdErrors },
+      },
+    },
+    async (request) => recruitment.listAssessments(requireUser(request), request.query),
+  );
+
+  app.get(
+    '/assessments/:id',
+    {
+      config: { access: can('recruitment:view') },
+      schema: {
+        tags,
+        summary: 'Consultar avaliação',
+        params: assessmentIdParamsSchema,
+        response: { 200: assessmentSchema, 404: errorResponseSchema, ...stdErrors },
+      },
+    },
+    async (request) => recruitment.getAssessment(requireUser(request), request.params.id),
   );
 
   app.get(
