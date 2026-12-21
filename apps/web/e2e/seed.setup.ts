@@ -20,6 +20,9 @@ const REPORTS_VIEWER_PERMISSIONS = { ...MEMBER_PERMISSIONS, reports: 'view' };
 /** Processos e prazos só para consulta (F04): vê modelos, processos e anexos, mas não inicia, altera nem anexa. */
 const PROCESSES_VIEWER = { email: 'consulta.processos@e2e.invalid', name: 'Consulta de Processos', password: 'garça paciente dobra mapas' };
 const PROCESSES_VIEWER_PERMISSIONS = { ...MEMBER_PERMISSIONS, customers: 'none', processes: 'view' };
+/** Recrutamento só para consulta (F04): vê a triagem, as análises e os resultados, exporta, mas não revisa nem importa. */
+const RECRUITMENT_VIEWER = { email: 'consulta.recrutamento@e2e.invalid', name: 'Consulta de Recrutamento', password: 'castor tranquilo empilha livros' };
+const RECRUITMENT_VIEWER_PERMISSIONS = { ...MEMBER_PERMISSIONS, customers: 'none', recruitment: 'view' };
 
 function run(args: string[], extraEnv: Record<string, string> = {}): string {
   const result = spawnSync(process.execPath, args, { cwd: API_DIR, env: { ...process.env, ...apiEnv(), ...extraEnv }, encoding: 'utf8' });
@@ -96,6 +99,37 @@ await insert('task', customer.id, '8001', '2026-10', 'Finalizada', '2026-10-15T1
 await client.end();
 `;
 
+/**
+ * Candidatos já importados pelo robô (F04): o E2E não roda o robô, então grava direto no banco o que a importação
+ * gravaria. Uma seleção e quatro candidatos fictícios com critérios e distâncias que dão a ordem da RN-54 até Olinda:
+ * Alice (≤ 10 km, 100), Bruno (pendente, 70), Davi (pendente, 25) e Carla (> 10 km, 100). Até Paiva, só Carla tem
+ * distância (6 km) e vem primeiro.
+ */
+const SEED_RECRUITMENT = `
+import pg from 'pg';
+const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+await client.connect();
+const { rows: [org] } = await client.query('select id from organizations');
+const insert = (kind, id, payload) =>
+  client.query('insert into recruitment_items (organization_id, kind, id, payload) values ($1, $2, coalesce($3, gen_random_uuid()::text), $4::jsonb)', [
+    org.id, kind, id, JSON.stringify(payload),
+  ]);
+await insert('selection', 'e2e-selecao', { title: 'Seleção E2E de técnicos', since: '2026-11-01', periodLabel: 'Novembro de 2026', messageCount: 12, notes: '' });
+const candidate = (externalId, name, stability, operations, education, distance, distanceEvidence) => ({
+  origin: 'import', externalId, selection: 'e2e-selecao', name, email: externalId + '@exemplo.invalid', location: 'Bairro Fictício, Olinda',
+  summary: 'Resumo fictício de ' + name + '.', stability, operations, education,
+  sources: [{ url: 'https://mail.google.com/mail/u/0/#inbox/' + externalId, subject: 'Currículo fictício', received: '2026-11-03', files: ['cv.pdf'] }],
+  text: 'Texto extraído fictício.', preference: '', reviewStatus: 'A revisar', notes: '', distance, distanceEvidence,
+  history: [{ at: '2026-11-03T12:00:00.000Z', actor: 'Robô E2E', action: 'Importado' }],
+});
+const none = { Olinda: '', Paiva: '' };
+await insert('candidate', null, candidate('e2e-alice', 'Alice Perto E2E', 1, 3, 2, { Olinda: 4, Paiva: null }, { Olinda: 'Rota fictícia, 03/11/2026', Paiva: '' }));
+await insert('candidate', null, candidate('e2e-bruno', 'Bruno Pendente E2E', 1, 2, 0, { Olinda: null, Paiva: null }, none));
+await insert('candidate', null, candidate('e2e-carla', 'Carla Longe E2E', 1, 3, 2, { Olinda: 25, Paiva: 6 }, { Olinda: 'Rota fictícia A', Paiva: 'Rota fictícia B' }));
+await insert('candidate', null, candidate('e2e-davi', 'Davi Pendente E2E', null, 1, 1, { Olinda: null, Paiva: null }, none));
+await client.end();
+`;
+
 /** Vence o convite no banco: o menor prazo aceito pela API é de 10 minutos (INVITE_TTL_SECONDS). */
 const EXPIRE_INVITE = `
 import pg from 'pg';
@@ -125,6 +159,7 @@ setup('semeia o banco descartável', async () => {
   const recordsViewerToken = await invite(ownerApi, csrfToken, RECORDS_VIEWER.name, RECORDS_VIEWER.email, RECORDS_VIEWER_PERMISSIONS);
   const reportsViewerToken = await invite(ownerApi, csrfToken, REPORTS_VIEWER.name, REPORTS_VIEWER.email, REPORTS_VIEWER_PERMISSIONS);
   const processesViewerToken = await invite(ownerApi, csrfToken, PROCESSES_VIEWER.name, PROCESSES_VIEWER.email, PROCESSES_VIEWER_PERMISSIONS);
+  const recruitmentViewerToken = await invite(ownerApi, csrfToken, RECRUITMENT_VIEWER.name, RECRUITMENT_VIEWER.email, RECRUITMENT_VIEWER_PERMISSIONS);
   await ownerApi.dispose();
 
   for (const [token, password] of [
@@ -133,6 +168,7 @@ setup('semeia o banco descartável', async () => {
     [recordsViewerToken, RECORDS_VIEWER.password],
     [reportsViewerToken, REPORTS_VIEWER.password],
     [processesViewerToken, PROCESSES_VIEWER.password],
+    [recruitmentViewerToken, RECRUITMENT_VIEWER.password],
   ] as const) {
     const userApi = await newApi();
     await accept(userApi, token, password);
@@ -141,6 +177,7 @@ setup('semeia o banco descartável', async () => {
 
   run(['--input-type=module', '-e', EXPIRE_INVITE], { E2E_EXPIRE_EMAIL: 'convite.vencido@e2e.invalid' });
   run(['--input-type=module', '-e', SEED_OPERATIONS]);
+  run(['--input-type=module', '-e', SEED_RECRUITMENT]);
 
   const seed: Seed = {
     owner: OWNER,
@@ -149,6 +186,7 @@ setup('semeia o banco descartável', async () => {
     recordsViewer: RECORDS_VIEWER,
     reportsViewer: REPORTS_VIEWER,
     processesViewer: PROCESSES_VIEWER,
+    recruitmentViewer: RECRUITMENT_VIEWER,
     expiredInviteToken,
     freshInviteToken,
   };

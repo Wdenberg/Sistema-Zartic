@@ -59,6 +59,7 @@ export interface Seed {
   recordsViewer: { email: string; password: string; name: string };
   reportsViewer: { email: string; password: string; name: string };
   processesViewer: { email: string; password: string; name: string };
+  recruitmentViewer: { email: string; password: string; name: string };
   expiredInviteToken: string;
   freshInviteToken: string;
 }
