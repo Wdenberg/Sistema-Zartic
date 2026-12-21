@@ -752,3 +752,131 @@ Operação
 - **D11:** até a API ter busca, achar um processo antigo é só pela lista e pelo setor.
 - **Revisão independente:** não rodou. A branch adiciona uma rota de leitura e não toca autenticação, sessão nem criptografia.
 - **E2E fora da CI**, como nos módulos anteriores.
+
+## Relatório de entrega: `recrutamento`
+
+A F04 de Recrutamento está pronta em `feat/web-recrutamento`. A branch foi **empilhada sobre `feat/web-processos`**, exceção ao AGENTS §2.4 decidida pelo mantenedor: o PR aponta para a `Developer` e só deve ser integrado depois do PR de Processos.
+
+**Verificado no último commit de código:**
+- front: `typecheck`, `lint`, `test` (Vitest: 43 arquivos, 447 testes; legados: 3 de 3), `build` e `bundle:check`:
+  - o vendor continua com 91,0 KiB (limite 100);
+  - a carga inicial de `/recruitment` é de 116,7 KiB (limite 150), com o chunk de Recrutamento (11,7 KiB) só na rota;
+  - as outras rotas variaram até 0,3 KiB (`/reports` 125,4, `/admin` 115,0, `/processes` 114,3, `/records` 111,3, `/integrations` 111,1, `/customers` 109,9);
+  - os scripts legados carregados caíram de 17,6 KiB para 9,8 KiB (gzip);
+- API: `typecheck` e `lint` limpos, e `test` com 74 arquivos, 932 testes, 8 pulados.
+
+**E2E com Playwright (Chrome), contra a API local e um PostgreSQL descartável:** seed e 25 cenários verdes, dois deles novos (`e2e/recruitment.spec.ts`), com banco novo.
+
+**Conferência visual** (desktop 1440 px e celular 390 px): a página, a análise do candidato, o cadastro e a importação. Dela saíram dois ajustes de CSS:
+- na janela do candidato, a distância e a evidência de cada base ficam empilhadas, porque o campo de distância estava estreito e cortava o texto de exemplo;
+- o seletor "Resultados por vaga" ganhou espaço em relação ao texto anterior.
+
+**Não rodaram nesta entrega:** a revisão independente (fica a critério do mantenedor) e os testes de mutação.
+
+1. Resumo
+
+- **Triagem na API** (RF-62 a RF-64 e RN-54, mudança aditiva decidida pelo mantenedor):
+  - `GET /api/recruitment/candidates` recebe seleção, etapa, base e critério. A ordem da versão Sites (grupo de distância até a base, pontuação, nome, id) é calculada numa expressão SQL só, e o cursor guarda a posição, para nenhum dado do candidato ir para a URL;
+  - `GET /api/recruitment/candidates/summary` dá os contadores;
+  - `GET /api/recruitment/candidates/export.csv` gera o CSV, até 2000 linhas (acima disso, `422`), auditado em `recruitment.candidates_exported`;
+  - `GET /api/recruitment/candidates/{id}`, `GET /api/recruitment/assessments` (por vaga) e `GET /api/recruitment/assessments/{id}`;
+  - tudo isso substitui a base inteira baixada e ordenada no navegador.
+- **Recrutamento em React** em `/recruitment`, carregado sob demanda, com `/#/recruitment` redirecionado.
+  - **Questionários:** o catálogo com "Abrir questionário" e os resultados por vaga, com cursor.
+  - **Filtros:** seleção, base, critério, etapa e vaga na URL. São só ids e valores fixos; um valor desconhecido vale como o padrão.
+  - **Cartões:** os candidatos ranqueados, com "Carregar mais", e o histórico das importações, lido só quando o bloco abre.
+  - **Janela do candidato:** análise, fontes (link só por `safeExternalUrl`), texto extraído e histórico. A revisão envia só o que mudou, com a `revision`; as regras da RN-52 são conferidas antes do envio; o `400` vai para o campo e o `409` tem "Recarregar", que guarda o texto digitado.
+  - **Janela do resultado de questionário:** competências, respostas abertas, conferência das questões e revisão. "Revisado" exige evidências, e o `409` também tem "Recarregar".
+  - **Bases da vaga:** criar sem `revision` e atualizar com ela; `409` com "Recarregar".
+  - **Importar resultados:** de 1 a 20 JSON e até 4 MiB, conferidos no navegador. O `400` da API mostra o motivo ao lado do nome de cada arquivo recusado.
+  - **Cadastro manual de candidato:** `400` no campo, com o foco no primeiro campo recusado.
+- **Somente leitura** sem `recruitment:edit`: sem Bases, Importar e Cadastrar, e a análise abre desabilitada. A API continua decidindo: o E2E força o `403`.
+- **Legado removido:** `recruitment.js`, `recruitment-questionnaires.js`, as referências no `internal.js` e o teste `questionnaires-ui.mjs`.
+
+2. Arquivos
+
+Criados
+- `apps/api/src/modules/recruitment/recruitment.csv.ts` e `apps/api/src/shared/csv.ts`. O `toCsv` saiu de `reports/report.csv.ts` para ser usado pelos dois módulos.
+- `apps/web/src/modules/recruitment/`:
+  - `RecruitmentModule.tsx`, `api.ts`, `labels.ts` e `candidate-draft.ts` (rascunho, corpo do `PATCH`, RN-52 e reaplicação depois do `409`);
+  - `pages/RecruitmentPage.tsx`;
+  - `components/`: `Field.tsx`, `QuestionnairesPanel.tsx`, `CandidateList.tsx`, `ImportHistory.tsx`, `CandidateDialog.tsx`, `AssessmentDialog.tsx`, `SettingsDialog.tsx`, `ImportDialog.tsx` e `CreateCandidateDialog.tsx`;
+  - testes: `candidate-draft.test.ts`, `pages/RecruitmentPage.test.tsx` e os dados fictícios `test-recruitment.ts`.
+- `apps/web/e2e/recruitment.spec.ts`.
+- `docs/changelog/unreleased/feat-web-recrutamento.md`.
+
+Alterados
+- `apps/api/`:
+  - `src/modules/recruitment/`: `recruitment.repository.ts`, `recruitment.schemas.ts`, `recruitment.service.ts`, `recruitment.routes.ts` e `recruitment.service.test.ts`;
+  - `src/modules/reports/report.csv.ts` e `src/cli/d1/d1-report.ts` (importam de `shared/csv.ts`);
+  - `test/fakes/recruitment-uow.ts`, `test/integration/recruitment.test.ts`, `test/integration/list-routes.test.ts` e `openapi.json`.
+- `apps/web/`:
+  - `src/api/schema.d.ts` (gerado);
+  - `src/app/App.tsx`, `routes.ts` e `Shell.test.tsx` (o exemplo de módulo legado passou para Artigos, mais o teste de `/#/recruitment`);
+  - `src/modules/admin/audit-format.ts` (rótulo de `recruitment.candidates_exported`);
+  - `src/styles/recruitment.css` (só as classes que o React usa) e `src/legacy/api-bridge.ts` (comentário);
+  - `index.html`, `public/legacy/internal.js`, `tests/legacy-bridge.mjs`, `tests/legacy-session.mjs`, `e2e/env.ts`, `e2e/seed.setup.ts` e `README.md`.
+- `docs/spec/recrutamento.md` e `docs/security/rotas-escopos.md` (tabela gerada pelo teste).
+- Este prompt (relatório).
+
+Removidos
+- `apps/web/public/legacy/recruitment.js` e `recruitment-questionnaires.js`.
+- `apps/web/tests/questionnaires-ui.mjs`. O que ele cobria (os links por vaga e uma entrada única de importação com vários arquivos) agora está no teste de tela e no E2E.
+
+3. Decisões que não estavam na documentação
+
+- **Triagem na API** (decidido pelo mantenedor): como no resumo acima. A RN-54 está na spec; a pontuação é uma regra de triagem, não uma previsão de desempenho, e o texto "Como funciona a ordem" diz isso.
+- **D12** (decidido pelo mantenedor): a busca livre por nome, bairro, resumo e e-mail saiu. São dados pessoais e não podem ir na URL (AGENTS §2.1). Uma busca na API fica para a D12 do painel.
+- **Cadastro manual na tela** (decidido pelo mantenedor). A API já o tinha (RF-60). Os critérios não informados ficam "a confirmar" e pesam zero.
+- **Lote de currículos:** o envio pelo usuário saiu. Candidatos entram só pelo robô (RN-53, ADR-013). A janela de importação recusa no navegador um arquivo com `candidates`, com essa explicação.
+- **Seleção padrão = todas.** O legado abria na primeira seleção; sem parâmetro na URL, a tela mostra todas, e a seleção escolhida fica em `?selection=`.
+- **Texto fixo na "Importação assistida".** O `integration.message` do legado (com o endereço do Gmail) não existe na API.
+- **Cursor por posição:** uma revisão entre uma página e outra pode deslocar um candidato. A tela tira os repetidos por id.
+- **Rótulos duplicados:** os rótulos de vínculo e formação existem no CSV da API (`recruitment.csv.ts`) e na tela (`labels.ts`), porque a API não expõe rótulos. Mudança em um pede a mudança no outro.
+- **Link do questionário:** só caminhos `/questionarios/<arquivo>.html` (com `?vaga=` opcional) viram link; qualquer outro valor do catálogo fica sem link.
+- **Endereço de Olinda:** antes do primeiro "Salvar bases", a tela mostra o endereço que a versão Sites mostrava, e a janela já vem preenchida com ele.
+
+4. Checklist do `AGENTS.md` §6
+
+Build e qualidade
+- ✅ `pnpm --filter @zartic360/api typecheck` sem erros.
+- ✅ `pnpm --filter @zartic360/api lint` sem erros.
+- ✅ `pnpm --filter @zartic360/api test`: 74 arquivos, 932 testes, 8 pulados.
+- ✅ Sem `console.log`, `any` ou `TODO` no código novo. Front: `typecheck`, `lint`, `test`, `build` e `bundle:check` limpos. Nenhuma dependência nova.
+
+Segurança
+- ✅ `config.access`: as seis rotas novas têm `can('recruitment:view')`. Estão na tabela `docs/security/rotas-escopos.md` e nos testes de `401`, `403` e `400`.
+- ✅ `organization_id`: a triagem, os contadores, o CSV e as avaliações filtram pela organização do principal. A integração confere o isolamento entre duas organizações.
+- ✅ Nenhum segredo nem dado pessoal em URL, log, auditoria ou teste:
+  - na URL vão só ids, a base, o critério, a etapa e a vaga; o cursor é uma posição;
+  - a auditoria do CSV guarda os filtros e o número de linhas, sem nomes;
+  - os testes usam dados fictícios (`*.invalid`).
+- ✅ Zod: query e respostas com schema e limites (seleção até 100 caracteres, vaga até 60, cursor até a posição 1.000.000, `limit`). No front, os limites são os da API.
+
+Banco
+- N/A migration: nenhuma tabela, coluna ou índice novo. A triagem lê `recruitment_items.payload`.
+- ✅ Transação: o CSV grava a auditoria dentro do `uow.run`.
+
+Contratos e documentação
+- ✅ Schemas de resposta, `openapi.json` e `schema.d.ts` atualizados; o teste do arquivo OpenAPI confere.
+- ✅ Especificação: `docs/spec/recrutamento.md` (RF-62 a RF-64, RN-54, endpoints, contrato e auditoria) e o fragmento `docs/changelog/unreleased/feat-web-recrutamento.md`.
+- ✅ ADR: nenhum ADR alterado e nenhuma decisão arquitetural nova.
+- N/A `.env.example` e `config/env.ts`: nenhuma variável nova.
+
+Operação
+- ✅ Auditoria: a exportação do CSV é auditada (`recruitment.candidates_exported`), e a Administração tem o rótulo dela.
+- N/A logs e métricas: nenhuma integração externa nova.
+- N/A cache da API: as rotas novas não usam cache. No React Query, revisar, cadastrar, importar e salvar as bases invalidam o prefixo `['recruitment']`.
+
+5. Pendências e riscos
+
+- **Ordem de integração:** este PR inclui os commits de `feat/web-processos`. Integre primeiro o de Processos; depois, o diff deste fica só com Recrutamento.
+- **Painel:** depois dos merges, numa branch de painel:
+  - marcar a F04 de Recrutamento como feita;
+  - registrar a D12 (busca na triagem), junto com a D11;
+  - atualizar os tamanhos do item de +15% da F06.
+- **Limite de +15% (F06):** o chunk de Recrutamento tem 11,7 KiB, contra 7,7 KiB dos dois scripts legados (+52%). A diferença vem do que o legado não tinha: `409` com reaplicação em três janelas, erros de campo, cadastro manual, importação com erro por arquivo e estados de carga, vazio e erro. A carga de `/recruitment` (116,7 KiB) fica abaixo dos 150 KiB. O mantenedor decide na F06.
+- **D12:** até a API ter busca, achar um candidato é pelos filtros e pela ordem.
+- **Teto do CSV:** acima de 2000 candidatos, o CSV pede um filtro. Em produção, uma seleção costuma ter bem menos.
+- **Revisão independente:** não rodou. A branch adiciona rotas de leitura e um CSV auditado; não toca autenticação, sessão nem criptografia.
+- **E2E fora da CI**, como nos módulos anteriores.
