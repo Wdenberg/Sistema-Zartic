@@ -19,6 +19,9 @@ const OperationsModule = lazy(() =>
   import('../modules/operations/OperationsModule.tsx').then((module) => ({ default: module.OperationsModule })),
 );
 const ReportsModule = lazy(() => import('../modules/reports/ReportsModule.tsx').then((module) => ({ default: module.ReportsModule })));
+const ProcessesModule = lazy(() =>
+  import('../modules/processes/ProcessesModule.tsx').then((module) => ({ default: module.ProcessesModule })),
+);
 const IntegrationsModule = lazy(() =>
   import('../modules/integrations/IntegrationsModule.tsx').then((module) => ({ default: module.IntegrationsModule })),
 );
@@ -66,6 +69,14 @@ export function AppRoutes() {
           element={
             <ModuleRoute id="reports">
               <ReportsModule />
+            </ModuleRoute>
+          }
+        />
+        <Route
+          path="processes/*"
+          element={
+            <ModuleRoute id="processes">
+              <ProcessesModule />
             </ModuleRoute>
           }
         />

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { fieldErrors } from '../../../api/errors.ts';
+import { rebaseParts, reloadedMessage } from '../../../lib/rebase.ts';
 import { Dialog } from '../../../components/Dialog.tsx';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
@@ -12,8 +13,6 @@ import {
   fillFromSuggestion,
   initialDraft,
   MAX_ITEMS,
-  rebaseParts,
-  reloadedMessage,
   REVIEW_PARTS,
   reviewInput,
   suggestedDraft,
