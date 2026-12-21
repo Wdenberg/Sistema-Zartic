@@ -131,7 +131,7 @@ describe('processos (integração)', () => {
       fileId = json<FileBody>(await upload(owner, run.id, 'P14-1', SAMPLE_FILES.pdf)).id;
     });
 
-    const reads = () => [`/api/processes`, `/api/processes/catalog`, `/api/processes/assignees`, `/api/processes/${run.id}`, `/api/processes/files/${fileId}`];
+    const reads = () => [`/api/processes`, `/api/processes/summary`, `/api/processes/catalog`, `/api/processes/assignees`, `/api/processes/${run.id}`, `/api/processes/files/${fileId}`];
 
     it('401 sem sessão em todas as rotas', async () => {
       for (const url of reads()) expect((await send(null, 'GET', url)).statusCode, url).toBe(401);
@@ -326,6 +326,61 @@ describe('processos (integração)', () => {
       expect((await patchStep(peopleViewer, dp, 'P01-1', { revision: 1, notes: 'x' })).statusCode).toBe(403);
       expect((await upload(peopleViewer, dp.id, 'P01-1', SAMPLE_FILES.pdf)).statusCode).toBe(403);
       expect((await send(peopleViewer, 'DELETE', `/api/processes/files/${fileId}`)).statusCode).toBe(403);
+    });
+  });
+
+  describe('resumo (RF-53)', () => {
+    type Summary = { runs: number; steps: Record<string, number>; hours: number };
+    const day = 24 * 3600 * 1000;
+    const at = (offsetDays: number) => new Date(ctx.clock().getTime() + offsetDays * day).toISOString();
+
+    it('conta sobre todos os processos da organização, no banco, com RN-47, RN-48 e sem misturar organizações', async () => {
+      // Organização própria: as contagens não dependem dos outros testes deste arquivo.
+      const third = await accept((await seedOwner(ctx, 'dona-resumo@empresa.invalid')).token);
+      const active = await member('ativa-resumo@empresa.invalid', { processes: 'edit' }, third);
+      await accept(active.token);
+      const reader = await accept((await member('leitura-resumo@empresa.invalid', { processes: 'view' }, third)).token);
+
+      const run = await create(third, 'P14', 'Compra do resumo');
+      const [s1, s2, s3, s4] = run.steps.map((s) => s.id) as [string, string, string, string];
+      let revision = run.revision;
+      const step = async (stepId: string, body: Record<string, unknown>) => {
+        const res = await patchStep(third, run, stepId, { revision, ...body });
+        expect(res.statusCode, res.body).toBe(200);
+        revision = json<Run>(res).revision;
+      };
+      await step(s1, { assignee: third.userId, due: at(8), hours: 2 }); // proprietária, em dia
+      await step(s2, { assignee: active.id, due: at(-1), hours: 1.25 }); // vencida
+      for (const id of [s3, s4]) expect((await upload(third, run.id, id, SAMPLE_FILES.pdf)).statusCode).toBe(201);
+      await step(s3, { due: at(3) });
+      await step(s3, { status: 'Concluída' }); // antes do prazo original
+      await step(s4, { due: at(-2) });
+      await step(s4, { status: 'Concluída' }); // depois do prazo original
+      await create(third, 'P01', 'Admissão do resumo'); // DP e RH: etapas abertas, sem responsável
+
+      const dpSteps = (await detail(third, (await ok<RunList>(third, 'GET', '/api/processes?sector=DP%20e%20RH')).items[0]!.id)).steps.length;
+      const expected = (dp: number): Summary => ({
+        runs: dp ? 2 : 1,
+        steps: { open: 4 + dp, unassigned: 2 + dp, late: 1, completed: 2, completedWithOriginalDue: 2, completedOnTime: 1 },
+        hours: 3.25,
+      });
+      expect(await ok<Summary>(third, 'GET', '/api/processes/summary')).toEqual(expected(dpSteps));
+      // RN-47: quem não tem peopleProcesses:view não conta os processos de DP.
+      expect(await ok<Summary>(reader, 'GET', '/api/processes/summary')).toEqual(expected(0));
+
+      // RN-48: responsável suspenso deixa a etapa sem responsável elegível.
+      const revisionOf = async () => (await ctx.db.db.select({ revision: users.revision }).from(users).where(eq(users.id, active.id)))[0]?.revision;
+      const suspend = await send(third, 'PATCH', `/api/admin/users/${active.id}`, { revision: await revisionOf(), status: 'suspended' });
+      expect(suspend.statusCode, suspend.body).toBe(200);
+      expect((await ok<Summary>(reader, 'GET', '/api/processes/summary')).steps.unassigned).toBe(3);
+
+      // Isolamento: outra organização, sem processos, não conta nada disso.
+      const empty = await accept((await seedOwner(ctx, 'dona-vazia@empresa.invalid')).token);
+      expect(await ok<Summary>(empty, 'GET', '/api/processes/summary')).toEqual({
+        runs: 0,
+        steps: { open: 0, unassigned: 0, late: 0, completed: 0, completedWithOriginalDue: 0, completedOnTime: 0 },
+        hours: 0,
+      });
     });
   });
 

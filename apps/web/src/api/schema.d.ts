@@ -2161,6 +2161,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/processes/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumo dos processos
+         * @description Só agregados, sobre todos os processos que a pessoa vê: processos iniciados, etapas abertas, sem responsável elegível e com prazo vencido, etapas concluídas e a pontualidade contra o prazo original (RN-43), e as horas realizadas. Processos do setor "DP e RH" exigem também `peopleProcesses:view` (sem ele → 404) e, para alterar, `peopleProcesses:edit` (RN-47).
+         *
+         *     **Escopos exigidos (todos):** `processes:view`
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProcessesSummary"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/processes/assignees": {
         parameters: {
             query?: never;
@@ -5310,6 +5396,26 @@ export interface components {
             templates: components["schemas"]["ProcessTemplateInput"][];
             indicators: components["schemas"]["ProcessIndicatorInput"][];
         };
+        ProcessesSummaryInput: {
+            /** @description Processos iniciados. */
+            runs: number;
+            steps: {
+                /** @description Etapas não concluídas. */
+                open: number;
+                /** @description Etapas não concluídas sem responsável elegível (RN-48: usuário ativo ou o proprietário). */
+                unassigned: number;
+                /** @description Etapas não concluídas com o prazo vencido. */
+                late: number;
+                /** @description Etapas concluídas. */
+                completed: number;
+                /** @description Etapas concluídas que tinham prazo original (RN-43): a base da pontualidade. */
+                completedWithOriginalDue: number;
+                /** @description Etapas concluídas até o prazo original. */
+                completedOnTime: number;
+            };
+            /** @description Horas realizadas, somadas em todas as etapas (RN-45). */
+            hours: number;
+        };
         ProcessAssigneeInput: {
             /** Format: uuid */
             id: string;
@@ -6431,6 +6537,26 @@ export interface components {
         ProcessCatalogResponse: {
             templates: components["schemas"]["ProcessTemplate"][];
             indicators: components["schemas"]["ProcessIndicator"][];
+        };
+        ProcessesSummary: {
+            /** @description Processos iniciados. */
+            runs: number;
+            steps: {
+                /** @description Etapas não concluídas. */
+                open: number;
+                /** @description Etapas não concluídas sem responsável elegível (RN-48: usuário ativo ou o proprietário). */
+                unassigned: number;
+                /** @description Etapas não concluídas com o prazo vencido. */
+                late: number;
+                /** @description Etapas concluídas. */
+                completed: number;
+                /** @description Etapas concluídas que tinham prazo original (RN-43): a base da pontualidade. */
+                completedWithOriginalDue: number;
+                /** @description Etapas concluídas até o prazo original. */
+                completedOnTime: number;
+            };
+            /** @description Horas realizadas, somadas em todas as etapas (RN-45). */
+            hours: number;
         };
         ProcessAssignee: {
             /** Format: uuid */

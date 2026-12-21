@@ -172,6 +172,23 @@ export const processCatalogResponseSchema = z
   .meta({ id: 'ProcessCatalogResponse' });
 export type ProcessCatalogDto = z.infer<typeof processCatalogResponseSchema>;
 
+const count = (description: string) => z.int().min(0).describe(description);
+export const processesSummarySchema = z
+  .object({
+    runs: count('Processos iniciados.'),
+    steps: z.object({
+      open: count('Etapas não concluídas.'),
+      unassigned: count('Etapas não concluídas sem responsável elegível (RN-48: usuário ativo ou o proprietário).'),
+      late: count('Etapas não concluídas com o prazo vencido.'),
+      completed: count('Etapas concluídas.'),
+      completedWithOriginalDue: count('Etapas concluídas que tinham prazo original (RN-43): a base da pontualidade.'),
+      completedOnTime: count('Etapas concluídas até o prazo original.'),
+    }),
+    hours: z.number().min(0).describe('Horas realizadas, somadas em todas as etapas (RN-45).'),
+  })
+  .meta({ id: 'ProcessesSummary' });
+export type ProcessesSummaryDto = z.infer<typeof processesSummarySchema>;
+
 export const assigneeSchema = z
   .object({ id: z.uuid(), name: z.string(), role: z.enum(['owner', 'member']) })
   .meta({ id: 'ProcessAssignee' });

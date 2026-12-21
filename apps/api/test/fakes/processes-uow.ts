@@ -7,6 +7,7 @@ import type {
   ProcessesRepository,
   ProcessesTxScope,
   ProcessesUnitOfWork,
+  ProcessesSummaryRecord,
   ProcessFileRecord,
   ProcessRunRecord,
 } from '../../src/modules/processes/processes.repository.js';
@@ -53,6 +54,28 @@ class FakeProcessesRepository implements ProcessesRepository {
       .filter((r) => !filter.before || r.cursorAt < filter.before.at || (r.cursorAt === filter.before.at && r.id < filter.before.id))
       .sort((a, b) => b.cursorAt.localeCompare(a.cursorAt) || b.id.localeCompare(a.id))
       .slice(0, filter.take);
+  }
+
+  /** Mesmas regras da consulta real (RF-53); datas fora do formato UTC da API não entram na conta. */
+  async summary(organizationId: string, filter: { excludeSector?: string }, now: Date): Promise<ProcessesSummaryRecord> {
+    const iso = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/.test(v);
+    const runs = [...this.state().runs.values()].filter((r) => r.organizationId === organizationId && (!filter.excludeSector || r.sector !== filter.excludeSector));
+    const steps = runs.flatMap((r) => ((r.payload as { steps?: unknown }).steps as Record<string, unknown>[] | undefined) ?? []);
+    const done = (s: Record<string, unknown>) => s.status === 'Concluída';
+    const open = steps.filter((s) => !done(s));
+    const completed = steps.filter(done);
+    const eligibleIds = new Set(this.state().users.filter((u) => u.organizationId === organizationId && eligible(u)).map((u) => u.id));
+    const withOriginal = completed.filter((s) => iso(s.originalDue));
+    return {
+      runs: runs.length,
+      openSteps: open.length,
+      unassignedSteps: open.filter((s) => typeof s.assignee !== 'string' || !eligibleIds.has(s.assignee)).length,
+      lateSteps: open.filter((s) => iso(s.due) && s.due < now.toISOString()).length,
+      completedSteps: completed.length,
+      completedWithOriginalDue: withOriginal.length,
+      completedOnTime: withOriginal.filter((s) => iso(s.completedAt) && s.completedAt <= (s.originalDue as string)).length,
+      hours: steps.reduce((sum, s) => sum + (typeof s.hours === 'number' ? s.hours : 0), 0),
+    };
   }
 
   async findRun(organizationId: string, id: string) {

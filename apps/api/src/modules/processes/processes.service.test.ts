@@ -196,6 +196,48 @@ describe('ProcessesService', () => {
     });
   });
 
+  describe('resumo (RF-53)', () => {
+    it('conta etapas abertas, sem responsável elegível, atrasadas, concluídas e a pontualidade; soma as horas', async () => {
+      const run = await create(); // P14: 6 etapas, todas em aberto
+      const [s1, s2, s3, s4] = run.steps.map((s) => s.id) as [string, string, string, string];
+      let revision = 1;
+      const step = async (stepId: string, body: Record<string, unknown>) => {
+        revision = (await service.updateStep(principal(), run.id, stepId, patch({ revision, ...body }))).revision;
+      };
+      await step(s1, { assignee: OWNER, due: '2026-12-10T12:00:00Z', hours: 2 }); // em dia
+      await step(s2, { assignee: ANA, due: '2026-12-01T12:00:00Z', hours: 1.5 }); // vencida (o relógio está em 02/12)
+      uow.addFile(ORG_A, run.id, s3);
+      uow.addFile(ORG_A, run.id, s4);
+      await step(s3, { due: '2026-12-05T12:00:00Z' });
+      await step(s3, { status: 'Concluída' }); // concluída antes do prazo original
+      await step(s4, { due: '2026-12-01T12:00:00Z' });
+      await step(s4, { status: 'Concluída' }); // concluída depois do prazo original
+      uow.state.users.find((u) => u.id === ANA)!.status = 'suspended'; // RN-48: deixa de ser responsável elegível
+
+      expect(await service.summary(principal())).toEqual({
+        runs: 1,
+        steps: { open: 4, unassigned: 3, late: 1, completed: 2, completedWithOriginalDue: 2, completedOnTime: 1 },
+        hours: 3.5,
+      });
+    });
+
+    it('RN-47: sem peopleProcesses:view, os processos de DP ficam fora; outra organização não entra', async () => {
+      await create();
+      await create('P01');
+      expect((await service.summary(principal(DP_EDIT))).runs).toBe(2);
+      expect((await service.summary(principal(['processes:view']))).runs).toBe(1);
+      expect(await service.summary(principal(DP_EDIT, ORG_B))).toEqual({
+        runs: 0,
+        steps: { open: 0, unassigned: 0, late: 0, completed: 0, completedWithOriginalDue: 0, completedOnTime: 0 },
+        hours: 0,
+      });
+    });
+
+    it('sem processes:view → 403 (o service confere de novo)', async () => {
+      expect((await appErrorOf(service.summary(principal(['home:view'])))).statusCode).toBe(403);
+    });
+  });
+
   describe('RN-47: Processos de DP', () => {
     let dp: ProcessDetailDto;
     let fileId: string;
