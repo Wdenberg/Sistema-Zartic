@@ -627,3 +627,128 @@ Operação
 - **Testes de tela sob carga:** numa das rodadas da suíte inteira, dois testes que não mudaram (`AuditPage`, `RecordsPage`) passaram do 1 s do `findBy`. Sozinhos e em duas rodadas inteiras seguidas, passaram. A suíte cresceu (23 testes de tela novos); se voltar a acontecer, aumentar o tempo do `findBy` nesses testes.
 - **Visão geral legada** (`demo()`, `status`, `R.ms`) continua até a F04 de `artigos-visao-geral`. O link "Relatório mensal" dela leva a `/#/reports`, que o app redireciona.
 - **E2E fora da CI**, como nos módulos anteriores.
+
+## Relatório de entrega: `processos`
+
+A F04 de Processos está pronta em `feat/web-processos`, a partir da `Developer` (`d575090`).
+
+**Verificado no último commit de código:**
+- front: `typecheck`, `lint`, `test` (Vitest: 41 arquivos, 421 testes; legados: 4 de 4), `build` e `bundle:check`:
+  - o vendor continua com 91,0 KiB (limite 100);
+  - a carga inicial de `/processes` é de 114,1 KiB (limite 150), com o chunk de Processos (8,9 KiB) só na rota;
+  - as outras rotas subiram até 0,4 KiB (`/reports` 125,1, `/records` 111,2, `/admin` 114,9, `/customers` 109,8, `/integrations` 111,0), porque o `rebase` saiu de Relatórios para um chunk compartilhado;
+  - os scripts legados carregados caíram de 24,5 KiB para 17,6 KiB (gzip);
+- API: `typecheck` e `lint` limpos, e `test` com 74 arquivos, 917 testes, 8 pulados.
+
+**E2E com Playwright (Chrome), contra a API local e um PostgreSQL descartável:** seed e 23 cenários verdes, dois deles novos (`e2e/processes.spec.ts`), com banco novo.
+
+**Conferência visual** (desktop 1440 px e celular 390 px): as três abas, o detalhe e a janela da etapa com erro de campo. Dela saiu um ajuste de CSS: os campos de largura inteira da janela (motivo e registro) estavam colados no bloco anterior.
+
+**Não rodaram nesta entrega:** a revisão independente (fica a critério do mantenedor) e os testes de mutação que os módulos anteriores fizeram.
+
+1. Resumo
+
+- **Processos e prazos em React** em `/processes`, carregado sob demanda, com `/#/processes` redirecionado e o item do menu apontando para ele.
+- **Três abas** em `?tab=catalog|runs|metrics`, com o setor em `?sector=`:
+  - os modelos da empresa, com busca e setor sobre o catálogo;
+  - os processos iniciados, por cursor e com "Carregar mais", e o setor enviado à API;
+  - prazos e produtividade.
+- **Contadores calculados na API:** `GET /api/processes/summary` (RF-53, aditivo), no lugar das contas que o legado fazia no navegador sobre a base inteira.
+- **Detalhe** em `/processes/:id`, só com UUID:
+  - as etapas com a situação, o histórico e `404` próprio;
+  - a janela da etapa envia só o que mudou, com a `revision`. O `400` vai para o campo, o `422` da RN-41 aparece na janela e o `409` tem "Recarregar", que mantém o texto digitado;
+  - anexos: enviar (com a checagem de 10 MB no navegador), baixar e remover com confirmação.
+- **Somente leitura** sem `processes:edit`, ou em DP sem `peopleProcesses:edit` (RN-47). A API continua decidindo: o E2E força o `403`.
+- **Legado removido:** `processes.js`, os dois testes dele e as referências no `internal.js`.
+
+2. Arquivos
+
+Criados
+- `apps/web/src/modules/processes/`:
+  - `ProcessesModule.tsx`, `api.ts`, `status.ts` (situação da etapa e do processo), `step-draft.ts` (rascunho, corpo do `PATCH` e reaplicação depois do `409`) e `access.ts`;
+  - `pages/ProcessesPage.tsx` e `pages/ProcessDetailPage.tsx`;
+  - `components/`: `CatalogTab.tsx`, `TemplateDialog.tsx`, `CreateProcessDialog.tsx`, `SectorSelect.tsx`, `RunsTab.tsx`, `MetricsTab.tsx`, `StepDialog.tsx` e `StepFiles.tsx`;
+  - testes: `status.test.ts`, `step-draft.test.ts`, `pages/ProcessesPage.test.tsx`, `pages/ProcessDetailPage.test.tsx` e os dados fictícios `test-process.ts`.
+- `apps/web/src/lib/rebase.ts`, com o teste (saíram de `modules/reports/draft.ts`).
+- `apps/web/e2e/processes.spec.ts`.
+- `docs/changelog/unreleased/feat-web-processos.md`.
+
+Alterados
+- `apps/api/`:
+  - `src/modules/processes/`: `processes.repository.ts`, `processes.schemas.ts`, `processes.service.ts`, `processes.routes.ts` e `processes.service.test.ts`;
+  - `test/fakes/processes-uow.ts`, `test/integration/processes.test.ts`, `test/integration/list-routes.test.ts` e `openapi.json`.
+- `apps/web/`:
+  - `src/api/schema.d.ts` (gerado);
+  - `src/app/App.tsx`, `routes.ts` e `Shell.test.tsx` (o exemplo de módulo legado passou para Recrutamento);
+  - `src/modules/reports/`: `draft.ts`, `draft.test.ts`, `components/NotesDialog.tsx` e `ReviewDialog.tsx` (importam de `lib/rebase.ts`);
+  - `src/styles/processes.css` (só as classes que o React usa) e `src/legacy/api-bridge.ts` (comentário);
+  - `index.html`, `public/legacy/internal.js`, `tests/legacy-bridge.mjs`, `tests/legacy-session.mjs`, `e2e/env.ts`, `e2e/seed.setup.ts` e `README.md`.
+- `docs/spec/processos.md` e `docs/security/rotas-escopos.md` (tabela gerada pelo teste).
+- Este prompt (relatório).
+
+Removidos
+- `apps/web/public/legacy/processes.js`.
+- `apps/web/tests/process-members-ui.mjs` e `process-render-ui.mjs`.
+
+3. Decisões que não estavam na documentação
+
+- **Resumo na API** (RF-53, decidido pelo mantenedor nesta tarefa): `GET /api/processes/summary` com `processes:view`. Devolve `{ runs, steps: { open, unassigned, late, completed, completedWithOriginalDue, completedOnTime }, hours }`, calculado numa consulta só e filtrado pela organização. As regras são as do legado:
+  - "sem responsável" é a etapa aberta sem responsável ou com um que não é mais elegível (RN-48);
+  - "atrasada" é a etapa aberta com prazo vencido;
+  - pontualidade só conta as conclusões com prazo original;
+  - sem `peopleProcesses:view`, os processos de DP ficam de fora (RN-47).
+  - Sem cache: é uma contagem sob demanda. Está na spec e no fragmento do changelog.
+- **D11** (decidido pelo mantenedor): a busca livre e o filtro de situação da lista de processos saíram, porque a API não os oferece. A situação de cada linha continua calculada sobre o que foi carregado. Uma busca na API fica para a D11 do painel. A busca dos modelos continua no navegador, porque filtra os 25 modelos do catálogo fixo, não a base.
+- **Remover anexo:** a RF-52 e o `DELETE` existiam, e o legado não oferecia a ação. A janela agora tem "Remover", com confirmação. O último anexo de uma etapa concluída volta com o `422` da API.
+- **Responsáveis:** a lista é relida ao abrir a etapa e quando a janela do navegador volta ao foco, no lugar do *polling* de 15 s do legado.
+  - Um responsável que deixou de ser elegível aparece como "(sem acesso)", com aviso.
+  - Como o `PATCH` só envia o que mudou, salvar sem mexer no responsável não é recusado pela RN-48.
+- **Justificativa** (RN-42/43/44): o campo começa vazio e só é obrigatório quando a mudança pede (bloquear, mudar ou remover um prazo existente, reabrir). A última justificativa aparece como texto.
+- **Anexos e `revision`:** enviar e remover não mudam a `revision`, então a janela continua com a base de quando abriu.
+- **`409`:** `rebaseParts` e `reloadedMessage` foram para `lib/rebase.ts`, como o painel pedia quando um segundo módulo os usasse. "Recarregar" reaplica o rascunho campo a campo: o que a pessoa mexeu fica, o resto passa a ser o atual.
+- **Situação relativa ao momento da leitura:** "Atrasada" e "Prazo próximo" usam a hora da última leitura do processo (`dataUpdatedAt`), não o relógio do render. "Atualizar" relê.
+- **Endereço do detalhe:** só um UUID. Qualquer outro valor volta a `/processes`. DP sem escopo recebe `404` da API e mostra "Processo não encontrado." (RN-47).
+
+4. Checklist do `AGENTS.md` §6
+
+Build e qualidade
+- ✅ `pnpm --filter @zartic360/api typecheck` sem erros.
+- ✅ `pnpm --filter @zartic360/api lint` sem erros.
+- ✅ `pnpm --filter @zartic360/api test`: 74 arquivos, 917 testes, 8 pulados.
+- ✅ Sem `console.log`, `any` ou `TODO` no código novo (os `console.log` restantes estão nos scripts de teste legados, que já existiam). Front: `typecheck`, `lint`, `test`, `build` e `bundle:check` limpos. Nenhuma dependência nova.
+
+Segurança
+- ✅ `config.access`: a rota nova tem `can('processes:view')`. Está na tabela `docs/security/rotas-escopos.md` e nos testes de `401`, `403` e consulta.
+- ✅ `organization_id`: a contagem filtra pela organização do principal, e os responsáveis elegíveis também. A integração confere uma organização vazia ao lado de outra com processos.
+- ✅ Nenhum segredo nem dado pessoal em URL, log, auditoria ou teste:
+  - na URL vão só a aba, o setor e o UUID do processo; a busca dos modelos fica na tela;
+  - o resumo devolve só números;
+  - os testes usam dados fictícios (`*.invalid`).
+- ✅ Zod: o schema de resposta do resumo está declarado. No front, os limites são os da API (título, referência, justificativa, notas, horas e 10 MB por anexo).
+
+Banco
+- N/A migration: nenhuma tabela, coluna ou índice novo. A contagem lê `processes.payload`.
+- N/A nomes e transações: a rota nova só lê.
+
+Contratos e documentação
+- ✅ Schema de resposta, `openapi.json` e `schema.d.ts` atualizados; o teste do arquivo OpenAPI confere.
+- ✅ Especificação: `docs/spec/processos.md` (RF-53, endpoint e regras de contagem) e o fragmento `docs/changelog/unreleased/feat-web-processos.md`.
+- ✅ ADR: nenhum ADR alterado e nenhuma decisão arquitetural nova.
+- N/A `.env.example` e `config/env.ts`: nenhuma variável nova.
+
+Operação
+- N/A auditoria: a rota nova só lê. Criar, alterar etapa e mexer em anexo já são auditados pela API.
+- N/A logs e métricas: nenhuma integração externa nova.
+- N/A cache da API: o resumo não usa cache (spec §Cache continua sem chaves). No React Query, criar o processo, salvar a etapa e enviar ou remover anexo invalidam o processo, a lista e o resumo.
+
+5. Pendências e riscos
+
+- **Painel:** depois do merge, numa branch `docs/panel-f04-processos`:
+  - marcar a F04 de Processos como feita;
+  - registrar a D11 (busca e situação na lista de processos);
+  - atualizar os tamanhos do item de +15% da F06.
+- **Limite de +15% (F06):** o chunk de Processos tem 8,9 KiB, contra 6,7 KiB do `processes.js` (+33%). A diferença vem do que o legado não tinha: remoção de anexo, `409` com reaplicação, erros de campo e estados de carga e vazio. A carga de `/processes` (114,1 KiB) fica abaixo dos 150 KiB. O mantenedor decide na F06.
+- **Envio de arquivo nos testes de tela:** no jsdom, o `FormData` do Node não serializa o `File` do jsdom. O teste de tela confere só o `multipart` e o campo `file`; o conteúdo é coberto pelo E2E e pela integração da API.
+- **D11:** até a API ter busca, achar um processo antigo é só pela lista e pelo setor.
+- **Revisão independente:** não rodou. A branch adiciona uma rota de leitura e não toca autenticação, sessão nem criptografia.
+- **E2E fora da CI**, como nos módulos anteriores.
