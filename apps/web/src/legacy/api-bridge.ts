@@ -1,7 +1,7 @@
 import type { ApiClient } from '../api/client.ts';
 
 /**
- * Ponte temporária do legado (ADR-013 §2.3): os `api()` de `internal.js`, `processes.js` e `recruitment.js` chamam
+ * Ponte temporária do legado (ADR-013 §2.3): os `api()` de `internal.js` e `recruitment.js` chamam
  * `window.ZarticApi.request(...)`, que passa pelo cliente único (CSRF, `X-Request-Id`, renovação da sessão, `ApiError`).
  * Sai com o último script legado.
  *

@@ -8,12 +8,6 @@ const block=start=>{const i=internal.findIndex(l=>l.startsWith(start));assert.ok
 const bare=vm.createContext({window:{}});vm.runInContext(block('async function api('),bare);
 await assert.rejects(vm.runInContext('api("data")',bare),MISSING);
 
-let processesHtml='';
-const processesContext={window:{addEventListener(){}},document:{hidden:false,addEventListener(){},getElementById(){return null;}},location:{hash:'#/processes'},setInterval(){},FormData};
-vm.runInNewContext(readFileSync('public/legacy/processes.js','utf8'),processesContext);
-const processes=processesContext.window.ZarticProcesses.create({esc:s=>String(s??''),icon:()=>'',head:()=>'',render:()=>{processesHtml=processes.page();},access:()=>({})});
-await processes.load();assert.match(processesHtml,MISSING);
-
 let recruitmentHtml='';
 const recruitmentContext={window:{ZarticQuestionnaires:{create:()=>({panel:()=>''})}},document:{addEventListener(){},getElementById(){return {};}},FormData};
 vm.runInNewContext(readFileSync('public/legacy/recruitment.js','utf8'),recruitmentContext);
@@ -22,4 +16,4 @@ await recruitment.load();assert.match(recruitmentHtml,MISSING);
 
 // A sincronização com o Auvo saiu do legado (F04): o status do Auvo em `details.upstreamStatus` é conferido em
 // src/modules/integrations/sync-state.test.ts.
-console.log('Missing bridge message in internal, processes and recruitment.');
+console.log('Missing bridge message in internal and recruitment.');
