@@ -47,6 +47,7 @@
 | GET | `/api/processes/catalog` | Catálogo de modelos e indicadores | usuário | `processes:view` | não | — | global por IP |
 | GET | `/api/processes/files/{fileId}` | Baixar documento | usuário | `processes:view` | não | — | global por IP |
 | DELETE | `/api/processes/files/{fileId}` | Remover documento | usuário | `processes:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/processes/summary` | Resumo dos processos | usuário | `processes:view` | não | — | global por IP |
 | GET | `/api/recruitment` | Listar itens do recrutamento | usuário | `recruitment:view` | não | — | global por IP |
 | POST | `/api/recruitment/assessments/{id}/review` | Revisar avaliação de questionário | usuário | `recruitment:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/recruitment/candidates` | Cadastrar candidato | usuário | `recruitment:edit` | sim | 2 MiB (padrão) | global por IP |
