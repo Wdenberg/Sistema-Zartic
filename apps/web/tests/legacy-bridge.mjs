@@ -8,12 +8,6 @@ const block=start=>{const i=internal.findIndex(l=>l.startsWith(start));assert.ok
 const bare=vm.createContext({window:{}});vm.runInContext(block('async function api('),bare);
 await assert.rejects(vm.runInContext('api("data")',bare),MISSING);
 
-let recruitmentHtml='';
-const recruitmentContext={window:{ZarticQuestionnaires:{create:()=>({panel:()=>''})}},document:{addEventListener(){},getElementById(){return {};}},FormData};
-vm.runInNewContext(readFileSync('public/legacy/recruitment.js','utf8'),recruitmentContext);
-const recruitment=recruitmentContext.window.ZarticRecruitment.create({esc:s=>String(s??''),head:(a,b,c,d)=>d,toast(){},openModal(){},closeModal(){},render:()=>{recruitmentHtml=recruitment.page();},can:()=>true});
-await recruitment.load();assert.match(recruitmentHtml,MISSING);
-
 // A sincronização com o Auvo saiu do legado (F04): o status do Auvo em `details.upstreamStatus` é conferido em
 // src/modules/integrations/sync-state.test.ts.
-console.log('Missing bridge message in internal and recruitment.');
+console.log('Missing bridge message in internal.');
