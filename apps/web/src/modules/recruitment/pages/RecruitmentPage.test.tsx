@@ -166,7 +166,7 @@ describe('triagem', () => {
     });
     const sent = stubRecruitment(VIEW, (request, url) =>
       get(request, url, '/api/recruitment/candidates/export.csv')
-        ? new Response('﻿Nome\r\n', { status: 200, headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="zartic-recrutamento-olinda.csv"' } })
+        ? new Response('\uFEFFNome\r\n', { status: 200, headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="zartic-recrutamento-olinda.csv"' } })
         : undefined,
     );
     renderAt('/recruitment', <AppRoutes />);
