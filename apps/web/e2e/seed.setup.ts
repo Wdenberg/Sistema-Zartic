@@ -17,6 +17,9 @@ const RECORDS_VIEWER_PERMISSIONS = { ...MEMBER_PERMISSIONS, records: 'view', int
 /** Relatórios e Clientes só para consulta (F04): abre o relatório pela lista de Clientes, exporta, mas não revisa. */
 const REPORTS_VIEWER = { email: 'consulta.relatorios@e2e.invalid', name: 'Consulta de Relatórios', password: 'coruja atenta borda toalhas' };
 const REPORTS_VIEWER_PERMISSIONS = { ...MEMBER_PERMISSIONS, reports: 'view' };
+/** Processos e prazos só para consulta (F04): vê modelos, processos e anexos, mas não inicia, altera nem anexa. */
+const PROCESSES_VIEWER = { email: 'consulta.processos@e2e.invalid', name: 'Consulta de Processos', password: 'garça paciente dobra mapas' };
+const PROCESSES_VIEWER_PERMISSIONS = { ...MEMBER_PERMISSIONS, customers: 'none', processes: 'view' };
 
 function run(args: string[], extraEnv: Record<string, string> = {}): string {
   const result = spawnSync(process.execPath, args, { cwd: API_DIR, env: { ...process.env, ...apiEnv(), ...extraEnv }, encoding: 'utf8' });
@@ -121,6 +124,7 @@ setup('semeia o banco descartável', async () => {
   const adminViewerToken = await invite(ownerApi, csrfToken, ADMIN_VIEWER.name, ADMIN_VIEWER.email, ADMIN_VIEWER_PERMISSIONS);
   const recordsViewerToken = await invite(ownerApi, csrfToken, RECORDS_VIEWER.name, RECORDS_VIEWER.email, RECORDS_VIEWER_PERMISSIONS);
   const reportsViewerToken = await invite(ownerApi, csrfToken, REPORTS_VIEWER.name, REPORTS_VIEWER.email, REPORTS_VIEWER_PERMISSIONS);
+  const processesViewerToken = await invite(ownerApi, csrfToken, PROCESSES_VIEWER.name, PROCESSES_VIEWER.email, PROCESSES_VIEWER_PERMISSIONS);
   await ownerApi.dispose();
 
   for (const [token, password] of [
@@ -128,6 +132,7 @@ setup('semeia o banco descartável', async () => {
     [adminViewerToken, ADMIN_VIEWER.password],
     [recordsViewerToken, RECORDS_VIEWER.password],
     [reportsViewerToken, REPORTS_VIEWER.password],
+    [processesViewerToken, PROCESSES_VIEWER.password],
   ] as const) {
     const userApi = await newApi();
     await accept(userApi, token, password);
@@ -143,6 +148,7 @@ setup('semeia o banco descartável', async () => {
     adminViewer: ADMIN_VIEWER,
     recordsViewer: RECORDS_VIEWER,
     reportsViewer: REPORTS_VIEWER,
+    processesViewer: PROCESSES_VIEWER,
     expiredInviteToken,
     freshInviteToken,
   };
