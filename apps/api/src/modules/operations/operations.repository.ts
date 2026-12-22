@@ -1,5 +1,6 @@
 import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
+import { containsFolded } from '../../infra/db/search.js';
 import { customers, operations, syncState } from '../../infra/db/schema/index.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
 
@@ -17,6 +18,8 @@ export interface StoredOperation {
   sourceId: string;
   sourcePeriod: string;
   status: string | null;
+  /** Responsável, para a busca (D10). O `payload` guarda o mesmo texto, ou "Não informado". */
+  owner: string | null;
   scheduledAt: Date | null;
   closedAt: Date | null;
   payload: unknown;
@@ -36,6 +39,7 @@ export interface OperationUpsert {
   sourceId: string;
   customerSourceId: string | null;
   status: string | null;
+  owner: string | null;
   scheduledAt: Date | null;
   closedAt: Date | null;
   payload: Record<string, unknown>;
@@ -49,6 +53,11 @@ export interface ListOperationsFilter {
   from?: Date;
   /** Exclusivo. */
   to?: Date;
+  /**
+   * Busca (D10): número exato da OS ou do chamado (`source_id`), ou parte do responsável ou do nome do cliente, sem
+   * diferenciar maiúsculas nem acentos. Já aparado e não vazio.
+   */
+  q?: string;
   take: number;
   /** Chave da última linha da página anterior: `(scheduled_at desc nulls last, id desc)`. */
   after?: { scheduledAt: Date | null; id: string };
@@ -122,6 +131,7 @@ const operationColumns = {
   sourceId: operations.sourceId,
   sourcePeriod: operations.sourcePeriod,
   status: operations.status,
+  owner: operations.owner,
   scheduledAt: operations.scheduledAt,
   closedAt: operations.closedAt,
   payload: operations.payload,
@@ -157,6 +167,7 @@ class DrizzleOperationsRepository implements OperationsRepository {
     if (filter.kind) where.push(eq(operations.kind, filter.kind));
     if (filter.from) where.push(gte(operations.scheduledAt, filter.from));
     if (filter.to) where.push(lt(operations.scheduledAt, filter.to));
+    if (filter.q) where.push(or(eq(operations.sourceId, filter.q), containsFolded(operations.owner, filter.q), containsFolded(customers.name, filter.q)));
     const after = filter.after;
     if (after) {
       where.push(
@@ -203,6 +214,7 @@ class DrizzleOperationsRepository implements OperationsRepository {
             sourceId: r.sourceId,
             sourcePeriod: period,
             status: r.status,
+            owner: r.owner,
             scheduledAt: r.scheduledAt,
             closedAt: r.closedAt,
             payload: r.payload,
@@ -217,6 +229,7 @@ class DrizzleOperationsRepository implements OperationsRepository {
             customerId: sql`excluded.customer_id`,
             sourcePeriod: sql`excluded.source_period`,
             status: sql`excluded.status`,
+            owner: sql`excluded.owner`,
             scheduledAt: sql`excluded.scheduled_at`,
             closedAt: sql`excluded.closed_at`,
             // Mescla como o json_patch da versão Sites: chaves novas substituem, as demais ficam.

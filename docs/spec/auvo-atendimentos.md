@@ -13,7 +13,7 @@
 | RF-32 | Registrar o estado de cada sincronização (`pending`, `running`, `succeeded`, `failed`) com contagem, HTTP de origem e mensagem | ✅ |
 | RF-33 | Consultar a ficha técnica individual (`GET /v2/tasks/{id}`) de uma OS do cliente e anexá-la ao atendimento | ✅ |
 | RF-34 | (v2) Sincronização em segundo plano via fila, sem o limite de 40 páginas | 📋 |
-| RF-35 | Listar atendimentos por cliente e período com paginação | ✅ |
+| RF-35 | Listar atendimentos por cliente e período com paginação, com busca pelo número, pelo responsável ou pelo cliente (D10) | ✅ |
 
 ## Regras de negócio
 
@@ -36,7 +36,7 @@
 | `PUT /api/integrations/auvo/credentials` ✅ | `integrations:edit` | `{ apiKey, apiToken }` → testa e salva → 200 `{ configured, testedAt }` (RF-30) |
 | `POST /api/integrations/auvo/sync` ✅ | `integrations:edit` | `{ resource: "tasks"\|"tickets", period: "YYYY-MM" }` → 200 `SyncState` (síncrono) |
 | `GET /api/integrations/auvo/sync-state` ✅ | `integrations:view` ∨ `records:view` | `?from=YYYY-MM&to=YYYY-MM` → `{ items: SyncState[] }` |
-| `GET /api/operations` ✅ | `records:view` ∨ `reports:view` | `?customerId&from&to&kind&limit&cursor` (`from`/`to` = `YYYY-MM-DD`) → `{ items: Operation[], nextCursor }` |
+| `GET /api/operations` ✅ | `records:view` ∨ `reports:view` | `?customerId&from&to&kind&q&limit&cursor` (`from`/`to` = `YYYY-MM-DD`; `q` até 120 caracteres) → `{ items: Operation[], nextCursor }` |
 | `POST /api/operations/{id}/technical-detail` ✅ | `records:edit` ∨ `reports:edit` | Consulta `GET /v2/tasks/{id}` e grava a ficha → 200 `Operation` |
 
 ## Contratos e regras
@@ -68,7 +68,7 @@
 - **Datas do Auvo:** o Auvo devolve datas sem fuso (`2026-10-03T08:00:00`). Elas são lidas como hora local de `AUVO_TIMEZONE` (padrão `America/Sao_Paulo`) e gravadas/respondidas em UTC. Data com fuso explícito é respeitada; data em outro formato fica `null`.
 - **Normalização** (portada da versão Sites, mesma semântica):
   - tarefa: `taskID` → `sourceId`; `taskDate` → `scheduled_at`; `orientation` → `title`; `taskTypeDescription` → `system`; `finished`; `userToName` → `owner`;
-  - chamado: `id` → `sourceId`; `title`/`description` → `title`; `tasks[].taskID` → `linkedTaskIds`; `responsableUserName` → `owner`. A abertura (`creationDate`) também vai para `scheduled_at`, como **data de referência** para filtrar e ordenar; na resposta, `scheduledAt` do chamado é sempre `null`;
+  - chamado: `id` → `sourceId`; `title`/`description` → `title`; `tasks[].taskID` → `linkedTaskIds`; `userResponsableName` (campo do AuvoDesk) → `owner`, com `responsableUserName` (nome da versão Sites) como reserva. A abertura (`creationDate`) também vai para `scheduled_at`, como **data de referência** para filtrar e ordenar; na resposta, `scheduledAt` do chamado é sempre `null`;
   - ambos: `creationDate` → `openedAt`; `taskStatus`/`status` → `status` (até 60 caracteres); `customerId` → `customerSourceId`; `ticketId`. Sem ID → `502`;
   - RN-27: `firstAt`, `closedAt`, `slaDue` e `priority` ficam `null` e `needsMapping = true` até o mapeamento do chamado ser conferido. Nada disso é derivado de check-out ou `finished` da tarefa.
   - Para conferir o mapeamento (decisão D3), o operador do servidor roda o CLI `auvo:ticket-fields` (`DEVELOPER.md` §5):
@@ -99,6 +99,7 @@
   - cliente vinculado por `customers.source = 'auvo'` e `source_id` = `customerId` do Auvo, na mesma organização. Cliente ainda não importado → `customer_id = null` (o `customerSourceId` fica guardado e a próxima sync vincula);
   - `payload` é mesclado (chaves novas substituem as antigas), `source_period` passa a ser a última competência sincronizada, e `technical_detail` já gravado **nunca** é sobrescrito. Tarefa sem ficha recebe a que vier na listagem.
 - **Listagem (RF-35):** ordem `(scheduled_at desc, id desc)`, sem data por último; `from`/`to` são dias inclusivos no fuso `AUVO_TIMEZONE` e filtram `scheduled_at`; `limit` 1–100 (padrão 50); cursor opaco; cursor adulterado ou `from` > `to` → `400`. `customerId` de outra organização devolve lista vazia.
+- **Busca (D10, decidida pelo mantenedor em 2026-12-15):** `q` aparado, até 120 caracteres (acima → `400`; só espaços = sem busca), combinado com os outros filtros e com o cursor. Casa o atendimento cujo `source_id` é **igual** a `q` (o número da OS ou do chamado), ou cujo responsável (coluna `owner`) ou nome do cliente vinculado **contém** `q`, sem diferenciar maiúsculas nem acentos ("jose" acha "José"; `translate()` no SQL, sem extensão) e com `%`, `_` e `\` literais. O título fica de fora, e "Não informado" não casa (sem responsável, a coluna é `null`). A query string não vai para o log das requisições (`SPEC.md` §10); no front, a busca fica só na tela, fora da URL.
 - **Ficha técnica (RF-33):**
   - só para tarefa com `sourceId` numérico: chamado → `422` "A ficha técnica só existe para OS (tarefas) do Auvo."; ID inválido → `422`. Atendimento de outra organização → `404`;
   - ficha cujo `taskID` ou `customerId` não confere com o atendimento → `502` "A ficha retornada não corresponde à OS / cliente solicitado.". Auvo sem a ficha → `502`;
@@ -110,7 +111,7 @@
 
 | Tabela | Colunas principais | Restrições/índices | Origem no D1 |
 |---|---|---|---|
-| `operations` | `customer_id?`, `kind` (`task`/`ticket`), `source`, `source_id`, `source_period` (`YYYY-MM`), `status`, `scheduled_at` (tarefa: agendamento; chamado: abertura), `closed_at`, `payload` jsonb, `technical_detail` jsonb | `uq_operations__organization_id_kind_source_source_id`, `uq_operations__organization_id_id`, `fk_operations__organization_id_customer_id` (SET NULL só em `customer_id`), `ix_operations__organization_id_customer_id_scheduled_at`, `ix_operations__organization_id_source_period` | `integration_records` |
+| `operations` | `customer_id?`, `kind` (`task`/`ticket`), `source`, `source_id`, `source_period` (`YYYY-MM`), `status`, `owner?` (responsável, até 250 caracteres, para a busca; o `payload` guarda o mesmo texto, ou "Não informado"; migration 0007 copiou o do `payload` dos atendimentos já gravados), `scheduled_at` (tarefa: agendamento; chamado: abertura), `closed_at`, `payload` jsonb, `technical_detail` jsonb | `uq_operations__organization_id_kind_source_source_id`, `uq_operations__organization_id_id`, `fk_operations__organization_id_customer_id` (SET NULL só em `customer_id`), `ix_operations__organization_id_customer_id_scheduled_at`, `ix_operations__organization_id_source_period` | `integration_records` |
 | `sync_state` | PK (`organization_id`, `resource`, `period`), `status`, `count`, `upstream_status`, `error_message`, `started_at`, `finished_at` | `ck_sync_state__status` | `sync_state` |
 | `connection_secrets` | PK (`organization_id`, `provider`), `sealed`, `key_version`, `tested_at` | — | `connection_secrets` |
 

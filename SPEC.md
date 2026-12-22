@@ -324,7 +324,7 @@ Redis é obrigatório em produção. Falhas de cache são logadas e ignoradas (R
 
 ## 10. Observabilidade
 
-- **Logs:** pino JSON; campos fixos `time`, `level`, `msg`, `reqId`, `actor` (após autenticação). Redação de `authorization`, `cookie`, `set-cookie`, `password`, `token`, `apiKey`, `apiToken`. E-mails só mascarados; retenção de 30 dias (RNF-14).
+- **Logs:** pino JSON; campos fixos `time`, `level`, `msg`, `reqId`, `actor` (após autenticação). Redação de `authorization`, `cookie`, `set-cookie`, `password`, `token`, `apiKey`, `apiToken`. E-mails só mascarados; retenção de 30 dias (RNF-14). A requisição entra no log com o caminho **sem a query string**, que pode trazer busca com nome de pessoa (`?q=` de clientes e atendimentos).
 - **Correlation ID:** `X-Request-Id` recebido (8–64 caracteres `[A-Za-z0-9._:-]`) ou UUID gerado; devolvido na resposta e propagado ao contexto (auditoria, chamadas Auvo).
 - **Métricas:** `http_request_duration_seconds{method,route,status}`, `auvo_requests_total{resource,status}` (`resource` ∈ `login`, `customers`, `tickets`, `tasks`, `task`; `status` = HTTP, `timeout` ou `error`), `auvo_request_duration_seconds{resource}`, `cache_operations_total{op,result}`, `storage_operation_duration_seconds{op,result}` (porta `ObjectStorage`; `op` ∈ `put`, `get`, `delete`; `result` ∈ `ok`, `not_found`, `error`), métricas padrão do processo Node.
 - **Healthchecks:** usados pelo Docker Compose e pelo proxy.

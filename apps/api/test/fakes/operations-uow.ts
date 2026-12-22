@@ -1,3 +1,4 @@
+import { foldAccents } from '../../src/infra/db/search.js';
 import type { AuditActor, AuditEntry } from '../../src/modules/audit/audit.service.js';
 import type {
   ListOperationsFilter,
@@ -22,6 +23,11 @@ interface State {
   customerNames: Map<string, string>;
   audit: { actor: AuditActor; entry: AuditEntry }[];
 }
+
+/** O mesmo que o repositório real: número exato, ou parte do responsável ou do cliente sem maiúsculas nem acentos. */
+const fold = (v: string) => foldAccents(v).toLowerCase();
+const matchesSearch = (r: StoredOperation, q: string, customerName: string | null) =>
+  r.sourceId === q || [r.owner, customerName].some((v) => v !== null && fold(v).includes(fold(q)));
 
 let seq = 0;
 const nextId = () => `00000000-0000-4000-b000-${String(++seq).padStart(12, '0')}`;
@@ -48,6 +54,7 @@ class FakeOperationsRepository implements OperationsRepository {
       .filter((r) => !filter.kind || r.kind === filter.kind)
       .filter((r) => !filter.from || (r.scheduledAt !== null && r.scheduledAt >= filter.from))
       .filter((r) => !filter.to || (r.scheduledAt !== null && r.scheduledAt < filter.to))
+      .filter((r) => !filter.q || matchesSearch(r, filter.q, this.read(r).customerName))
       .sort((a, b) => {
         const [sa, ia] = key(a);
         const [sb, ib] = key(b);
@@ -82,6 +89,7 @@ class FakeOperationsRepository implements OperationsRepository {
           customerId,
           sourcePeriod: period,
           status: row.status,
+          owner: row.owner,
           scheduledAt: row.scheduledAt,
           closedAt: row.closedAt,
           payload: { ...(existing.payload as object), ...row.payload },
@@ -100,6 +108,7 @@ class FakeOperationsRepository implements OperationsRepository {
           sourceId: row.sourceId,
           sourcePeriod: period,
           status: row.status,
+          owner: row.owner,
           scheduledAt: row.scheduledAt,
           closedAt: row.closedAt,
           payload: { ...row.payload },

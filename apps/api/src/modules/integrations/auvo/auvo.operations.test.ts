@@ -13,6 +13,7 @@ describe('normalizeOperation', () => {
       sourceId: '501',
       customerSourceId: '10',
       status: '5',
+      owner: 'Técnico Fictício',
       scheduledAt: new Date('2026-10-03T11:00:00.000Z'),
       closedAt: null,
       payload: {
@@ -39,6 +40,7 @@ describe('normalizeOperation', () => {
       kind: 'ticket',
       sourceId: '77',
       status: 'Aberto',
+      owner: 'Atendente Fictícia',
       scheduledAt: new Date('2026-10-05T17:00:00.000Z'),
       closedAt: null,
       technicalDetail: null,
@@ -60,11 +62,20 @@ describe('normalizeOperation', () => {
 
   it('padrões da versão Sites quando faltam campos', () => {
     const task = normalizeOperation('task', { taskID: 3, finished: 'sim' }, opts);
-    expect(task).toMatchObject({ customerSourceId: null, status: null, scheduledAt: null });
+    expect(task).toMatchObject({ customerSourceId: null, status: null, owner: null, scheduledAt: null });
     expect(task.payload).toMatchObject({ title: 'Tarefa Auvo 3', owner: 'Não informado', system: 'A classificar', finished: null, openedAt: null });
     const ticket = normalizeOperation('ticket', { id: 4, description: 'Pela descrição', taskStatus: 'x'.repeat(120) }, opts);
     expect(ticket.payload.title).toBe('Pela descrição');
     expect(ticket.status).toHaveLength(60);
+  });
+
+  it('responsável do chamado do AuvoDesk (`userResponsableName`), com o nome da versão Sites como reserva (D10)', () => {
+    const desk = normalizeOperation('ticket', rawAuvoTicket(8, { responsableUserName: undefined, userResponsableName: '  Lúcia Ferraz ' }), opts);
+    expect([desk.owner, desk.payload.owner]).toEqual(['Lúcia Ferraz', 'Lúcia Ferraz']);
+    const both = normalizeOperation('ticket', rawAuvoTicket(9, { userResponsableName: 'Nome do AuvoDesk', responsableUserName: 'Nome antigo' }), opts);
+    expect(both.owner).toBe('Nome do AuvoDesk');
+    const none = normalizeOperation('ticket', rawAuvoTicket(10, { responsableUserName: '   ' }), opts);
+    expect([none.owner, none.payload.owner]).toEqual([null, 'Não informado']);
   });
 
   it('data em formato desconhecido fica nula', () => {

@@ -5,7 +5,7 @@ import { CacheKeys, MemoryCache } from '../../infra/cache/cache.js';
 import { AppError } from '../../shared/errors.js';
 import { encodeCursor } from '../../shared/pagination.js';
 import type { UserPrincipal } from '../access/principal.js';
-import { escapeLike } from './customers.repository.js';
+import { escapeLike } from '../../infra/db/search.js';
 import {
   createCustomerBodySchema,
   DUPLICATES_MESSAGE,

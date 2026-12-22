@@ -17,6 +17,7 @@ type OperationBody = {
   scheduledAt: string | null;
   openedAt: string | null;
   title: string;
+  owner: string;
   ticketId: string | null;
   technicalDetail: { report: string; answers: { question: string; answer: string }[]; times: { label: string; value: string }[] } | null;
 };
@@ -194,6 +195,7 @@ describe('sincronização e atendimentos (integração)', () => {
         `${OPS}?kind=visita`,
         `${OPS}?cursor=adulterado`,
         `${OPS}?limit=101`,
+        `${OPS}?q=${'x'.repeat(121)}`,
       ]) {
         const res = await send(owner, 'GET', url);
         expect(res.statusCode, url).toBe(400);
@@ -434,6 +436,95 @@ describe('sincronização e atendimentos (integração)', () => {
         cursor = page.nextCursor ?? '';
       } while (cursor);
       expect(seen).toEqual(['1002', '1004', '1003', '1001']);
+    });
+  });
+
+  describe('GET /api/operations?q (D10)', () => {
+    beforeAll(async () => {
+      await importCustomers(owner, 'auvo', [
+        { sourceId: '70', name: 'Condomínio Ipê Amarelo' },
+        { sourceId: '71', name: 'Edifício Sol Nascente' },
+      ]);
+      auvo.tasks = [
+        rawAuvoTask(7001, { customerId: 70, userToName: 'José Antônio', taskDate: '2025-07-10T09:00:00', orientation: 'Troca de câmera' }),
+        rawAuvoTask(7002, { customerId: 71, userToName: 'Maria_50%', taskDate: '2025-07-08T09:00:00' }),
+        rawAuvoTask(7003, { customerId: 72, userToName: '', taskDate: '2025-07-06T09:00:00' }),
+      ];
+      auvo.tickets = [
+        // O AuvoDesk manda `userResponsableName`; `responsableUserName` era o nome da versão Sites e continua aceito.
+        rawAuvoTicket(7004, { customerId: 71, responsableUserName: undefined, userResponsableName: 'Lúcia Ferraz', creationDate: '2025-07-09T08:00:00' }),
+        rawAuvoTicket(7005, { customerId: 70, responsableUserName: 'Paulo Antigo', creationDate: '2025-07-07T08:00:00' }),
+      ];
+      await sync(owner, 'tasks', '2025-07');
+      await sync(owner, 'tickets', '2025-07');
+    });
+
+    const search = async (q: string, extra = '') => {
+      const res = await send(owner, 'GET', `${OPS}?from=2025-07-01&to=2025-07-31&q=${encodeURIComponent(q)}${extra}`);
+      expect(res.statusCode, res.body).toBe(200);
+      return json<OperationList>(res);
+    };
+    const ids = async (q: string, extra = '') => (await search(q, extra)).items.map((o) => `${o.kind}:${o.sourceId}`);
+
+    it('número da OS ou do chamado: só o número exato', async () => {
+      expect(await ids('7001')).toEqual(['task:7001']);
+      expect(await ids(' 7004 ')).toEqual(['ticket:7004']);
+      expect(await ids('700')).toEqual([]);
+    });
+
+    it('responsável, sem maiúsculas nem acentos; o do chamado vem de userResponsableName', async () => {
+      expect(await ids('jose antonio')).toEqual(['task:7001']);
+      expect(await ids('JOSÉ')).toEqual(['task:7001']);
+      const lucia = await search('lucia');
+      expect(lucia.items.map((o) => [o.sourceId, o.owner])).toEqual([['7004', 'Lúcia Ferraz']]);
+      expect(await ids('paulo')).toEqual(['ticket:7005']);
+    });
+
+    it('nome do cliente, sem maiúsculas nem acentos, nas tarefas e nos chamados', async () => {
+      expect(await ids('ipe amarelo')).toEqual(['task:7001', 'ticket:7005']);
+      expect(await ids('EDIFICIO')).toEqual(['ticket:7004', 'task:7002']);
+    });
+
+    it('% e _ são literais; o título não entra na busca; sem responsável não casa com "Não informado"', async () => {
+      expect(await ids('50%')).toEqual(['task:7002']);
+      expect(await ids('a_5')).toEqual(['task:7002']);
+      expect(await ids('troca de camera')).toEqual([]);
+      expect(await ids('nao informado')).toEqual([]);
+      expect((await search('7003')).items[0]?.owner).toBe('Não informado');
+    });
+
+    it('combina com tipo e cliente, pagina por cursor e busca vazia é sem filtro', async () => {
+      expect(await ids('edificio', '&kind=task')).toEqual(['task:7002']);
+      const seen: string[] = [];
+      let cursor = '';
+      do {
+        const page = await search('edificio', `&limit=1${cursor ? `&cursor=${cursor}` : ''}`);
+        seen.push(...page.items.map((o) => o.sourceId));
+        cursor = page.nextCursor ?? '';
+      } while (cursor);
+      expect(seen).toEqual(['7004', '7002']);
+      expect(await ids('   ')).toEqual(['task:7001', 'ticket:7004', 'task:7002', 'ticket:7005', 'task:7003']);
+    });
+
+    it('a coluna owner é gravada pela sync e atualizada na seguinte', async () => {
+      const rows = await opsOf(owner.organizationId, '2025-07');
+      expect(rows.map((r) => [r.sourceId, r.owner])).toEqual([
+        ['7001', 'José Antônio'],
+        ['7002', 'Maria_50%'],
+        ['7003', null],
+        ['7004', 'Lúcia Ferraz'],
+        ['7005', 'Paulo Antigo'],
+      ]);
+      auvo.tasks = [rawAuvoTask(7003, { customerId: 72, userToName: 'Nova Técnica', taskDate: '2025-07-06T09:00:00' })];
+      await sync(owner, 'tasks', '2025-07');
+      expect(await ids('nova tecnica')).toEqual(['task:7003']);
+    });
+
+    it('outra organização não acha os atendimentos de A, nem pelo número', async () => {
+      const res = await send(otherOwner, 'GET', `${OPS}?q=7001`);
+      expect(res.statusCode).toBe(200);
+      expect(json<OperationList>(res).items).toEqual([]);
+      expect(json<OperationList>(await send(otherOwner, 'GET', `${OPS}?q=jose`)).items).toEqual([]);
     });
   });
 

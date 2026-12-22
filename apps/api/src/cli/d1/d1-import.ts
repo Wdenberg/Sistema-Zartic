@@ -414,6 +414,7 @@ export async function importD1(db: Database, opts: ImportD1Options): Promise<Imp
           sourceId: o.sourceId,
           sourcePeriod: o.sourcePeriod,
           status: o.status,
+          owner: o.owner,
           scheduledAt: o.scheduledAt,
           closedAt: o.closedAt,
           payload: o.payload,
@@ -424,7 +425,7 @@ export async function importD1(db: Database, opts: ImportD1Options): Promise<Imp
       };
     });
     const operationIds = new Map(opRows.map((o) => [o.legacyKey, o.row.id]));
-    const opFields = ['kind', 'source', 'sourceId', 'sourcePeriod', 'customerId', 'status', 'scheduledAt', 'closedAt', 'payload', 'technicalDetail', 'createdAt', 'updatedAt'];
+    const opFields = ['kind', 'source', 'sourceId', 'sourcePeriod', 'customerId', 'status', 'owner', 'scheduledAt', 'closedAt', 'payload', 'technicalDetail', 'createdAt', 'updatedAt'];
     insertedByTable.set(
       'operations',
       await insertReturning(

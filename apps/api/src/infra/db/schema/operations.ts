@@ -73,6 +73,8 @@ export const operations = pgTable(
     status: varchar({ length: 60 }),
     scheduledAt: tstz(),
     closedAt: tstz(),
+    /** Responsável do Auvo, copiado do `payload` para a busca (D10, RF-35). `null` quando o Auvo não informa. */
+    owner: varchar({ length: 250 }),
     payload: jsonb().notNull(),
     technicalDetail: jsonb(),
     ...timestamps,
