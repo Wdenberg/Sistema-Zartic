@@ -3,7 +3,7 @@
 # - TLS e HSTS no proxy (RNF-01). HTTP na porta 80 só redireciona para HTTPS.
 # - /api/*, /health/* vão para a API. /docs e /metrics só a partir da rede interna (INTERNAL_NETWORKS).
 # - O resto é o front estático (apps/web/dist, montado em /srv/web): index.html só nas rotas do app, /questionarios/*
-#   só com sessão (ADR-013).
+#   só com sessão (ADR-013), com a CSP do front (ADR-013 §2.7). As respostas da API levam a CSP da própria API.
 # - NUNCA servir /data/uploads: o volume uploads-data é montado só no serviço api. Nenhum file_server, root ou
 #   alias aponta para ele; todo download passa por GET /api/processes/files/{fileId}, com escopo e organização.
 #
@@ -87,6 +87,11 @@
 		# questionários, favicon) revalida a cada uso pelo ETag.
 		header Cache-Control "no-cache"
 		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+
+		# CSP do front (ADR-013 §2.7, F05), sem 'unsafe-inline' nem 'unsafe-eval'. O texto é o de apps/web/csp.ts, que o
+		# E2E aplica ao build (vite preview) e falha em qualquer violação; apps/web/tests/csp.test.ts confere que são iguais.
+		# Só nas respostas do front: a API (acima) manda a própria política (helmet, default-src 'none').
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 
 		# Questionários (ADR-013 §2.13): só com sessão. O Caddy pergunta à API com os cookies da própria requisição;
 		# 2xx segue para o arquivo, 401 vira redirecionamento para o login, que volta para a página depois de entrar.

@@ -1,3 +1,4 @@
+import './styles/fonts.css';
 import './styles/styles.css';
 import './styles/internal.css';
 import './styles/processes.css';
