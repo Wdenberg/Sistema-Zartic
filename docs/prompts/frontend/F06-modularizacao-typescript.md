@@ -99,3 +99,53 @@ Se algo neste prompt contradisser o `AGENTS.md`, o `SPEC.md` ou um ADR, **pare e
 - **Folga pequena nos módulos pequenos:** Artigos e Visão geral têm cerca de 0,3 KiB de folga. Uma mudança pequena pode pedir decisão.
 - **Acessibilidade sem ferramenta:** foi revisada à mão (rótulos, foco, teclado). O axe entra na F07, que pode achar o que a revisão manual não viu, como contraste.
 - **Próximos módulos da F06:** clientes, atendimentos-integracoes, relatorios, processos, recrutamento e artigos-visao-geral, com as sobras de cada um no painel (seção 3, "F06").
+
+## Relatório de entrega: `clientes` (2026-12-21, `feat/web-f06-clientes`)
+
+### 1. Resumo
+- **Nome obrigatório anunciado:** o campo "Nome do cliente" tem `aria-required`, e os campos opcionais não. A validação continua na API (`400` no campo), porque o formulário usa `noValidate`.
+- **Teclado certo no celular:** e-mail (`type="email"`) e telefone (`type="tel"`).
+- **Erro do CSV ligado ao campo:** a mensagem ("Inclua as colunas id (ou auvo_id) e nome.") agora é a descrição do campo de arquivo, com `aria-invalid`.
+- **Tabelas que rolam acessíveis pelo teclado:** a tabela da carteira (rola na horizontal no celular) e a lista de conferência da importação (rola na vertical) são regiões com nome e foco. O Tab chega a elas, e as setas rolam.
+- **`initials()` num lugar só:** havia três cópias (menu do usuário, cartão da Administração e tabela de Clientes). Agora fica em `src/lib/initials.ts`, com teste. A de Clientes não punha em maiúscula; agora põe ("condomínio residencial" → "CR").
+- **Bundle:** Clientes foi de 7,93 para 8,0 KiB (+0,8%; trava em 8,7 KiB). O shell ficou igual (+0,1%).
+- **Sem mudança na estrutura:** o módulo já tinha `pages/`, `components/`, `api.ts` e os testes das funções puras (`csv.ts` e `import.ts`), sem global nem ponte.
+
+### 2. Arquivos
+- **Criados:** `apps/web/src/lib/initials.ts` e `initials.test.ts`.
+- **Alterados:**
+  - de Clientes: `components/CustomerFormDialog.tsx`, `ImportDialog.tsx`, `CustomerTable.tsx` e `pages/CustomersPage.test.tsx`;
+  - `src/app/UserMenu.tsx` e `src/modules/admin/components/UserCard.tsx`, que passam a usar o `initials()` compartilhado;
+  - este arquivo.
+
+### 3. Decisões fora da documentação
+- **A tabela no celular continua rolando na horizontal** (sobra do painel), como no legado, agora com foco pelo teclado. Virar cartões no celular é uma mudança de layout que fica com o mantenedor.
+- **Regiões com `tabIndex={0}`:** o Tab para nelas mesmo quando não há o que rolar (tela larga), um passo a mais para quem usa teclado. Esse é o padrão que o axe pede para conteúdo que rola.
+- **`initials()` em módulo próprio, fora do `lib/format.ts`:** o menu do usuário faz parte do shell, e importar o `format.ts` levaria o chunk inteiro dele para a carga inicial de todas as rotas.
+
+### 4. Checklist do `AGENTS.md` §6
+**Build e qualidade**
+- N/A typecheck, lint e test da API: nenhum arquivo da API mudou.
+- ✅ Front:
+  - `typecheck` e `lint` limpos;
+  - `test`: 47 arquivos, 465 testes;
+  - `build` e `bundle:check` ok.
+- ✅ E2E: 28 de 28.
+- ✅ Sem `console.log`, `any` ou `TODO`. Nenhuma dependência nova.
+
+**Segurança**
+- N/A: nenhuma rota, consulta ou entrada nova.
+
+**Banco**
+- N/A: nenhuma migration.
+
+**Contratos e documentação**
+- N/A: os contratos e a especificação não mudaram.
+
+**Operação**
+- N/A: nada de backend.
+
+### 5. Pendências e riscos
+- **Tabela de Clientes no celular:** decisão de layout do mantenedor (acima).
+- **Acessibilidade revisada à mão:** o axe da F07 confere o resto, como o contraste.
+- **Próximo módulo:** atendimentos-integracoes.

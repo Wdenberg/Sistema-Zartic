@@ -89,6 +89,9 @@ export function CustomerFormDialog({ onClose, onSaved }: { onClose: () => void; 
                   onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))}
                   maxLength={max}
                   autoComplete="off"
+                  // O formulário não usa a validação do navegador (noValidate): quem diz o que falta é a API (400 no campo).
+                  type={key === 'email' ? 'email' : key === 'phone' ? 'tel' : 'text'}
+                  aria-required={optional ? undefined : true}
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? `${id}-error` : undefined}
                 />
