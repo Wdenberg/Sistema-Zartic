@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { downloadBlob } from '../../../lib/download.ts';
 import { formatDateTime } from '../../../lib/format.ts';
@@ -20,6 +20,12 @@ export function StepFiles({ process, step, editable }: { process: Process; step:
   const [notice, setNotice] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  // Remover troca o botão clicado pela confirmação, "Manter" a desfaz e confirmar tira o documento da lista: nos três
+  // casos o botão clicado some. O foco segue para "Manter" (a escolha segura), de volta para o "Remover" do documento,
+  // ou para o campo de anexo, e não cai no <body>.
+  const focusKeep = useCallback((element: HTMLButtonElement | null) => element?.focus(), []);
+  const backTo = useRef<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const files = process.files.filter((f) => f.stepId === step.id);
   const refresh = () => queryClient.invalidateQueries({ queryKey: processesKeys.detail(process.id) });
 
@@ -43,6 +49,10 @@ export function StepFiles({ process, step, editable }: { process: Process; step:
     },
   });
   const busy = upload.isPending || remove.isPending;
+  // O campo de anexo fica desabilitado enquanto a remoção corre: o foco vai para ele quando ela termina.
+  useEffect(() => {
+    if (remove.isSuccess) inputRef.current?.focus();
+  }, [remove.isSuccess]);
 
   function onFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -80,7 +90,16 @@ export function StepFiles({ process, step, editable }: { process: Process; step:
                   <button type="button" className="button secondary" disabled={remove.isPending} onClick={() => remove.mutate(file)}>
                     {remove.isPending ? 'Removendo…' : 'Remover'}
                   </button>{' '}
-                  <button type="button" className="button secondary" disabled={remove.isPending} onClick={() => setConfirming(null)}>
+                  <button
+                    type="button"
+                    className="button secondary"
+                    ref={focusKeep}
+                    disabled={remove.isPending}
+                    onClick={() => {
+                      backTo.current = file.id;
+                      setConfirming(null);
+                    }}
+                  >
                     Manter
                   </button>
                 </span>
@@ -88,6 +107,11 @@ export function StepFiles({ process, step, editable }: { process: Process; step:
                 <button
                   type="button"
                   className="link-button danger-link"
+                  ref={(element) => {
+                    if (!element || backTo.current !== file.id) return;
+                    backTo.current = null;
+                    element.focus();
+                  }}
                   disabled={busy}
                   onClick={() => {
                     remove.reset();
@@ -107,7 +131,16 @@ export function StepFiles({ process, step, editable }: { process: Process; step:
           <label className="p-file-label" htmlFor={inputId}>
             Anexar PDF ou imagem (até 10 MB)
           </label>
-          <input id={inputId} type="file" accept={FILE_ACCEPT} disabled={busy} onChange={onFile} />
+          <input
+            ref={inputRef}
+            id={inputId}
+            type="file"
+            accept={FILE_ACCEPT}
+            disabled={busy}
+            onChange={onFile}
+            aria-invalid={localError || upload.isError ? true : undefined}
+            aria-describedby={localError || upload.isError ? `${inputId}-error` : undefined}
+          />
           <small>{upload.isPending ? 'Enviando o documento…' : 'O anexo é salvo ao selecionar. A etapa só conclui com documento.'}</small>
         </>
       )}
@@ -116,12 +149,14 @@ export function StepFiles({ process, step, editable }: { process: Process; step:
           {notice}
         </p>
       )}
-      {localError && (
-        <p className="form-error" role="alert">
-          {localError}
-        </p>
-      )}
-      {upload.isError && <ErrorNotice error={upload.error} />}
+      <div id={`${inputId}-error`}>
+        {localError && (
+          <p className="form-error" role="alert">
+            {localError}
+          </p>
+        )}
+        {upload.isError && <ErrorNotice error={upload.error} />}
+      </div>
       {remove.isError && <ErrorNotice error={remove.error} />}
       {download.isError && <ErrorNotice error={download.error} />}
     </div>

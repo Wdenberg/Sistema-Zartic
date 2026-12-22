@@ -126,6 +126,8 @@ describe('iniciar processo', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Criar processo' }));
     const title = within(dialog).getByLabelText('Nome do processo');
+    expect(title.getAttribute('aria-required')).toBe('true');
+    expect(within(dialog).getByLabelText('Cliente, colaborador ou referência (opcional)').getAttribute('aria-required')).toBeNull();
     await waitFor(() => expect(title.getAttribute('aria-invalid')).toBe('true'));
     expect(within(dialog).getByText('Dê um nome ao processo.')).toBeTruthy();
 
@@ -161,6 +163,8 @@ describe('em acompanhamento', () => {
     expect(screen.getAllByRole('link', { name: /^Abrir / })[0]!.getAttribute('href')).toBe('/processes/00000000-0000-4000-8000-000000000001');
     fireEvent.click(screen.getByRole('button', { name: 'Carregar mais' }));
     expect(await screen.findByText('Processo 3')).toBeTruthy();
+    // A tabela rola na horizontal em tela estreita: a região recebe foco pelo teclado.
+    expect(screen.getByRole('region', { name: 'Tabela de processos' }).tabIndex).toBe(0);
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Filtrar setor' }), { target: { value: 'Compras' } });
     expect(await screen.findByText('Processo 9')).toBeTruthy();

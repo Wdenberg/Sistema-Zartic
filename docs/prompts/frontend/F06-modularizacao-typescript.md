@@ -247,3 +247,56 @@ Se algo neste prompt contradisser o `AGENTS.md`, o `SPEC.md` ou um ADR, **pare e
 ### 5. Pendências e riscos
 - **Releitura que falha depois de salvar:** a ficha continua com a revisão salva, que é a correta. O aviso de erro de releitura que já existia continua aparecendo.
 - **Próximo módulo:** processos.
+
+## Relatório de entrega: `processos` (2026-12-21, `feat/web-f06-processos`)
+
+### 1. Resumo
+- **Remover documento da etapa:** cada passo tirava da tela o botão clicado, e o foco caía no `<body>`. Agora:
+  - "Remover" leva o foco a "Manter", a escolha segura;
+  - "Manter" devolve o foco ao "Remover" do documento;
+  - depois de remover, o foco vai para o campo de anexo, quando ele volta a ficar habilitado.
+- **Erro do anexo ligado ao campo:** o arquivo acima de 10 MB e o erro da API viram a descrição do campo de arquivo, com `aria-invalid`.
+- **Campos obrigatórios anunciados:**
+  - "Nome do processo" (a referência continua opcional);
+  - o motivo da etapa, quando a mudança o exige (bloqueio, alteração de prazo ou reabertura, RN-42).
+- **Tabela de processos:** rola na horizontal em tela estreita (largura mínima de 800 px) e agora é uma região com nome e foco pelo teclado.
+- **Já estava certo, sem mudança:** as abas com setas (`tablist`), os erros de campo ligados e o foco no campo recusado pela API.
+- **Bundle:** Processos foi de 12,32 para 12,5 KiB (+1,2%; trava em 13,6 KiB). O shell ficou igual.
+- **Sem mudança na estrutura:** o módulo já tinha `pages/`, `components/`, `api.ts` e os testes das funções puras (`status.ts` e `step-draft.ts`), sem global nem ponte.
+- **Painel:** o commit do painel de Relatórios (PR #44) vai no começo da branch.
+
+### 2. Arquivos
+- **Alterados:**
+  - `src/modules/processes/components/StepFiles.tsx`, `StepDialog.tsx`, `CreateProcessDialog.tsx` e `RunsTab.tsx`;
+  - os testes `pages/ProcessDetailPage.test.tsx` e `pages/ProcessesPage.test.tsx`;
+  - `docs/TAREFAS-RESTANTES.md` e este arquivo.
+
+### 3. Decisões fora da documentação
+- **Foco no campo de anexo por efeito sobre `remove.isSuccess`:** o campo não é recriado e fica desabilitado durante a remoção. Uma ref de callback não dispararia de novo, e o foco num campo desabilitado não pega. O efeito só chama `focus()`, sem `setState`.
+
+### 4. Checklist do `AGENTS.md` §6
+**Build e qualidade**
+- N/A typecheck, lint e test da API: nenhum arquivo da API mudou.
+- ✅ Front:
+  - `typecheck` e `lint` limpos;
+  - `test`: 48 arquivos, 468 testes;
+  - `build` e `bundle:check` ok.
+- ✅ E2E: 28 de 28.
+- ✅ Bug corrigido com teste que falhava antes: os 5 testes alterados falharam com os componentes antigos.
+- ✅ Sem `console.log`, `any` ou `TODO`. Nenhuma dependência nova.
+
+**Segurança**
+- N/A: nada muda em rota, consulta ou entrada.
+
+**Banco**
+- N/A: nenhuma migration.
+
+**Contratos e documentação**
+- N/A: os contratos e a especificação não mudaram.
+
+**Operação**
+- N/A: nada de backend.
+
+### 5. Pendências e riscos
+- **Envio de arquivo nos testes de tela** (sobra do painel): sem mudança. O conteúdo continua coberto pelo E2E e pela integração da API.
+- **Próximo módulo:** recrutamento.

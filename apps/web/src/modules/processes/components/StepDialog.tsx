@@ -218,7 +218,15 @@ export function StepDialog({
           control(
             'reason',
             reasons.length ? `Motivo (${reasons.join(', ')}) — obrigatório` : 'Motivo do bloqueio, alteração de prazo ou reabertura',
-            (props) => <textarea {...props} value={draft.reason} maxLength={PROCESS_LIMITS.reason} onChange={(event) => update({ reason: event.target.value })} />,
+            (props) => (
+              <textarea
+                {...props}
+                value={draft.reason}
+                maxLength={PROCESS_LIMITS.reason}
+                aria-required={reasons.length ? true : undefined}
+                onChange={(event) => update({ reason: event.target.value })}
+              />
+            ),
             undefined,
             true,
           )}

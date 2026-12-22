@@ -64,7 +64,7 @@ export function RunsTab({
         )
       ) : (
         <>
-          <div className="p-run-table">
+          <div className="p-run-table" tabIndex={0} role="region" aria-label="Tabela de processos">
             <table>
               <thead>
                 <tr>
