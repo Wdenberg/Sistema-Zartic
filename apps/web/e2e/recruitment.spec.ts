@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { API_DIR, SEED_FILE, WEB_URL, type Seed } from './env.ts';

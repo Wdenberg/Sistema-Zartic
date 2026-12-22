@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito · errata em §7 (E1 a E3) |
+| **Status** | Aceito · errata em §7 (E1 a E4) |
 | **Data** | 2026-12-13 |
 | **Decisores** | Mantenedor do repositório (tarefa F00, aprovada em 2026-12-13 com os 6 pontos de §2.14; decisão D5 de `docs/TAREFAS-RESTANTES.md`) |
 | **Relacionados** | [ADR-001](001-stack-e-arquitetura.md) (padrão *strangler*) · [ADR-004](004-sessao-jwt-refresh-cookies.md) · [ADR-005](005-csrf-cors-mesma-origem.md) · [ADR-011](011-implantacao-servidor-empresa.md) · [ADR-012](012-envelope-erros-contratos.md) · `SPEC.md` §2.1, §8.1–8.3 · `docs/spec/identidade.md` (link de convite) · `docs/prompts/frontend/` F01–F08 |
@@ -177,6 +177,7 @@ Padrões do `QueryClient`: `staleTime` de 30 s; nova tentativa automática só e
   - fontes servidas pelo próprio app (arquivos woff2 com a licença OFL), sem o Google Fonts;
   - os 10 atributos `style="…"` do legado viram classes. No React, `style={{…}}` usa a CSSOM, que a CSP permite;
   - scripts e estilos inline dos questionários vão para arquivos.
+  *→ ver Errata E4 (§7)*
 - **Depois do último script legado:** avaliar Trusted Types (`require-trusted-types-for 'script'`), primeiro em *Report-Only*.
 
 ### 2.8 Testes
@@ -382,3 +383,11 @@ Nota 6 da [revisão independente do PR #14](../reviews/2026-12-13-pr14-f02.md): 
   - "sem cookie CSRF" é o complemento da condição que o §2.4 já trazia para `UNAUTHENTICATED`;
   - "conforme o ambiente" é o texto do prompt da F02;
   - não mudam o cliente único, o refresh *single-flight*, a repetição única nem a navegação completa no fim da sessão (§2.5).
+
+### E4 · 2026-12-21 · §2.7, CSP no Caddy · F05 (`feat/web-xss-csp`)
+
+Decisão do mantenedor na F05 (2026-12-21): antes do corte (F08) não há produção onde observar um *Report-Only*, então o modo de teste da política passa a ser o E2E.
+
+- **Onde se lê:** "**CSP no Caddy** (F05): primeiro `Content-Security-Policy-Report-Only`, depois aplicada."
+- **Leia-se:** "**CSP no Caddy** (F05): primeiro em modo de teste, depois aplicada. O modo de teste é o E2E, que roda contra o build (`vite preview`) com a mesma política do Caddy (`apps/web/csp.ts`; `apps/web/tests/csp.test.ts` confere que o texto do `deploy/Caddyfile` é igual) e reprova qualquer violação registrada pelo navegador (`apps/web/e2e/fixtures.ts`). O Caddy já sai com a política aplicada. Uma mudança futura da política passa pelo mesmo E2E antes de chegar ao Caddy."
+- **Por que não muda a decisão:** a política, a recusa de `'unsafe-inline'` e `'unsafe-eval'` e o lugar onde ela vale (o Caddy, nas respostas do front) continuam os do §2.7. Muda só onde a política é testada antes de valer, um detalhe de execução que o §2.7 deixou para a F05, decidido pelo mantenedor.

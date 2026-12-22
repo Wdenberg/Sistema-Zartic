@@ -1,0 +1,6 @@
+- Front, XSS e CSP (F05, RNF-15 novo, ADR-013 §2.7 com a errata E4):
+  - o Caddy manda nas respostas do front a CSP `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`, sem `'unsafe-inline'` nem `'unsafe-eval'`. O texto mora em `apps/web/csp.ts`, e um teste confere que o `deploy/Caddyfile` é igual;
+  - o E2E roda contra o build (`vite preview`) com essa política e reprova qualquer violação. Esse é o modo de teste da política, no lugar de um período de *Report-Only* em produção (decisão do mantenedor, errata E4);
+  - DM Sans e Manrope servidas pelo próprio app (woff2, licença OFL), sem o Google Fonts;
+  - os questionários estáticos carregam scripts e estilos de arquivos. O financeiro (FIN-2) guarda o rascunho só no `sessionStorage` da aba e apaga o que a versão anterior deixava no `localStorage` (`docs/spec/recrutamento.md`);
+  - o ESLint recusa `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, URL `javascript:` e `dangerouslySetInnerHTML`.
