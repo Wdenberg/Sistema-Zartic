@@ -187,6 +187,7 @@ describe('credenciais', () => {
     const key = within(box).getByLabelText('API Key / APP KEY') as HTMLInputElement;
     const token = within(box).getByLabelText('API Token') as HTMLInputElement;
     expect([key.value, token.value, key.type, token.type, key.autocomplete]).toEqual(['', '', 'password', 'password', 'new-password']);
+    expect([key.getAttribute('aria-required'), token.getAttribute('aria-required')]).toEqual(['true', 'true']);
 
     fill(box, '   ', 'token-ficticio');
 
@@ -344,6 +345,8 @@ describe('sincronização', () => {
 
     run.resolve(json(200, syncState({ resource: 'tasks', count: 2 })));
     expect(await within(box).findByText('Consultas concluídas para conferência · novembro de 2026')).toBeTruthy();
+    // O botão que iniciou some com o resultado: o foco vai para o título dele.
+    expect(document.activeElement).toBe(within(box).getByText('Consultas concluídas para conferência · novembro de 2026'));
     expect(client.getQueryState(listKey)?.isInvalidated).toBe(true);
   });
 
@@ -371,6 +374,7 @@ describe('sincronização', () => {
     expect(await within(box).findByText('Já existe uma sincronização em andamento para esta competência.')).toBeTruthy();
     fireEvent.click(within(box).getByRole('button', { name: 'Sincronizar outra competência' }));
     expect(await within(box).findByLabelText('Competência')).toBeTruthy();
+    expect(document.activeElement).toBe(within(box).getByLabelText('Competência'));
   });
 
   it('competência recusada (400): para na primeira etapa e mostra o erro no campo', async () => {

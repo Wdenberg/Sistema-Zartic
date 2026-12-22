@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { useDebouncedValue } from '../../../lib/use-debounced-value.ts';
@@ -32,13 +32,30 @@ export function CustomerFilter({
   const [search, setSearch] = useState('');
   const q = useDebouncedValue(search.trim());
   const options = useQuery({ ...customerSearchQuery(q), placeholderData: keepPreviousData });
+  // Escolher troca a busca pelo nome escolhido, e limpar faz o contrário: o botão clicado some nos dois casos. O foco
+  // segue para o controle que aparece (o "Limpar" ou o campo de busca), e não para o <body>. Só depois de uma ação:
+  // ao abrir a tela, o foco não muda.
+  const moveFocus = useRef(false);
+  const takeFocus = useCallback((element: HTMLElement | null) => {
+    if (!element || !moveFocus.current) return;
+    moveFocus.current = false;
+    element.focus();
+  }, []);
 
   if (selected) {
     return (
       <div className="toolbar-field customer-chosen">
         <span>Cliente</span>
         <strong>{selected.name ?? 'Cliente escolhido'}</strong>
-        <button type="button" className="text-link" onClick={() => onSelect(null)}>
+        <button
+          type="button"
+          className="text-link"
+          ref={takeFocus}
+          onClick={() => {
+            moveFocus.current = true;
+            onSelect(null);
+          }}
+        >
           {clearLabel}
         </button>
       </div>
@@ -52,6 +69,7 @@ export function CustomerFilter({
         <Icon name="search" size={18} />
         <span className="sr-only">{label}</span>
         <input
+          ref={takeFocus}
           id={inputId}
           type="search"
           value={search}
@@ -81,6 +99,7 @@ export function CustomerFilter({
                   <button
                     type="button"
                     onClick={() => {
+                      moveFocus.current = true;
                       setSearch('');
                       onSelect(customer);
                     }}

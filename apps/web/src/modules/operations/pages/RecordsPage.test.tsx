@@ -319,6 +319,12 @@ describe('filtros', () => {
     fireEvent.change(screen.getByLabelText('De'), { target: { value: '2026-12-01' } });
     expect(await screen.findByText('A data inicial precisa ser anterior ou igual à final.')).toBeTruthy();
     expect(listCalls(sent).some((call) => call.includes('from=2026-12-01'))).toBe(false);
+    // As duas datas apontam para o aviso.
+    for (const label of ['De', 'Até']) {
+      const input = screen.getByLabelText(label);
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent).toBe('A data inicial precisa ser anterior ou igual à final.');
+    }
 
     // Voltar a "Todos os registros" tira o tipo da URL. Duas mudanças antes de redesenhar (o mesmo `act`, como cliques
     // rápidos): nenhuma desfaz a outra.
@@ -394,10 +400,13 @@ describe('filtros', () => {
     expect(listCalls(sent).at(-1)).toBe(`GET /api/operations?customerId=${OTHER_CUSTOMER}`);
     expect(location()).not.toContain('Azul');
     expect(screen.getByText('Condomínio Fictício Azul', { selector: '.customer-chosen strong' })).toBeTruthy();
+    // O botão escolhido some com a lista: o foco vai para "Limpar cliente", e depois de limpar, para a busca.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Limpar cliente' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Limpar cliente' }));
     await waitFor(() => expect(location()).toBe('/records'));
     expect(await screen.findByText('Visita preventiva')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText('Filtrar por cliente'));
   });
 
   it('cliente vindo da URL: o nome sai dos atendimentos dele; busca sem resultado avisa', async () => {

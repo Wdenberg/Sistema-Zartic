@@ -58,6 +58,7 @@ export function RecordsPage({ me }: { me: Me }) {
   const urlFilters = filtersOf(params);
   const { kind, from, to, customerId } = urlFilters;
   const searchId = useId();
+  const rangeErrorId = useId();
   const [search, setSearch] = useState('');
   const q = useDebouncedValue(search.trim());
   const filters = useMemo<OperationFilters>(() => ({ kind, from, to, customerId, q }), [kind, from, to, customerId, q]);
@@ -133,11 +134,23 @@ export function RecordsPage({ me }: { me: Me }) {
         </label>
         <label className="toolbar-field">
           <span>De</span>
-          <input type="date" value={from} onChange={(event) => setFilter('from', event.target.value)} />
+          <input
+            type="date"
+            value={from}
+            onChange={(event) => setFilter('from', event.target.value)}
+            aria-invalid={invalidRange ? true : undefined}
+            aria-describedby={invalidRange ? rangeErrorId : undefined}
+          />
         </label>
         <label className="toolbar-field">
           <span>Até</span>
-          <input type="date" value={to} onChange={(event) => setFilter('to', event.target.value)} />
+          <input
+            type="date"
+            value={to}
+            onChange={(event) => setFilter('to', event.target.value)}
+            aria-invalid={invalidRange ? true : undefined}
+            aria-describedby={invalidRange ? rangeErrorId : undefined}
+          />
         </label>
         {canFilterCustomer && (
           <CustomerFilter
@@ -166,7 +179,7 @@ export function RecordsPage({ me }: { me: Me }) {
       />
 
       {invalidRange ? (
-        <div className="notice" role="alert">
+        <div className="notice" role="alert" id={rangeErrorId}>
           <Icon name="alert" size={17} />
           <span>A data inicial precisa ser anterior ou igual à final.</span>
         </div>
