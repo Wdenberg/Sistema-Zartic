@@ -107,6 +107,8 @@ describe('lista', () => {
     expect(within(rowOf('Empresa Fictícia Bela')).getByText('—')).toBeTruthy();
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeTruthy();
     expect(document.querySelector('main img, table img')).toBeNull();
+    // A tabela rola na horizontal no celular: a região recebe foco pelo teclado.
+    expect(screen.getByRole('region', { name: 'Tabela de clientes' }).tabIndex).toBe(0);
   });
 
   it('menu: Clientes aponta para /customers e fica marcado', async () => {
@@ -305,6 +307,11 @@ describe('cadastro', () => {
     expect(within(form).getByText('Use no máximo 250 caracteres.')).toBeTruthy();
     expect(document.activeElement).toBe(name);
     expect((within(form).getByLabelText(/^E-mail/) as HTMLInputElement).value).toBe('contato@exemplo.invalid');
+    // Obrigatório anunciado só no nome; e-mail e telefone com o teclado certo no celular.
+    expect(name.getAttribute('aria-required')).toBe('true');
+    expect(within(form).getByLabelText(/^Cidade/).getAttribute('aria-required')).toBeNull();
+    expect(within(form).getByLabelText(/^E-mail/).getAttribute('type')).toBe('email');
+    expect(within(form).getByLabelText(/^Telefone/).getAttribute('type')).toBe('tel');
   });
 
   it('enquanto salva, o botão fica desabilitado (dois cliques não criam dois clientes)', async () => {
@@ -379,6 +386,7 @@ describe('importação', () => {
     chooseFile(box, csvFile('auvo_id;nome;cidade\n1001;Condomínio Fictício Aurora;Olinda\n1002;Outro Fictício;'));
     expect(await within(box).findByText('Outro Fictício')).toBeTruthy();
     expect(within(box).getByText('clientes em clientes.csv')).toBeTruthy();
+    expect(within(box).getByRole('region', { name: 'Lista de clientes para conferir' }).tabIndex).toBe(0);
     fireEvent.click(within(box).getByRole('button', { name: 'Importar 2 clientes' }));
 
     expect(await screen.findByText('Importação concluída: 1 novo, 1 atualizado e 0 sem mudança.')).toBeTruthy();
@@ -400,6 +408,9 @@ describe('importação', () => {
 
     chooseFile(box, csvFile('nome\nSem ID'));
     expect(await within(box).findByText('Inclua as colunas id (ou auvo_id) e nome.')).toBeTruthy();
+    const input = within(box).getByLabelText('Arquivo CSV com os clientes');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent).toContain('Inclua as colunas id (ou auvo_id) e nome.');
     expect((within(box).getByRole('button', { name: 'Importar clientes' }) as HTMLButtonElement).disabled).toBe(true);
 
     const big = csvFile('id;nome\n1;A');

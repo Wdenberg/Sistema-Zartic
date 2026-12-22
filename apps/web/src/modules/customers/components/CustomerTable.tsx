@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { initials } from '../../../lib/initials.ts';
 import type { Customer, CustomerSource } from '../api.ts';
 
 export const SOURCE_LABELS: Record<CustomerSource, string> = {
@@ -7,22 +8,14 @@ export const SOURCE_LABELS: Record<CustomerSource, string> = {
   auvo: 'Auvo',
 };
 
-/** Iniciais das duas primeiras palavras do nome, como no cadastro da versão Sites. */
-export const initials = (name: string) =>
-  name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join('');
-
 /**
  * A carteira (RF-20): nome e local, documento, ID e origem, situação. Só texto: nada vindo da API vira HTML. Com
  * `reports:view` (`showReport`), cada linha leva ao relatório do cliente (`/reports?customerId=<uuid>`).
  */
 export function CustomerTable({ customers, showReport = false }: { customers: Customer[]; showReport?: boolean }) {
   return (
-    <div className="panel table-overflow">
+    // No celular a tabela rola na horizontal: com foco, o teclado também rola (Tab chega à região, e as setas a movem).
+    <div className="panel table-overflow" tabIndex={0} role="region" aria-label="Tabela de clientes">
       <table className="client-table">
         <caption className="sr-only">Clientes</caption>
         <thead>

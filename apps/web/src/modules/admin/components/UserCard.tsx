@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../../../components/Icon.tsx';
 import { formatDateTime } from '../../../lib/format.ts';
+import { initials } from '../../../lib/initials.ts';
 import type { User } from '../api.ts';
 import { CUSTOM_PRESET_LABEL, LEVEL_LABELS, matrixSummary, PERMISSION_MODULES, PRESETS, presetOf, toMatrix } from '../permissions.ts';
 import type { UserAction } from './UserActionDialog.tsx';
@@ -13,14 +14,6 @@ const STATUS = {
   active: { label: 'Ativo', color: 'green' },
   suspended: { label: 'Suspenso', color: 'red' },
 } as const;
-
-const initials = (name: string) =>
-  name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');
 
 function accessText(user: User): string {
   if (user.lastLoginAt) return `Último acesso em ${formatDateTime(user.lastLoginAt)}`;

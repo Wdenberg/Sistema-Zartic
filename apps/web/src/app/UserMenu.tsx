@@ -2,14 +2,7 @@ import { useId, useState } from 'react';
 import { logout } from '../auth/logout.ts';
 import { replaceLocation, type Me, type NavigateFn } from '../auth/session.ts';
 import { Icon } from '../components/Icon.tsx';
-
-const initials = (name: string) =>
-  name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');
+import { initials } from '../lib/initials.ts';
 
 /**
  * Menu do usuário: nome, e-mail e "Sair" (RF-03). A saída é uma navegação completa para `/login`, qualquer que seja a

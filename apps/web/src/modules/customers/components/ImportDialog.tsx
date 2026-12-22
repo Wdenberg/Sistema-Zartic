@@ -169,13 +169,25 @@ export function ImportDialog({
 
       <div className="field">
         <label htmlFor={fileId}>Arquivo CSV com os clientes</label>
-        <input id={fileId} type="file" accept=".csv,text/csv" disabled={busy} onChange={(event) => void onFile(event)} />
+        <input
+          id={fileId}
+          type="file"
+          accept=".csv,text/csv"
+          disabled={busy}
+          onChange={(event) => void onFile(event)}
+          aria-invalid={fileError ? true : undefined}
+          aria-describedby={fileError ? `${fileId}-error` : undefined}
+        />
         <small>
           Até {CSV_MAX_ROWS.toLocaleString('pt-BR')} linhas e 1,5 MB. Colunas mínimas: id (ou auvo_id) e nome. Não inclua senhas nem dados
           de moradores.
         </small>
       </div>
-      {fileError && <ErrorNotice error={null} message={fileError} />}
+      {fileError && (
+        <div id={`${fileId}-error`}>
+          <ErrorNotice error={null} message={fileError} />
+        </div>
+      )}
 
       {pending && pending.customers.length === 0 && (
         <div className="notice blue" role="status">
@@ -191,7 +203,8 @@ export function ImportDialog({
               {pending.origin === 'auvo' ? 'clientes no Auvo' : `clientes em ${pending.fileName}`}
             </span>
           </div>
-          <div className="client-preview">
+          {/* Rola na vertical: com foco, o teclado também rola (Tab chega à região, e as setas a movem). */}
+          <div className="client-preview" tabIndex={0} role="region" aria-label="Lista de clientes para conferir">
             <table className="client-table">
               <caption className="sr-only">Clientes para conferir</caption>
               <thead>
