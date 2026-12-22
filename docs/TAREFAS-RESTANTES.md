@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-21 (F04 concluída em todos os módulos: Processos, Recrutamento e Visão geral/Artigos na `Developer`, PR #34, e o legado removido; D3: respostas da etapa 2 pendentes no AuvoDesk) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-21 (D10 na `Developer`, PR #36: busca em Atendimentos; F04 concluída em todos os módulos, PR #34; D3: respostas da etapa 2 pendentes no AuvoDesk) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -57,13 +57,12 @@
 
 ---
 
-## 2. Próximo passo: busca em Atendimentos (D10), F05 e F06, D3 no servidor, decisões D8, D9, D11 e D12 e ensaio no servidor
+## 2. Próximo passo: F05 e F06, D3 no servidor, decisões D8, D9, D11 e D12 e ensaio no servidor
 
-- **Próxima tarefa: `feat/operations-search` (D10)**, a partir da `Developer` (`f17a311` ou depois). Ela traz a busca de volta a Atendimentos (API e front), com a migration que pede o seu aceite (item D10 abaixo).
-- **Depois: F05 (XSS e CSP) e F06 (modularização)**, já liberadas para todos os módulos. A F06 começa pela decisão do limite de +15% (seção 3, "F06"). Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
+- **Próxima tarefa: F05 (XSS e CSP) ou F06 (modularização)**, a partir da `Developer` (`06feb5f` ou depois), as duas liberadas para todos os módulos. A F06 começa pela decisão do limite de +15% (seção 3, "F06").
+- **Sincronizar de novo as competências com chamados** (operação, não código): desde a D10, a sync lê o responsável do chamado em `userResponsableName`. Os chamados gravados antes continuam "Não informado" até a competência deles ser sincronizada de novo, e só então a busca por responsável os acha. Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
 - **Decisões D11 e D12 (seção 4):** busca livre em Processos e na triagem do Recrutamento. Vieram das F04 desses módulos e não bloqueiam a próxima tarefa.
 - **Decisões D8 e D9 (seção 4):** busca de clientes pelo ID do Auvo e colunas extras do CSV. Vieram da F04 de Clientes e não bloqueiam a próxima tarefa.
-- **D10, decidida em 2026-12-15:** a busca em Atendimentos volta, por número da OS ou do chamado, responsável e nome do cliente (o título fica de fora). A tarefa `feat/operations-search` (API e front) é a próxima. Ela copia o responsável do `payload` para uma coluna, numa migration que pede o seu aceite, e tira a query string do log das requisições.
 - **Branch padrão do GitHub:** mude para `Developer` (Settings → General → Default branch). O PR #18 entrou na `main` porque o link de PR que o `git push` mostra abre contra a branch padrão.
 - **B11** está na `Developer` (PR #11) sem a revisão independente. Ela pode ser feita a qualquer momento sobre `git diff dd33c28..3725791`. Marque o job `deploy` como obrigatório depois de corrigir o `shellcheck` (seção 3).
 - **D3, etapa 2 (seção 4, "D3, etapa 2: respostas pendentes"):** o comando `auvo:ticket-fields` rodou em 2026-12-15, na competência 2026-10. Ela teve 1 chamado só, então a tabela mostrou a estrutura, sem os valores. Os campos candidatos estão identificados. Faltam cinco respostas, que você vai conferir no AuvoDesk. Outra opção é rodar o comando de novo numa competência com 3 chamados ou mais: aí a tabela mostra os valores de prioridade e de situação.
@@ -96,7 +95,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [ ] **Fonte da marca no celular:** o `.mobile-wordmark` usa `Manrope` sem fonte de reserva e, sem o Google Fonts, cai numa serifada. O CSS já era assim antes da F03.
 
 ### Front — peças para reaproveitar (herdado das F04)
-- [ ] **Reaproveitar as peças dos módulos** (D10, F06 e telas novas):
+- [ ] **Reaproveitar as peças dos módulos** (F05, F06 e telas novas):
   - `Dialog`, `States`, `MutationError`, `fieldErrors()`, `lib/format.ts`, `ModuleRoute` e a lista `MODULE_IDS` (`src/app/routes.ts`);
   - de Clientes: `useDebouncedValue` (busca enviada à API), `downloadText` (arquivo gerado no navegador) e, nos testes, a API simulada `stubModuleApi`, `callsOf` e `validationError` (`src/test/api-stub.ts`);
   - de Atendimentos e Integrações: `useSearchParam` (filtros seguidos na URL sem que um desfaça o outro; o `setSearchParams` do React Router parte da URL do último desenho), `lib/period.ts` (competência e mês no fuso da empresa), o pedido por `state` de navegação para abrir uma janela em outro módulo (`customers/open-import.ts`), a conferência por competência (`SyncSummary`) e, nos testes, `deferred` e o `data-state` do `LocationProbe`;
@@ -142,11 +141,10 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 
 ### D3, etapa 3 — mapeamento dos chamados (depois das respostas da etapa 2)
 - [ ] **Campos que a sync lê com o nome do sistema antigo** e que não existem no chamado do AuvoDesk (`auvo.operations.ts`, visto na saída do `auvo:ticket-fields` de 2026-10):
-  - **responsável:** lê `responsableUserName`, mas o campo real é `userResponsableName`. Todo chamado aparece com responsável "Não informado", o que também atrapalha a busca por responsável da D10;
   - **situação:** lê `status`, mas os campos reais são `statusDescription` e `statusType`. Hoje a situação do chamado fica vazia;
   - **OS vinculadas:** lê `tasks`, mas o campo real é `taskIds`. O vínculo pelo lado do chamado não funciona; o vínculo pelo `ticketId` da OS continua.
 - [ ] **Mapeamento decidido na etapa 2:** encerramento (`closedAt`), primeiro atendimento (`firstAt`), prioridade, prazo pela RN-35 (`slaDue`), `needsMapping = false` só com os campos preenchidos; tipo do chamado de `requestTypeDescription`. Migration aditiva com `first_at` e `sla_due`, filtro de situação em Atendimentos ("Em aberto", "Atrasados", "Concluídos") e RN-27 reescrita.
-- [ ] **Depois do merge:** sincronizar de novo as competências passadas, para os chamados antigos ganharem os campos (operação, não migration).
+- [ ] **Depois do merge:** sincronizar de novo as competências passadas, para os chamados antigos ganharem os campos (operação, não migration). A mesma sincronização corrige o responsável que a D10 passou a ler.
 
 ### Futuro (sem tarefa definida)
 - [ ] **API sem cookie de refresh, [ADR-018](ADR/018-csrf-refresh-logout-sem-sessao.md) (proposto, prioridade baixa):**
@@ -157,6 +155,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [ ] **Contas de serviço sem tela no front:** a F04 da Administração não as trouxe (o legado também não tinha). Seguem pelo CLI `service-account:create` e pela API. Se for preciso uma tela, vira tarefa nova.
 - [ ] **`eslint .` local lê arquivos ignorados pelo git:** o ESLint em configuração *flat* não lê o `.gitignore`, então sobras locais em `apps/web/playwright-report/` quebram o `lint` na máquina (na CI, que parte de um checkout limpo, não). Pôr `playwright-report/` nos `ignores` do `eslint.config.js`.
 - [ ] **Testes de integração da API em paralelo nesta máquina:** em 2026-12-14, com 0,3 GB de 7,7 GB de memória livre, o `beforeAll` de alguns arquivos passou dos 10 s (arquivos diferentes a cada rodada). Arquivo a arquivo (`vitest run --no-file-parallelism`), os 71 passam. Medir a memória de novo antes de mexer nos tempos.
+- [ ] **Índice para a busca de Atendimentos (D10):** a busca roda sem índice, dentro do recorte da organização (`translate()` + `ilike` no responsável e no nome do cliente). Se ficar lenta com muitos atendimentos, um índice de trigramas pede a extensão `pg_trgm`, que é serviço de infraestrutura e decisão sua (`AGENTS.md` §7).
 - [ ] **RF-34 — fila de sincronização** (BullMQ/Redis) para tirar a sync da requisição e o limite de 40 páginas.
 - [ ] Mais de uma réplica da API: rever o cache do token Auvo em memória (ADR-009) e o storage local (ADR-015 → S3).
 - [ ] Cache do relatório pode ficar defasado por até 10 min quando um mês **anterior** ao período é sincronizado. Aceito por ora; rever se incomodar.
@@ -173,7 +172,6 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 | D6 | ⚠️ **Seleções antigas do recrutamento: regra provisória** (implementada no B10; `docs/spec/recrutamento.md`, "Migração (B10)"). Encerradas mantêm o id. Ativas com id fora do padrão são renomeadas, com tabela de correspondência, e o id novo é comunicado ao operador do robô. **Falta você confirmar quais seleções estarão abertas no corte**: a lista vira o parâmetro `--active-selections` da migração | B08 | Sem a lista, a migração real para nas seleções fora do padrão |
 | D7 | **Como fazer o merge dos PRs na `Developer`:** o `DEVELOPER.md` §7.3 pede *Squash and merge* e apagar a branch depois, mas os PRs #1 a #5 entraram com *merge commit*. Seguir o documento ou ajustá-lo ao que está sendo feito? | PRs #1–#5 | Baixo: os dois funcionam, mas o documento e a prática divergem |
 | D8 | **Busca de clientes pelo ID do Auvo, cidade e contato:** a tela nova busca na API, que procura só nome e documento (RF-20). O legado filtrava no navegador também por ID de origem, cidade e contato. Buscar pelo ID que a equipe vê no Auvo vale uma mudança na API e no RF-20 (`q` também em `source_id`)? | F04 `clientes` | A equipe acha o cliente pelo nome ou documento, não pelo ID do Auvo |
-| D10 | **Busca livre em Atendimentos:** o legado buscava no navegador por número da OS ou do chamado, título e responsável. A API não tem `q` em `GET /api/operations` (RF-35), então a tela nova filtra só por tipo, período e cliente. Pôr a busca de volta exige mudar a API e o RF-35, numa tarefa própria. **Decidida em 2026-12-15: sim**, por número da OS ou do chamado, responsável e nome do cliente; falta a implementação (seção 2) | F04 `atendimentos-integracoes` | Para achar um atendimento pelo número ou pelo título, a equipe filtra por cliente e período e procura na lista |
 | D9 | **Colunas extras do CSV de clientes:** o leitor ignora colunas fora das conhecidas, como o legado. Um cliente vindo da consulta ao Auvo guarda `attributes.externalId`, e reimportá-lo por CSV com `auvo_id` apaga esse campo (hoje nada o lê). Levar as colunas extras para `attributes` ou dizer na especificação que o CSV não preserva o campo? | F04 `clientes` | Baixo hoje; vira perda de dado se algo passar a ler `attributes` |
 | D11 | **Busca livre e filtro de situação em Processos:** o legado buscava no navegador sobre a base inteira; a API não tem `q` em `GET /api/processes`, então a tela nova lista por setor e calcula a situação só do que foi carregado. Pôr a busca (e um filtro de situação) na API exige mudar a spec de Processos, numa tarefa própria. Por quais campos buscar? | F04 `processos` | Para achar um processo antigo, a equipe percorre a lista do setor |
 | D12 | **Busca livre na triagem do Recrutamento:** o legado buscava no navegador por nome, bairro, resumo e e-mail. São dados pessoais e não podem ir na URL (AGENTS §2.1), então uma busca na API teria de ir no corpo de um `POST` ou num campo que não fica no endereço. Vale a tarefa? Por quais campos? | F04 `recrutamento` | Para achar um candidato, a equipe usa seleção, critério e a ordem da triagem |
@@ -248,6 +246,7 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 
 | Pendência | Resolvida em |
 |---|---|
+| D10, busca em Atendimentos: `GET /api/operations?q`, pelo número exato da OS ou do chamado, ou por parte do responsável ou do nome do cliente, sem maiúsculas nem acentos (o título fica de fora); campo de busca em `/records`, fora da URL. Coluna `operations.owner` (migration `0007_operations_owner`, com a cópia do `payload` aceita pelo mantenedor), gravada pela sync e pela migração do D1. O responsável do chamado vem de `userResponsableName` (campo do AuvoDesk; item da D3, etapa 3). As requisições vão para o log sem a query string | D10 (PR #36) |
 | Fim do legado (ADR-013 §2.13): saíram `internal.js`, `core.js`, `icons.js`, o `LegacyHost`, as pontes `window.ZarticApi`, `window.ZarticSession` e `window.ZarticLegacyMount`, os testes `node --test` e o CSS sem uso. Com isso saíram também os avisos do legado sem `requestId`, as chamadas às rotas antigas (`/api/internal/data` e outras), o modo demonstração, os dados fictícios e a tela legada que aparecia por um instante antes do redirecionamento. O ESLint recusa `window.Zartic*`, e `tests/no-legacy-globals.test.ts` confere `index.html` e `public/` | F04 `artigos-visao-geral` (PR #34) |
 | Visão geral em React (`/`): só os agregados de `GET /api/overview` (RF-71), cada indicador levando à área dele com o escopo; "Atendimentos em destaque" saiu. Artigos 360 em React (`/articles`, artigo em `/articles/<id>`, busca na tela). `/#/<módulo>` e `/#/home` redirecionam; sem `home:view`, `/` leva à primeira área liberada | F04 `artigos-visao-geral` (PR #34) |
 | Recrutamento no contrato do B08: `PATCH /api/recruitment/candidates/{id}` com distâncias numéricas e `null`, lista paginada, `GET`/`PUT /api/recruitment/settings` (primeira gravação sem `revision`), `GET /api/recruitment/questionnaires`, importação em `/questionnaires/import`, revisão em `/assessments/{id}/review`; o lote de currículos pelo usuário saiu (só o robô). Triagem na API (RF-62 a RF-64, RN-54); `recruitment.js` e `recruitment-questionnaires.js` apagados | F04 `recrutamento` (PR #34) |
