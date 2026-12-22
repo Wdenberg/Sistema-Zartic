@@ -5,12 +5,13 @@ import { getRequestContext } from '../../infra/observability/request-context.js'
 import { Errors } from '../../shared/errors.js';
 import { decodeCursor, toPage, type Page } from '../../shared/pagination.js';
 import type { Principal, UserPrincipal } from '../access/principal.js';
+import type { AuditAction, AuditEntityType } from './audit-actions.js';
 import type { AuditRecord, AuditRepository } from './audit.repository.js';
 import type { AuditEntryDto, ListAuditQuery } from './audit.schemas.js';
 
 export interface AuditEntry {
-  action: string;
-  entityType: string;
+  action: AuditAction;
+  entityType: AuditEntityType;
   entityId?: string | null;
   organizationId?: string | null;
   before?: unknown;

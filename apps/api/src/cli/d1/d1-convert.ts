@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { unseal, seal } from '../../infra/crypto/vault.js';
 import { modules, permissionMatrixSchema, type PermissionMatrix } from '../../modules/access/permissions.js';
+import type { AuditAction } from '../../modules/audit/audit-actions.js';
 import { emailSchema } from '../../modules/auth/auth.schemas.js';
 import type { TechnicalDetail } from '../../modules/integrations/auvo/auvo.operations.js';
 import { technicalDetailSchema } from '../../modules/operations/operations.schemas.js';
@@ -178,7 +179,7 @@ export function convertMembers(rows: D1Row[], ownerEmail: string, timeZone: stri
 
 // ───────────────────────────── trilha de acesso (system_access_audit → audit_log) ─────────────────────────────
 
-const LEGACY_ACCESS_ACTIONS: Record<string, 'user.invited' | 'user.suspended' | 'user.reactivated' | 'user.updated'> = {
+const LEGACY_ACCESS_ACTIONS: Record<string, Extract<AuditAction, 'user.invited' | 'user.suspended' | 'user.reactivated' | 'user.updated'>> = {
   'Usuário cadastrado': 'user.invited',
   'Usuário suspenso': 'user.suspended',
   'Usuário reativado': 'user.reactivated',
@@ -190,7 +191,7 @@ export interface ConvertedAuditEntry {
   id: string;
   actorId: string | null;
   actorName: string;
-  action: string;
+  action: AuditAction;
   entityId: string | null;
   before: Record<string, unknown> | null;
   after: Record<string, unknown>;
