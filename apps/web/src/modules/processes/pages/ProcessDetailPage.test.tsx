@@ -132,7 +132,7 @@ describe('etapa', () => {
     const dialog = await openStep();
 
     fireEvent.change(within(dialog).getByLabelText('Status'), { target: { value: 'Bloqueada' } });
-    expect(within(dialog).getByLabelText('Motivo (bloqueio) — obrigatório')).toBeTruthy();
+    expect(within(dialog).getByLabelText('Motivo (bloqueio) — obrigatório').getAttribute('aria-required')).toBe('true');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar etapa' }));
     expect(await within(dialog).findByText('Informe o motivo desta alteração.')).toBeTruthy();
     expect(sent.some((r) => r.method === 'PATCH')).toBe(false);
@@ -222,6 +222,8 @@ describe('anexos', () => {
     fireEvent.change(input, { target: { files: [big] } });
     expect(await within(dialog).findByText(FILE_TOO_LARGE)).toBeTruthy();
     expect(sent.some((r) => r.method === 'POST')).toBe(false);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent).toBe(FILE_TOO_LARGE);
 
     fireEvent.change(input, { target: { files: [new File(['%PDF-1.4'], 'pedido.pdf', { type: 'application/pdf' })] } });
     expect(await within(dialog).findByText('Documento "pedido.pdf" salvo.')).toBeTruthy();
@@ -254,12 +256,19 @@ describe('anexos', () => {
     expect(await blobs[0]!.text()).toBe('%PDF-1.4');
     expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('pedido.pdf');
 
+    // O botão clicado some em cada passo: o foco vai para "Manter", volta ao "Remover" do documento e, depois de
+    // remover, segue para o campo de anexo.
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remover pedido.pdf' }));
     expect(within(dialog).getByText(/Remover este documento\?/)).toBeTruthy();
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Manter' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Manter' }));
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Remover pedido.pdf' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remover pedido.pdf' }));
     expect(sent.some((r) => r.method === 'DELETE')).toBe(false);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remover' }));
     expect(await within(dialog).findByText('Documento "pedido.pdf" removido.')).toBeTruthy();
     expect(within(dialog).getByText('Nenhum documento anexado.')).toBeTruthy();
+    expect(document.activeElement).toBe(within(dialog).getByLabelText('Anexar PDF ou imagem (até 10 MB)'));
     click.mockRestore();
   });
 

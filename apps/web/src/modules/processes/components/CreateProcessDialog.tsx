@@ -57,6 +57,7 @@ export function CreateProcessDialog({
           maxLength={max}
           placeholder={placeholder}
           autoComplete="off"
+          aria-required={key === 'title' ? true : undefined}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
         />
