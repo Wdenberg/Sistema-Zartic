@@ -193,7 +193,13 @@ function AssessmentReview({ assessment, editable, onClose, onSaved }: { assessme
                 </select>
               )}
             </Field>
-            <Field id={`${idPrefix}-notes`} label="Evidências, respostas abertas e próximos passos" error={notesError} full>
+            <Field
+              id={`${idPrefix}-notes`}
+              label="Evidências, respostas abertas e próximos passos"
+              error={notesError}
+              full
+              required={draft.reviewStatus === 'Revisado'}
+            >
               {(props) => (
                 <textarea
                   {...props}

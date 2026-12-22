@@ -77,7 +77,7 @@ export function CreateCandidateDialog({ selections, onClose, onCreated }: { sele
       }
     >
       <form id={FORM_ID} ref={formRef} onSubmit={onSubmit} noValidate className="form-grid">
-        <Field id={id('name')} label="Nome" error={errors.name}>
+        <Field id={id('name')} label="Nome" error={errors.name} required>
           {(props) => <input {...props} value={draft.name} maxLength={RECRUITMENT_LIMITS.name} autoComplete="off" onChange={set('name')} />}
         </Field>
         <Field id={id('email')} label="E-mail (opcional)" error={errors.email}>

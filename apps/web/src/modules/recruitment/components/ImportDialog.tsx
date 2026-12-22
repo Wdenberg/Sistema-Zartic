@@ -109,7 +109,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
             accept=".json,application/json"
             multiple
             aria-invalid={clientError || perFile.length ? true : undefined}
-            aria-describedby={clientError ? `${inputId}-error` : undefined}
+            aria-describedby={clientError ? `${inputId}-error` : perFile.length ? `${inputId}-files` : undefined}
             onChange={(event) => {
               setFiles([...(event.target.files ?? [])]);
               setClientError(null);
@@ -123,7 +123,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
           )}
         </div>
         {perFile.length > 0 ? (
-          <div className="notice" role="alert">
+          <div className="notice" role="alert" id={`${inputId}-files`}>
             <span>Nenhum arquivo foi importado. Corrija os arquivos abaixo e importe o lote de novo.</span>
             <ul>
               {perFile.map((line) => (
