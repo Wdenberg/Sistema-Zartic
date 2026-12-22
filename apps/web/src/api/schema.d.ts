@@ -1628,6 +1628,7 @@ export interface paths {
                     kind?: "task" | "ticket";
                     from?: string;
                     to?: string;
+                    q?: string;
                     limit?: number;
                     cursor?: string;
                 };

@@ -329,6 +329,28 @@ describe('filtros', () => {
     await waitFor(() => expect(location()).toBe('/records?to=2026-11-30'));
   });
 
+  it('busca (D10): vai à API, aparada e depois da pausa, sem entrar na URL; combina com o tipo; sem resultado, explica', async () => {
+    const sent = stubRecords(VIEW, (request, url) => (isList(request, url) ? (url.searchParams.has('q') ? page([]) : page([operation({})])) : undefined));
+    renderAt('/records?kind=task', <AppRoutes />);
+    await screen.findByText('Visita preventiva');
+
+    const box = screen.getByRole('searchbox', { name: 'Buscar atendimentos' });
+    expect(box.getAttribute('maxlength')).toBe('120');
+    fireEvent.change(box, { target: { value: '  Lúcia' } });
+    fireEvent.change(box, { target: { value: '  Lúcia Ferraz ' } });
+    // Na pausa antes do envio, a tela já avisa que está buscando.
+    expect(screen.getByText('Buscando…', { selector: '.search-status' })).toBeTruthy();
+
+    expect(await screen.findByText('Nenhum atendimento nesta seleção.')).toBeTruthy();
+    expect(screen.getByText(/A busca procura o número exato da OS ou do chamado/)).toBeTruthy();
+    const searches = listCalls(sent).filter((call) => call.includes('q='));
+    expect(searches.map((call) => decodeURIComponent(call.replace(/\+/g, ' ')))).toEqual(['GET /api/operations?kind=task&q=Lúcia Ferraz']);
+    expect(location()).toBe('/records?kind=task');
+
+    fireEvent.change(box, { target: { value: '' } });
+    expect(await screen.findByText('Visita preventiva')).toBeTruthy();
+  });
+
   it('filtros da URL vão à API; valor fora do formato é ignorado', async () => {
     const sent = stubRecords(VIEW, (request, url) => (isList(request, url) ? page([]) : undefined));
     renderAt('/records?kind=ticket&from=ontem&to=2026-11-30&customerId=nao-e-uuid', <AppRoutes />);

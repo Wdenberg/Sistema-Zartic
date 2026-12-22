@@ -1,16 +1,17 @@
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { ModuleLink } from '../../../app/ModuleLink.tsx';
 import { hasScope, type Me } from '../../../auth/session.ts';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { PageHead } from '../../../components/PageHead.tsx';
+import { useDebouncedValue } from '../../../lib/use-debounced-value.ts';
 import { useSearchParam } from '../../../lib/use-search-param.ts';
 import { uuidOrNull } from '../../../lib/uuid.ts';
 import { EmptyState, ErrorState, LoadingState, LoadMore } from '../../../components/States.tsx';
 import { integrationsKeys } from '../../integrations/api.ts';
 import { SyncSummary } from '../../integrations/components/SyncCoverage.tsx';
-import { loadedOperations, operationsKeys, operationsQuery, type Operation, type OperationFilters, type OperationKind } from '../api.ts';
+import { loadedOperations, operationsKeys, operationsQuery, SEARCH_MAX, type Operation, type OperationFilters, type OperationKind } from '../api.ts';
 import { CustomerFilter } from '../components/CustomerFilter.tsx';
 import { OperationDialog } from '../components/OperationDialog.tsx';
 import { OperationList } from '../components/OperationList.tsx';
@@ -32,7 +33,7 @@ function isDay(value: string): boolean {
  * Filtros da URL (ADR-013 §2.5: tipo, dias e o UUID do cliente, nada que identifique pessoa). Valor que a API recusaria
  * é ignorado, em vez de ir para a API e voltar 400.
  */
-function filtersOf(params: URLSearchParams): OperationFilters {
+function filtersOf(params: URLSearchParams): Omit<OperationFilters, 'q'> {
   const kind = params.get('kind');
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
@@ -46,8 +47,9 @@ function filtersOf(params: URLSearchParams): OperationFilters {
 }
 
 /**
- * Atendimentos (`/records`, RF-35): chamados e visitas sincronizados do Auvo, paginados por cursor, com tipo, período
- * e cliente filtrados na API. Cada linha abre o atendimento e a ficha técnica (RF-33). A conferência mostra o que já
+ * Atendimentos (`/records`, RF-35): chamados e visitas sincronizados do Auvo, paginados por cursor, com tipo, período,
+ * cliente e busca filtrados na API. A busca (número, responsável ou cliente; D10) fica só na tela, fora da URL, porque
+ * pode trazer nome de pessoa. Cada linha abre o atendimento e a ficha técnica (RF-33). A conferência mostra o que já
  * veio do Auvo; a sincronização fica em Integrações.
  */
 export function RecordsPage({ me }: { me: Me }) {
@@ -55,13 +57,17 @@ export function RecordsPage({ me }: { me: Me }) {
   const [params, setParam] = useSearchParam();
   const urlFilters = filtersOf(params);
   const { kind, from, to, customerId } = urlFilters;
-  const filters = useMemo<OperationFilters>(() => ({ kind, from, to, customerId }), [kind, from, to, customerId]);
+  const searchId = useId();
+  const [search, setSearch] = useState('');
+  const q = useDebouncedValue(search.trim());
+  const filters = useMemo<OperationFilters>(() => ({ kind, from, to, customerId, q }), [kind, from, to, customerId, q]);
   const invalidRange = from !== '' && to !== '' && from > to;
   const operations = useInfiniteQuery({ ...operationsQuery(filters), placeholderData: keepPreviousData, enabled: !invalidRange });
   const [chosenName, setChosenName] = useState<{ id: string; name: string } | null>(null);
   const [open, setOpen] = useState<Operation | null>(null);
   const list = loadedOperations(operations.data);
-  const filtered = kind !== null || from !== '' || to !== '' || customerId !== null;
+  const filtered = kind !== null || from !== '' || to !== '' || customerId !== null || q !== '';
+  const searching = operations.isPlaceholderData || search.trim() !== q;
   const canFilterCustomer = hasScope(me.scopes, 'customers') || hasScope(me.scopes, 'reports');
   const canSeeIntegrations = hasScope(me.scopes, 'integrations');
   const canFetchDetail = hasScope(me.scopes, 'records', 'edit') || hasScope(me.scopes, 'reports', 'edit');
@@ -102,6 +108,19 @@ export function RecordsPage({ me }: { me: Me }) {
         }
       />
       <div className="toolbar records-toolbar">
+        <label className="search-wrap" htmlFor={searchId}>
+          <Icon name="search" size={18} />
+          <span className="sr-only">Buscar atendimentos</span>
+          <input
+            id={searchId}
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            maxLength={SEARCH_MAX}
+            placeholder="Número da OS ou do chamado, responsável ou cliente…"
+            autoComplete="off"
+          />
+        </label>
         <label className="toolbar-field">
           <span>Tipo</span>
           <select value={kind ?? ''} onChange={(event) => setFilter('kind', event.target.value)}>
@@ -130,7 +149,7 @@ export function RecordsPage({ me }: { me: Me }) {
           />
         )}
       </div>
-      {filtered && !invalidRange && !operations.isPending && operations.isPlaceholderData && (
+      {(filtered || search.trim() !== q) && !invalidRange && !operations.isPending && searching && (
         <p className="search-status" role="status">
           Buscando…
         </p>
@@ -161,7 +180,9 @@ export function RecordsPage({ me }: { me: Me }) {
           ) : list.length === 0 ? (
             filtered ? (
               <EmptyState title="Nenhum atendimento nesta seleção." icon="search">
-                Ajuste os filtros ou sincronize a competência em Integrações.
+                {q !== ''
+                  ? 'A busca procura o número exato da OS ou do chamado, ou parte do nome do responsável ou do cliente. O título não entra.'
+                  : 'Ajuste os filtros ou sincronize a competência em Integrações.'}
               </EmptyState>
             ) : (
               <EmptyState title="Nenhum atendimento sincronizado." icon="ticket">
