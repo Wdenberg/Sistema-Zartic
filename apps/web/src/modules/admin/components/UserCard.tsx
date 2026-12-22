@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../../../components/Icon.tsx';
 import { formatDateTime } from '../../../lib/format.ts';
@@ -38,6 +39,9 @@ export function UserCard({ user, self, canEdit, onAction }: { user: User; self: 
   const status = STATUS[user.status];
   const visible = PERMISSION_MODULES.filter((module) => matrix[module.id] !== 'none');
   const editable = canEdit && !owner && !self;
+  // Os botões repetem o mesmo nome em todos os cartões ("Editar", "Suspender"): a descrição diz de quem é, para quem
+  // percorre os botões pelo leitor de tela.
+  const nameId = useId();
 
   return (
     <article className="user-card" aria-label={user.name}>
@@ -46,7 +50,7 @@ export function UserCard({ user, self, canEdit, onAction }: { user: User; self: 
           {initials(user.name)}
         </span>
         <div>
-          <h3>
+          <h3 id={nameId}>
             {user.name}
             {self && <span className="user-self"> (você)</span>}
           </h3>
@@ -77,35 +81,35 @@ export function UserCard({ user, self, canEdit, onAction }: { user: User; self: 
         <small>Atualizado em {formatDateTime(user.updatedAt)}</small>
         <div>
           {editable ? (
-            <button type="button" className="button secondary" onClick={() => onAction('edit')}>
+            <button type="button" aria-describedby={nameId} className="button secondary" onClick={() => onAction('edit')}>
               Editar
             </button>
           ) : (
-            <button type="button" className="button secondary" onClick={() => onAction('view')}>
+            <button type="button" aria-describedby={nameId} className="button secondary" onClick={() => onAction('view')}>
               Ver permissões
             </button>
           )}
           {editable && user.status === 'invited' && (
             <>
-              <button type="button" className="text-link" onClick={() => onAction('resend')}>
+              <button type="button" aria-describedby={nameId} className="text-link" onClick={() => onAction('resend')}>
                 Novo link
               </button>
-              <button type="button" className="text-link danger-link" onClick={() => onAction('cancel')}>
+              <button type="button" aria-describedby={nameId} className="text-link danger-link" onClick={() => onAction('cancel')}>
                 Cancelar convite
               </button>
             </>
           )}
           {editable && user.status === 'active' && (
-            <button type="button" className="text-link danger-link" onClick={() => onAction('suspend')}>
+            <button type="button" aria-describedby={nameId} className="text-link danger-link" onClick={() => onAction('suspend')}>
               Suspender
             </button>
           )}
           {editable && user.status === 'suspended' && (
-            <button type="button" className="text-link" onClick={() => onAction('reactivate')}>
+            <button type="button" aria-describedby={nameId} className="text-link" onClick={() => onAction('reactivate')}>
               Reativar
             </button>
           )}
-          <Link className="text-link" to={`/admin/auditoria?entityType=user&entityId=${encodeURIComponent(user.id)}`}>
+          <Link className="text-link" aria-describedby={nameId} to={`/admin/auditoria?entityType=user&entityId=${encodeURIComponent(user.id)}`}>
             Histórico
           </Link>
         </div>

@@ -1,0 +1,67 @@
+/**
+ * Toda ação e todo tipo de registro gravados na trilha de auditoria (`SPEC.md` §6 e a seção Auditoria de cada arquivo
+ * de `docs/spec/`). `AuditEntry` só aceita estes valores: uma ação nova entra aqui, e o TypeScript recusa qualquer outra,
+ * inclusive montada em tempo de execução. O front tem um rótulo em PT-BR para cada uma
+ * (`apps/web/src/modules/admin/audit-format.ts`), e um teste do front importa estas listas para conferir.
+ */
+export const AUDIT_ACTIONS = [
+  'auth.account_locked',
+  'auth.login',
+  'auth.login_failed',
+  'auth.logout',
+  'auth.password_change_failed',
+  'auth.password_changed',
+  'auth.refresh_reuse_detected',
+  'auvo.credentials_configured',
+  'auvo.sync_failed',
+  'auvo.sync_finished',
+  'auvo.sync_started',
+  'customer.created',
+  'customer.imported',
+  'migration.d1_imported',
+  'organization.created',
+  'process.created',
+  'process.file_deleted',
+  'process.file_uploaded',
+  'process.step_updated',
+  'recruitment.assessment_reviewed',
+  'recruitment.candidate_created',
+  'recruitment.candidate_updated',
+  'recruitment.candidates_exported',
+  'recruitment.candidates_imported',
+  'recruitment.questionnaires_imported',
+  'recruitment.settings_updated',
+  'report.notes_saved',
+  'report.review_saved',
+  'service_account.created',
+  'service_account.revoked',
+  'user.invitation_accepted',
+  'user.invitation_cancelled',
+  'user.invitation_resent',
+  'user.invited',
+  'user.password_reset',
+  'user.reactivated',
+  'user.suspended',
+  'user.updated',
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export const AUDIT_ENTITY_TYPES = [
+  'customer',
+  'integration',
+  'migration',
+  'operation',
+  'organization',
+  'process',
+  'process_file',
+  'recruitment_assessment',
+  'recruitment_candidate',
+  'recruitment_selection',
+  'recruitment_settings',
+  'report_notes',
+  'service_account',
+  'session',
+  'sync_state',
+  'user',
+] as const;
+export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];

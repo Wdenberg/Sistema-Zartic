@@ -69,7 +69,7 @@ export class SyncService {
     const { resource, period } = input;
     // A rota já valida; a fila não passa por ela.
     if (!PERIOD_PATTERN.test(period)) throw Errors.validation(PERIOD_MESSAGE, { fields: [{ field: 'body.period', message: PERIOD_MESSAGE }] });
-    const entity = { entityType: 'sync_state', entityId: `${resource}:${period}`, organizationId };
+    const entity = { entityType: 'sync_state' as const, entityId: `${resource}:${period}`, organizationId };
 
     const startedAt = this.clock();
     await this.uow.run(async ({ syncState, audit }) => {

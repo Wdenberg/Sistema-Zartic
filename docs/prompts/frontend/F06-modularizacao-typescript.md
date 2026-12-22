@@ -23,3 +23,79 @@ Para `MÓDULO = <...>`, faça o acabamento do módulo que a F04 já reescreveu e
 5. Pendências e riscos para a próxima tarefa.
 
 Se algo neste prompt contradisser o `AGENTS.md`, o `SPEC.md` ou um ADR, **pare e pergunte** antes de implementar.
+
+---
+
+## Decisão do limite de +15% (mantenedor, 2026-12-21)
+
+- **Decisão:** os tamanhos da migração foram aceitos, como o ADR-013 §2.12 prevê ("acima disso, o PR mostra a causa e o mantenedor decide").
+  - Medidos em 2026-12-21 contra o legado: Administração +93%, Processos +34%, Recrutamento +48%, grupo do `internal.js` +82% e Relatórios −16%. No total, 85,3 KiB contra 61,4 KiB.
+  - A causa é o que o legado não tinha: sessão com renovação e CSRF, login e convite, estados de carga, vazio e erro, paginação, erros por campo e o `409` com reaplicação.
+- **Trava:** os tamanhos de hoje ficam travados no `scripts/check-bundle.mjs`, em `BASELINE`.
+  - O shell (o entry sem o vendor) e o código próprio de cada rota (o que ela carrega além do entry) podem chegar a até 10% acima da linha de base.
+  - Passar disso, ou criar um módulo sem linha de base, reprova a CI e pede uma decisão nova, registrada ao mudar `BASELINE`.
+  - Os limites de 150 KiB por rota e de 100 KiB do vendor continuam.
+
+| Linha de base (KiB gzip) | Shell | Visão geral | Artigos | Administração | Clientes | Atendimentos | Integrações | Relatórios | Processos | Recrutamento |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-21 | 11,25 | 3,30 | 2,33 | 13,07 | 7,93 | 9,68 | 9,19 | 23,49 | 12,32 | 14,73 |
+
+## Relatório de entrega: `admin` (2026-12-21, `feat/web-f06-admin`)
+
+### 1. Resumo
+- **Trava do bundle** (a decisão acima): o shell e cada módulo podem chegar a até 10% acima da linha de base. A trava vale para todos os módulos a partir deste PR.
+- **Foco depois de cancelar um convite:** ia para o `<body>`, porque o cartão some. Agora vai para o aviso "Convite de … cancelado.", que o leitor de tela anuncia.
+- **Botões repetidos nos cartões:** "Editar", "Suspender", "Cancelar convite" e o link "Histórico" agora têm como descrição o nome da pessoa (`aria-describedby`), para quem percorre os botões pelo leitor de tela.
+- **Ações da auditoria com tipo na API:** a lista `AUDIT_ACTIONS` e `AUDIT_ENTITY_TYPES`, em `modules/audit/audit-actions.ts`, e o `AuditEntry` só aceitam esses valores. O teste do front importa as listas, no lugar de varrer o código da API com regex, que deixaria escapar uma ação gravada por constante.
+- **Código de erro no histórico:** aparece com descrição em PT-BR e o código entre parênteses, por exemplo "Falha no Auvo (UPSTREAM_ERROR)". Um teste confere que todo código de `shared/errors.ts` tem descrição.
+- **Conferência visual no navegador**, a 1440 e 390 px: o aviso depois de "Recarregar" e o link "Ver só o que … fez". O "Limpar filtros" do histórico, que ficava abaixo do botão "Filtrar", foi alinhado.
+- **Bundle da Administração:** 13,07 KiB antes, 13,5 KiB depois (+3,3%; trava em 14,4 KiB). O aumento vem quase todo das descrições dos códigos de erro.
+
+### 2. Arquivos
+- **Criados:**
+  - `apps/api/src/modules/audit/audit-actions.ts`;
+  - `apps/api/src/modules/audit/audit-actions.test.ts`.
+- **Alterados:**
+  - API: `audit.service.ts`, `operations/sync.service.ts` (o tipo do registro como constante) e `cli/d1/d1-convert.ts` (as ações da trilha migrada com o tipo novo);
+  - front:
+    - `scripts/check-bundle.mjs` e `README.md`;
+    - da Administração: `pages/UsersPage.tsx` e o teste dele, `components/UserCard.tsx`, `audit-format.ts` e o teste dele;
+    - `src/styles/app.css`;
+  - este arquivo.
+
+### 3. Decisões fora da documentação
+- **Trava de +10%:** a decisão do mantenedor, registrada acima e no `scripts/check-bundle.mjs`.
+- **"Código próprio" de uma rota:** o que ela carrega além do entry, inclusive os chunks que divide com outras rotas (`Dialog`, `PageHead`). Uma mudança num chunk compartilhado pesa em todas as rotas que o carregam.
+- **`AuditEntry.action` só com valores da lista:** a coluna e a leitura continuam texto, porque a trilha migrada do D1 ou uma versão anterior pode ter outro valor. A rota de listagem também segue aceitando qualquer texto no filtro `action`. Não muda contrato, por isso a spec não mudou.
+- **Foco no aviso só depois de cancelar:** nas outras ações o cartão continua na tela, e a janela devolve o foco ao botão que a abriu.
+
+### 4. Checklist do `AGENTS.md` §6
+**Build e qualidade**
+- ✅ API:
+  - `typecheck` e `lint` limpos;
+  - `test`: 78 arquivos, 954 testes e 8 pulados.
+- ✅ Front:
+  - `typecheck` e `lint` limpos;
+  - `test`: 46 arquivos, 463 testes;
+  - `build` e `bundle:check` ok.
+- ✅ E2E: 28 de 28.
+- ✅ Bug corrigido com teste que falhava antes: o foco depois de cancelar o convite (conferido com a página antiga).
+- ✅ Sem `console.log`, `any` ou `TODO`. Nenhuma dependência nova.
+
+**Segurança**
+- N/A: nenhuma rota, consulta ou entrada nova; nada muda em sessão, CSRF ou CSP.
+
+**Banco**
+- N/A: nenhuma migration.
+
+**Contratos e documentação**
+- N/A: os contratos não mudaram (o tipo das ações é interno à API), então não há spec, fragmento de changelog nem ADR. O §2.12 do ADR-013 prevê a decisão do mantenedor; ela está registrada acima.
+
+**Operação**
+- N/A: a auditoria grava o mesmo de antes.
+
+### 5. Pendências e riscos
+- **Rótulo do registro em algumas ações:** "Usuário suspenso · Usuário" e "Convite aceito · Usuário" mostram o tipo do registro porque essas gravações não levam o nome da pessoa (visto na conferência visual). Corrigir pede gravar o nome no `after` da API ou buscar o nome pelo id no front.
+- **Folga pequena nos módulos pequenos:** Artigos e Visão geral têm cerca de 0,3 KiB de folga. Uma mudança pequena pode pedir decisão.
+- **Acessibilidade sem ferramenta:** foi revisada à mão (rótulos, foco, teclado). O axe entra na F07, que pode achar o que a revisão manual não viu, como contraste.
+- **Próximos módulos da F06:** clientes, atendimentos-integracoes, relatorios, processos, recrutamento e artigos-visao-geral, com as sobras de cada um no painel (seção 3, "F06").

@@ -1,28 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { actionLabel, actorLabel, describeChanges, entityLabel, formatValue } from './audit-format.ts';
+import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from '../../../../api/src/modules/audit/audit-actions.ts';
+import { errorCodes } from '../../../../api/src/shared/errors.ts';
+import { actionLabel, actorLabel, describeChanges, entityLabel, ERROR_CODE_LABELS, formatValue } from './audit-format.ts';
 
-// Só no teste: o código da API, para conferir que toda ação e todo tipo de registro gravados na trilha têm rótulo.
-const apiSources = Object.entries(
-  import.meta.glob<string>(['../../../../api/src/**/*.ts', '!../../../../api/src/**/*.test.ts'], { query: '?raw', import: 'default', eager: true }),
-);
+// Só no teste: as listas da API (`modules/audit/audit-actions.ts`), que o TypeScript da API impõe a toda gravação da
+// trilha. Ação ou tipo de registro novo na API sem rótulo aqui reprova este teste.
 
 describe('rótulos contra o que a API grava', () => {
-  const lines = apiSources.flatMap(([, source]) => source.split('\n'));
-  const actions = new Set(lines.filter((line) => /\baction\b/.test(line)).flatMap((line) => [...line.matchAll(/'([a-z_]+\.[a-z_0-9]+)'/g)].map((match) => match[1]!)));
-  const entityTypes = new Set(lines.flatMap((line) => [...line.matchAll(/entityType: '([a-z_]+)'/g)].map((match) => match[1]!)));
-
-  it('achou o código da API', () => {
-    expect(apiSources.length).toBeGreaterThan(50);
-    expect(actions.has('user.invited')).toBe(true);
-    expect(entityTypes.has('user')).toBe(true);
-  });
-
   it('toda ação tem rótulo em PT-BR', () => {
-    expect([...actions].filter((action) => actionLabel(action) === action)).toEqual([]);
+    expect(AUDIT_ACTIONS.filter((action) => actionLabel(action) === action)).toEqual([]);
   });
 
   it('todo tipo de registro tem rótulo em PT-BR', () => {
-    expect([...entityTypes].filter((type) => entityLabel({ entityType: type, before: null, after: null }) === type)).toEqual([]);
+    expect(AUDIT_ENTITY_TYPES.filter((type) => entityLabel({ entityType: type, before: null, after: null }) === type)).toEqual([]);
+  });
+
+  it('todo código de erro da API tem descrição; o histórico mostra a descrição e o código', () => {
+    expect(errorCodes.filter((code) => !ERROR_CODE_LABELS[code])).toEqual([]);
+    expect(formatValue('code', 'UPSTREAM_ERROR')).toBe('Falha no Auvo (UPSTREAM_ERROR)');
+    expect(formatValue('code', 'CODIGO_NOVO')).toBe('CODIGO_NOVO');
   });
 });
 

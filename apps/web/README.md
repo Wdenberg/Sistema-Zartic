@@ -16,7 +16,7 @@ Na raiz do repositório:
 | `pnpm --filter web test` | Vitest: testes de componente em jsdom, a conferência das rotas do proxy, a de que nenhum global `window.Zartic*` voltou e a da CSP (a do Caddyfile igual à de `csp.ts`, nada inline em `index.html` e `public/`) |
 | `pnpm --filter web e2e` | Playwright contra a API local e um banco descartável (abaixo, "E2E") |
 | `pnpm --filter web build` | Arquivos estáticos em `apps/web/dist`, com hash nos arquivos de `dist/assets/` |
-| `pnpm --filter web bundle:check` | Orçamento de bundle (ADR-013 §2.12) sobre o `dist`: vendor até 100 KiB gzip, carga inicial de cada rota até 150 KiB gzip |
+| `pnpm --filter web bundle:check` | Orçamento de bundle (ADR-013 §2.12) sobre o `dist`: vendor até 100 KiB gzip, carga inicial de cada rota até 150 KiB gzip, e o shell e cada módulo até 10% acima da linha de base de 2026-12-21 (`BASELINE` em `scripts/check-bundle.mjs`; passar disso, ou criar um módulo, pede decisão do mantenedor) |
 | `pnpm --filter web preview` | Serve o `dist` em `:3000`, com o mesmo proxy e a CSP de produção (`csp.ts`) |
 | `pnpm --filter web gen:api` | Gera `src/api/schema.d.ts` a partir do OpenAPI versionado da API (`apps/api/openapi.json`). A CI falha se o arquivo commitado estiver desatualizado |
 

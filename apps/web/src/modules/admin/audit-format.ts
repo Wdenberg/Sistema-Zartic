@@ -185,6 +185,30 @@ const REASON_LABELS: Record<string, string> = {
   unknown_email: 'E-mail não cadastrado',
 };
 
+/**
+ * Códigos de erro da API (`shared/errors.ts`), gravados em `code` (falha de sincronização com o Auvo). O histórico
+ * mostra a descrição com o código entre parênteses, que é o que o suporte procura no log.
+ */
+export const ERROR_CODE_LABELS: Record<string, string> = {
+  VALIDATION_ERROR: 'Dados inválidos',
+  UNAUTHENTICATED: 'Sem sessão',
+  TOKEN_EXPIRED: 'Sessão expirada',
+  SESSION_REVOKED: 'Sessão encerrada',
+  FORBIDDEN: 'Sem permissão',
+  CSRF_INVALID: 'Falha na verificação de segurança',
+  ORIGIN_NOT_ALLOWED: 'Origem não permitida',
+  NOT_FOUND: 'Não encontrado',
+  CONFLICT: 'Conflito',
+  REVISION_CONFLICT: 'Alterado por outra pessoa',
+  UNPROCESSABLE: 'Não foi possível concluir',
+  RATE_LIMITED: 'Limite de tentativas',
+  PAYLOAD_TOO_LARGE: 'Envio grande demais',
+  UNSUPPORTED_MEDIA_TYPE: 'Formato não aceito',
+  UPSTREAM_ERROR: 'Falha no Auvo',
+  SERVICE_UNAVAILABLE: 'Serviço indisponível',
+  INTERNAL_ERROR: 'Erro interno',
+};
+
 const STATUS_LABELS: Record<string, string> = {
   invited: 'Convite pendente',
   active: 'Ativo',
@@ -197,6 +221,7 @@ export function formatValue(key: string, value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';
   if (key === 'status' && typeof value === 'string') return STATUS_LABELS[value] ?? value;
   if (key === 'reason' && typeof value === 'string') return REASON_LABELS[value] ?? value;
+  if (key === 'code' && typeof value === 'string') return ERROR_CODE_LABELS[value] ? `${ERROR_CODE_LABELS[value]} (${value})` : value;
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
   // Datas (`…At`, ISO-8601 UTC na API) no fuso da empresa, como no resto da tela.
   if (key.endsWith('At') && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) return formatDateTime(value);
