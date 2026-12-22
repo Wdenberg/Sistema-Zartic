@@ -1,0 +1,6 @@
+- Front (F04 de `artigos-visao-geral`, a última): Visão geral em React em `/` e Artigos 360 em `/articles`, com o artigo aberto em `/articles/<id>`.
+  - A Visão geral mostra só os agregados de `GET /api/overview` (RF-71). A lista "Atendimentos em destaque" e as contagens que a versão Sites montava a partir dos registros saíram; cada indicador leva à área dele quando o usuário a vê.
+  - A busca dos artigos é feita na tela, sobre o catálogo fixo da API, e não vai para a URL.
+  - Os endereços antigos `/#/<módulo>` e `/#/home` continuam redirecionando. Sem `home:view`, `/` leva à primeira área liberada.
+- Fim do legado (ADR-013 §2.13): saíram `internal.js`, `core.js`, `icons.js`, o `LegacyHost`, as pontes `window.ZarticApi`, `window.ZarticSession` e `window.ZarticLegacyMount` e os testes `node --test` dos scripts legados. O ESLint recusa `window.Zartic*`, e um teste confere o `index.html` e `public/`.
+- Nenhuma mudança de requisito, regra ou contrato da API.

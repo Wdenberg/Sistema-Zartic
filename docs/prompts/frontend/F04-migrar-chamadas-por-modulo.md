@@ -880,3 +880,128 @@ Operação
 - **Teto do CSV:** acima de 2000 candidatos, o CSV pede um filtro. Em produção, uma seleção costuma ter bem menos.
 - **Revisão independente:** não rodou. A branch adiciona rotas de leitura e um CSV auditado; não toca autenticação, sessão nem criptografia.
 - **E2E fora da CI**, como nos módulos anteriores.
+
+## Relatório de entrega: `artigos-visao-geral`
+
+A última F04, a de Visão geral e Artigos 360, está pronta em `feat/web-artigos-visao-geral`. Com ela sai o resto do legado. A branch foi **empilhada sobre `feat/web-recrutamento`** (que está sobre `feat/web-processos`), exceção ao AGENTS §2.4 decidida pelo mantenedor. O PR aponta para a `Developer` e só deve ser integrado depois dos de Processos e de Recrutamento, nessa ordem.
+
+**Verificado no último commit de código:**
+- front: `typecheck`, `lint`, `test` (Vitest: 45 arquivos, 456 testes; os testes `node --test` dos scripts legados saíram com eles), `build` e `bundle:check`:
+  - o vendor continua com 90,9 KiB (limite 100);
+  - a carga inicial de `/` (Visão geral) é de 105,5 KiB e a de `/articles` de 104,5 KiB (limite 150). O chunk da Visão geral tem 1,9 KiB, e o de Artigos 1,5 KiB;
+  - o entry caiu, e as rotas dos outros módulos também: `/reports` 125,6, `/recruitment` 116,9, `/admin` 115,2, `/processes` 114,5, `/records` 111,6, `/integrations` 111,4, `/customers` 110,1;
+  - nenhum script legado é carregado (antes, 9,8 KiB gzip);
+- API: `typecheck` e `lint` limpos, e `test` com 74 arquivos, 932 testes, 8 pulados (a API não muda nesta branch).
+
+**E2E com Playwright (Chrome), contra a API local e um PostgreSQL descartável:** seed e 27 cenários verdes, com banco novo. Dois cenários são novos (`e2e/overview-articles.spec.ts`), e três foram ajustados:
+- em `auth.spec.ts`, o `next=/#/home` agora termina em `/`;
+- ainda em `auth.spec.ts`, o logout com duas abas espera a Visão geral carregar na segunda aba antes de sair;
+- em `admin.spec.ts`, "Ir para uma área autorizada" leva a `/`.
+
+**Conferência visual** (desktop 1440 px e celular 390 px): a Visão geral, a lista de artigos e um artigo aberto. Os indicadores usam uma grade `auto-fit` (cinco cartões no desktop, um por linha no celular), e os cartões que são links ganharam foco visível.
+
+**Não rodaram nesta entrega:** a revisão independente (fica a critério do mantenedor) e os testes de mutação.
+
+1. Resumo
+
+- **Visão geral em React** em `/`, carregada sob demanda (`src/modules/overview/`):
+  - os indicadores de `GET /api/overview`: clientes ativos, tarefas e chamados da competência, sincronizações com falha e, só com `processes:view` (a API manda `null` sem ele), processos atrasados;
+  - cada indicador é um link para a área dele quando o usuário tem o escopo; sem o escopo, o número aparece sem link;
+  - "Atualizar" relê a API, "Relatório mensal" aparece com `reports:view` e "Preparar integração" com `integrations:view`;
+  - estados de carga e erro com nova tentativa, e o horário do cálculo ("Números calculados em …").
+- **Artigos 360 em React** em `/articles` (`src/modules/articles/`):
+  - a lista de `GET /api/articles`, com a busca na tela (título, categoria e resumo, sem acento nem caixa);
+  - o artigo abre em `/articles/<id>`, um link que pode ser compartilhado, numa janela com as seções em parágrafo ou em lista. Esc ou "Fechar" voltam à lista;
+  - id desconhecido: aviso "Artigo não encontrado." e a lista;
+  - estados de carga, vazio, nenhum resultado e erro.
+- **Shell sem legado:**
+  - `HomeRoute` cuida de `/`: redireciona os endereços antigos (`/#/<módulo>` → `/<módulo>`, `/#/home` → `/`) e, sem `home:view`, leva à primeira área liberada ou mostra "Área sem permissão";
+  - o menu aponta para `/` e `/<módulo>`, e o item ativo e a trilha vêm do caminho;
+  - `MIGRATED_MODULE_IDS`, `LegacyRoute` e o estado de página do legado saíram.
+- **Legado removido** (ADR-013 §2.13):
+  - `public/legacy/` inteiro (`internal.js`, `core.js`, `icons.js`) e as tags do `index.html`, que ficou só com o `#root`;
+  - `src/legacy/` (`LegacyHost` e as pontes `window.ZarticApi`, `window.ZarticSession` e `window.ZarticLegacyMount`);
+  - os testes `tests/core.cjs`, `tests/legacy-bridge.mjs` e `tests/legacy-session.mjs`, e o `node --test` do script `test`;
+  - o CSS que só o legado usava (cerca de 230 seletores em `styles.css` e `internal.css`, conferidos contra as classes do `src/`, inclusive as montadas com prefixo, como `attention-${…}`).
+- **Para o legado não voltar:**
+  - o ESLint recusa `window.Zartic*` e `globalThis['Zartic…']` (`no-restricted-syntax`);
+  - `tests/no-legacy-globals.test.ts` confere que o `index.html` só carrega o app, que `public/legacy/` não existe e que nenhum arquivo de `public/` cita um global `Zartic*`.
+
+2. Arquivos
+
+Criados
+- `apps/web/src/modules/overview/`: `api.ts`, `pages/OverviewPage.tsx` e `pages/OverviewPage.test.tsx`.
+- `apps/web/src/modules/articles/`: `ArticlesModule.tsx`, `api.ts`, `components/ArticleDialog.tsx`, `pages/ArticlesPage.tsx` e `pages/ArticlesPage.test.tsx`.
+- `apps/web/src/app/HomeRoute.tsx`.
+- `apps/web/tests/no-legacy-globals.test.ts` e `apps/web/e2e/overview-articles.spec.ts`.
+- `docs/changelog/unreleased/feat-web-artigos-visao-geral.md`.
+
+Alterados
+- `apps/web/src/app/`: `App.tsx`, `routes.ts`, `nav.ts`, `ModuleLink.tsx`, `Shell.tsx`, `shell-context.ts` e `Shell.test.tsx` (reescrito sem a montagem simulada do legado).
+- `apps/web/src/components/Icon.tsx`: os ícones dos artigos (`access`, `camera`, `network`, `users`) e a seta, copiados do `icons.js`, e `iconNameOf`, que cai num ícone padrão quando o nome não existe.
+- `apps/web/src/main.tsx` (sem pontes e sem esperar o `DOMContentLoaded`) e `index.html`.
+- `apps/web/src/api/client.ts` e `client.test.ts` (sem a ponte; o `request` sem tipos continua, para o envio `multipart` de Processos).
+- `apps/web/src/modules/admin/pages/UsersPage.test.tsx` (o link de área autorizada agora é `/`).
+- `apps/web/src/styles/`: `styles.css` e `internal.css` (podados) e `app.css` (grade dos indicadores e cartões que são links).
+- `apps/web/`: `eslint.config.js`, `package.json`, `scripts/check-bundle.mjs` (sem a seção dos scripts legados), `vite.config.ts` (comentário), `e2e/auth.spec.ts`, `e2e/admin.spec.ts` e `README.md`.
+- `DEVELOPER.md` (o front sem legado).
+- Este prompt (relatório).
+
+Removidos
+- `apps/web/public/legacy/core.js`, `icons.js` e `internal.js`.
+- `apps/web/src/app/LegacyRoute.tsx` e `apps/web/src/legacy/` (`LegacyHost.tsx`, `api-bridge.ts`, `session-bridge.ts` e `session-bridge.test.ts`).
+- `apps/web/tests/core.cjs`, `legacy-bridge.mjs` e `legacy-session.mjs`.
+
+3. Decisões que não estavam na documentação
+
+- **Só agregados na Visão geral.** A lista "Atendimentos em destaque" e as contagens que o `internal.js` fazia sobre os registros baixados (`api('data')`) saíram. A RF-71 diz que a visão geral não devolve registros, e a API não tem esse endpoint.
+- **Busca dos artigos na tela, fora da URL.** São 8 artigos fixos, que chegam inteiros numa chamada. O id do artigo aberto vai na URL (`/articles/<id>`), porque não é dado pessoal e deixa o link ser compartilhado.
+- **Sem `home:view`, `/` leva à primeira área liberada**, na ordem do menu; sem nenhuma, mostra "Área sem permissão" sem link. Os endereços antigos `/#/<módulo>` continuam redirecionando, para os favoritos da versão Sites.
+- **Ícone desconhecido.** Um `icon` que o front não conhece mostra o ícone de livro, em vez de nada.
+- **O `request` sem tipos fica** no `client.ts`: era a ponte do legado, e hoje serve ao envio `multipart` de Processos, que o `openapi-fetch` não monta.
+- **Regra do ESLint em vez de um script na CI.** A recusa de `window.Zartic*` do ADR-013 §2.3 roda no `lint`, que já está no job `web`. O `index.html` e o `public/`, que o ESLint não lê, ficam com o teste do Vitest, que também roda na CI.
+
+4. Checklist do `AGENTS.md` §6
+
+Build e qualidade
+- ✅ `pnpm --filter @zartic360/api typecheck` sem erros.
+- ✅ `pnpm --filter @zartic360/api lint` sem erros.
+- ✅ `pnpm --filter @zartic360/api test`: 74 arquivos, 932 testes, 8 pulados.
+- ✅ Sem `console.log`, `any` ou `TODO` no código novo. Front: `typecheck`, `lint`, `test`, `build` e `bundle:check` limpos. Nenhuma dependência nova.
+
+Segurança
+- N/A `config.access`: nenhuma rota da API nova ou alterada. No front, Visão geral e Artigos só aparecem com `home:view` e `articles:view`; o E2E força o `403` de `GET /api/articles` sem o escopo.
+- N/A `organization_id`: nenhuma consulta nova.
+- ✅ Nenhum segredo nem dado pessoal em URL, log ou teste: na URL vai só o id do artigo, e os testes usam dados fictícios (`*.invalid`).
+- ✅ Entradas: a busca tem `maxLength` 100 e não sai do navegador.
+
+Banco
+- N/A: nenhuma migration nem escrita.
+
+Contratos e documentação
+- N/A schemas de resposta: o contrato não mudou (`schema.d.ts` intocado).
+- ✅ Especificação: nenhum requisito, regra ou contrato mudou (`docs/spec/artigos-visao-geral.md` já descreve a API usada). O fragmento `docs/changelog/unreleased/feat-web-artigos-visao-geral.md` registra a mudança no front.
+- ✅ ADR: nenhum ADR alterado. Esta entrega cumpre o §2.13 (fim do legado) e a recusa de globais do §2.3.
+- N/A `.env.example` e `config/env.ts`: nenhuma variável nova.
+
+Operação
+- N/A auditoria: nenhuma ação nova; as duas telas só leem.
+- N/A logs e métricas: nenhuma integração externa nova.
+- N/A cache da API. No React Query, os artigos ficam em cache durante a sessão (`staleTime: Infinity`, conteúdo versionado junto com a API), e a visão geral é relida por "Atualizar" e ao voltar para a tela depois dos 30 s do `staleTime` padrão.
+
+5. Pendências e riscos
+
+- **Ordem de integração:** este PR inclui os commits de `feat/web-processos` e de `feat/web-recrutamento`. Integre primeiro Processos, depois Recrutamento; então o diff deste fica só com Visão geral, Artigos e a remoção do legado.
+- **Limite de +15% da F06** (ADR-013 §2.12): o grupo que vivia no `internal.js` (shell, Clientes, Atendimentos, Integrações, Artigos e Visão geral) é medido junto contra `internal.js` + `core.js` + `icons.js` (19,7 KiB; limite 22,7 KiB). Medido no `dist` (gzip 9, sem o vendor): o entry e os chunks desses módulos, com os compartilhados, somam **35,8 KiB**, ou +82%.
+  - O entry (6,4 KiB) traz o que o legado não tinha: o cliente com renovação da sessão e CSRF, o login, o convite e o fim de sessão em React.
+  - O chunk `States` (4,1 KiB) traz os estados de carga, vazio e erro e os avisos com o código da requisição.
+  - Clientes (6,5 KiB) e Integrações (4,9 KiB) ganharam paginação, filtros na API, erros por campo, `409` com "Recarregar" e importação conferida.
+  - Visão geral e Artigos juntos têm 3,4 KiB. A carga de cada rota segue abaixo dos 150 KiB.
+  - O mantenedor decide na F06, como o ADR prevê.
+- **Painel:** depois dos merges, numa branch de painel:
+  - marcar a F04 como concluída em todos os módulos;
+  - registrar a D11 e a D12;
+  - pôr na linha da F06 os tamanhos de cada módulo, com o do grupo do `internal.js`.
+- **CSS:** a poda conferiu os seletores contra as classes do `src/`. Uma classe montada de um jeito que a conferência não reconheça perderia o estilo. Os E2E e a conferência visual das telas novas passaram, mas as telas dos outros módulos não foram revistas uma a uma.
+- **Revisão independente:** não rodou. A branch não toca a API, a autenticação, a sessão nem a criptografia; ela remove código e as pontes globais.
+- **E2E fora da CI**, como nos módulos anteriores.
