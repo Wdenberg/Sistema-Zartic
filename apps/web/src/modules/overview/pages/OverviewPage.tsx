@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ModuleLink } from '../../../app/ModuleLink.tsx';
 import type { NavId } from '../../../app/nav.ts';
 import { hasScope, type Me } from '../../../auth/session.ts';
+import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon, type IconName } from '../../../components/Icon.tsx';
 import { PageHead } from '../../../components/PageHead.tsx';
 import { ErrorState, LoadingState } from '../../../components/States.tsx';
@@ -73,7 +74,11 @@ export function OverviewPage({ me }: { me: Me }) {
       ) : overview.isError && !overview.data ? (
         <ErrorState error={overview.error} onRetry={() => void overview.refetch()} retrying={overview.isFetching} />
       ) : (
-        <Indicators overview={overview.data} can={can} />
+        <>
+          {/* "Atualizar" que falha com os números já na tela: o aviso aparece e os números anteriores ficam. */}
+          {overview.isRefetchError && <ErrorNotice error={overview.error} />}
+          <Indicators overview={overview.data} can={can} />
+        </>
       )}
     </section>
   );

@@ -359,3 +359,50 @@ Se algo neste prompt contradisser o `AGENTS.md`, o `SPEC.md` ou um ADR, **pare e
 
 ### 5. Pendências e riscos
 - **Próximo e último módulo:** artigos-visao-geral.
+
+## Relatório de entrega: `artigos-visao-geral` (2026-12-21, `feat/web-f06-artigos`), o último módulo da F06
+
+### 1. Resumo
+- **Visão geral, "Atualizar" que falha** (defeito): com os números já na tela, a falha da releitura não aparecia, porque a tela só tratava o erro sem dados. Agora o aviso aparece e os números anteriores continuam, como nas outras telas (`isRefetchError`).
+- **Busca de Artigos anunciada:** a lista muda a cada tecla. Um `role="status"` invisível diz quantos artigos a busca encontrou ("1 artigo encontrado.", "0 artigos encontrados.").
+- **Foco ao fechar o artigo:** já voltava ao cartão que o abriu, mesmo com a troca de rota de `/articles/<id>` para `/articles`. Agora um teste garante isso.
+- **Bundle,** nos módulos com pouca folga (sobra do painel): Visão geral foi de 3,30 para 3,3 KiB (+0,4%; trava em 3,6) e Artigos de 2,33 para 2,4 KiB (+1,8%; trava em 2,6). A trava não precisou mudar.
+- **Sem mudança na estrutura:** os dois módulos já tinham `pages/`, `components/` e `api.ts`. A função pura (`matchesArticle`) já tinha teste, e não há global nem ponte.
+- **Com este PR, os sete módulos da F06 estão feitos:** admin, clientes, atendimentos-integracoes, relatorios, processos, recrutamento e artigos-visao-geral.
+- **Painel:** o commit do painel de Recrutamento (PR #46) vai no começo da branch.
+
+### 2. Arquivos
+- **Alterados:**
+  - `src/modules/overview/pages/OverviewPage.tsx` e o teste;
+  - `src/modules/articles/pages/ArticlesPage.tsx` e o teste;
+  - `docs/TAREFAS-RESTANTES.md` e este arquivo.
+
+### 3. Decisões fora da documentação
+- **O contador "07" da Visão geral continua com o zero à esquerda,** como no legado. Um texto só para leitor de tela custaria bytes num módulo com pouca folga, para um ganho pequeno.
+
+### 4. Checklist do `AGENTS.md` §6
+**Build e qualidade**
+- N/A typecheck, lint e test da API: nenhum arquivo da API mudou.
+- ✅ Front:
+  - `typecheck` e `lint` limpos;
+  - `test`: 49 arquivos, 470 testes;
+  - `build` e `bundle:check` ok.
+- ✅ E2E: 28 de 28.
+- ✅ Bug corrigido com teste que falhava antes: os testes de Visão geral e de Artigos falharam com o código antigo.
+- ✅ Sem `console.log`, `any` ou `TODO`. Nenhuma dependência nova.
+
+**Segurança**
+- N/A: nada muda em rota, consulta ou entrada.
+
+**Banco**
+- N/A: nenhuma migration.
+
+**Contratos e documentação**
+- N/A: os contratos e a especificação não mudaram.
+
+**Operação**
+- N/A: nada de backend.
+
+### 5. Pendências e riscos
+- **Painel depois do merge:** marcar a F06 como concluída. A sobra da folga do bundle continua: Artigos tem 0,2 KiB até a trava.
+- **Acessibilidade revisada à mão:** o axe da F07 confere o resto, como o contraste.

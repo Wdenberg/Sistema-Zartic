@@ -85,5 +85,12 @@ describe('visão geral', () => {
     expect(await screen.findByText('Clientes ativos')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Atualizar/ }));
     await waitFor(() => expect(callsOf(sent).filter((c) => c === 'GET /api/overview').length).toBeGreaterThanOrEqual(3));
+
+    // "Atualizar" que falha com os números na tela: o aviso aparece e os números ficam.
+    await waitFor(() => expect((screen.getByRole('button', { name: /Atualizar/ }) as HTMLButtonElement).disabled).toBe(false));
+    fail = true;
+    fireEvent.click(screen.getByRole('button', { name: /Atualizar/ }));
+    expect(await screen.findByText('Erro interno. Tente novamente.', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByText('Clientes ativos')).toBeTruthy();
   });
 });
