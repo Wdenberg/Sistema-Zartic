@@ -7,7 +7,7 @@ import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { MutationError } from '../../../components/MutationError.tsx';
 import { fetchTechnicalDetail, operationsKeys } from '../../operations/api.ts';
-import { reportQuery, reportsKeys, saveReview, type Report, type ReportOperation, type ReportPeriod } from '../api.ts';
+import { reportQuery, reportsKeys, saveReview, withSavedReview, type Report, type ReportOperation, type ReportPeriod } from '../api.ts';
 import {
   EMPTY_ITEMS,
   fillFromSuggestion,
@@ -95,7 +95,8 @@ export function ReviewDialog({
 
   const save = useMutation({
     mutationFn: (body: Parameters<typeof saveReview>[1]) => saveReview(opened.id, body),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      queryClient.setQueriesData<Report>({ queryKey: reportsKeys.all }, (current) => withSavedReview(current, saved));
       void queryClient.invalidateQueries({ queryKey: reportsKeys.all });
       onSaved(`Ficha da OS ${opened.sourceId} conferida e salva. O relatório foi atualizado.`);
     },

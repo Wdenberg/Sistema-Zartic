@@ -110,6 +110,12 @@ describe('relatório', () => {
 
     expect(await screen.findByText('O fim do período deve ser posterior ao início.')).toBeTruthy();
     expect(reportCalls(sent)).toEqual([]);
+    // As duas datas apontam para o aviso.
+    for (const label of ['De', 'Até']) {
+      const input = screen.getByLabelText(label);
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent).toBe('O fim do período deve ser posterior ao início.');
+    }
   });
 
   it('cliente inválido na URL: tratado como nenhum cliente', async () => {
@@ -280,6 +286,37 @@ describe('ficha conferida', () => {
       action: { description: '', dueAt: null },
     });
     await waitFor(() => expect(reportCalls(sent)).toEqual([REPORT_CALL, REPORT_CALL]));
+  });
+
+  it('ficha reaberta antes da releitura: usa a revision que a API acabou de devolver (sem 409)', async () => {
+    let reads = 0;
+    const pendingReread = deferred<Response>();
+    let revision = 0;
+    const sent = stubModuleApi(EDIT, async (request, url) => {
+      if (isReport(request, url)) return reads++ === 0 ? json(200, fakeReport()) : pendingReread.promise;
+      if (request.method === 'PUT' && url.pathname === reviewPath(PREVENTIVE_ID)) {
+        revision += 1;
+        return json(200, { ...fakeReview(), operationId: PREVENTIVE_ID, revision });
+      }
+      return undefined;
+    });
+    renderAt(NOVEMBER, <AppRoutes />);
+    await openDocument();
+
+    const saveOnce = async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Analisar / completar ficha da OS 9001' })[0]!);
+      const dialog = await screen.findByRole('dialog', { name: 'Ficha técnica · OS 9001' });
+      fireEvent.change(within(dialog).getByLabelText('Conferido por'), { target: { value: 'Analista Fictícia' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar ficha conferida' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    await saveOnce();
+    // A releitura do relatório continua pendente; a ficha é reaberta e salva de novo.
+    await waitFor(() => expect(reads).toBe(2));
+    await saveOnce();
+
+    const puts = await Promise.all(sentTo(sent, 'PUT', reviewPath(PREVENTIVE_ID)).map(bodyOf));
+    expect(puts.map((body) => body.revision)).toEqual([undefined, 1]);
   });
 
   it('400: a mensagem no campo recusado, com foco nele; o texto digitado continua', async () => {

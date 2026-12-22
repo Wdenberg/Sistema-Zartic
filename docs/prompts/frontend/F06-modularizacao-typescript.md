@@ -197,3 +197,53 @@ Se algo neste prompt contradisser o `AGENTS.md`, o `SPEC.md` ou um ADR, **pare e
 ### 5. Pendências e riscos
 - **O `findBy` lento do `RecordsPage`** (sobra do painel) não voltou nas rodadas desta tarefa. O item continua no painel.
 - **Próximo módulo:** relatorios. O filtro de cliente já recebeu o ajuste de foco nesta tarefa.
+
+## Relatório de entrega: `relatorios` (2026-12-21, `feat/web-f06-relatorios`)
+
+### 1. Resumo
+- **Ficha reaberta logo depois de salvar** (sobra do painel): a janela lia a `revision` antiga até o relatório ser relido, e salvar de novo dava `409`. Agora a revisão que a API devolve entra no relatório em cache na hora (`withSavedReview` em `api.ts`), e a releitura continua para trazer os indicadores recalculados.
+- **Período recusado:** as datas "De" e "Até" recebem `aria-invalid` e apontam para o aviso da API ("O fim do período deve ser posterior ao início.").
+- **Já estava certo, sem mudança:**
+  - o foco no filtro de cliente (ajustado na F06 de atendimentos-integracoes);
+  - as tabelas do relatório como regiões com foco;
+  - o campo obrigatório "Conferido por" (`required`);
+  - os erros de campo ligados por `aria-describedby`.
+- **Bundle:** Relatórios foi de 23,49 para 23,7 KiB (+0,7%; trava em 25,8 KiB). O shell ficou igual.
+- **Sem mudança na estrutura:** o módulo já tinha `pages/`, `components/`, `api.ts` e os testes das funções puras (`period`, `labels` e `draft`), sem global nem ponte.
+- **Painel:** o commit do painel de atendimentos-integracoes (PR #43) vai junto, no começo da branch.
+
+### 2. Arquivos
+- **Criado:** `apps/web/src/modules/reports/api.test.ts`.
+- **Alterados:**
+  - `src/modules/reports/api.ts`, `components/ReviewDialog.tsx`, `pages/ReportsPage.tsx` e o `pages/ReportsPage.test.tsx`;
+  - `docs/TAREFAS-RESTANTES.md` e este arquivo.
+
+### 3. Decisões fora da documentação
+- **Escrever no cache, em vez de esperar a releitura para abrir a ficha:** o painel sugeria abrir a ficha só depois da releitura. Isso deixaria o botão travado por alguns segundos. A resposta do `PUT` já traz a revisão nova, então o cache recebe esse valor, e a releitura o substitui quando chega.
+
+### 4. Checklist do `AGENTS.md` §6
+**Build e qualidade**
+- N/A typecheck, lint e test da API: nenhum arquivo da API mudou.
+- ✅ Front:
+  - `typecheck` e `lint` limpos;
+  - `test`: 48 arquivos, 468 testes;
+  - `build` e `bundle:check` ok.
+- ✅ E2E: 28 de 28.
+- ✅ Bug corrigido com teste que falhava antes: o teste "ficha reaberta antes da releitura" falhou com o `ReviewDialog` antigo.
+- ✅ Sem `console.log`, `any` ou `TODO`. Nenhuma dependência nova.
+
+**Segurança**
+- N/A: nada muda em rota, consulta ou entrada.
+
+**Banco**
+- N/A: nenhuma migration.
+
+**Contratos e documentação**
+- N/A: os contratos e a especificação não mudaram.
+
+**Operação**
+- N/A: nada de backend.
+
+### 5. Pendências e riscos
+- **Releitura que falha depois de salvar:** a ficha continua com a revisão salva, que é a correta. O aviso de erro de releitura que já existia continua aparecendo.
+- **Próximo módulo:** processos.
