@@ -73,6 +73,7 @@ export function CredentialsDialog({ replacing, onClose, onSaved }: { replacing: 
           spellCheck={false}
           placeholder={placeholder}
           disabled={save.isPending}
+          aria-required
           aria-invalid={error ? true : undefined}
           aria-describedby={described || undefined}
         />

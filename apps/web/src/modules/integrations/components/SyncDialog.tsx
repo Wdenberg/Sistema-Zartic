@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type FormEvent } from 'react';
+import { useCallback, useId, useRef, useState, type FormEvent } from 'react';
 import { fieldErrors, isApiError, userMessage } from '../../../api/errors.ts';
 import { Dialog } from '../../../components/Dialog.tsx';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
@@ -61,6 +61,15 @@ export function SyncDialog({ now, onClose }: { now: Date; onClose: () => void })
   const [period, setPeriod] = useState(current);
   const [scope, setScope] = useState<Scope>('all');
   const [step, setStep] = useState<SyncResource | null>(null);
+  // O botão que iniciou a consulta some com o resultado (e "Sincronizar outra competência" some com o formulário): o
+  // foco vai para o título do resultado e, na volta, para a competência, em vez de cair no <body>.
+  const focusResult = useCallback((element: HTMLHeadingElement | null) => element?.focus(), []);
+  const backToForm = useRef(false);
+  const focusPeriod = useCallback((element: HTMLInputElement | null) => {
+    if (!element || !backToForm.current) return;
+    backToForm.current = false;
+    element.focus();
+  }, []);
   const run = useMutation({
     mutationFn: (job: { period: string; resources: readonly SyncResource[] }) => runSync(job.period, job.resources, syncAuvo, setStep),
     onSettled: () => {
@@ -91,7 +100,14 @@ export function SyncDialog({ now, onClose }: { now: Date; onClose: () => void })
       footer={
         outcomes ? (
           <>
-            <button type="button" className="button secondary" onClick={() => run.reset()}>
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => {
+                backToForm.current = true;
+                run.reset();
+              }}
+            >
               Sincronizar outra competência
             </button>
             <button type="button" className="button primary" onClick={onClose}>
@@ -112,7 +128,7 @@ export function SyncDialog({ now, onClose }: { now: Date; onClose: () => void })
     >
       {outcomes ? (
         <section aria-label="Resultado da sincronização">
-          <h3 className="sync-outcome-title">
+          <h3 className="sync-outcome-title" tabIndex={-1} ref={focusResult}>
             {failures === 0
               ? 'Consultas concluídas para conferência'
               : failures < outcomes.length
@@ -151,6 +167,7 @@ export function SyncDialog({ now, onClose }: { now: Date; onClose: () => void })
             <div className="field">
               <label htmlFor={periodId}>Competência</label>
               <input
+                ref={focusPeriod}
                 id={periodId}
                 name="period"
                 type="month"

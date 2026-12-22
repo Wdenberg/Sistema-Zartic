@@ -149,3 +149,51 @@ Se algo neste prompt contradisser o `AGENTS.md`, o `SPEC.md` ou um ADR, **pare e
 - **Tabela de Clientes no celular:** decisão de layout do mantenedor (acima).
 - **Acessibilidade revisada à mão:** o axe da F07 confere o resto, como o contraste.
 - **Próximo módulo:** atendimentos-integracoes.
+
+## Relatório de entrega: `atendimentos-integracoes` (2026-12-21, `feat/web-f06-atendimentos`)
+
+### 1. Resumo
+- **Filtro de cliente** (`CustomerFilter`, usado em Atendimentos e em Relatórios): escolher um cliente e "Limpar cliente" tiram da tela o botão clicado, e o foco caía no `<body>`. Agora o foco vai para o controle que aparece: "Limpar cliente" depois de escolher, e o campo de busca depois de limpar. Ao abrir a tela, o foco não muda.
+- **Período invertido:** os dois campos de data recebem `aria-invalid` e apontam para o aviso "A data inicial precisa ser anterior ou igual à final.".
+- **Sincronização:** o botão "Iniciar sincronização" some quando o resultado aparece. Agora o foco vai para o título do resultado, e "Sincronizar outra competência" devolve o foco ao campo da competência.
+- **Credenciais do Auvo:** os dois campos são anunciados como obrigatórios (`aria-required`).
+- **Bundle:** Atendimentos 9,8 KiB (+1,0%, trava 10,6 KiB), Integrações 9,3 KiB (+1,0%, trava 10,1 KiB), Relatórios 23,5 KiB (+0,2%; o filtro de cliente é compartilhado).
+- **Sem mudança na estrutura:** os dois módulos já tinham `pages/`, `components/`, `api.ts` e os testes das funções puras (`status.ts` e `sync-state.ts`), sem global nem ponte.
+- **Painel:** o commit do painel de Clientes (PR #42) foi junto nesta branch, em vez de abrir um PR só para ele.
+
+### 2. Arquivos
+- **Alterados:**
+  - `src/modules/operations/components/CustomerFilter.tsx` e `pages/RecordsPage.tsx`, com o teste;
+  - `src/modules/integrations/components/SyncDialog.tsx` e `CredentialsDialog.tsx`, com o `pages/IntegrationsPage.test.tsx`;
+  - `docs/TAREFAS-RESTANTES.md` (depois de Clientes) e este arquivo.
+
+### 3. Decisões fora da documentação
+- **Foco por ref de callback estável** (`useCallback`), ligado só depois de uma ação da pessoa (um `useRef` marca a ação). Assim o foco não muda ao abrir a tela nem a cada nova renderização. A regra de hooks do React recusa `setState` dentro de efeito, por isso o padrão é o mesmo da Administração.
+- **O título do resultado da sincronização recebe o foco** (`tabIndex={-1}`), para o leitor de tela ler o resultado logo que ele aparece.
+
+### 4. Checklist do `AGENTS.md` §6
+**Build e qualidade**
+- N/A typecheck, lint e test da API: nenhum arquivo da API mudou.
+- ✅ Front:
+  - `typecheck` e `lint` limpos;
+  - `test`: 47 arquivos, 465 testes;
+  - `build` e `bundle:check` ok.
+- ✅ E2E: 28 de 28.
+- ✅ Bug corrigido com teste que falhava antes: os 5 testes alterados falharam com os componentes antigos.
+- ✅ Sem `console.log`, `any` ou `TODO`. Nenhuma dependência nova.
+
+**Segurança**
+- N/A: nada muda em rota, consulta ou entrada.
+
+**Banco**
+- N/A: nenhuma migration.
+
+**Contratos e documentação**
+- N/A: os contratos e a especificação não mudaram.
+
+**Operação**
+- N/A: nada de backend.
+
+### 5. Pendências e riscos
+- **O `findBy` lento do `RecordsPage`** (sobra do painel) não voltou nas rodadas desta tarefa. O item continua no painel.
+- **Próximo módulo:** relatorios. O filtro de cliente já recebeu o ajuste de foco nesta tarefa.
