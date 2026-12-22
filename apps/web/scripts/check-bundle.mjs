@@ -2,13 +2,32 @@
 //
 // - vendor (chunk "vendor": React, React DOM e as demais bibliotecas): até 100 KiB gzip;
 // - carga inicial de cada rota (o entry, os chunks que ele importa e, para rota carregada sob demanda, o chunk dela e
-//   os imports dele): até 150 KiB gzip.
+//   os imports dele): até 150 KiB gzip;
+// - código próprio de cada módulo (o que a rota carrega além do entry e do vendor) e o do shell (o entry sem o vendor):
+//   até 10% acima da linha de base de 2026-12-21. É a decisão do mantenedor sobre o limite de +15% da F06 (ADR-013
+//   §2.12): os tamanhos da migração foram aceitos e ficam travados aqui. Passar da trava, ou criar um módulo novo, pede
+//   uma decisão dele, registrada ao mudar BASELINE abaixo.
 // Só JavaScript, gzip nível 9 (a mesma medida da linha de base do ADR). Desde o último F04 não há scripts legados.
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 const KiB = 1024;
 const LIMITS = { vendor: 100 * KiB, route: 150 * KiB };
+
+/** Linha de base (KiB gzip, medida em 2026-12-21, antes da F06) do shell e do código próprio de cada rota sob demanda. */
+const BASELINE = {
+  shell: 11.25,
+  'src/modules/overview/pages/OverviewPage.tsx': 3.3,
+  'src/modules/articles/ArticlesModule.tsx': 2.33,
+  'src/modules/admin/AdminModule.tsx': 13.07,
+  'src/modules/customers/CustomersModule.tsx': 7.93,
+  'src/modules/operations/OperationsModule.tsx': 9.68,
+  'src/modules/integrations/IntegrationsModule.tsx': 9.19,
+  'src/modules/reports/ReportsModule.tsx': 23.49,
+  'src/modules/processes/ProcessesModule.tsx': 12.32,
+  'src/modules/recruitment/RecruitmentModule.tsx': 14.73,
+};
+const GROWTH = 1.1;
 const dist = new URL('../dist/', import.meta.url);
 
 /** @type {Record<string, { file: string, name?: string, isEntry?: boolean, isDynamicEntry?: boolean, imports?: string[], dynamicImports?: string[] }>} */
@@ -49,16 +68,34 @@ const vendorSize = total(new Set(vendor.map((c) => c.file)));
 console.log(`\nVendor: ${kib(vendorSize)} (limite ${kib(LIMITS.vendor).trim()})`);
 if (vendorSize > LIMITS.vendor) failures.push(`vendor com ${kib(vendorSize).trim()}`);
 
+const vendorFiles = new Set(vendor.map((c) => c.file));
+const own = [];
 console.log('Carga inicial por rota:');
 for (const [key, chunk] of Object.entries(manifest)) {
   if (!chunk.isEntry) continue;
   const base = closure(key);
+  own.push(['shell', total([...base].filter((file) => !vendorFiles.has(file)))]);
   const routes = [[key, base], ...(chunk.dynamicImports ?? []).map((d) => [d, closure(d, new Set(base))])];
   for (const [route, files] of routes) {
     const bytes = total(files);
     console.log(`  ${kib(bytes)}  ${route}`);
     if (bytes > LIMITS.route) failures.push(`rota ${route} com ${kib(bytes).trim()}`);
+    if (route !== key) own.push([route, total([...files].filter((file) => !base.has(file)))]);
   }
+}
+
+console.log(`\nCódigo próprio (sem o vendor; o módulo sem o shell), contra a linha de base + ${Math.round((GROWTH - 1) * 100)}%:`);
+for (const [name, bytes] of own) {
+  const baseline = BASELINE[name];
+  if (baseline === undefined) {
+    console.log(`  ${kib(bytes)}  ${name}  (sem linha de base)`);
+    failures.push(`${name} sem linha de base em BASELINE (módulo novo: decisão do mantenedor)`);
+    continue;
+  }
+  const limit = baseline * GROWTH * KiB;
+  const delta = Math.round((bytes / (baseline * KiB) - 1) * 1000) / 10 || 0;
+  console.log(`  ${kib(bytes)}  ${name}  (base ${baseline.toFixed(2)} KiB, ${delta > 0 ? '+' : ''}${delta.toFixed(1)}%, limite ${kib(limit).trim()})`);
+  if (bytes > limit) failures.push(`${name} com ${kib(bytes).trim()}, acima de ${kib(limit).trim()}`);
 }
 
 if (failures.length) {
