@@ -226,7 +226,10 @@ describe('revisão do candidato', () => {
     renderAt('/recruitment', <AppRoutes />);
     const dialog = await openCandidate();
 
+    // A justificativa só é obrigatória (e anunciada assim) numa decisão.
+    expect(within(dialog).getByLabelText(/Observações \/ justificativa da decisão/).getAttribute('aria-required')).toBeNull();
     fireEvent.change(within(dialog).getByLabelText('Etapa da seleção'), { target: { value: 'Não avançar' } });
+    expect(within(dialog).getByLabelText(/Observações \/ justificativa da decisão/).getAttribute('aria-required')).toBe('true');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar revisão' }));
     expect(await within(dialog).findByText('Registre a justificativa da decisão humana.')).toBeTruthy();
     expect(document.activeElement).toBe(within(dialog).getByLabelText(/Observações \/ justificativa da decisão/));
@@ -286,6 +289,8 @@ describe('cadastro, bases e questionários', () => {
     renderAt('/recruitment', <AppRoutes />);
     fireEvent.click(await screen.findByRole('button', { name: 'Cadastrar candidato' }));
     const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Nome').getAttribute('aria-required')).toBe('true');
+    expect(within(dialog).getByLabelText('E-mail (opcional)').getAttribute('aria-required')).toBeNull();
     fireEvent.change(within(dialog).getByLabelText('Nome'), { target: { value: 'Nova Fictícia' } });
     fireEvent.change(within(dialog).getByLabelText('E-mail (opcional)'), { target: { value: 'nova@' } });
     fireEvent.change(within(dialog).getByLabelText('Vínculo de 24 meses'), { target: { value: '1' } });
@@ -334,6 +339,10 @@ describe('cadastro, bases e questionários', () => {
     fireEvent.change(within(dialog).getByLabelText('Arquivos de resultados'), { target: { files } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Importar e analisar' }));
     expect(await within(dialog).findByText('b.json: Questionário de vaga desconhecida.')).toBeTruthy();
+    // O campo de arquivos aponta para a lista dos recusados.
+    const input = within(dialog).getByLabelText('Arquivos de resultados');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent).toContain('b.json: Questionário de vaga desconhecida.');
 
     reject = false;
     fireEvent.click(within(dialog).getByRole('button', { name: 'Importar e analisar' }));
@@ -366,6 +375,7 @@ describe('cadastro, bases e questionários', () => {
     const dialog = await loadedDialog('Revisão');
     expect(within(dialog).getByText('Resposta aberta fictícia.')).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('Revisão'), { target: { value: 'Revisado' } });
+    expect(within(dialog).getByLabelText('Evidências, respostas abertas e próximos passos').getAttribute('aria-required')).toBe('true');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar revisão' }));
     expect(await within(dialog).findByText('Registre as evidências e a avaliação das respostas abertas.')).toBeTruthy();
 

@@ -300,3 +300,62 @@ Se algo neste prompt contradisser o `AGENTS.md`, o `SPEC.md` ou um ADR, **pare e
 ### 5. Pendências e riscos
 - **Envio de arquivo nos testes de tela** (sobra do painel): sem mudança. O conteúdo continua coberto pelo E2E e pela integração da API.
 - **Próximo módulo:** recrutamento.
+
+## Relatório de entrega: `recrutamento` (2026-12-21, `feat/web-f06-recrutamento`)
+
+### 1. Resumo
+- **Rótulos duplicados** (sobra do painel): vínculo e formação têm cópia no CSV da API e na tela, porque a API não expõe rótulos. Os da API foram para `recruitment.labels.ts`, um arquivo sem dependências, e o novo `labels.test.ts` do front compara os dois lados em todos os valores. Mudar um lado sem o outro quebra o teste, conferido com um rótulo trocado de propósito.
+- **Obrigatórios anunciados:** o componente `Field` ganhou `required`, que põe `aria-required` no controle. Ficam obrigatórios:
+  - o nome no cadastro de candidato;
+  - a justificativa da decisão, só quando a etapa é uma decisão (RN-52);
+  - as evidências do questionário, só com "Revisado".
+- **Importação de questionários:** quando a API recusa arquivos (`400` por arquivo), o campo de arquivos aponta para a lista dos recusados.
+- **Já estava certo, sem mudança:**
+  - os botões de base com `aria-pressed`;
+  - os erros de campo ligados ao campo;
+  - o foco no campo recusado;
+  - os links de questionário restritos a `/questionarios/`, agora também com teste unitário.
+- **Bundle:** Recrutamento foi de 14,73 para 14,8 KiB (+0,3%; trava em 16,2 KiB). O shell ficou igual.
+- **Sem mudança na estrutura:** o módulo já tinha `pages/`, `components/`, `api.ts` e os testes das funções puras (`candidate-draft.ts`), sem global nem ponte.
+- **Painel:** o commit do painel de Processos (PR #45) vai no começo da branch.
+
+### 2. Arquivos
+- **Criados:**
+  - `apps/api/src/modules/recruitment/recruitment.labels.ts`;
+  - `apps/web/src/modules/recruitment/labels.test.ts`.
+- **Alterados:**
+  - `apps/api/src/modules/recruitment/recruitment.csv.ts`, que passa a importar os rótulos;
+  - `src/modules/recruitment/components/Field.tsx`, `CreateCandidateDialog.tsx`, `CandidateDialog.tsx`, `AssessmentDialog.tsx`, `ImportDialog.tsx` e o `pages/RecruitmentPage.test.tsx`;
+  - `docs/TAREFAS-RESTANTES.md` e este arquivo.
+
+### 3. Decisões fora da documentação
+- **Arquivo de rótulos da API sem `import`:** o teste do front lê o arquivo da API, como os testes de auditoria e de perfis já fazem. Pelo `recruitment.csv.ts`, o tsc do front chegaria aos schemas e ao `Buffer` do Node, que o tsconfig do front não conhece. Os tipos do arquivo novo são os literais (`0 | 1 | null` e `0 | 1 | 2 | null`), que são os dos schemas.
+
+### 4. Checklist do `AGENTS.md` §6
+**Build e qualidade**
+- ✅ API:
+  - `typecheck` e `lint` limpos;
+  - `test`: 78 arquivos, 954 testes e 8 pulados.
+  - A API só teve um refactor, sem mudança de comportamento: o CSV sai igual.
+- ✅ Front:
+  - `typecheck` e `lint` limpos;
+  - `test`: 49 arquivos, 470 testes;
+  - `build` e `bundle:check` ok.
+- ✅ E2E: 28 de 28.
+- ✅ Testes que falhavam antes: os 4 testes de tela alterados falharam com os componentes antigos, e o de rótulos falhou com um rótulo trocado.
+- ✅ Sem `console.log`, `any` ou `TODO`. Nenhuma dependência nova.
+
+**Segurança**
+- N/A: nenhuma rota, consulta ou entrada nova.
+
+**Banco**
+- N/A: nenhuma migration.
+
+**Contratos e documentação**
+- N/A: os contratos e a especificação não mudaram, e o CSV é o mesmo.
+
+**Operação**
+- N/A: nenhuma ação nova a auditar.
+
+### 5. Pendências e riscos
+- **Próximo e último módulo:** artigos-visao-geral.

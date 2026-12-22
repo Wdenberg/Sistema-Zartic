@@ -247,6 +247,7 @@ function CandidateReview({
               label={decision ? 'Observações / justificativa da decisão — obrigatória' : 'Observações / justificativa da decisão'}
               error={errors.notes}
               full
+              required={decision}
             >
               {(props) => <textarea {...props} value={draft.notes} maxLength={RECRUITMENT_LIMITS.notes} onChange={(event) => update({ notes: event.target.value })} />}
             </Field>

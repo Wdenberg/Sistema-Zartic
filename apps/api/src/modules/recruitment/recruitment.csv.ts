@@ -1,5 +1,6 @@
 import { toCsv } from '../../shared/csv.js';
-import type { Base, CandidatePayload, TriageCandidateDto } from './recruitment.schemas.js';
+import { educationLabel, stabilityLabel } from './recruitment.labels.js';
+import type { Base, TriageCandidateDto } from './recruitment.schemas.js';
 
 /**
  * RF-63: CSV da triagem, com as colunas da versão Sites (`recruitment.js` `exportCSV`). Sai na ordem da RN-54, com os
@@ -7,18 +8,6 @@ import type { Base, CandidatePayload, TriageCandidateDto } from './recruitment.s
  * equipe já via na tela e exportava antes.
  */
 
-export function stabilityLabel(stability: CandidatePayload['stability']): string {
-  if (stability === 1) return '24+ meses declarados';
-  if (stability === 0) return 'Sem vínculo de 24 meses';
-  return 'Períodos a confirmar';
-}
-
-export function educationLabel(education: CandidatePayload['education']): string {
-  if (education === 2) return 'Superior concluído';
-  if (education === 1) return 'Superior cursando';
-  if (education === 0) return 'Sem superior ativo informado';
-  return 'Formação a confirmar';
-}
 
 const HEADER = ['Nome', 'Local', 'Base', 'Pontuação', '24 meses', 'Formação', 'Distância km', 'Etapa', 'Resumo'];
 
