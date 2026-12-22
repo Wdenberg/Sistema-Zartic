@@ -81,8 +81,8 @@ const { rows: [customer] } = await client.query(
 );
 const insert = (kind, customerId, sourceId, period, status, scheduledAt, payload, detail = null) =>
   client.query(
-    'insert into operations (organization_id, customer_id, kind, source_id, source_period, status, scheduled_at, payload, technical_detail) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb)',
-    [org.id, customerId, kind, sourceId, period, status, scheduledAt, JSON.stringify(payload), detail && JSON.stringify(detail)],
+    'insert into operations (organization_id, customer_id, kind, source_id, source_period, status, scheduled_at, owner, payload, technical_detail) values ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb)',
+    [org.id, customerId, kind, sourceId, period, status, scheduledAt, payload.owner ?? null, JSON.stringify(payload), detail && JSON.stringify(detail)],
   );
 const visit = { owner: 'Técnico E2E', system: 'CFTV', finished: true, customerSourceId: 'AT-E2E-1', needsMapping: false };
 for (let i = 1; i <= 52; i++) {

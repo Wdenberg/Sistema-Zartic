@@ -120,6 +120,26 @@ test('proprietária: integrações sem credencial, sincronização recusada e at
   await expect(page).toHaveURL(`${WEB_URL}/records?from=2026-11-25&to=2026-11-26`);
   await expect(rows(page)).toHaveCount(4);
 
+  // Busca (D10): número exato, responsável ou cliente, na API e fora da URL; combina com o período.
+  const search = page.getByRole('searchbox', { name: 'Buscar atendimentos' });
+  await search.fill('9051');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(row(page, 'Visita E2E 051')).toBeVisible();
+  await page.getByLabel('De', { exact: true }).fill('');
+  await page.getByLabel('Até', { exact: true }).fill('');
+  await search.fill('central e2e');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(row(page, 'Chamado E2E sem imagem')).toBeVisible();
+  await search.fill('RESIDENCIAL ATENDIMENTO');
+  await expect(rows(page)).toHaveCount(50);
+  await search.fill('Visita E2E 051');
+  await expect(page.getByText('Nenhum atendimento nesta seleção.')).toBeVisible();
+  await expect(page).toHaveURL(`${WEB_URL}/records`);
+  await search.fill('');
+  await page.getByLabel('De', { exact: true }).fill('2026-11-25');
+  await page.getByLabel('Até', { exact: true }).fill('2026-11-26');
+  await expect(rows(page)).toHaveCount(4);
+
   // A ficha da OS: sem credencial, 422 na janela.
   await row(page, 'Visita E2E 052').getByRole('button').click();
   detail = page.getByRole('dialog', { name: 'Visita E2E 052' });
