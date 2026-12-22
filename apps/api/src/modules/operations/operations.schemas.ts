@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { cursorSchema, limitSchema } from '../../shared/pagination.js';
 
+/** Tamanho máximo da busca de atendimentos (o mesmo da de clientes). */
+export const SEARCH_MAX = 120;
+
 export const operationKinds = ['task', 'ticket'] as const;
 export const syncResources = ['tasks', 'tickets'] as const;
 export type SyncResource = (typeof syncResources)[number];
@@ -106,6 +109,11 @@ export const listOperationsQuerySchema = z.object({
   from: z.iso.date().optional(),
   /** Dia final, inclusivo, no fuso `AUVO_TIMEZONE`. */
   to: z.iso.date().optional(),
+  /**
+   * Busca (D10): o número exato da OS ou do chamado, ou parte do responsável ou do nome do cliente, sem diferenciar
+   * maiúsculas nem acentos. O título fica de fora. A query string não vai para o log das requisições.
+   */
+  q: z.string().trim().max(SEARCH_MAX, `Use no máximo ${SEARCH_MAX} caracteres.`).optional(),
   limit: limitSchema,
   cursor: cursorSchema.optional(),
 });

@@ -45,6 +45,8 @@ export interface NormalizedOperation {
   customerSourceId: string | null;
   /** `taskStatus` / `status` do Auvo, até 60 caracteres (coluna). */
   status: string | null;
+  /** Responsável (coluna da busca, D10): `null` quando o Auvo não informa. No `payload`, vira "Não informado". */
+  owner: string | null;
   /** Tarefa: `taskDate`. Chamado: abertura (`creationDate`), como data de referência para filtrar e ordenar. */
   scheduledAt: Date | null;
   /** RN-27: nulo até o mapeamento do chamado ser conferido. */
@@ -82,6 +84,8 @@ export function normalizeOperation(kind: OperationKind, input: unknown, opts: No
   const openedAt = isoOrNull(raw.creationDate, opts.timeZone);
   const taskDate = kind === 'task' ? isoOrNull(raw.taskDate, opts.timeZone) : null;
   const reference = kind === 'task' ? taskDate : openedAt;
+  // Tarefa: `userToName`. Chamado do AuvoDesk: `userResponsableName`; `responsableUserName` era o nome da versão Sites.
+  const owner = clean(raw.userToName || raw.userResponsableName || raw.responsableUserName) || null;
   const hasDetail = kind === 'task' && Boolean(raw.report || raw.questionnaires || raw.questionnaireAnswers || raw.checkInDate || raw.checkOutDate);
 
   return {
@@ -89,12 +93,13 @@ export function normalizeOperation(kind: OperationKind, input: unknown, opts: No
     sourceId,
     customerSourceId,
     status: clean(raw.taskStatus ?? raw.status, 100).slice(0, 60) || null,
+    owner,
     scheduledAt: reference ? new Date(reference) : null,
     closedAt: null,
     payload: {
       title: clean(kind === 'task' ? raw.orientation : raw.title || raw.description, 200) || `${kind === 'task' ? 'Tarefa' : 'Ticket'} Auvo ${sourceId}`,
       openedAt,
-      owner: clean(raw.userToName || raw.responsableUserName) || 'Não informado',
+      owner: owner ?? 'Não informado',
       finished: kind === 'task' && typeof raw.finished === 'boolean' ? raw.finished : null,
       firstAt: null,
       slaDue: null,

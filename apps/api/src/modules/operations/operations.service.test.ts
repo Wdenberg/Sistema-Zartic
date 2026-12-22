@@ -104,6 +104,22 @@ describe('OperationsService', () => {
       expect(page.nextCursor).toBeNull();
     });
 
+    it('busca (D10): número exato, responsável e cliente sem acento; aparada; vazia é sem filtro; só a organização do principal', async () => {
+      const ids = async (q: string) => (await service.list(principal(), query({ q }))).items.map((o) => `${o.kind}:${o.sourceId}`);
+      expect(await ids(' 501 ')).toEqual(['task:501']);
+      expect(await ids('50')).toEqual([]);
+      expect(await ids('tecnico ficticio')).toEqual(['task:502', 'task:501', 'task:503']);
+      expect(await ids('ATENDENTE')).toEqual(['ticket:77']);
+      expect(await ids('cliente ficticio 10')).toEqual(['ticket:77', 'task:501', 'task:503']);
+      expect(await ids('900')).toEqual([]);
+      expect(await ids('  ')).toEqual(['task:502', 'ticket:77', 'task:501', 'task:503']);
+    });
+
+    it('busca acima de 120 caracteres é recusada pelo schema', () => {
+      expect(listOperationsQuerySchema.safeParse({ q: 'x'.repeat(121) }).success).toBe(false);
+      expect(listOperationsQuerySchema.parse({ q: `  ${'x'.repeat(120)}  ` }).q).toHaveLength(120);
+    });
+
     it('chamado: `scheduledAt` nulo na resposta e `openedAt` com a abertura', async () => {
       const ticket = (await service.list(principal(), query({ kind: 'ticket' }))).items;
       expect(ticket).toHaveLength(1);
@@ -210,6 +226,7 @@ describe('OperationsService', () => {
       organizationId: ORG_A,
       customerId: null,
       kind: 'task',
+      owner: null,
       source: 'auvo',
       sourceId: '1',
       sourcePeriod: '2026-10',

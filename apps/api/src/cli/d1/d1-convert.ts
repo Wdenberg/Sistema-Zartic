@@ -330,6 +330,8 @@ export interface ConvertedOperation {
   sourcePeriod: string;
   customerId: string | null;
   status: string | null;
+  /** Responsável, na coluna da busca (D10): o `owner` do payload, até 250 caracteres; `null` sem responsável. */
+  owner: string | null;
   scheduledAt: Date | null;
   closedAt: Date | null;
   payload: Record<string, unknown>;
@@ -415,6 +417,8 @@ export function convertOperations(
       if (linkedTaskIds.length !== linked.length || (p.linkedTaskIds !== undefined && !Array.isArray(p.linkedTaskIds))) discard('linkedTaskIds', 'itens fora do formato');
       if (p.finished !== undefined && p.finished !== null && typeof p.finished !== 'boolean') discard('finished', 'valor fora do formato');
 
+      const ownerText = typeof p.owner === 'string' && p.owner.trim() && p.owner.trim() !== 'Não informado' ? p.owner.trim() : null;
+      if (ownerText && ownerText.length > 250) discard('owner', 'cortado em 250 caracteres na coluna da busca (o payload guarda o texto inteiro)');
       const payload: Record<string, unknown> = {
         title: typeof p.title === 'string' && p.title.trim() ? p.title.trim() : `${kind === 'task' ? 'Tarefa' : 'Ticket'} Auvo ${sourceId}`,
         openedAt,
@@ -439,6 +443,7 @@ export function convertOperations(
         sourcePeriod,
         customerId,
         status: status || null,
+        owner: ownerText ? ownerText.slice(0, 250) : null,
         scheduledAt: scheduled ? new Date(scheduled) : null,
         closedAt: (() => {
           const closed = isoOf(p.closedAt, 'closedAt');

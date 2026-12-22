@@ -1,4 +1,5 @@
 import { and, asc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { escapeLike } from '../../infra/db/search.js';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
 import { customers } from '../../infra/db/schema/index.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
@@ -67,11 +68,6 @@ export interface CustomersUnitOfWork {
 
 /** Linhas por INSERT ... ON CONFLICT (13 parâmetros por linha, bem abaixo do limite de 65.535). */
 export const UPSERT_CHUNK_SIZE = 500;
-
-/** Escapa `\`, `%` e `_` para LIKE/ILIKE (o escape padrão do PostgreSQL é `\`). */
-export function escapeLike(term: string): string {
-  return term.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
 
 const columns = {
   id: customers.id,

@@ -16,6 +16,8 @@ const PASSWORD = 'frase longa e memorável da dona';
 const NEW_PASSWORD = 'outra frase longa para a dona';
 const WRONG_PASSWORD = 'tentativa errada de senha 42';
 const MEMBER_PASSWORD = 'frase longa e memorável da pessoa';
+/** Termos de busca com dado pessoal: vão na query string e nunca no log (D10). */
+const SEARCH_TERMS = ['Moradora Sigilosa', 'Responsavel Reservado'];
 const none = { home: 'none', customers: 'none', records: 'none', reports: 'none', articles: 'none', integrations: 'none', admin: 'none' };
 
 /** E-mail completo: parte local seguida de `@domínio.tld`. A forma mascarada (`d***@…`) não casa. */
@@ -121,6 +123,10 @@ describe('nenhum segredo em log, auditoria ou resposta (varredura)', () => {
     expect((await call(owner, 'POST', '/api/integrations/auvo/customers-preview')).statusCode).toBe(200);
     for (const token of auvo.validTokens) remember('JWT do Auvo', token);
 
+    for (const [path, term] of [['/api/customers', SEARCH_TERMS[0]], ['/api/operations', SEARCH_TERMS[1]]] as const) {
+      expect((await call(owner, 'GET', `${path}?q=${encodeURIComponent(term ?? '')}&limit=5`)).statusCode).toBe(200);
+    }
+
     expect((await call(owner, 'POST', '/api/auth/logout')).statusCode).toBe(204);
   });
   afterAll(async () => ctx.close());
@@ -138,6 +144,17 @@ describe('nenhum segredo em log, auditoria ou resposta (varredura)', () => {
     expect(text).not.toContain('$argon2');
     expect(text).not.toMatch(/zsk_[A-Za-z0-9]/);
     expect(text).not.toMatch(/Bearer\s+[A-Za-z0-9._~+/-]{8,}/);
+  });
+
+  it('o log das requisições guarda o caminho sem a query string: a busca não aparece (D10)', () => {
+    const text = logLines.join('\n');
+    expect(logLines.some((l) => l.includes('"url":"/api/operations"'))).toBe(true);
+    expect(logLines.some((l) => l.includes('"url":"/api/customers"'))).toBe(true);
+    for (const term of SEARCH_TERMS) {
+      expect(text).not.toContain(term);
+      expect(text).not.toContain(encodeURIComponent(term));
+    }
+    expect(text).not.toContain('?q=');
   });
 
   it('o log não contém e-mail completo, só a forma mascarada (RNF-14)', () => {

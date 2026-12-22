@@ -166,7 +166,7 @@ describe('import:d1 (B10, integração)', () => {
     expect(task?.technicalDetail).toMatchObject({ collectedAt: '2026-11-03T21:00:00.000Z', times: [{ label: 'Check-in', value: '2026-11-03T11:31:00.000Z' }] });
     expect(task?.payload).toMatchObject({ openedAt: '2026-11-03T11:30:00.000Z', firstAt: null, customerSourceId: '100' });
     const [ticket] = await ctx.db.db.select().from(operations).where(and(eq(operations.organizationId, orgId), eq(operations.kind, 'ticket')));
-    expect(ticket).toMatchObject({ customerId: null, payload: expect.objectContaining({ customerSourceId: '999' }) });
+    expect(ticket).toMatchObject({ customerId: null, owner: 'Atendente', payload: expect.objectContaining({ customerSourceId: '999', owner: 'Atendente' }) });
     expect(first.taskCheck).toEqual({ required: 22, sampled: 22, failures: [] });
 
     // Revisão ligada ao UUID do atendimento.

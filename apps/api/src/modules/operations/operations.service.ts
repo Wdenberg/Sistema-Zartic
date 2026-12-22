@@ -20,7 +20,9 @@ const text = (v: unknown) => (typeof v === 'string' ? v : null);
 const iso = (v: unknown) => (typeof v === 'string' && isoDateTime.safeParse(v).success ? v : null);
 
 /** Colunas + `payload` (campos da versão Sites). Leitura defensiva: o `payload` é jsonb. Também usada pelos relatórios. */
-export function toOperationFields(r: StoredOperation): OperationFieldsDto {
+// O responsável da resposta vem do `payload` (com "Não informado"); a coluna `owner` existe só para a busca. Por isso o
+// relatório, que não lê a coluna, também monta os campos.
+export function toOperationFields(r: Omit<StoredOperation, 'owner'>): OperationFieldsDto {
   const p = isRecord(r.payload) ? r.payload : {};
   const detail = technicalDetailSchema.safeParse(r.technicalDetail);
   return {
@@ -89,6 +91,7 @@ export class OperationsService {
       kind: query.kind,
       from: query.from ? startOfDay(query.from, this.timeZone) : undefined,
       to: query.to ? startOfNextDay(query.to, this.timeZone) : undefined,
+      q: query.q || undefined,
       take: query.limit + 1,
       after,
     });

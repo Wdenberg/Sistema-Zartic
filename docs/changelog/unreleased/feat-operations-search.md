@@ -1,0 +1,6 @@
+- Atendimentos (`docs/spec/auvo-atendimentos.md`, RF-35, D10): `GET /api/operations` aceita `q` (até 120 caracteres), aditivo.
+  - `q` casa o número exato da OS ou do chamado, ou parte do responsável ou do nome do cliente, sem diferenciar maiúsculas nem acentos; o título fica de fora.
+  - Coluna nova `operations.owner` (migration `0007_operations_owner`, aceita pelo mantenedor), preenchida pela sincronização e pela migração do D1; a migration copiou o responsável do `payload` dos atendimentos já gravados.
+  - O responsável do chamado passa a vir de `userResponsableName`, o campo do AuvoDesk (antes, todo chamado ficava "Não informado"). Os chamados já gravados se corrigem na próxima sincronização de cada competência.
+- Logs (`SPEC.md` §10): a requisição entra no log sem a query string, para a busca não registrar nome de pessoa.
+- Front: campo de busca em Atendimentos (`/records`), enviado à API depois de uma pausa e fora da URL.
