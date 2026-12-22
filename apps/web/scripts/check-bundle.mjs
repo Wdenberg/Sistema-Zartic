@@ -3,9 +3,8 @@
 // - vendor (chunk "vendor": React, React DOM e as demais bibliotecas): até 100 KiB gzip;
 // - carga inicial de cada rota (o entry, os chunks que ele importa e, para rota carregada sob demanda, o chunk dela e
 //   os imports dele): até 150 KiB gzip.
-// Só JavaScript, gzip nível 9 (a mesma medida da linha de base do ADR). Os scripts legados de public/legacy/ aparecem
-// só como informação: somam-se à carga enquanto existirem e diminuem a cada F04.
-import { readdirSync, readFileSync } from 'node:fs';
+// Só JavaScript, gzip nível 9 (a mesma medida da linha de base do ADR). Desde o último F04 não há scripts legados.
+import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 const KiB = 1024;
@@ -61,15 +60,6 @@ for (const [key, chunk] of Object.entries(manifest)) {
     if (bytes > LIMITS.route) failures.push(`rota ${route} com ${kib(bytes).trim()}`);
   }
 }
-
-const legacyDir = new URL('legacy/', dist);
-let legacy = 0;
-try {
-  for (const name of readdirSync(legacyDir)) if (name.endsWith('.js')) legacy += gz(new URL(name, legacyDir));
-} catch {
-  // sem scripts legados: nada a informar
-}
-if (legacy) console.log(`\nScripts legados ainda carregados (só informação): ${kib(legacy)}`);
 
 if (failures.length) {
   console.error(`\nOrçamento de bundle estourado (ADR-013 §2.12): ${failures.join('; ')}`);

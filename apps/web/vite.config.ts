@@ -6,7 +6,7 @@ import { defineConfig, type ProxyOptions } from 'vite';
  * - Dev em :3000, a origem de PUBLIC_APP_URL no .env.example da API. /api e /health vão por proxy para a API local:
  *   mesma origem, como em produção, sem CORS (ADR-005).
  * - Build estático em dist/, com hash nos arquivos de dist/assets/. Em produção, o Caddy serve o dist (deploy/Caddyfile).
- * - public/ é copiado sem build: favicon, questionarios/ e os scripts legados (public/legacy/, scripts clássicos).
+ * - public/ é copiado sem build: o favicon e as páginas estáticas dos questionários (questionarios/).
  */
 const api: Record<string, ProxyOptions> = {
   '^/api/': { target: 'http://localhost:3333' },

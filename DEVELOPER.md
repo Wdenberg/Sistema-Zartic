@@ -33,10 +33,10 @@ zartic360/
 ├─ .env.example              # variáveis do Compose (copie para .env na raiz)
 ├─ pnpm-workspace.yaml
 └─ apps/
-   ├─ web/                   # front: SPA Vite + React + TypeScript, com o legado em public/legacy/ (ADR-013)
+   ├─ web/                   # front: SPA Vite + React + TypeScript (ADR-013)
    │  ├─ src/                # código novo (React)
    │  ├─ public/             # copiado sem build: legacy/ (scripts clássicos), questionarios/, favicon
-   │  ├─ tests/              # testes dos scripts legados (node --test) e a conferência das rotas do Caddyfile
+   │  ├─ tests/              # conferência das rotas do Caddyfile e da ausência dos globais do legado
    │  └─ Dockerfile          # build do dist no deploy (sem Node no servidor)
    └─ api/                   # backend Node.js + TypeScript
       ├─ src/                # código (ver AGENTS.md §3)
@@ -105,11 +105,11 @@ Verificação:
 **pnpm 12:** dependências com script de instalação precisam estar em `allowBuilds` no `pnpm-workspace.yaml` (hoje `argon2` e `esbuild`). O pnpm também recusa versões publicadas há menos de 1 dia (`minimumReleaseAge`); prefira uma versão anterior a adicionar exceções.
 
 **Front** (`apps/web`, ADR-013): em outro terminal, `pnpm --filter web dev`, em `http://localhost:3000`. O Vite faz proxy de `/api` e `/health` para `http://localhost:3333`, mantendo **a mesma origem**, como em produção. Não habilite CORS para contornar isso.
-- **Scripts:** `typecheck`, `lint`, `test` (Vitest, com testes de componente em jsdom, e, para os scripts legados, `node --test`), `e2e` (Playwright, §6.3), `build` (gera `apps/web/dist`, com hash nos arquivos de `dist/assets/`), `bundle:check` (orçamento do ADR-013 §2.12, sobre o `dist`), `gen:api` (tipos da API, abaixo) e `preview` (serve o `dist` em `:3000`, com o mesmo proxy).
+- **Scripts:** `typecheck`, `lint`, `test` (Vitest, com testes de componente em jsdom), `e2e` (Playwright, §6.3), `build` (gera `apps/web/dist`, com hash nos arquivos de `dist/assets/`), `bundle:check` (orçamento do ADR-013 §2.12, sobre o `dist`), `gen:api` (tipos da API, abaixo) e `preview` (serve o `dist` em `:3000`, com o mesmo proxy).
 - **Chamadas à API** (ADR-013 §2.4): só pelo cliente de `src/api/client.ts`, que cuida de CSRF, `X-Request-Id`, renovação da sessão e erros (`ApiError`). O ESLint recusa `fetch` fora de `src/api/`.
 - **Contrato mudou na API** (rota, schema): rode `pnpm --filter @zartic360/api test openapi-file -u`, que regrava `apps/api/openapi.json`, depois `pnpm --filter web gen:api`, que regrava `apps/web/src/api/schema.d.ts`, e revise as duas diferenças no mesmo PR. A CI falha se algum dos dois estiver desatualizado.
-- **Sessão e shell (F03):** o React cuida de `/login`, `/convite`, do bootstrap pelo `GET /api/auth/me`, do menu por escopo e do logout (`apps/web/README.md`, "Sessão, login e shell"). As telas legadas são desenhadas na área de conteúdo do shell.
-- **Legado:** os scripts de `public/legacy/` são carregados pelo `index.html` como scripts clássicos com `defer`, nesta ordem, sem passar pelo bundler. O `defer` os faz rodar depois do script do app, que instala as pontes `window.ZarticApi` e `window.ZarticSession`: os `api()` legados chamam a API pelo mesmo cliente, e o `can()` legado lê os escopos do `/me`. Cada módulo reescrito em React (F04) tira o script dele dali. As telas legadas cujas chamadas ainda não existem na API nova mostram a mensagem de erro da API.
+- **Sessão e shell (F03):** o React cuida de `/login`, `/convite`, do bootstrap pelo `GET /api/auth/me`, do menu por escopo e do logout (`apps/web/README.md`, "Sessão, login e shell").
+- **Sem legado:** os scripts clássicos da versão Sites e as pontes `window.Zartic*` saíram com a última F04 (ADR-013 §2.13). O ESLint recusa `window.Zartic*`, e `tests/no-legacy-globals.test.ts` confere o `index.html` e `public/`.
 - **Rotas do app:** ficam em `src/app/routes.ts`. O proxy de produção só entrega o `index.html` nelas (§7.4), e `tests/caddy-routes.test.ts` falha se o `deploy/Caddyfile` divergir. Rota nova de primeiro nível muda os dois no mesmo PR.
 - **Questionários** (`public/questionarios/`): em produção, só com sessão (§7.4). No dev server, abrem sem login.
 
@@ -223,7 +223,7 @@ Sem `--` antes do filtro: o pnpm 12 repassa o `--` ao Vitest, que então ignora 
 - **Contrato do armazenamento** (`test/contracts/`): a mesma suíte roda contra o driver local (pasta temporária) e, com `S3_TEST_*`, contra um S3 (§6.2). Inclui tentativas de *path traversal*.
 - Nunca use credenciais reais do Auvo em testes; o cliente Auvo recebe um `fetch` falso.
 
-Front: `pnpm --filter web test` (Vitest e os testes dos scripts legados) e `pnpm --filter web e2e` (§6.3).
+Front: `pnpm --filter web test` (Vitest) e `pnpm --filter web e2e` (§6.3).
 
 ### 6.1 Teste opcional de anexos contra o R2 de homologação (B07)
 

@@ -10,18 +10,16 @@ import { UserMenu } from './UserMenu.tsx';
 
 /**
  * Shell em React (ADR-013 §2.3): menu lateral por escopo, cabeçalho com o menu do usuário e, na área de conteúdo, a
- * tela da rota (`Outlet`): um módulo migrado em `/<módulo>` ou as telas legadas em `/` (`LegacyRoute`). O menu mostra
- * só o que o usuário pode ver (`<módulo>:view`); a API continua sendo a autoridade. A página atual vem do caminho; em
- * `/`, do legado, que decide a página pelo fragmento.
+ * tela da rota (`Outlet`): a visão geral em `/` ou um módulo em `/<módulo>`. O menu mostra só o que o usuário pode ver
+ * (`<módulo>:view`); a API continua sendo a autoridade. A página atual vem do caminho.
  */
 export function Shell({ me }: { me: Me }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [legacyPage, setLegacyPage] = useState<string | null>(null);
   const { pathname } = useLocation();
-  const page = moduleOfPath(pathname) ?? (pathname === '/' ? legacyPage : null);
+  const page = moduleOfPath(pathname) ?? (pathname === '/' ? 'home' : null);
   const items = NAV_ITEMS.filter((item) => hasScope(me.scopes, item.id));
   const current = NAV_ITEMS.find((item) => item.id === page);
-  const context = useMemo<ShellContext>(() => ({ me, setLegacyPage }), [me]);
+  const context = useMemo<ShellContext>(() => ({ me }), [me]);
 
   return (
     <>

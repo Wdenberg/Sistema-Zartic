@@ -5,9 +5,10 @@ import tseslint from 'typescript-eslint';
 
 /**
  * Lint do front (ADR-013 §2.1): as mesmas regras de TypeScript da API, mais as regras de hooks do React.
- * Os scripts legados (public/) e os testes deles (tests/*.cjs, tests/*.mjs) ficam de fora: saem com cada F04, e a F05
- * define as regras contra innerHTML com a lista de exceções do legado (ADR-013 §2.7).
+ * `public/` (favicon e as páginas estáticas dos questionários) fica de fora; o teste `tests/no-legacy-globals.test.ts`
+ * confere nele e no `index.html` que nenhum global `window.Zartic*` voltou (ADR-013 §2.3).
  */
+const LEGACY_GLOBAL_MESSAGE = 'As pontes window.Zartic* saíram com o último script legado (ADR-013 §2.3). Use módulos e o cliente de src/api/.';
 const FETCH_MESSAGE = 'Chame a API pelas funções de src/modules/<módulo>/api.ts, que usam o cliente de src/api/client.ts.';
 
 export default tseslint.config(
@@ -17,8 +18,6 @@ export default tseslint.config(
       'coverage/**',
       'node_modules/**',
       'public/**',
-      'tests/*.cjs',
-      'tests/*.mjs',
       'tests/fixtures/**',
       // Gerado do OpenAPI da API (`pnpm --filter web gen:api`).
       'src/api/schema.d.ts',
@@ -47,6 +46,17 @@ export default tseslint.config(
   {
     files: ['src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
+  },
+  {
+    // Sem globais do legado (ADR-013 §2.3): `window.ZarticApi`, `globalThis['ZarticSession']` e afins.
+    files: ['**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'MemberExpression[property.name=/^Zartic/]', message: LEGACY_GLOBAL_MESSAGE },
+        { selector: 'MemberExpression[property.value=/^Zartic/]', message: LEGACY_GLOBAL_MESSAGE },
+      ],
+    },
   },
   {
     // Só src/api/ chama fetch (ADR-013 §2.4): CSRF, renovação da sessão e erros ficam num lugar só.

@@ -1,27 +1,29 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onSessionEnded } from '../api/client.ts';
-import { LEGACY_MISSING_MESSAGE, type LegacyMount } from '../legacy/LegacyHost.tsx';
-import { installLegacySessionBridge } from '../legacy/session-bridge.ts';
 import { apiError, fakeMe, json, noContent, pathOf, stubApi } from '../test/api-stub.ts';
 import { renderAt, setBrowserPath } from '../test/render.tsx';
 import { AppRoutes } from './App.tsx';
 import { UserMenu } from './UserMenu.tsx';
 
-beforeAll(() => installLegacySessionBridge(window));
+const OVERVIEW = {
+  generatedAt: '2026-12-21T12:00:00.000Z',
+  customers: { active: 3 },
+  operations: { period: '2026-12', tasks: 5, tickets: 2 },
+  sync: { failed: 0 },
+  processes: null,
+};
 
-/** Função de montagem do legado simulada: guarda o contêiner, o `onPage` e o que a ponte tinha na hora da montagem. */
-function stubLegacyMount() {
-  const unmount = vi.fn();
-  const calls: { container: HTMLElement; onPage: (page: string) => void; scopes: readonly string[] | undefined }[] = [];
-  const mount = vi.fn<LegacyMount>((container, options) => {
-    calls.push({ container, onPage: options.onPage, scopes: window.ZarticSession?.current()?.scopes });
-    container.innerHTML = '<p>Tela legada</p>';
-    return unmount;
+/** API do shell: o `/me` com os escopos, a visão geral, os artigos e, para o resto, uma lista vazia. */
+function stubShell(scopes: string[]) {
+  return stubApi((request) => {
+    const path = pathOf(request);
+    if (path === '/api/auth/me') return json(200, fakeMe(scopes));
+    if (path === '/api/overview') return json(200, OVERVIEW);
+    if (path === '/api/articles') return json(200, { items: [] });
+    return json(200, { items: [], nextCursor: null });
   });
-  Object.defineProperty(window, 'ZarticLegacyMount', { value: mount, configurable: true, writable: true });
-  return { mount, unmount, calls };
 }
 
 let ended: ReturnType<typeof vi.fn<(event: unknown) => void>>;
@@ -35,69 +37,43 @@ afterEach(() => {
   cleanup();
   stopListening();
   vi.unstubAllGlobals();
-  Reflect.deleteProperty(window, 'ZarticLegacyMount');
 });
 afterAll(() => setBrowserPath('/'));
 
 describe('bootstrap e shell', () => {
-  it('menu por escopo: só os módulos com <módulo>:view; a sessão vai para a ponte antes da montagem do legado', async () => {
-    stubApi(() => json(200, fakeMe(['articles:edit', 'articles:view', 'home:view'])));
-    const legacy = stubLegacyMount();
+  it('menu por escopo: só os módulos com <módulo>:view; a visão geral abre na área de conteúdo', async () => {
+    stubShell(['articles:edit', 'articles:view', 'home:view']);
     renderAt('/', <AppRoutes />);
 
     const nav = await screen.findByRole('navigation', { name: 'Principal' });
     expect([...nav.querySelectorAll('a')].map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
-      ['Visão geral', '/#/home'],
-      ['Artigos 360', '/#/articles'],
+      ['Visão geral', '/'],
+      ['Artigos 360', '/articles'],
     ]);
     expect(screen.queryByText('Administração')).toBeNull();
-
-    expect(legacy.mount).toHaveBeenCalledTimes(1);
-    expect(legacy.calls[0]?.scopes).toEqual(['articles:edit', 'articles:view', 'home:view']);
-    expect(legacy.calls[0]?.container.textContent).toBe('Tela legada');
-    expect(legacy.calls[0]?.container.closest('main')?.id).toBe('main');
+    const heading = await screen.findByRole('heading', { name: 'Uma visão de toda a operação.' });
+    expect(heading.closest('main')?.id).toBe('main');
+    expect(screen.getByRole('link', { name: 'Visão geral' }).getAttribute('aria-current')).toBe('page');
+    expect(document.querySelector('.crumb strong')?.textContent).toBe('Visão geral');
   });
 
-  it('a página atual vem do legado: item ativo e trilha', async () => {
-    stubApi(() => json(200, fakeMe(['articles:view', 'home:view'])));
-    const legacy = stubLegacyMount();
-    renderAt('/', <AppRoutes />);
-    await screen.findByRole('navigation', { name: 'Principal' });
-
-    act(() => legacy.calls[0]?.onPage('articles'));
+  it('a página atual vem do caminho: item ativo e trilha', async () => {
+    stubShell(['articles:view', 'home:view']);
+    renderAt('/articles', <AppRoutes />);
+    await screen.findByRole('heading', { name: 'Artigos 360' });
 
     expect(screen.getByRole('link', { name: 'Artigos 360' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'Visão geral' }).getAttribute('aria-current')).toBeNull();
     expect(document.querySelector('.crumb strong')?.textContent).toBe('Artigos 360');
   });
 
-  it('sair do shell desmonta o legado', async () => {
-    stubApi(() => json(200, fakeMe(['home:view'])));
-    const legacy = stubLegacyMount();
-    const view = renderAt('/', <AppRoutes />);
-    await screen.findByRole('navigation', { name: 'Principal' });
-
-    view.unmount();
-
-    expect(legacy.unmount).toHaveBeenCalledTimes(1);
-  });
-
-  it('sem a função de montagem (script legado não carregou): aviso em PT-BR', async () => {
-    stubApi(() => json(200, fakeMe(['home:view'])));
-    renderAt('/', <AppRoutes />);
-
-    expect(await screen.findByText(LEGACY_MISSING_MESSAGE)).toBeTruthy();
-  });
-
   it('401: "Sua sessão terminou", sem desenhar o shell; quem navega é o listener do cliente', async () => {
     stubApi(() => apiError(401, 'UNAUTHENTICATED', 'Sessão não encontrada.'));
-    const legacy = stubLegacyMount();
     renderAt('/', <AppRoutes />);
 
     expect(await screen.findByText('Sua sessão terminou.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Entrar novamente' })).toBeTruthy();
     expect(ended).toHaveBeenCalledTimes(1);
-    expect(legacy.mount).not.toHaveBeenCalled();
   });
 
   it('403: "Você não tem permissão para esta operação." com o código, sem encerrar a sessão', async () => {
@@ -113,7 +89,6 @@ describe('bootstrap e shell', () => {
   it('erro do servidor no bootstrap: aviso com o código e nova tentativa que abre o shell', async () => {
     let fail = true;
     stubApi(() => (fail ? apiError(500, 'INTERNAL_ERROR', 'Erro interno. Tente novamente.', 'req-500') : json(200, fakeMe(['home:view']))));
-    stubLegacyMount();
     renderAt('/', <AppRoutes />);
 
     expect(await screen.findByText('Erro interno. Tente novamente.')).toBeTruthy();
@@ -155,73 +130,69 @@ describe('menu do usuário', () => {
 });
 
 describe('rotas (ADR-013 §2.6)', () => {
-  const emptyList = () => json(200, { items: [], nextCursor: null });
-
   it.each([
-    ['/articles', '/#/articles'],
     ['/qualquer', '/'],
-  ])('%s → %s (módulo ainda não migrado: a tela é a legada)', async (path, target) => {
-    stubApi(() => json(200, fakeMe(['home:view'])));
-    stubLegacyMount();
+    ['/#/home', '/'],
+    ['/#/articles', '/articles'],
+    ['/#articles/x', '/articles'],
+  ])('%s → %s', async (path, target) => {
+    stubShell(['articles:view', 'home:view']);
     renderAt(path, <AppRoutes />);
 
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(target));
   });
 
+  it('fragmento que não é endereço antigo fica em / com a visão geral', async () => {
+    stubShell(['home:view']);
+    renderAt('/#main', <AppRoutes />);
+
+    expect(await screen.findByRole('heading', { name: 'Uma visão de toda a operação.' })).toBeTruthy();
+    expect(screen.getByTestId('location').textContent).toBe('/#main');
+  });
+
   it.each([
-    // Com Visão geral liberada, o início seria o legado: só o redirecionamento do fragmento leva a /admin.
     ['/#/admin', '/admin', ['admin:view', 'home:view']],
     ['/#/admin/usuarios', '/admin', ['admin:view', 'home:view']],
     ['/admin/usuarios', '/admin', ['admin:view', 'home:view']],
-    // Com só a Administração liberada, o início é ela.
+    // Sem a Visão geral, o início é a primeira área liberada.
     ['/', '/admin', ['admin:view']],
-  ])('%s → %s (Administração migrada; escopos %j)', async (path, target, scopes) => {
-    stubApi((request) => (pathOf(request) === '/api/auth/me' ? json(200, fakeMe(scopes)) : emptyList()));
-    const legacy = stubLegacyMount();
+  ])('%s → %s (escopos %j)', async (path, target, scopes) => {
+    stubShell(scopes);
     renderAt(path, <AppRoutes />);
 
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(target));
     expect(await screen.findByRole('heading', { name: 'Usuários e permissões' })).toBeTruthy();
-    expect(legacy.mount).not.toHaveBeenCalled();
   });
 
-  it('menu: módulo migrado aponta para /<módulo> e marca o item e a trilha; legado aponta para /#/<módulo>', async () => {
-    stubApi((request) => (pathOf(request) === '/api/auth/me' ? json(200, fakeMe(['admin:view', 'home:view'])) : emptyList()));
-    stubLegacyMount();
+  it('sem nenhuma área liberada: "Área sem permissão" em /, sem link e sem chamar a API', async () => {
+    const sent = stubShell([]);
+    renderAt('/', <AppRoutes />);
+
+    expect(await screen.findByRole('heading', { name: 'Área sem permissão' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Ir para uma área autorizada' })).toBeNull();
+    expect(sent.map(pathOf)).toEqual(['/api/auth/me']);
+  });
+
+  it('menu: cada item aponta para o caminho do módulo, e a visão geral para /', async () => {
+    stubShell(['admin:view', 'home:view']);
     renderAt('/admin', <AppRoutes />);
 
     const nav = await screen.findByRole('navigation', { name: 'Principal' });
-    expect([...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/#/home', '/admin']);
+    expect([...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/', '/admin']);
     expect(screen.getByRole('link', { name: 'Administração' }).getAttribute('aria-current')).toBe('page');
     expect(document.querySelector('.crumb strong')?.textContent).toBe('Administração');
   });
 
   it('/#/admin sem admin:view: vai para /admin e mostra "Área sem permissão", sem chamar a Administração', async () => {
-    const sent = stubApi(() => json(200, fakeMe(['customers:view', 'home:view'])));
-    const legacy = stubLegacyMount();
+    const sent = stubShell(['customers:view', 'home:view']);
     renderAt('/#/admin', <AppRoutes />);
 
     expect(await screen.findByRole('heading', { name: 'Área sem permissão' })).toBeTruthy();
     expect(screen.getByTestId('location').textContent).toBe('/admin');
-    expect(legacy.mount).not.toHaveBeenCalled();
     expect(sent.map(pathOf)).toEqual(['/api/auth/me']);
   });
 
-  it('/#/articles continua no legado, mesmo com os módulos migrados liberados', async () => {
-    stubApi(() =>
-      json(
-        200,
-        fakeMe(['admin:view', 'articles:view', 'customers:view', 'integrations:view', 'processes:view', 'records:view', 'recruitment:view', 'reports:view']),
-      ),
-    );
-    const legacy = stubLegacyMount();
-    renderAt('/#/articles', <AppRoutes />);
-
-    await waitFor(() => expect(legacy.mount).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId('location').textContent).toBe('/#/articles');
-  });
-
-  it('/#/recruitment (Recrutamento migrado): vai para /recruitment, sem montar o legado', async () => {
+  it('/#/recruitment vai para /recruitment', async () => {
     stubApi((request) =>
       pathOf(request) === '/api/auth/me'
         ? json(200, fakeMe(['home:view', 'recruitment:view']))
@@ -231,17 +202,15 @@ describe('rotas (ADR-013 §2.6)', () => {
             ? json(200, { Olinda: '', Paiva: '', radiusKm: 10, revision: null, updatedAt: null })
             : pathOf(request) === '/api/recruitment/questionnaires'
               ? json(200, { items: [] })
-              : emptyList(),
+              : json(200, { items: [], nextCursor: null }),
     );
-    const legacy = stubLegacyMount();
     renderAt('/#/recruitment', <AppRoutes />);
 
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/recruitment'));
     expect(await screen.findByRole('heading', { name: 'Encontre quem combina com a operação.' })).toBeTruthy();
-    expect(legacy.mount).not.toHaveBeenCalled();
   });
 
-  it('/#/processes (Processos migrado): vai para /processes, sem montar o legado', async () => {
+  it('/#/processes vai para /processes', async () => {
     stubApi((request) =>
       pathOf(request) === '/api/auth/me'
         ? json(200, fakeMe(['home:view', 'processes:view']))
@@ -249,24 +218,20 @@ describe('rotas (ADR-013 §2.6)', () => {
           ? json(200, { templates: [], indicators: [] })
           : pathOf(request) === '/api/processes/summary'
             ? json(200, { runs: 0, steps: { open: 0, unassigned: 0, late: 0, completed: 0, completedWithOriginalDue: 0, completedOnTime: 0 }, hours: 0 })
-            : emptyList(),
+            : json(200, { items: [], nextCursor: null }),
     );
-    const legacy = stubLegacyMount();
     renderAt('/#/processes', <AppRoutes />);
 
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/processes'));
     expect(await screen.findByRole('heading', { name: 'Processos e prazos' })).toBeTruthy();
-    expect(legacy.mount).not.toHaveBeenCalled();
   });
 
-  it('/#/reports (Relatórios migrado): vai para /reports, sem montar o legado', async () => {
+  it('/#/reports vai para /reports', async () => {
     stubApi(() => json(200, fakeMe(['home:view', 'reports:view'])));
-    const legacy = stubLegacyMount();
     renderAt('/#/reports', <AppRoutes />);
 
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/reports'));
     expect(await screen.findByRole('heading', { name: 'Relatórios técnicos' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Relatórios mensais' }).getAttribute('href')).toBe('/reports');
-    expect(legacy.mount).not.toHaveBeenCalled();
   });
 });

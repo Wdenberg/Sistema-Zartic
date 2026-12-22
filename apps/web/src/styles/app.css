@@ -129,3 +129,10 @@ a.tab{text-decoration:none}
 .technical-modal .notice{margin:0 0 16px}
 /* Na impressão a célula do registro cai para 8px (internal.css); o texto secundário acompanha, menor que a linha principal. */
 @media print{.report-page-notice{display:none!important}.report360 .report-ledger td small{font-size:7px!important}}
+
+/* Visão geral e Artigos 360 (F04 artigos-visao-geral): os cartões são links para a área ou para o artigo. */
+.overview-stats{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+a.stat,a.article-card{display:block;color:inherit;text-decoration:none}
+a.stat:hover{border-color:#cfd9e6}
+a.stat:focus-visible,a.article-card:focus-visible{outline:2px solid #b4922a;outline-offset:3px}
+.internal-grid>.notice{align-self:start}

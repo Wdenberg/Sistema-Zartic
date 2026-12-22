@@ -1,6 +1,6 @@
 # Front do Zartic 360°
 
-SPA estática **Vite + React + TypeScript**, servida pelo Caddy na mesma origem da API ([ADR-013](../../docs/ADR/013-estrategia-frontend.md)). Os módulos migram do JavaScript legado para React um a um (F04). Até o último, o legado convive no mesmo `index.html`.
+SPA estática **Vite + React + TypeScript**, servida pelo Caddy na mesma origem da API ([ADR-013](../../docs/ADR/013-estrategia-frontend.md)). Todos os módulos foram reescritos em React na F04. O JavaScript legado da versão Sites saiu com o último deles (Visão geral e Artigos 360).
 
 O que cada tela faz está na especificação: [`SPEC.md`](../../SPEC.md) e [`docs/spec/`](../../docs/spec/). Como rodar o projeto inteiro: [`DEVELOPER.md`](../../DEVELOPER.md) §3.
 
@@ -12,8 +12,8 @@ Na raiz do repositório:
 |---|---|
 | `pnpm --filter web dev` | Servidor de desenvolvimento em `http://localhost:3000`, com proxy de `/api` e `/health` para a API em `localhost:3333` (mesma origem, sem CORS) |
 | `pnpm --filter web typecheck` | TypeScript com as flags da API (`strict`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`) |
-| `pnpm --filter web lint` | ESLint com `typescript-eslint` e as regras de hooks do React |
-| `pnpm --filter web test` | Vitest (código novo, com testes de componente em jsdom, e rotas do proxy) e `node --test` (scripts legados) |
+| `pnpm --filter web lint` | ESLint com `typescript-eslint` e as regras de hooks do React; recusa `fetch` fora de `src/api/` e qualquer `window.Zartic*` (ADR-013 §2.3) |
+| `pnpm --filter web test` | Vitest: testes de componente em jsdom, a conferência das rotas do proxy e a de que nenhum global `window.Zartic*` voltou |
 | `pnpm --filter web e2e` | Playwright contra a API local e um banco descartável (abaixo, "E2E") |
 | `pnpm --filter web build` | Arquivos estáticos em `apps/web/dist`, com hash nos arquivos de `dist/assets/` |
 | `pnpm --filter web bundle:check` | Orçamento de bundle (ADR-013 §2.12) sobre o `dist`: vendor até 100 KiB gzip, carga inicial de cada rota até 150 KiB gzip |
@@ -33,49 +33,44 @@ Toda chamada à API passa por `src/api/client.ts` (ADR-013 §2.4; `SPEC.md` §8.
 
 - **`/login`**: e-mail e senha pelo cliente (`api.POST('/api/auth/login')`), com o `autocomplete` do navegador e nada guardado em JS. Erro: a mensagem da API; 429 tem mensagem própria. Com sessão válida, segue direto para o `next`.
 - **`next`** (`src/auth/next.ts`, ADR-013 §2.6): só rotas do app (`/#/<módulo>` no caminho `/`, `/<módulo>`) e `/questionarios/…`. Qualquer outro valor vira `/`.
-- **`/convite`**: o `main.tsx` lê o token do fragmento (`#token=…`) e o tira da barra antes do router e dos scripts legados (`src/auth/invite-token.ts`). A tela mostra a política de senha (RNF-02) antes do envio; convite inválido ou vencido mostra a orientação da API.
+- **`/convite`**: o `main.tsx` lê o token do fragmento (`#token=…`) e o tira da barra antes do router (`src/auth/invite-token.ts`). A tela mostra a política de senha (RNF-02) antes do envio; convite inválido ou vencido mostra a orientação da API.
 - **Bootstrap** (`src/app/SessionGate.tsx`): `GET /api/auth/me` na consulta `['auth', 'me']`. Sem sessão, o cliente já navega para `/login?next=<tela atual>` (`onSessionEnded`); nenhum outro redirecionamento é registrado.
 - **Logout** (menu do usuário): `POST /api/auth/logout` e navegação completa para `/login`, também com 401, ou com 403 sem o cookie CSRF (outra aba já saiu). Em falha de rede, 5xx ou 403 com o cookie presente (corrida com a renovação de outra aba, `SPEC.md` §8.2), o servidor pode não ter encerrado a sessão: o login abre com `?saida=erro`, mostra o aviso com o código e oferece sair de novo, sem voltar sozinho para o app.
-- **Menu por escopo**: cada item aparece com `<módulo>:view`; as ações das telas legadas pedem `<módulo>:edit`. É só experiência: a API continua sendo a autoridade, e um 403 dela mostra o aviso sem encerrar a sessão.
-- **Avisos de erro** (`src/components/ErrorNotice.tsx`): a `message` da API e, em "Detalhes", o `requestId` (`userMessage`). Nunca stack, código interno ou corpo da resposta. As telas legadas mostram só a `message` até a F04 de cada módulo.
-- **Módulos migrados** (F04) ficam em `/<módulo>` (lista em `MIGRATED_MODULE_IDS`, `src/app/routes.ts`), cada um num chunk carregado sob demanda. O `/#/<módulo>` antigo redireciona para lá, e o menu aponta para lá. Nos formulários, `fieldErrors()` leva o `400` a cada campo, e `MutationError` mostra o `409 REVISION_CONFLICT` como "Este registro mudou em outra sessão", com "Recarregar".
+- **Menu por escopo**: cada item aparece com `<módulo>:view`; as ações das telas pedem `<módulo>:edit`. É só experiência: a API continua sendo a autoridade, e um 403 dela mostra o aviso sem encerrar a sessão.
+- **Avisos de erro** (`src/components/ErrorNotice.tsx`): a `message` da API e, em "Detalhes", o `requestId` (`userMessage`). Nunca stack, código interno ou corpo da resposta.
+- **Módulos** (F04) ficam em `/<módulo>` (`MODULE_IDS`, `src/app/routes.ts`), cada um num chunk carregado sob demanda; a Visão geral fica em `/`. O endereço antigo `/#/<módulo>` (e `/#/home`) redireciona para lá (`src/app/HomeRoute.tsx`). Sem `home:view`, `/` leva à primeira área liberada. Nos formulários, `fieldErrors()` leva o `400` a cada campo, e `MutationError` mostra o `409 REVISION_CONFLICT` como "Este registro mudou em outra sessão", com "Recarregar".
 
 ## Estrutura
 
 ```
 apps/web/
-├─ index.html          # #root (React), o diálogo e o aviso do legado e os scripts legados (defer), em ordem
+├─ index.html          # só o #root e o script do app
 ├─ src/
-│  ├─ main.tsx         # CSS, token do convite, pontes do legado e montagem do React (depois do DOMContentLoaded)
+│  ├─ main.tsx         # CSS, token do convite e montagem do React
 │  ├─ api/             # cliente único: client.ts, session-fetch.ts, errors.ts e schema.d.ts (gerado)
 │  ├─ app/             # App, rotas (routes.ts), bootstrap da sessão, shell, menu do usuário e React Query
 │  ├─ auth/            # login, convite, next seguro, logout e a consulta da sessão
 │  ├─ components/      # compartilhados: aviso de erro, ícones, marca, janela, estados de carga, campo para copiar
 │  ├─ lib/             # utilitários sem regra de módulo: datas no fuso da empresa, debounce, baixar um texto como arquivo
-│  ├─ legacy/          # pontes para os scripts legados (window.ZarticApi, window.ZarticSession) e LegacyHost
-│  ├─ modules/<m>/     # módulos migrados na F04 (ADR-013 §2.2): api.ts, pages/, components/; hoje admin, customers, operations (/records) e integrations
+│  ├─ modules/<m>/     # módulos migrados na F04 (ADR-013 §2.2): api.ts, pages/, components/; overview (/), articles, admin, customers, operations (/records), integrations, reports, processes e recruitment
 │  ├─ test/            # apoio dos testes de componente (API simulada no fetch, render com os provedores)
 │  └─ styles/          # CSS atual, importado pelo Vite
 ├─ public/             # copiado sem build
-│  ├─ legacy/          # scripts legados (clássicos, fora do bundler)
+│  ├─ favicon.svg
 │  └─ questionarios/   # questionários presenciais (URLs são contrato da API)
 ├─ e2e/                # Playwright: seed do banco descartável e os cenários da F03 e da F04
 ├─ scripts/            # check-bundle.mjs
-├─ tests/              # testes dos scripts legados e a conferência das rotas do Caddyfile
+├─ tests/              # conferência das rotas do Caddyfile e da ausência dos globais do legado
 └─ Dockerfile          # build do dist no deploy, sem Node no servidor
 ```
 
-## Legado
+## Fim do legado
 
-- Os scripts de `public/legacy/` compartilham declarações de topo, por isso entram como scripts clássicos, na ordem do `index.html`, sem passar pelo bundler. Cada F04 tira do `index.html` o script do módulo migrado e apaga o código dele.
-- Eles têm `defer`: scripts `defer` e módulos rodam na ordem do documento, então os legados rodam depois do script do app, que instala as pontes `window.ZarticApi` e `window.ZarticSession`. Os `api()` do `internal.js` (artigos e visão geral, os últimos no legado) chamam `window.ZarticApi.request(método, caminho, corpo)`, com os caminhos antigos. A ponte é congelada e fixa no `window` (não pode ser trocada nem apagada). Se o módulo do app não carregar, ela não existe, e os `api()` mostram "Não foi possível carregar o aplicativo. Atualize a página.".
-- Desde a F03, o shell (menu, cabeçalho, menu do usuário) é do React. O `internal.js` não desenha nada ao carregar: define `window.ZarticLegacyMount(contêiner, { onPage })`, que o `LegacyHost` chama com a sessão já carregada, e desenha só a área de conteúdo nesse contêiner. O `can()` legado lê os escopos do `/me` pela ponte `window.ZarticSession` (só leitura).
-- As chamadas legadas que ainda não existem na API nova falham com a mensagem da API, sem quebrar o carregamento. Nenhum usuário vê esse estado: a produção segue na versão anterior até o corte (F08).
-- Os testes de `tests/*.cjs` e `tests/*.mjs` cobrem os scripts legados e saem junto com eles.
+Os scripts clássicos de `public/legacy/` (`core.js`, `icons.js`, `internal.js` e, antes deles, um por módulo), as pontes `window.ZarticApi`, `window.ZarticSession` e `window.ZarticLegacyMount` e o `LegacyHost` saíram com a F04 de Visão geral e Artigos 360 (ADR-013 §2.13). Para não voltarem: o ESLint recusa qualquer `window.Zartic*` no código, e `tests/no-legacy-globals.test.ts` confere o `index.html` e `public/`.
 
 ## E2E (Playwright)
 
-Os cenários de `e2e/` sobem a API (com as migrations) e o Vite, semeiam um banco **descartável e vazio** e testam login, convite, renovação da sessão, menu por escopo e logout (F03) e as telas migradas na F04: a Administração (convite com o link copiado, edição com `409`, suspensão, histórico, consulta sem `admin:edit` e `403`) e Clientes (cadastro com erro de campo, importação e reimportação de CSV, modelo para baixar, busca e situação na API, "Carregar mais", Auvo sem credencial com `422`, consulta sem `customers:edit` e `403`), Integrações (credenciais em branco com `400` no campo, sincronização sem credencial com `422` gravada na conferência, atalho para a importação de Clientes), Atendimentos (lista com "Carregar mais", tipo, período e cliente na API, a ficha técnica sem credencial com `422`, consulta sem `records:edit`/`integrations:edit` e `403`) e Relatórios (cliente e competência na URL só como UUID e datas, filtros do registro consolidado, ficha conferida com `409` de outra sessão, revisão do período, CSV da API, impressão, consulta das fichas sem credencial com `422`, abertura pela lista de Clientes, consulta sem `reports:edit` e `403`) e Processos (início pelo modelo com `400` no campo, responsável, prazo e status da etapa, conclusão sem anexo com `422`, envio e download de PDF, último anexo da etapa concluída com `422` ao remover, `409` de outra sessão com o texto preservado, consulta sem `processes:edit` e `403`) e Recrutamento (ordem da triagem calculada na API, critério, base e seleção na URL, revisão com distância e evidência, `409` de outra sessão com o texto preservado, cadastro manual com `400` no campo, bases da vaga, importação de um resultado de questionário e a revisão dele, CSV da API, consulta sem `recruitment:edit` e `403`). Os atendimentos e os candidatos vêm do seed, gravados direto no banco. O Auvo de verdade nunca é chamado.
+Os cenários de `e2e/` sobem a API (com as migrations) e o Vite, semeiam um banco **descartável e vazio** e testam login, convite, renovação da sessão, menu por escopo e logout (F03) e as telas migradas na F04: a Administração (convite com o link copiado, edição com `409`, suspensão, histórico, consulta sem `admin:edit` e `403`) e Clientes (cadastro com erro de campo, importação e reimportação de CSV, modelo para baixar, busca e situação na API, "Carregar mais", Auvo sem credencial com `422`, consulta sem `customers:edit` e `403`), Integrações (credenciais em branco com `400` no campo, sincronização sem credencial com `422` gravada na conferência, atalho para a importação de Clientes), Atendimentos (lista com "Carregar mais", tipo, período e cliente na API, a ficha técnica sem credencial com `422`, consulta sem `records:edit`/`integrations:edit` e `403`) e Relatórios (cliente e competência na URL só como UUID e datas, filtros do registro consolidado, ficha conferida com `409` de outra sessão, revisão do período, CSV da API, impressão, consulta das fichas sem credencial com `422`, abertura pela lista de Clientes, consulta sem `reports:edit` e `403`) e Processos (início pelo modelo com `400` no campo, responsável, prazo e status da etapa, conclusão sem anexo com `422`, envio e download de PDF, último anexo da etapa concluída com `422` ao remover, `409` de outra sessão com o texto preservado, consulta sem `processes:edit` e `403`) e Recrutamento (ordem da triagem calculada na API, critério, base e seleção na URL, revisão com distância e evidência, `409` de outra sessão com o texto preservado, cadastro manual com `400` no campo, bases da vaga, importação de um resultado de questionário e a revisão dele, CSV da API, consulta sem `recruitment:edit` e `403`), Visão geral (os indicadores de `/api/overview`, o link de cada um para a área, nenhum script legado na página) e Artigos 360 (menu e endereço antigo, busca na tela, leitura em `/articles/<id>`, artigo inexistente, membro sem `articles:view` com "Área sem permissão" e `403`). Os atendimentos e os candidatos vêm do seed, gravados direto no banco. O Auvo de verdade nunca é chamado.
 
 - Portas: a API em `:3333` (o alvo do proxy do Vite) e o front em `:3100`, que é o `PUBLIC_APP_URL` do E2E. As duas precisam estar livres: o Playwright nunca reaproveita um servidor de pé (seria o de desenvolvimento, com o seu banco).
 - O access dura 60 s nesse ambiente (o mínimo aceito), e os segredos são fixos e só de teste (`e2e/env.ts`).
