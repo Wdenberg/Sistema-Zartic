@@ -40,6 +40,10 @@ export function ArticlesPage() {
           />
         </label>
       </div>
+      {/* A lista muda a cada tecla: o resultado da busca é anunciado a quem usa leitor de tela. */}
+      <p className="sr-only" role="status">
+        {search.trim() && articles.data ? (found.length === 1 ? '1 artigo encontrado.' : `${found.length} artigos encontrados.`) : ''}
+      </p>
       {id && articles.data && !opened && (
         <div className="notice" role="alert">
           <Icon name="info" size={17} />

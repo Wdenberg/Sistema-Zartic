@@ -63,8 +63,10 @@ describe('artigos', () => {
     fireEvent.change(screen.getByLabelText('Pesquisar artigos'), { target: { value: 'CAMERAS' } });
     expect(screen.queryByRole('link', { name: /O acesso facial/ })).toBeNull();
     expect(screen.getByRole('link', { name: /Câmeras sem imagem/ })).toBeTruthy();
+    expect(screen.getByText('1 artigo encontrado.').getAttribute('role')).toBe('status');
     fireEvent.change(screen.getByLabelText('Pesquisar artigos'), { target: { value: 'nada disso' } });
     expect(screen.getByText('Nenhum artigo encontrado.')).toBeTruthy();
+    expect(screen.getByText('0 artigos encontrados.').getAttribute('role')).toBe('status');
 
     expect(screen.getByTestId('location').textContent).toBe('/articles');
     expect(callsOf(sent)).toEqual(['GET /api/articles']);
@@ -73,7 +75,9 @@ describe('artigos', () => {
   it('abre o artigo em /articles/<id>, com lista e parágrafo; fechar volta à lista', async () => {
     stubArticles();
     renderAt('/articles', <AppRoutes />);
-    fireEvent.click(await screen.findByRole('link', { name: /O acesso facial não reconheceu/ }));
+    const card = await screen.findByRole('link', { name: /O acesso facial não reconheceu/ });
+    card.focus();
+    fireEvent.click(card);
 
     const dialog = await screen.findByRole('dialog', { name: 'O acesso facial não reconheceu. E agora?' });
     expect(screen.getByTestId('location').textContent).toBe('/articles/acesso');
@@ -84,6 +88,8 @@ describe('artigos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fechar janela' }));
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/articles'));
     expect(screen.queryByRole('dialog')).toBeNull();
+    // O foco volta ao cartão que abriu o artigo.
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: /O acesso facial não reconheceu/ }));
   });
 
   it('id desconhecido: aviso, sem janela; a lista continua', async () => {
