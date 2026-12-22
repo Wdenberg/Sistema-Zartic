@@ -54,7 +54,7 @@ a.button{text-decoration:none}
 
 /* Administração (F04). */
 .user-self{font-weight:500;color:#8193ab}
-.audit-filters{align-items:flex-end}
+.audit-filters{align-items:flex-end}.audit-filters .text-link{align-self:center}
 .audit-changes{margin:0;display:grid;gap:6px}
 .audit-changes>div{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:10px}
 .audit-changes dt{font-weight:600;color:#365576}

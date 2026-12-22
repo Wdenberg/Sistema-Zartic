@@ -161,6 +161,11 @@ describe('ações por escopo', () => {
     expect(within(await card('Ana Analista')).getByRole('button', { name: 'Suspender' })).toBeTruthy();
     expect(within(await card('Bruno Convidado')).getByRole('button', { name: 'Cancelar convite' })).toBeTruthy();
     expect(within(await card('Carla Suspensa')).getByRole('button', { name: 'Reativar' })).toBeTruthy();
+
+    // O nome repete em todo cartão; a descrição diz de quem é o botão (leitor de tela).
+    expect(screen.getByRole('button', { name: 'Suspender', description: 'Ana Analista' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancelar convite', description: 'Bruno Convidado' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Histórico', description: 'Carla Suspensa' })).toBeTruthy();
   });
 
   it('sem admin:view: área sem permissão e nenhuma chamada da Administração', async () => {
@@ -536,6 +541,8 @@ describe('situação e convite pendente', () => {
     const cancel = await dialog('Cancelar convite');
     fireEvent.click(within(cancel).getByRole('button', { name: 'Cancelar convite' }));
     expect(await screen.findByText('Convite de Bruno Convidado cancelado.')).toBeTruthy();
+    // O cartão sai da lista; o foco vai para o aviso, e não para o <body>.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText('Convite de Bruno Convidado cancelado.').closest('[role="status"]')));
 
     const writes = sent.filter((request) => request.method !== 'GET');
     expect(writes.map((request) => `${request.method} ${new URL(request.url).pathname}`)).toEqual([

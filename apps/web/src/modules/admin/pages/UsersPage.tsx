@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { hasScope, type Me } from '../../../auth/session.ts';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
@@ -47,6 +47,10 @@ export function UsersPage({ me }: { me: Me }) {
   const users = useInfiniteQuery(usersQuery(status));
   const [open, setOpen] = useState<Open | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  // O cartão do convite cancelado some da lista: o foco que a janela devolveu a ele iria para o <body>. Ele vai para o
+  // aviso, que o leitor de tela anuncia. O aviso nasce de novo a cada ação (a ação limpa o anterior), e o React liga o
+  // ref depois de a janela fechar e devolver o foco, então este foco vale.
+  const focusFlash = useRef(false);
   const list = loadedUsers(users.data);
 
   async function reloadUser(id: string): Promise<User | null> {
@@ -76,8 +80,10 @@ export function UsersPage({ me }: { me: Me }) {
 
   function onActionDone(result: UserActionResult) {
     if (result.kind === 'resent') return setOpen({ kind: 'link', title: 'Novo link de convite', user: result.user, invitation: result.invitation });
-    if (result.kind === 'cancelled') setFlash(`Convite de ${result.user.name} cancelado.`);
-    else setFlash(result.user.status === 'suspended' ? `${result.user.name} foi suspenso.` : `${result.user.name} foi reativado.`);
+    if (result.kind === 'cancelled') {
+      setFlash(`Convite de ${result.user.name} cancelado.`);
+      focusFlash.current = true;
+    } else setFlash(result.user.status === 'suspended' ? `${result.user.name} foi suspenso.` : `${result.user.name} foi reativado.`);
     setOpen(null);
   }
 
@@ -126,7 +132,16 @@ export function UsersPage({ me }: { me: Me }) {
         </div>
       </div>
       {flash && (
-        <div className="notice blue" role="status">
+        <div
+          className="notice blue"
+          role="status"
+          tabIndex={-1}
+          ref={(element) => {
+            if (!element || !focusFlash.current) return;
+            focusFlash.current = false;
+            element.focus();
+          }}
+        >
           <Icon name="circlecheck" size={17} />
           <span>{flash}</span>
         </div>
