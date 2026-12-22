@@ -52,6 +52,16 @@ export function saveReview(operationId: string, body: { revision?: number; revie
   return unwrap(api.PUT('/api/reports/reviews/{operationId}', { params: { path: { operationId } }, body }));
 }
 
+/**
+ * A revisão que a API acabou de gravar, posta no relatório em cache antes de ele ser relido. Sem isso, a ficha reaberta
+ * logo depois de salvar ainda lia a `revision` anterior, e salvar de novo dava `409`. A releitura continua (os
+ * indicadores mudam com a revisão), e substitui este valor quando chegar.
+ */
+export function withSavedReview(report: Report | undefined, saved: ReportReview): Report | undefined {
+  if (!report?.operations.some((operation) => operation.id === saved.operationId)) return report;
+  return { ...report, operations: report.operations.map((operation) => (operation.id === saved.operationId ? { ...operation, review: saved } : operation)) };
+}
+
 /** `PUT /api/reports/{customerId}/notes` (RF-42): notas do período exato, com a mesma regra de `revision`. */
 export function saveNotes(
   customerId: string,

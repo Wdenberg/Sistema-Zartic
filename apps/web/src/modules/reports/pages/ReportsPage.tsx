@@ -33,7 +33,7 @@ const PRINT_TITLE = 'Zartic 360° · Relatório técnico';
  */
 export function ReportsPage({ me }: { me: Me }) {
   const queryClient = useQueryClient();
-  const ids = { mode: useId(), month: useId(), from: useId(), to: useId() };
+  const ids = { mode: useId(), month: useId(), from: useId(), to: useId(), problem: useId() };
   const [params, setParam] = useSearchParam();
   const [now] = useState(() => new Date());
   const currentMonth = periodOf(now);
@@ -42,6 +42,8 @@ export function ReportsPage({ me }: { me: Me }) {
   const { from, to } = selection.period;
   const period = useMemo<ReportPeriod>(() => ({ from, to }), [from, to]);
   const problem = periodProblem(period);
+  // O aviso do período recusado aparece com um cliente escolhido; as datas apontam para ele.
+  const periodInvalid = customerId !== null && problem !== null ? { 'aria-invalid': true, 'aria-describedby': ids.problem } : {};
   const report = useQuery({ ...reportQuery(customerId ?? '', period), enabled: customerId !== null && problem === null });
   const [chosenName, setChosenName] = useState<{ id: string; name: string } | null>(null);
   const customerName = customerId === null ? null : chosenName?.id === customerId ? chosenName.name : (report.data?.customer.name ?? null);
@@ -159,11 +161,11 @@ export function ReportsPage({ me }: { me: Me }) {
           <>
             <div className="field">
               <label htmlFor={ids.from}>De</label>
-              <input id={ids.from} type="date" value={from} onChange={(event) => setParam('from', event.target.value)} />
+              <input id={ids.from} type="date" value={from} onChange={(event) => setParam('from', event.target.value)} {...periodInvalid} />
             </div>
             <div className="field">
               <label htmlFor={ids.to}>Até</label>
-              <input id={ids.to} type="date" value={to} onChange={(event) => setParam('to', event.target.value)} />
+              <input id={ids.to} type="date" value={to} onChange={(event) => setParam('to', event.target.value)} {...periodInvalid} />
             </div>
           </>
         )}
@@ -209,7 +211,7 @@ export function ReportsPage({ me }: { me: Me }) {
           Busque pelo nome ou documento. O relatório reúne os atendimentos sincronizados do Auvo e as fichas conferidas pela equipe.
         </EmptyState>
       ) : problem ? (
-        <div className="notice" role="alert">
+        <div className="notice" role="alert" id={ids.problem}>
           <Icon name="alert" size={17} />
           <span>{problem}</span>
         </div>
