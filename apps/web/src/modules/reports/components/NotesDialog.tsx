@@ -6,7 +6,8 @@ import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { MutationError } from '../../../components/MutationError.tsx';
 import { reportQuery, reportsKeys, saveNotes, type Report } from '../api.ts';
-import { EMPTY_NOTES, NOTES_PARTS, rebaseParts, reloadedMessage, type NotesDraft } from '../draft.ts';
+import { rebaseParts, reloadedMessage } from '../../../lib/rebase.ts';
+import { EMPTY_NOTES, NOTES_PARTS, type NotesDraft } from '../draft.ts';
 import { dayLabel } from '../labels.ts';
 import { AreaField, TextField } from './form-fields.tsx';
 

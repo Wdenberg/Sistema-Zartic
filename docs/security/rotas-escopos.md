@@ -47,10 +47,17 @@
 | GET | `/api/processes/catalog` | Catálogo de modelos e indicadores | usuário | `processes:view` | não | — | global por IP |
 | GET | `/api/processes/files/{fileId}` | Baixar documento | usuário | `processes:view` | não | — | global por IP |
 | DELETE | `/api/processes/files/{fileId}` | Remover documento | usuário | `processes:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/processes/summary` | Resumo dos processos | usuário | `processes:view` | não | — | global por IP |
 | GET | `/api/recruitment` | Listar itens do recrutamento | usuário | `recruitment:view` | não | — | global por IP |
+| GET | `/api/recruitment/assessments` | Avaliações por vaga | usuário | `recruitment:view` | não | — | global por IP |
+| GET | `/api/recruitment/assessments/{id}` | Consultar avaliação | usuário | `recruitment:view` | não | — | global por IP |
 | POST | `/api/recruitment/assessments/{id}/review` | Revisar avaliação de questionário | usuário | `recruitment:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/recruitment/candidates` | Triagem de candidatos | usuário | `recruitment:view` | não | — | global por IP |
 | POST | `/api/recruitment/candidates` | Cadastrar candidato | usuário | `recruitment:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/recruitment/candidates/{id}` | Consultar candidato | usuário | `recruitment:view` | não | — | global por IP |
 | PATCH | `/api/recruitment/candidates/{id}` | Revisar candidato | usuário | `recruitment:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/recruitment/candidates/export.csv` | Exportar a triagem (CSV) | usuário | `recruitment:view` | não | — | global por IP |
+| GET | `/api/recruitment/candidates/summary` | Resumo da triagem | usuário | `recruitment:view` | não | — | global por IP |
 | POST | `/api/recruitment/import` | Importar candidatos (robô) | conta de serviço | `recruitment:import` | não | 4 MiB | global por IP; 60/min por principal |
 | GET | `/api/recruitment/questionnaires` | Questionários por vaga | usuário | `recruitment:view` | não | — | global por IP |
 | POST | `/api/recruitment/questionnaires/import` | Importar respostas de questionários | usuário | `recruitment:edit` | sim | 4 MiB | global por IP; 10/min por principal |

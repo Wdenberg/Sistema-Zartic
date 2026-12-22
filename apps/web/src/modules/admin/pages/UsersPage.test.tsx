@@ -168,7 +168,7 @@ describe('ações por escopo', () => {
     renderAt('/admin', <AppRoutes />);
 
     expect(await screen.findByRole('heading', { name: 'Área sem permissão' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Ir para uma área autorizada' }).getAttribute('href')).toBe('/#/home');
+    expect(screen.getByRole('link', { name: 'Ir para uma área autorizada' }).getAttribute('href')).toBe('/');
     expect(calls(sent)).toEqual([]);
   });
 

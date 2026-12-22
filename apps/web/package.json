@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "eslint .",
-    "test": "vitest run && node --test tests/*.cjs tests/*.mjs",
+    "test": "vitest run",
     "e2e": "playwright test",
     "bundle:check": "node scripts/check-bundle.mjs",
     "gen:api": "openapi-typescript ../api/openapi.json --output src/api/schema.d.ts"

@@ -44,15 +44,15 @@ test('login com erro: a mensagem da API e o código em "Detalhes", sem sair de /
   await expect(page).toHaveURL(`${WEB_URL}/login`);
 });
 
-test('login ok: segue para a tela legada do next', async ({ page }) => {
+test('login ok: segue para o next; o endereço antigo /#/home vira /', async ({ page }) => {
   await page.goto('/login?next=%2F%23%2Fhome');
   await login(page, seed().member);
 
-  await expect(page).toHaveURL(`${WEB_URL}/#/home`);
+  await expect(page).toHaveURL(`${WEB_URL}/`);
   await expect(nav(page).getByRole('link', { name: 'Visão geral' })).toHaveAttribute('aria-current', 'page');
 });
 
-test('/login com sessão válida vai direto para o next (módulo migrado: /#/customers → /customers); next de outra origem vira /', async ({ page }) => {
+test('/login com sessão válida vai direto para o next (endereço antigo: /#/customers → /customers); next de outra origem vira /', async ({ page }) => {
   await page.goto('/login');
   await login(page, seed().member);
   await expect(nav(page)).toBeVisible();
@@ -139,6 +139,8 @@ test('logout: volta para /login, a sessão acaba e a outra aba também cai no lo
   await other.setExtraHTTPHeaders({ 'X-Forwarded-For': '198.18.254.3' });
   await other.goto('/');
   await expect(nav(other)).toBeVisible();
+  // Espera a visão geral terminar de ler a API: uma leitura que chegasse depois do logout levaria esta aba ao login.
+  await expect(other.locator('.overview-stats')).toBeVisible();
 
   await page.getByRole('button', { name: /^Menu de / }).click();
   await page.getByRole('button', { name: 'Sair' }).click();

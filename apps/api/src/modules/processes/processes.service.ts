@@ -18,6 +18,7 @@ import {
   type ListProcessesQuery,
   type ProcessCatalogDto,
   type ProcessDetailDto,
+  type ProcessesSummaryDto,
   type ProcessFileDto,
   type ProcessStep,
   type ProcessSummaryDto,
@@ -118,6 +119,31 @@ export class ProcessesService {
   }
 
   // ───────────────────────────── processos ─────────────────────────────
+
+  /**
+   * RF-53: contadores e pontualidade de todos os processos que a pessoa vê, calculados no banco (a tela não baixa a
+   * base para contar). RN-47: sem `peopleProcesses:view`, os processos de DP ficam fora das contas.
+   */
+  async summary(principal: UserPrincipal): Promise<ProcessesSummaryDto> {
+    this.requireScope(principal, 'view');
+    const row = await this.uow.processes.summary(
+      principal.organizationId,
+      { excludeSector: this.canSeePeople(principal) ? undefined : PEOPLE_SECTOR },
+      this.clock(),
+    );
+    return {
+      runs: row.runs,
+      steps: {
+        open: row.openSteps,
+        unassigned: row.unassignedSteps,
+        late: row.lateSteps,
+        completed: row.completedSteps,
+        completedWithOriginalDue: row.completedWithOriginalDue,
+        completedOnTime: row.completedOnTime,
+      },
+      hours: row.hours,
+    };
+  }
 
   async list(principal: UserPrincipal, query: ListProcessesQuery): Promise<Page<ProcessSummaryDto>> {
     this.requireScope(principal, 'view');

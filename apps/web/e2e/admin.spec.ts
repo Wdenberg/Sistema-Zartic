@@ -136,7 +136,7 @@ test('Administração só para consulta: vê a lista e as permissões, sem convi
   const context = await browser.newContext();
   const page = await newPage(context);
   await login(page, seed().adminViewer);
-  // Link do próprio legado: o fragmento muda sem recarregar a página, e o app leva para a tela nova.
+  // Endereço antigo aberto na mesma aba: o fragmento muda sem recarregar a página, e o app leva para a tela do módulo.
   await expect(page).toHaveURL(`${WEB_URL}/`);
   await page.evaluate("location.hash = '#/admin'");
   await expect(page).toHaveURL(`${WEB_URL}/admin`);
@@ -175,7 +175,7 @@ test('sem admin:view: /admin e o favorito /#/admin mostram "Área sem permissão
     await expect(page.getByRole('heading', { name: 'Área sem permissão' })).toBeVisible();
   }
   await page.getByRole('link', { name: 'Ir para uma área autorizada' }).click();
-  await expect(page).toHaveURL(`${WEB_URL}/#/home`);
+  await expect(page).toHaveURL(`${WEB_URL}/`);
   await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Visão geral' })).toHaveAttribute('aria-current', 'page');
   expect(adminCalls).toEqual([]);
   await context.close();

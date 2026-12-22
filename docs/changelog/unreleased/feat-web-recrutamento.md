@@ -1,0 +1,9 @@
+- Recrutamento (`docs/spec/recrutamento.md`): a triagem passou para a API (RF-62 a RF-64, RN-54), com mudança aditiva de contrato:
+  - `GET /api/recruitment/candidates`, com seleção, etapa, base e critério de distância, na ordem da versão Sites (distância, pontuação, nome) calculada no banco e cursor por posição;
+  - `GET /api/recruitment/candidates/summary` (contadores) e `GET /api/recruitment/candidates/export.csv` (até 2000 linhas, auditado em `recruitment.candidates_exported`);
+  - `GET /api/recruitment/candidates/{id}`, `GET /api/recruitment/assessments` (por vaga) e `GET /api/recruitment/assessments/{id}`.
+  - Substitui as contas que a versão Sites fazia no navegador sobre a base inteira.
+- Front (F04 de `recrutamento`): Recrutamento em React em `/recruitment`, com `/#/recruitment` redirecionado e `recruitment.js` e `recruitment-questionnaires.js` apagados.
+  - A busca livre por nome, bairro, resumo e e-mail saiu (decisão D12 no painel).
+  - O envio do lote de currículos pelo usuário saiu: só o robô importa candidatos (RN-53).
+  - A tela ganhou o cadastro manual de candidato, que a API já tinha.

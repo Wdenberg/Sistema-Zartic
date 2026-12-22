@@ -3,12 +3,15 @@ import type {
   InsertedItem,
   ListItemsFilter,
   NewRecruitmentItem,
+  PositionPage,
   RecruitmentItemRecord,
   RecruitmentRepository,
   RecruitmentTxScope,
   RecruitmentUnitOfWork,
+  TriageFilter,
+  TriageRecord,
 } from '../../src/modules/recruitment/recruitment.repository.js';
-import type { RecruitmentKind } from '../../src/modules/recruitment/recruitment.schemas.js';
+import { RADIUS_KM, type Base, type DistanceGroup, type RecruitmentKind } from '../../src/modules/recruitment/recruitment.schemas.js';
 
 interface StoredItem extends RecruitmentItemRecord {
   organizationId: string;
@@ -32,6 +35,17 @@ function compareDesc(a: { cursorAt: string; kind: string; id: string }, b: { cur
   return 0;
 }
 
+type Loose = Record<string, unknown>;
+const num = (v: unknown) => (typeof v === 'number' ? v : null);
+/** RN-54 em JS, só para o fake (a implementação real é o SQL do repositório; a integração confere as duas juntas). */
+const fakeScore = (p: Loose) => (num(p.stability) === 1 ? 40 : 0) + (num(p.operations) ?? 0) * 15 + (num(p.education) === 2 ? 15 : num(p.education) === 1 ? 10 : 0);
+function fakeGroup(p: Loose, base: Base): DistanceGroup {
+  const d = num((p.distance as Loose | undefined)?.[base]);
+  return d === null ? 1 : d <= RADIUS_KM ? 0 : 2;
+}
+const text = (v: unknown) => (typeof v === 'string' ? v : '');
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 class FakeRecruitmentRepository implements RecruitmentRepository {
   constructor(private readonly state: () => State) {}
 
@@ -41,6 +55,53 @@ class FakeRecruitmentRepository implements RecruitmentRepository {
       .sort(compareDesc)
       .filter((r) => !filter.before || compareDesc(r, { cursorAt: filter.before.at, kind: filter.before.kind, id: filter.before.id }) > 0)
       .slice(0, filter.take)
+      .map(({ organizationId: _org, ...r }) => clone(r));
+  }
+
+  private rows(organizationId: string, kind: RecruitmentKind) {
+    return [...this.state().items.values()].filter((r) => r.organizationId === organizationId && r.kind === kind);
+  }
+
+  async triage(organizationId: string, filter: TriageFilter, page: PositionPage) {
+    return this.rows(organizationId, 'candidate')
+      .map((r) => ({ r, p: r.payload as Loose }))
+      .map(({ r, p }) => ({ r, p, score: fakeScore(p), group: fakeGroup(p, filter.base) }))
+      .filter(({ r, p, group }) => {
+        if (filter.id && r.id !== filter.id) return false;
+        if (filter.selection && p.selection !== filter.selection) return false;
+        if (filter.reviewStatus && p.reviewStatus !== filter.reviewStatus) return false;
+        if (filter.criterion === 'near') return group === 0;
+        if (filter.criterion === 'pending') return group === 1;
+        if (filter.criterion === 'far') return group === 2;
+        if (filter.criterion === 'stable') return num(p.stability) === 1;
+        return true;
+      })
+      .sort((a, b) => a.group - b.group || b.score - a.score || byText(text(a.p.name), text(b.p.name)) || byText(a.r.id, b.r.id))
+      .slice(page.offset, page.offset + page.take)
+      .map(({ r: { organizationId: _org, ...r }, score, group }): TriageRecord => ({ ...clone(r), score, distanceGroup: group }));
+  }
+
+  async triageCounts(organizationId: string, filter: { base: Base; selection?: string }) {
+    const rows = this.rows(organizationId, 'candidate')
+      .map((r) => r.payload as Loose)
+      .filter((p) => !filter.selection || p.selection === filter.selection);
+    return {
+      total: rows.length,
+      stable: rows.filter((p) => num(p.stability) === 1).length,
+      directOperations: rows.filter((p) => num(p.operations) === 3).length,
+      distancePending: rows.filter((p) => fakeGroup(p, filter.base) === 1).length,
+    };
+  }
+
+  async assessments(organizationId: string, filter: { role?: string }, page: PositionPage) {
+    return this.rows(organizationId, 'assessment')
+      .filter((r) => !filter.role || (r.payload as Loose).role === filter.role)
+      .sort((a, b) => {
+        const pa = a.payload as Loose;
+        const pb = b.payload as Loose;
+        return byText(text(pa.role), text(pb.role)) || (num(pb.score) ?? -Infinity) - (num(pa.score) ?? -Infinity) || byText(text(pa.name), text(pb.name)) || byText(a.id, b.id);
+      })
+      .slice(page.offset, page.offset + page.take)
       .map(({ organizationId: _org, ...r }) => clone(r));
   }
 

@@ -16,6 +16,7 @@ import {
   processFileSchema,
   processIdParamsSchema,
   processListSchema,
+  processesSummarySchema,
   stepParamsSchema,
   updateStepBodySchema,
 } from './processes.schemas.js';
@@ -80,6 +81,22 @@ export const processesRoutes: FastifyPluginAsyncZod<ProcessesRoutesOptions> = as
       },
     },
     async () => processes.getCatalog(),
+  );
+
+  app.get(
+    '/summary',
+    {
+      config: { access: can('processes:view') },
+      schema: {
+        tags,
+        summary: 'Resumo dos processos',
+        description:
+          'Só agregados, sobre todos os processos que a pessoa vê: processos iniciados, etapas abertas, sem responsável elegível e ' +
+          `com prazo vencido, etapas concluídas e a pontualidade contra o prazo original (RN-43), e as horas realizadas. ${PEOPLE_RULE}`,
+        response: { 200: processesSummarySchema, ...stdErrors },
+      },
+    },
+    async (request) => processes.summary(requireUser(request)),
   );
 
   app.get(

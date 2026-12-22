@@ -6,7 +6,7 @@ import { createTestContext, json, type TestContext } from './helpers.js';
  * Toda leitura (`GET`) em `/api` precisa estar classificada aqui: paginada por cursor ou limitada por natureza.
  * Rota nova sem classificação faz este teste falhar, de propósito.
  */
-const PAGINATED = ['/api/admin/users', '/api/admin/audit', '/api/customers', '/api/operations', '/api/processes/', '/api/recruitment'];
+const PAGINATED = ['/api/admin/users', '/api/admin/audit', '/api/customers', '/api/operations', '/api/processes/', '/api/recruitment', '/api/recruitment/candidates', '/api/recruitment/assessments'];
 
 /** Rotas sem paginação, e por que não podem crescer com a base. */
 const BOUNDED: Record<string, string> = {
@@ -18,12 +18,17 @@ const BOUNDED: Record<string, string> = {
   '/api/reports/{customerId}/export.csv': 'O mesmo recorte do relatório.',
   '/api/overview': 'Só agregados.',
   '/api/articles': 'Conteúdo estático versionado com a API.',
+  '/api/processes/summary': 'Só agregados.',
   '/api/processes/catalog': 'Catálogo de processos versionado com a API.',
   '/api/processes/assignees': 'Responsáveis elegíveis (usuários ativos e o proprietário), com teto de 500 no código.',
   '/api/processes/{id}': 'Um processo: histórico com as últimas 500 alterações e até 30 anexos por etapa.',
   '/api/processes/files/{fileId}': 'Um anexo, até 10 MB.',
   '/api/recruitment/questionnaires': 'Catálogo de questionários versionado com a API.',
   '/api/recruitment/settings': 'Um registro: as bases da vaga da organização.',
+  '/api/recruitment/candidates/summary': 'Só agregados.',
+  '/api/recruitment/candidates/{id}': 'Um candidato: histórico com as últimas 100 revisões.',
+  '/api/recruitment/candidates/export.csv': 'Teto de 2000 linhas no código (acima, 422).',
+  '/api/recruitment/assessments/{id}': 'Uma avaliação: as questões de um questionário.',
 };
 
 type Param = { in: string; name: string; schema?: { maximum?: number } };

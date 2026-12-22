@@ -47,6 +47,18 @@ export interface ListRunsFilter {
   before?: { at: string; id: string };
 }
 
+/** Contagens do `GET /api/processes/summary` (RF-53), sobre os processos que a pessoa vê. */
+export interface ProcessesSummaryRecord {
+  runs: number;
+  openSteps: number;
+  unassignedSteps: number;
+  lateSteps: number;
+  completedSteps: number;
+  completedWithOriginalDue: number;
+  completedOnTime: number;
+  hours: number;
+}
+
 export interface NewFileRow {
   id: string;
   organizationId: string;
@@ -62,6 +74,8 @@ export interface NewFileRow {
 
 export interface ProcessesRepository {
   listRuns(organizationId: string, filter: ListRunsFilter): Promise<ProcessRunRecord[]>;
+  /** RF-53: contagens das etapas de todos os processos da organização, sem o setor `excludeSector` (RN-47). */
+  summary(organizationId: string, filter: { excludeSector?: string }, now: Date): Promise<ProcessesSummaryRecord>;
   /**
    * `forUpdate` trava a linha até o fim da transação. Alterar etapa, anexar e remover anexo travam o processo:
    * a contagem de anexos (RN-41, RN-46) não muda entre a checagem e a gravação.
@@ -119,6 +133,22 @@ const fileColumns = {
 /** RN-48: ativo ou proprietário (o proprietário não é suspenso pelo menu, RN-03). */
 const eligibleAssignee = or(eq(users.status, 'active'), eq(users.role, 'owner'));
 
+/** Status de etapa concluída (RN-40). */
+const DONE_STATUS = 'Concluída';
+/**
+ * Data como a API grava (`toISOString()`, UTC). Comparada como texto em `COLLATE "C"`, que segue a ordem cronológica
+ * nesse formato. Data em outro formato não entra na conta e nunca derruba a consulta (sem cast). Mesma regra do
+ * "atrasado" da visão geral (`overview.repository.ts`).
+ */
+const UTC_ISO_PATTERN = '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?Z$';
+const payloadSteps = sql`case when jsonb_typeof(${processRuns.payload} -> 'steps') = 'array' then ${processRuns.payload} -> 'steps' else '[]'::jsonb end`;
+const isoField = (field: string) => sql`(step ->> ${field}) ~ ${UTC_ISO_PATTERN}`;
+const stepOpen = sql`(step ->> 'status') is distinct from ${DONE_STATUS}`;
+const stepDone = sql`(step ->> 'status') = ${DONE_STATUS}`;
+/** Soma, sobre os processos filtrados, as etapas de cada um que atendem `condition`. */
+const countSteps = (condition: SQL) =>
+  sql<number>`coalesce(sum((select count(*) from jsonb_array_elements(${payloadSteps}) as step where ${condition})), 0)::int`;
+
 class DrizzleProcessesRepository implements ProcessesRepository {
   constructor(private readonly db: DbOrTx) {}
 
@@ -139,6 +169,41 @@ class DrizzleProcessesRepository implements ProcessesRepository {
       // Mesma ordem do índice (DESC NULLS LAST), para o planejador usá-lo.
       .orderBy(sql`${processRuns.updatedAt} desc nulls last`, sql`${processRuns.id} desc nulls last`)
       .limit(filter.take);
+  }
+
+  /**
+   * Uma consulta só, filtrada pela organização (servida por `ix_process_runs__organization_id_sector`). As regras são as
+   * da versão Sites: etapa sem responsável é a aberta sem responsável elegível (RN-48: ativo ou proprietário), e a
+   * pontualidade compara a conclusão com o prazo original (RN-43).
+   */
+  async summary(organizationId: string, filter: { excludeSector?: string }, now: Date) {
+    const conditions: SQL[] = [eq(processRuns.organizationId, organizationId)];
+    if (filter.excludeSector) conditions.push(ne(processRuns.sector, filter.excludeSector));
+    const eligible = sql`exists (
+      select 1 from ${users}
+      where ${users.organizationId} = ${organizationId}
+        and ${users.id}::text = (step ->> 'assignee')
+        and (${users.status} = 'active' or ${users.role} = 'owner')
+    )`;
+    const onTime = sql`${stepDone} and ${isoField('originalDue')} and ${isoField('completedAt')}
+      and (step ->> 'completedAt') collate "C" <= (step ->> 'originalDue') collate "C"`;
+    const [row] = await this.db
+      .select({
+        runs: sql<number>`count(*)::int`,
+        openSteps: countSteps(stepOpen),
+        unassignedSteps: countSteps(sql`${stepOpen} and not ${eligible}`),
+        lateSteps: countSteps(sql`${stepOpen} and ${isoField('due')} and (step ->> 'due') collate "C" < ${now.toISOString()}`),
+        completedSteps: countSteps(stepDone),
+        completedWithOriginalDue: countSteps(sql`${stepDone} and ${isoField('originalDue')}`),
+        completedOnTime: countSteps(onTime),
+        hours: sql<number>`coalesce(sum((
+          select sum((step ->> 'hours')::numeric) from jsonb_array_elements(${payloadSteps}) as step
+          where jsonb_typeof(step -> 'hours') = 'number'
+        )), 0)::float8`,
+      })
+      .from(processRuns)
+      .where(and(...conditions));
+    return row ?? { runs: 0, openSteps: 0, unassignedSteps: 0, lateSteps: 0, completedSteps: 0, completedWithOriginalDue: 0, completedOnTime: 0, hours: 0 };
   }
 
   async findRun(organizationId: string, id: string, opts: { forUpdate?: boolean } = {}) {

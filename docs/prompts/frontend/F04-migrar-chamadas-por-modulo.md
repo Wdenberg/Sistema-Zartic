@@ -627,3 +627,381 @@ Operação
 - **Testes de tela sob carga:** numa das rodadas da suíte inteira, dois testes que não mudaram (`AuditPage`, `RecordsPage`) passaram do 1 s do `findBy`. Sozinhos e em duas rodadas inteiras seguidas, passaram. A suíte cresceu (23 testes de tela novos); se voltar a acontecer, aumentar o tempo do `findBy` nesses testes.
 - **Visão geral legada** (`demo()`, `status`, `R.ms`) continua até a F04 de `artigos-visao-geral`. O link "Relatório mensal" dela leva a `/#/reports`, que o app redireciona.
 - **E2E fora da CI**, como nos módulos anteriores.
+
+## Relatório de entrega: `processos`
+
+A F04 de Processos está pronta em `feat/web-processos`, a partir da `Developer` (`d575090`).
+
+**Verificado no último commit de código:**
+- front: `typecheck`, `lint`, `test` (Vitest: 41 arquivos, 421 testes; legados: 4 de 4), `build` e `bundle:check`:
+  - o vendor continua com 91,0 KiB (limite 100);
+  - a carga inicial de `/processes` é de 114,1 KiB (limite 150), com o chunk de Processos (8,9 KiB) só na rota;
+  - as outras rotas subiram até 0,4 KiB (`/reports` 125,1, `/records` 111,2, `/admin` 114,9, `/customers` 109,8, `/integrations` 111,0), porque o `rebase` saiu de Relatórios para um chunk compartilhado;
+  - os scripts legados carregados caíram de 24,5 KiB para 17,6 KiB (gzip);
+- API: `typecheck` e `lint` limpos, e `test` com 74 arquivos, 917 testes, 8 pulados.
+
+**E2E com Playwright (Chrome), contra a API local e um PostgreSQL descartável:** seed e 23 cenários verdes, dois deles novos (`e2e/processes.spec.ts`), com banco novo.
+
+**Conferência visual** (desktop 1440 px e celular 390 px): as três abas, o detalhe e a janela da etapa com erro de campo. Dela saiu um ajuste de CSS: os campos de largura inteira da janela (motivo e registro) estavam colados no bloco anterior.
+
+**Não rodaram nesta entrega:** a revisão independente (fica a critério do mantenedor) e os testes de mutação que os módulos anteriores fizeram.
+
+1. Resumo
+
+- **Processos e prazos em React** em `/processes`, carregado sob demanda, com `/#/processes` redirecionado e o item do menu apontando para ele.
+- **Três abas** em `?tab=catalog|runs|metrics`, com o setor em `?sector=`:
+  - os modelos da empresa, com busca e setor sobre o catálogo;
+  - os processos iniciados, por cursor e com "Carregar mais", e o setor enviado à API;
+  - prazos e produtividade.
+- **Contadores calculados na API:** `GET /api/processes/summary` (RF-53, aditivo), no lugar das contas que o legado fazia no navegador sobre a base inteira.
+- **Detalhe** em `/processes/:id`, só com UUID:
+  - as etapas com a situação, o histórico e `404` próprio;
+  - a janela da etapa envia só o que mudou, com a `revision`. O `400` vai para o campo, o `422` da RN-41 aparece na janela e o `409` tem "Recarregar", que mantém o texto digitado;
+  - anexos: enviar (com a checagem de 10 MB no navegador), baixar e remover com confirmação.
+- **Somente leitura** sem `processes:edit`, ou em DP sem `peopleProcesses:edit` (RN-47). A API continua decidindo: o E2E força o `403`.
+- **Legado removido:** `processes.js`, os dois testes dele e as referências no `internal.js`.
+
+2. Arquivos
+
+Criados
+- `apps/web/src/modules/processes/`:
+  - `ProcessesModule.tsx`, `api.ts`, `status.ts` (situação da etapa e do processo), `step-draft.ts` (rascunho, corpo do `PATCH` e reaplicação depois do `409`) e `access.ts`;
+  - `pages/ProcessesPage.tsx` e `pages/ProcessDetailPage.tsx`;
+  - `components/`: `CatalogTab.tsx`, `TemplateDialog.tsx`, `CreateProcessDialog.tsx`, `SectorSelect.tsx`, `RunsTab.tsx`, `MetricsTab.tsx`, `StepDialog.tsx` e `StepFiles.tsx`;
+  - testes: `status.test.ts`, `step-draft.test.ts`, `pages/ProcessesPage.test.tsx`, `pages/ProcessDetailPage.test.tsx` e os dados fictícios `test-process.ts`.
+- `apps/web/src/lib/rebase.ts`, com o teste (saíram de `modules/reports/draft.ts`).
+- `apps/web/e2e/processes.spec.ts`.
+- `docs/changelog/unreleased/feat-web-processos.md`.
+
+Alterados
+- `apps/api/`:
+  - `src/modules/processes/`: `processes.repository.ts`, `processes.schemas.ts`, `processes.service.ts`, `processes.routes.ts` e `processes.service.test.ts`;
+  - `test/fakes/processes-uow.ts`, `test/integration/processes.test.ts`, `test/integration/list-routes.test.ts` e `openapi.json`.
+- `apps/web/`:
+  - `src/api/schema.d.ts` (gerado);
+  - `src/app/App.tsx`, `routes.ts` e `Shell.test.tsx` (o exemplo de módulo legado passou para Recrutamento);
+  - `src/modules/reports/`: `draft.ts`, `draft.test.ts`, `components/NotesDialog.tsx` e `ReviewDialog.tsx` (importam de `lib/rebase.ts`);
+  - `src/styles/processes.css` (só as classes que o React usa) e `src/legacy/api-bridge.ts` (comentário);
+  - `index.html`, `public/legacy/internal.js`, `tests/legacy-bridge.mjs`, `tests/legacy-session.mjs`, `e2e/env.ts`, `e2e/seed.setup.ts` e `README.md`.
+- `docs/spec/processos.md` e `docs/security/rotas-escopos.md` (tabela gerada pelo teste).
+- Este prompt (relatório).
+
+Removidos
+- `apps/web/public/legacy/processes.js`.
+- `apps/web/tests/process-members-ui.mjs` e `process-render-ui.mjs`.
+
+3. Decisões que não estavam na documentação
+
+- **Resumo na API** (RF-53, decidido pelo mantenedor nesta tarefa): `GET /api/processes/summary` com `processes:view`. Devolve `{ runs, steps: { open, unassigned, late, completed, completedWithOriginalDue, completedOnTime }, hours }`, calculado numa consulta só e filtrado pela organização. As regras são as do legado:
+  - "sem responsável" é a etapa aberta sem responsável ou com um que não é mais elegível (RN-48);
+  - "atrasada" é a etapa aberta com prazo vencido;
+  - pontualidade só conta as conclusões com prazo original;
+  - sem `peopleProcesses:view`, os processos de DP ficam de fora (RN-47).
+  - Sem cache: é uma contagem sob demanda. Está na spec e no fragmento do changelog.
+- **D11** (decidido pelo mantenedor): a busca livre e o filtro de situação da lista de processos saíram, porque a API não os oferece. A situação de cada linha continua calculada sobre o que foi carregado. Uma busca na API fica para a D11 do painel. A busca dos modelos continua no navegador, porque filtra os 25 modelos do catálogo fixo, não a base.
+- **Remover anexo:** a RF-52 e o `DELETE` existiam, e o legado não oferecia a ação. A janela agora tem "Remover", com confirmação. O último anexo de uma etapa concluída volta com o `422` da API.
+- **Responsáveis:** a lista é relida ao abrir a etapa e quando a janela do navegador volta ao foco, no lugar do *polling* de 15 s do legado.
+  - Um responsável que deixou de ser elegível aparece como "(sem acesso)", com aviso.
+  - Como o `PATCH` só envia o que mudou, salvar sem mexer no responsável não é recusado pela RN-48.
+- **Justificativa** (RN-42/43/44): o campo começa vazio e só é obrigatório quando a mudança pede (bloquear, mudar ou remover um prazo existente, reabrir). A última justificativa aparece como texto.
+- **Anexos e `revision`:** enviar e remover não mudam a `revision`, então a janela continua com a base de quando abriu.
+- **`409`:** `rebaseParts` e `reloadedMessage` foram para `lib/rebase.ts`, como o painel pedia quando um segundo módulo os usasse. "Recarregar" reaplica o rascunho campo a campo: o que a pessoa mexeu fica, o resto passa a ser o atual.
+- **Situação relativa ao momento da leitura:** "Atrasada" e "Prazo próximo" usam a hora da última leitura do processo (`dataUpdatedAt`), não o relógio do render. "Atualizar" relê.
+- **Endereço do detalhe:** só um UUID. Qualquer outro valor volta a `/processes`. DP sem escopo recebe `404` da API e mostra "Processo não encontrado." (RN-47).
+
+4. Checklist do `AGENTS.md` §6
+
+Build e qualidade
+- ✅ `pnpm --filter @zartic360/api typecheck` sem erros.
+- ✅ `pnpm --filter @zartic360/api lint` sem erros.
+- ✅ `pnpm --filter @zartic360/api test`: 74 arquivos, 917 testes, 8 pulados.
+- ✅ Sem `console.log`, `any` ou `TODO` no código novo (os `console.log` restantes estão nos scripts de teste legados, que já existiam). Front: `typecheck`, `lint`, `test`, `build` e `bundle:check` limpos. Nenhuma dependência nova.
+
+Segurança
+- ✅ `config.access`: a rota nova tem `can('processes:view')`. Está na tabela `docs/security/rotas-escopos.md` e nos testes de `401`, `403` e consulta.
+- ✅ `organization_id`: a contagem filtra pela organização do principal, e os responsáveis elegíveis também. A integração confere uma organização vazia ao lado de outra com processos.
+- ✅ Nenhum segredo nem dado pessoal em URL, log, auditoria ou teste:
+  - na URL vão só a aba, o setor e o UUID do processo; a busca dos modelos fica na tela;
+  - o resumo devolve só números;
+  - os testes usam dados fictícios (`*.invalid`).
+- ✅ Zod: o schema de resposta do resumo está declarado. No front, os limites são os da API (título, referência, justificativa, notas, horas e 10 MB por anexo).
+
+Banco
+- N/A migration: nenhuma tabela, coluna ou índice novo. A contagem lê `processes.payload`.
+- N/A nomes e transações: a rota nova só lê.
+
+Contratos e documentação
+- ✅ Schema de resposta, `openapi.json` e `schema.d.ts` atualizados; o teste do arquivo OpenAPI confere.
+- ✅ Especificação: `docs/spec/processos.md` (RF-53, endpoint e regras de contagem) e o fragmento `docs/changelog/unreleased/feat-web-processos.md`.
+- ✅ ADR: nenhum ADR alterado e nenhuma decisão arquitetural nova.
+- N/A `.env.example` e `config/env.ts`: nenhuma variável nova.
+
+Operação
+- N/A auditoria: a rota nova só lê. Criar, alterar etapa e mexer em anexo já são auditados pela API.
+- N/A logs e métricas: nenhuma integração externa nova.
+- N/A cache da API: o resumo não usa cache (spec §Cache continua sem chaves). No React Query, criar o processo, salvar a etapa e enviar ou remover anexo invalidam o processo, a lista e o resumo.
+
+5. Pendências e riscos
+
+- **Painel:** depois do merge, numa branch `docs/panel-f04-processos`:
+  - marcar a F04 de Processos como feita;
+  - registrar a D11 (busca e situação na lista de processos);
+  - atualizar os tamanhos do item de +15% da F06.
+- **Limite de +15% (F06):** o chunk de Processos tem 8,9 KiB, contra 6,7 KiB do `processes.js` (+33%). A diferença vem do que o legado não tinha: remoção de anexo, `409` com reaplicação, erros de campo e estados de carga e vazio. A carga de `/processes` (114,1 KiB) fica abaixo dos 150 KiB. O mantenedor decide na F06.
+- **Envio de arquivo nos testes de tela:** no jsdom, o `FormData` do Node não serializa o `File` do jsdom. O teste de tela confere só o `multipart` e o campo `file`; o conteúdo é coberto pelo E2E e pela integração da API.
+- **D11:** até a API ter busca, achar um processo antigo é só pela lista e pelo setor.
+- **Revisão independente:** não rodou. A branch adiciona uma rota de leitura e não toca autenticação, sessão nem criptografia.
+- **E2E fora da CI**, como nos módulos anteriores.
+
+## Relatório de entrega: `recrutamento`
+
+A F04 de Recrutamento está pronta em `feat/web-recrutamento`. A branch foi **empilhada sobre `feat/web-processos`**, exceção ao AGENTS §2.4 decidida pelo mantenedor: o PR aponta para a `Developer` e só deve ser integrado depois do PR de Processos.
+
+**Verificado no último commit de código:**
+- front: `typecheck`, `lint`, `test` (Vitest: 43 arquivos, 447 testes; legados: 3 de 3), `build` e `bundle:check`:
+  - o vendor continua com 91,0 KiB (limite 100);
+  - a carga inicial de `/recruitment` é de 116,7 KiB (limite 150), com o chunk de Recrutamento (11,7 KiB) só na rota;
+  - as outras rotas variaram até 0,3 KiB (`/reports` 125,4, `/admin` 115,0, `/processes` 114,3, `/records` 111,3, `/integrations` 111,1, `/customers` 109,9);
+  - os scripts legados carregados caíram de 17,6 KiB para 9,8 KiB (gzip);
+- API: `typecheck` e `lint` limpos, e `test` com 74 arquivos, 932 testes, 8 pulados.
+
+**E2E com Playwright (Chrome), contra a API local e um PostgreSQL descartável:** seed e 25 cenários verdes, dois deles novos (`e2e/recruitment.spec.ts`), com banco novo.
+
+**Conferência visual** (desktop 1440 px e celular 390 px): a página, a análise do candidato, o cadastro e a importação. Dela saíram dois ajustes de CSS:
+- na janela do candidato, a distância e a evidência de cada base ficam empilhadas, porque o campo de distância estava estreito e cortava o texto de exemplo;
+- o seletor "Resultados por vaga" ganhou espaço em relação ao texto anterior.
+
+**Não rodaram nesta entrega:** a revisão independente (fica a critério do mantenedor) e os testes de mutação.
+
+1. Resumo
+
+- **Triagem na API** (RF-62 a RF-64 e RN-54, mudança aditiva decidida pelo mantenedor):
+  - `GET /api/recruitment/candidates` recebe seleção, etapa, base e critério. A ordem da versão Sites (grupo de distância até a base, pontuação, nome, id) é calculada numa expressão SQL só, e o cursor guarda a posição, para nenhum dado do candidato ir para a URL;
+  - `GET /api/recruitment/candidates/summary` dá os contadores;
+  - `GET /api/recruitment/candidates/export.csv` gera o CSV, até 2000 linhas (acima disso, `422`), auditado em `recruitment.candidates_exported`;
+  - `GET /api/recruitment/candidates/{id}`, `GET /api/recruitment/assessments` (por vaga) e `GET /api/recruitment/assessments/{id}`;
+  - tudo isso substitui a base inteira baixada e ordenada no navegador.
+- **Recrutamento em React** em `/recruitment`, carregado sob demanda, com `/#/recruitment` redirecionado.
+  - **Questionários:** o catálogo com "Abrir questionário" e os resultados por vaga, com cursor.
+  - **Filtros:** seleção, base, critério, etapa e vaga na URL. São só ids e valores fixos; um valor desconhecido vale como o padrão.
+  - **Cartões:** os candidatos ranqueados, com "Carregar mais", e o histórico das importações, lido só quando o bloco abre.
+  - **Janela do candidato:** análise, fontes (link só por `safeExternalUrl`), texto extraído e histórico. A revisão envia só o que mudou, com a `revision`; as regras da RN-52 são conferidas antes do envio; o `400` vai para o campo e o `409` tem "Recarregar", que guarda o texto digitado.
+  - **Janela do resultado de questionário:** competências, respostas abertas, conferência das questões e revisão. "Revisado" exige evidências, e o `409` também tem "Recarregar".
+  - **Bases da vaga:** criar sem `revision` e atualizar com ela; `409` com "Recarregar".
+  - **Importar resultados:** de 1 a 20 JSON e até 4 MiB, conferidos no navegador. O `400` da API mostra o motivo ao lado do nome de cada arquivo recusado.
+  - **Cadastro manual de candidato:** `400` no campo, com o foco no primeiro campo recusado.
+- **Somente leitura** sem `recruitment:edit`: sem Bases, Importar e Cadastrar, e a análise abre desabilitada. A API continua decidindo: o E2E força o `403`.
+- **Legado removido:** `recruitment.js`, `recruitment-questionnaires.js`, as referências no `internal.js` e o teste `questionnaires-ui.mjs`.
+
+2. Arquivos
+
+Criados
+- `apps/api/src/modules/recruitment/recruitment.csv.ts` e `apps/api/src/shared/csv.ts`. O `toCsv` saiu de `reports/report.csv.ts` para ser usado pelos dois módulos.
+- `apps/web/src/modules/recruitment/`:
+  - `RecruitmentModule.tsx`, `api.ts`, `labels.ts` e `candidate-draft.ts` (rascunho, corpo do `PATCH`, RN-52 e reaplicação depois do `409`);
+  - `pages/RecruitmentPage.tsx`;
+  - `components/`: `Field.tsx`, `QuestionnairesPanel.tsx`, `CandidateList.tsx`, `ImportHistory.tsx`, `CandidateDialog.tsx`, `AssessmentDialog.tsx`, `SettingsDialog.tsx`, `ImportDialog.tsx` e `CreateCandidateDialog.tsx`;
+  - testes: `candidate-draft.test.ts`, `pages/RecruitmentPage.test.tsx` e os dados fictícios `test-recruitment.ts`.
+- `apps/web/e2e/recruitment.spec.ts`.
+- `docs/changelog/unreleased/feat-web-recrutamento.md`.
+
+Alterados
+- `apps/api/`:
+  - `src/modules/recruitment/`: `recruitment.repository.ts`, `recruitment.schemas.ts`, `recruitment.service.ts`, `recruitment.routes.ts` e `recruitment.service.test.ts`;
+  - `src/modules/reports/report.csv.ts` e `src/cli/d1/d1-report.ts` (importam de `shared/csv.ts`);
+  - `test/fakes/recruitment-uow.ts`, `test/integration/recruitment.test.ts`, `test/integration/list-routes.test.ts` e `openapi.json`.
+- `apps/web/`:
+  - `src/api/schema.d.ts` (gerado);
+  - `src/app/App.tsx`, `routes.ts` e `Shell.test.tsx` (o exemplo de módulo legado passou para Artigos, mais o teste de `/#/recruitment`);
+  - `src/modules/admin/audit-format.ts` (rótulo de `recruitment.candidates_exported`);
+  - `src/styles/recruitment.css` (só as classes que o React usa) e `src/legacy/api-bridge.ts` (comentário);
+  - `index.html`, `public/legacy/internal.js`, `tests/legacy-bridge.mjs`, `tests/legacy-session.mjs`, `e2e/env.ts`, `e2e/seed.setup.ts` e `README.md`.
+- `docs/spec/recrutamento.md` e `docs/security/rotas-escopos.md` (tabela gerada pelo teste).
+- Este prompt (relatório).
+
+Removidos
+- `apps/web/public/legacy/recruitment.js` e `recruitment-questionnaires.js`.
+- `apps/web/tests/questionnaires-ui.mjs`. O que ele cobria (os links por vaga e uma entrada única de importação com vários arquivos) agora está no teste de tela e no E2E.
+
+3. Decisões que não estavam na documentação
+
+- **Triagem na API** (decidido pelo mantenedor): como no resumo acima. A RN-54 está na spec; a pontuação é uma regra de triagem, não uma previsão de desempenho, e o texto "Como funciona a ordem" diz isso.
+- **D12** (decidido pelo mantenedor): a busca livre por nome, bairro, resumo e e-mail saiu. São dados pessoais e não podem ir na URL (AGENTS §2.1). Uma busca na API fica para a D12 do painel.
+- **Cadastro manual na tela** (decidido pelo mantenedor). A API já o tinha (RF-60). Os critérios não informados ficam "a confirmar" e pesam zero.
+- **Lote de currículos:** o envio pelo usuário saiu. Candidatos entram só pelo robô (RN-53, ADR-013). A janela de importação recusa no navegador um arquivo com `candidates`, com essa explicação.
+- **Seleção padrão = todas.** O legado abria na primeira seleção; sem parâmetro na URL, a tela mostra todas, e a seleção escolhida fica em `?selection=`.
+- **Texto fixo na "Importação assistida".** O `integration.message` do legado (com o endereço do Gmail) não existe na API.
+- **Cursor por posição:** uma revisão entre uma página e outra pode deslocar um candidato. A tela tira os repetidos por id.
+- **Rótulos duplicados:** os rótulos de vínculo e formação existem no CSV da API (`recruitment.csv.ts`) e na tela (`labels.ts`), porque a API não expõe rótulos. Mudança em um pede a mudança no outro.
+- **Link do questionário:** só caminhos `/questionarios/<arquivo>.html` (com `?vaga=` opcional) viram link; qualquer outro valor do catálogo fica sem link.
+- **Endereço de Olinda:** antes do primeiro "Salvar bases", a tela mostra o endereço que a versão Sites mostrava, e a janela já vem preenchida com ele.
+
+4. Checklist do `AGENTS.md` §6
+
+Build e qualidade
+- ✅ `pnpm --filter @zartic360/api typecheck` sem erros.
+- ✅ `pnpm --filter @zartic360/api lint` sem erros.
+- ✅ `pnpm --filter @zartic360/api test`: 74 arquivos, 932 testes, 8 pulados.
+- ✅ Sem `console.log`, `any` ou `TODO` no código novo. Front: `typecheck`, `lint`, `test`, `build` e `bundle:check` limpos. Nenhuma dependência nova.
+
+Segurança
+- ✅ `config.access`: as seis rotas novas têm `can('recruitment:view')`. Estão na tabela `docs/security/rotas-escopos.md` e nos testes de `401`, `403` e `400`.
+- ✅ `organization_id`: a triagem, os contadores, o CSV e as avaliações filtram pela organização do principal. A integração confere o isolamento entre duas organizações.
+- ✅ Nenhum segredo nem dado pessoal em URL, log, auditoria ou teste:
+  - na URL vão só ids, a base, o critério, a etapa e a vaga; o cursor é uma posição;
+  - a auditoria do CSV guarda os filtros e o número de linhas, sem nomes;
+  - os testes usam dados fictícios (`*.invalid`).
+- ✅ Zod: query e respostas com schema e limites (seleção até 100 caracteres, vaga até 60, cursor até a posição 1.000.000, `limit`). No front, os limites são os da API.
+
+Banco
+- N/A migration: nenhuma tabela, coluna ou índice novo. A triagem lê `recruitment_items.payload`.
+- ✅ Transação: o CSV grava a auditoria dentro do `uow.run`.
+
+Contratos e documentação
+- ✅ Schemas de resposta, `openapi.json` e `schema.d.ts` atualizados; o teste do arquivo OpenAPI confere.
+- ✅ Especificação: `docs/spec/recrutamento.md` (RF-62 a RF-64, RN-54, endpoints, contrato e auditoria) e o fragmento `docs/changelog/unreleased/feat-web-recrutamento.md`.
+- ✅ ADR: nenhum ADR alterado e nenhuma decisão arquitetural nova.
+- N/A `.env.example` e `config/env.ts`: nenhuma variável nova.
+
+Operação
+- ✅ Auditoria: a exportação do CSV é auditada (`recruitment.candidates_exported`), e a Administração tem o rótulo dela.
+- N/A logs e métricas: nenhuma integração externa nova.
+- N/A cache da API: as rotas novas não usam cache. No React Query, revisar, cadastrar, importar e salvar as bases invalidam o prefixo `['recruitment']`.
+
+5. Pendências e riscos
+
+- **Ordem de integração:** este PR inclui os commits de `feat/web-processos`. Integre primeiro o de Processos; depois, o diff deste fica só com Recrutamento.
+- **Painel:** depois dos merges, numa branch de painel:
+  - marcar a F04 de Recrutamento como feita;
+  - registrar a D12 (busca na triagem), junto com a D11;
+  - atualizar os tamanhos do item de +15% da F06.
+- **Limite de +15% (F06):** o chunk de Recrutamento tem 11,7 KiB, contra 7,7 KiB dos dois scripts legados (+52%). A diferença vem do que o legado não tinha: `409` com reaplicação em três janelas, erros de campo, cadastro manual, importação com erro por arquivo e estados de carga, vazio e erro. A carga de `/recruitment` (116,7 KiB) fica abaixo dos 150 KiB. O mantenedor decide na F06.
+- **D12:** até a API ter busca, achar um candidato é pelos filtros e pela ordem.
+- **Teto do CSV:** acima de 2000 candidatos, o CSV pede um filtro. Em produção, uma seleção costuma ter bem menos.
+- **Revisão independente:** não rodou. A branch adiciona rotas de leitura e um CSV auditado; não toca autenticação, sessão nem criptografia.
+- **E2E fora da CI**, como nos módulos anteriores.
+
+## Relatório de entrega: `artigos-visao-geral`
+
+A última F04, a de Visão geral e Artigos 360, está pronta em `feat/web-artigos-visao-geral`. Com ela sai o resto do legado. A branch foi **empilhada sobre `feat/web-recrutamento`** (que está sobre `feat/web-processos`), exceção ao AGENTS §2.4 decidida pelo mantenedor. O PR aponta para a `Developer` e só deve ser integrado depois dos de Processos e de Recrutamento, nessa ordem.
+
+**Verificado no último commit de código:**
+- front: `typecheck`, `lint`, `test` (Vitest: 45 arquivos, 456 testes; os testes `node --test` dos scripts legados saíram com eles), `build` e `bundle:check`:
+  - o vendor continua com 90,9 KiB (limite 100);
+  - a carga inicial de `/` (Visão geral) é de 105,5 KiB e a de `/articles` de 104,5 KiB (limite 150). O chunk da Visão geral tem 1,9 KiB, e o de Artigos 1,5 KiB;
+  - o entry caiu, e as rotas dos outros módulos também: `/reports` 125,6, `/recruitment` 116,9, `/admin` 115,2, `/processes` 114,5, `/records` 111,6, `/integrations` 111,4, `/customers` 110,1;
+  - nenhum script legado é carregado (antes, 9,8 KiB gzip);
+- API: `typecheck` e `lint` limpos, e `test` com 74 arquivos, 932 testes, 8 pulados (a API não muda nesta branch).
+
+**E2E com Playwright (Chrome), contra a API local e um PostgreSQL descartável:** seed e 27 cenários verdes, com banco novo. Dois cenários são novos (`e2e/overview-articles.spec.ts`), e três foram ajustados:
+- em `auth.spec.ts`, o `next=/#/home` agora termina em `/`;
+- ainda em `auth.spec.ts`, o logout com duas abas espera a Visão geral carregar na segunda aba antes de sair;
+- em `admin.spec.ts`, "Ir para uma área autorizada" leva a `/`.
+
+**Conferência visual** (desktop 1440 px e celular 390 px): a Visão geral, a lista de artigos e um artigo aberto. Os indicadores usam uma grade `auto-fit` (cinco cartões no desktop, um por linha no celular), e os cartões que são links ganharam foco visível.
+
+**Não rodaram nesta entrega:** a revisão independente (fica a critério do mantenedor) e os testes de mutação.
+
+1. Resumo
+
+- **Visão geral em React** em `/`, carregada sob demanda (`src/modules/overview/`):
+  - os indicadores de `GET /api/overview`: clientes ativos, tarefas e chamados da competência, sincronizações com falha e, só com `processes:view` (a API manda `null` sem ele), processos atrasados;
+  - cada indicador é um link para a área dele quando o usuário tem o escopo; sem o escopo, o número aparece sem link;
+  - "Atualizar" relê a API, "Relatório mensal" aparece com `reports:view` e "Preparar integração" com `integrations:view`;
+  - estados de carga e erro com nova tentativa, e o horário do cálculo ("Números calculados em …").
+- **Artigos 360 em React** em `/articles` (`src/modules/articles/`):
+  - a lista de `GET /api/articles`, com a busca na tela (título, categoria e resumo, sem acento nem caixa);
+  - o artigo abre em `/articles/<id>`, um link que pode ser compartilhado, numa janela com as seções em parágrafo ou em lista. Esc ou "Fechar" voltam à lista;
+  - id desconhecido: aviso "Artigo não encontrado." e a lista;
+  - estados de carga, vazio, nenhum resultado e erro.
+- **Shell sem legado:**
+  - `HomeRoute` cuida de `/`: redireciona os endereços antigos (`/#/<módulo>` → `/<módulo>`, `/#/home` → `/`) e, sem `home:view`, leva à primeira área liberada ou mostra "Área sem permissão";
+  - o menu aponta para `/` e `/<módulo>`, e o item ativo e a trilha vêm do caminho;
+  - `MIGRATED_MODULE_IDS`, `LegacyRoute` e o estado de página do legado saíram.
+- **Legado removido** (ADR-013 §2.13):
+  - `public/legacy/` inteiro (`internal.js`, `core.js`, `icons.js`) e as tags do `index.html`, que ficou só com o `#root`;
+  - `src/legacy/` (`LegacyHost` e as pontes `window.ZarticApi`, `window.ZarticSession` e `window.ZarticLegacyMount`);
+  - os testes `tests/core.cjs`, `tests/legacy-bridge.mjs` e `tests/legacy-session.mjs`, e o `node --test` do script `test`;
+  - o CSS que só o legado usava (cerca de 230 seletores em `styles.css` e `internal.css`, conferidos contra as classes do `src/`, inclusive as montadas com prefixo, como `attention-${…}`).
+- **Para o legado não voltar:**
+  - o ESLint recusa `window.Zartic*` e `globalThis['Zartic…']` (`no-restricted-syntax`);
+  - `tests/no-legacy-globals.test.ts` confere que o `index.html` só carrega o app, que `public/legacy/` não existe e que nenhum arquivo de `public/` cita um global `Zartic*`.
+
+2. Arquivos
+
+Criados
+- `apps/web/src/modules/overview/`: `api.ts`, `pages/OverviewPage.tsx` e `pages/OverviewPage.test.tsx`.
+- `apps/web/src/modules/articles/`: `ArticlesModule.tsx`, `api.ts`, `components/ArticleDialog.tsx`, `pages/ArticlesPage.tsx` e `pages/ArticlesPage.test.tsx`.
+- `apps/web/src/app/HomeRoute.tsx`.
+- `apps/web/tests/no-legacy-globals.test.ts` e `apps/web/e2e/overview-articles.spec.ts`.
+- `docs/changelog/unreleased/feat-web-artigos-visao-geral.md`.
+
+Alterados
+- `apps/web/src/app/`: `App.tsx`, `routes.ts`, `nav.ts`, `ModuleLink.tsx`, `Shell.tsx`, `shell-context.ts` e `Shell.test.tsx` (reescrito sem a montagem simulada do legado).
+- `apps/web/src/components/Icon.tsx`: os ícones dos artigos (`access`, `camera`, `network`, `users`) e a seta, copiados do `icons.js`, e `iconNameOf`, que cai num ícone padrão quando o nome não existe.
+- `apps/web/src/main.tsx` (sem pontes e sem esperar o `DOMContentLoaded`) e `index.html`.
+- `apps/web/src/api/client.ts` e `client.test.ts` (sem a ponte; o `request` sem tipos continua, para o envio `multipart` de Processos).
+- `apps/web/src/modules/admin/pages/UsersPage.test.tsx` (o link de área autorizada agora é `/`).
+- `apps/web/src/styles/`: `styles.css` e `internal.css` (podados) e `app.css` (grade dos indicadores e cartões que são links).
+- `apps/web/`: `eslint.config.js`, `package.json`, `scripts/check-bundle.mjs` (sem a seção dos scripts legados), `vite.config.ts` (comentário), `e2e/auth.spec.ts`, `e2e/admin.spec.ts` e `README.md`.
+- `DEVELOPER.md` (o front sem legado).
+- Este prompt (relatório).
+
+Removidos
+- `apps/web/public/legacy/core.js`, `icons.js` e `internal.js`.
+- `apps/web/src/app/LegacyRoute.tsx` e `apps/web/src/legacy/` (`LegacyHost.tsx`, `api-bridge.ts`, `session-bridge.ts` e `session-bridge.test.ts`).
+- `apps/web/tests/core.cjs`, `legacy-bridge.mjs` e `legacy-session.mjs`.
+
+3. Decisões que não estavam na documentação
+
+- **Só agregados na Visão geral.** A lista "Atendimentos em destaque" e as contagens que o `internal.js` fazia sobre os registros baixados (`api('data')`) saíram. A RF-71 diz que a visão geral não devolve registros, e a API não tem esse endpoint.
+- **Busca dos artigos na tela, fora da URL.** São 8 artigos fixos, que chegam inteiros numa chamada. O id do artigo aberto vai na URL (`/articles/<id>`), porque não é dado pessoal e deixa o link ser compartilhado.
+- **Sem `home:view`, `/` leva à primeira área liberada**, na ordem do menu; sem nenhuma, mostra "Área sem permissão" sem link. Os endereços antigos `/#/<módulo>` continuam redirecionando, para os favoritos da versão Sites.
+- **Ícone desconhecido.** Um `icon` que o front não conhece mostra o ícone de livro, em vez de nada.
+- **O `request` sem tipos fica** no `client.ts`: era a ponte do legado, e hoje serve ao envio `multipart` de Processos, que o `openapi-fetch` não monta.
+- **Regra do ESLint em vez de um script na CI.** A recusa de `window.Zartic*` do ADR-013 §2.3 roda no `lint`, que já está no job `web`. O `index.html` e o `public/`, que o ESLint não lê, ficam com o teste do Vitest, que também roda na CI.
+
+4. Checklist do `AGENTS.md` §6
+
+Build e qualidade
+- ✅ `pnpm --filter @zartic360/api typecheck` sem erros.
+- ✅ `pnpm --filter @zartic360/api lint` sem erros.
+- ✅ `pnpm --filter @zartic360/api test`: 74 arquivos, 932 testes, 8 pulados.
+- ✅ Sem `console.log`, `any` ou `TODO` no código novo. Front: `typecheck`, `lint`, `test`, `build` e `bundle:check` limpos. Nenhuma dependência nova.
+
+Segurança
+- N/A `config.access`: nenhuma rota da API nova ou alterada. No front, Visão geral e Artigos só aparecem com `home:view` e `articles:view`; o E2E força o `403` de `GET /api/articles` sem o escopo.
+- N/A `organization_id`: nenhuma consulta nova.
+- ✅ Nenhum segredo nem dado pessoal em URL, log ou teste: na URL vai só o id do artigo, e os testes usam dados fictícios (`*.invalid`).
+- ✅ Entradas: a busca tem `maxLength` 100 e não sai do navegador.
+
+Banco
+- N/A: nenhuma migration nem escrita.
+
+Contratos e documentação
+- N/A schemas de resposta: o contrato não mudou (`schema.d.ts` intocado).
+- ✅ Especificação: nenhum requisito, regra ou contrato mudou (`docs/spec/artigos-visao-geral.md` já descreve a API usada). O fragmento `docs/changelog/unreleased/feat-web-artigos-visao-geral.md` registra a mudança no front.
+- ✅ ADR: nenhum ADR alterado. Esta entrega cumpre o §2.13 (fim do legado) e a recusa de globais do §2.3.
+- N/A `.env.example` e `config/env.ts`: nenhuma variável nova.
+
+Operação
+- N/A auditoria: nenhuma ação nova; as duas telas só leem.
+- N/A logs e métricas: nenhuma integração externa nova.
+- N/A cache da API. No React Query, os artigos ficam em cache durante a sessão (`staleTime: Infinity`, conteúdo versionado junto com a API), e a visão geral é relida por "Atualizar" e ao voltar para a tela depois dos 30 s do `staleTime` padrão.
+
+5. Pendências e riscos
+
+- **Ordem de integração:** este PR inclui os commits de `feat/web-processos` e de `feat/web-recrutamento`. Integre primeiro Processos, depois Recrutamento; então o diff deste fica só com Visão geral, Artigos e a remoção do legado.
+- **Limite de +15% da F06** (ADR-013 §2.12): o grupo que vivia no `internal.js` (shell, Clientes, Atendimentos, Integrações, Artigos e Visão geral) é medido junto contra `internal.js` + `core.js` + `icons.js` (19,7 KiB; limite 22,7 KiB). Medido no `dist` (gzip 9, sem o vendor): o entry e os chunks desses módulos, com os compartilhados, somam **35,8 KiB**, ou +82%.
+  - O entry (6,4 KiB) traz o que o legado não tinha: o cliente com renovação da sessão e CSRF, o login, o convite e o fim de sessão em React.
+  - O chunk `States` (4,1 KiB) traz os estados de carga, vazio e erro e os avisos com o código da requisição.
+  - Clientes (6,5 KiB) e Integrações (4,9 KiB) ganharam paginação, filtros na API, erros por campo, `409` com "Recarregar" e importação conferida.
+  - Visão geral e Artigos juntos têm 3,4 KiB. A carga de cada rota segue abaixo dos 150 KiB.
+  - O mantenedor decide na F06, como o ADR prevê.
+- **Painel:** depois dos merges, numa branch de painel:
+  - marcar a F04 como concluída em todos os módulos;
+  - registrar a D11 e a D12;
+  - pôr na linha da F06 os tamanhos de cada módulo, com o do grupo do `internal.js`.
+- **CSS:** a poda conferiu os seletores contra as classes do `src/`. Uma classe montada de um jeito que a conferência não reconheça perderia o estilo. Os E2E e a conferência visual das telas novas passaram, mas as telas dos outros módulos não foram revistas uma a uma.
+- **Revisão independente:** não rodou. A branch não toca a API, a autenticação, a sessão nem a criptografia; ela remove código e as pontes globais.
+- **E2E fora da CI**, como nos módulos anteriores.

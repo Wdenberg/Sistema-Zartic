@@ -2161,6 +2161,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/processes/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumo dos processos
+         * @description Só agregados, sobre todos os processos que a pessoa vê: processos iniciados, etapas abertas, sem responsável elegível e com prazo vencido, etapas concluídas e a pontualidade contra o prazo original (RN-43), e as horas realizadas. Processos do setor "DP e RH" exigem também `peopleProcesses:view` (sem ele → 404) e, para alterar, `peopleProcesses:edit` (RN-47).
+         *
+         *     **Escopos exigidos (todos):** `processes:view`
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProcessesSummary"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/processes/assignees": {
         parameters: {
             query?: never;
@@ -2885,7 +2971,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/recruitment/questionnaires": {
+    "/api/recruitment/candidates": {
         parameters: {
             query?: never;
             header?: never;
@@ -2893,14 +2979,22 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Questionários por vaga
-         * @description Catálogo dos questionários (versão Sites), com o link da prova estática no front.
+         * Triagem de candidatos
+         * @description Ordem da RN-54: distância confirmada até 10 km, depois sem medição, depois acima de 10 km; em cada grupo, pontuação (vínculo de 24 meses 40, experiência operacional até 45, superior concluído 15 ou cursando 10) e nome. Sem busca livre: dado do candidato não vai para a URL. Filtros: seleção, etapa e critério (`near`, `pending`, `far`, `stable`), com a distância até `base`. Cursor opaco por posição: um item revisado entre páginas pode mudar de lugar.
          *
          *     **Escopos exigidos (todos):** `recruitment:view`
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    selection?: string;
+                    reviewStatus?: "A revisar" | "Solicitar informações" | "Entrevistar" | "Em entrevista" | "Banco de talentos" | "Não avançar" | "Contratado";
+                    base?: "Olinda" | "Paiva";
+                    criterion?: "all" | "near" | "pending" | "far" | "stable";
+                    limit?: number;
+                    /** @description Cursor opaco: a posição na ordem da triagem, nunca dado do candidato. */
+                    cursor?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -2913,7 +3007,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["QuestionnaireList"];
+                        "application/json": components["schemas"]["RecruitmentTriageList"];
                     };
                 };
                 /** @description Default Response */
@@ -2963,22 +3057,6 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/recruitment/candidates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
         put?: never;
         /**
          * Cadastrar candidato
@@ -3061,6 +3139,195 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recruitment/candidates/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumo da triagem
+         * @description Contadores dos candidatos da seleção (ou de todas): total, vínculo de 24 meses, experiência operacional direta e distâncias a confirmar até `base`.
+         *
+         *     **Escopos exigidos (todos):** `recruitment:view`
+         */
+        get: {
+            parameters: {
+                query?: {
+                    selection?: string;
+                    base?: "Olinda" | "Paiva";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecruitmentTriageSummary"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitment/candidates/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exportar a triagem (CSV)
+         * @description Os candidatos da triagem, com os mesmos filtros e a mesma ordem, até 2000 linhas (acima, 422). UTF-8 com BOM, separador `;`. Sem e-mail, texto do currículo, observações ou identificadores (RNF-11). A exportação é auditada.
+         *
+         *     **Escopos exigidos (todos):** `recruitment:view`
+         */
+        get: {
+            parameters: {
+                query?: {
+                    selection?: string;
+                    reviewStatus?: "A revisar" | "Solicitar informações" | "Entrevistar" | "Em entrevista" | "Banco de talentos" | "Não avançar" | "Contratado";
+                    base?: "Olinda" | "Paiva";
+                    criterion?: "all" | "near" | "pending" | "far" | "stable";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description text/csv */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recruitment/candidates/{id}": {
         parameters: {
             query?: never;
@@ -3068,7 +3335,90 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Consultar candidato
+         * @description Um candidato, com a pontuação e o grupo de distância até `base` (RN-54).
+         *
+         *     **Escopos exigidos (todos):** `recruitment:view`
+         */
+        get: {
+            parameters: {
+                query?: {
+                    base?: "Olinda" | "Paiva";
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecruitmentTriageCandidate"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         put?: never;
         post?: never;
         delete?: never;
@@ -3169,6 +3519,278 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/recruitment/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Avaliações por vaga
+         * @description Resultados de questionários em ordem vaga → nota (maior primeiro) → nome. `role` filtra pela vaga do catálogo. Cursor opaco por posição.
+         *
+         *     **Escopos exigidos (todos):** `recruitment:view`
+         */
+        get: {
+            parameters: {
+                query?: {
+                    role?: string;
+                    limit?: number;
+                    /** @description Cursor opaco: a posição na ordem da triagem, nunca dado do candidato. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecruitmentAssessmentList"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitment/assessments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar avaliação
+         * @description **Escopos exigidos (todos):** `recruitment:view`
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecruitmentAssessment"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitment/questionnaires": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Questionários por vaga
+         * @description Catálogo dos questionários (versão Sites), com o link da prova estática no front.
+         *
+         *     **Escopos exigidos (todos):** `recruitment:view`
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuestionnaireList"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/recruitment/questionnaires/import": {
@@ -5310,6 +5932,26 @@ export interface components {
             templates: components["schemas"]["ProcessTemplateInput"][];
             indicators: components["schemas"]["ProcessIndicatorInput"][];
         };
+        ProcessesSummaryInput: {
+            /** @description Processos iniciados. */
+            runs: number;
+            steps: {
+                /** @description Etapas não concluídas. */
+                open: number;
+                /** @description Etapas não concluídas sem responsável elegível (RN-48: usuário ativo ou o proprietário). */
+                unassigned: number;
+                /** @description Etapas não concluídas com o prazo vencido. */
+                late: number;
+                /** @description Etapas concluídas. */
+                completed: number;
+                /** @description Etapas concluídas que tinham prazo original (RN-43): a base da pontualidade. */
+                completedWithOriginalDue: number;
+                /** @description Etapas concluídas até o prazo original. */
+                completedOnTime: number;
+            };
+            /** @description Horas realizadas, somadas em todas as etapas (RN-45). */
+            hours: number;
+        };
         ProcessAssigneeInput: {
             /** Format: uuid */
             id: string;
@@ -5501,6 +6143,74 @@ export interface components {
         RecruitmentItemInput: components["schemas"]["RecruitmentCandidateInput"] | components["schemas"]["RecruitmentAssessmentInput"] | components["schemas"]["RecruitmentSelectionInput"] | components["schemas"]["RecruitmentImportRunInput"];
         RecruitmentItemListInput: {
             items: components["schemas"]["RecruitmentItemInput"][];
+            nextCursor: string | null;
+        };
+        RecruitmentTriageCandidateInput: {
+            /** @enum {string} */
+            origin: "import" | "manual";
+            externalId: string | null;
+            selection: string | null;
+            name: string;
+            email: string;
+            location: string;
+            summary: string;
+            stability: (0 | 1) | null;
+            operations: 0 | 1 | 2 | 3;
+            education: (0 | 1 | 2) | null;
+            sources: {
+                url: string;
+                subject: string;
+                received: string;
+                files: string[];
+            }[];
+            text: string;
+            preference: string;
+            /** @enum {string} */
+            reviewStatus: "A revisar" | "Solicitar informações" | "Entrevistar" | "Em entrevista" | "Banco de talentos" | "Não avançar" | "Contratado";
+            notes: string;
+            distance: {
+                Olinda: number | null;
+                Paiva: number | null;
+            };
+            distanceEvidence: {
+                Olinda: string;
+                Paiva: string;
+            };
+            history: {
+                at: string;
+                actor: string;
+                action: string;
+                status?: string;
+                notes?: string;
+                distance?: {
+                    Olinda: number | null;
+                    Paiva: number | null;
+                };
+            }[];
+            /** @constant */
+            kind: "candidate";
+            /** Format: uuid */
+            id: string;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            score: number;
+            distanceGroup: 0 | 1 | 2;
+        };
+        RecruitmentTriageListInput: {
+            items: components["schemas"]["RecruitmentTriageCandidateInput"][];
+            nextCursor: string | null;
+        };
+        RecruitmentTriageSummaryInput: {
+            total: number;
+            stable: number;
+            directOperations: number;
+            distancePending: number;
+        };
+        RecruitmentAssessmentListInput: {
+            items: components["schemas"]["RecruitmentAssessmentInput"][];
             nextCursor: string | null;
         };
         RecruitmentSettingsInput: {
@@ -6432,6 +7142,26 @@ export interface components {
             templates: components["schemas"]["ProcessTemplate"][];
             indicators: components["schemas"]["ProcessIndicator"][];
         };
+        ProcessesSummary: {
+            /** @description Processos iniciados. */
+            runs: number;
+            steps: {
+                /** @description Etapas não concluídas. */
+                open: number;
+                /** @description Etapas não concluídas sem responsável elegível (RN-48: usuário ativo ou o proprietário). */
+                unassigned: number;
+                /** @description Etapas não concluídas com o prazo vencido. */
+                late: number;
+                /** @description Etapas concluídas. */
+                completed: number;
+                /** @description Etapas concluídas que tinham prazo original (RN-43): a base da pontualidade. */
+                completedWithOriginalDue: number;
+                /** @description Etapas concluídas até o prazo original. */
+                completedOnTime: number;
+            };
+            /** @description Horas realizadas, somadas em todas as etapas (RN-45). */
+            hours: number;
+        };
         ProcessAssignee: {
             /** Format: uuid */
             id: string;
@@ -6623,6 +7353,74 @@ export interface components {
         RecruitmentItem: components["schemas"]["RecruitmentCandidate"] | components["schemas"]["RecruitmentAssessment"] | components["schemas"]["RecruitmentSelection"] | components["schemas"]["RecruitmentImportRun"];
         RecruitmentItemList: {
             items: components["schemas"]["RecruitmentItem"][];
+            nextCursor: string | null;
+        };
+        RecruitmentTriageCandidate: {
+            /** @enum {string} */
+            origin: "import" | "manual";
+            externalId: string | null;
+            selection: string | null;
+            name: string;
+            email: string;
+            location: string;
+            summary: string;
+            stability: (0 | 1) | null;
+            operations: 0 | 1 | 2 | 3;
+            education: (0 | 1 | 2) | null;
+            sources: {
+                url: string;
+                subject: string;
+                received: string;
+                files: string[];
+            }[];
+            text: string;
+            preference: string;
+            /** @enum {string} */
+            reviewStatus: "A revisar" | "Solicitar informações" | "Entrevistar" | "Em entrevista" | "Banco de talentos" | "Não avançar" | "Contratado";
+            notes: string;
+            distance: {
+                Olinda: number | null;
+                Paiva: number | null;
+            };
+            distanceEvidence: {
+                Olinda: string;
+                Paiva: string;
+            };
+            history: {
+                at: string;
+                actor: string;
+                action: string;
+                status?: string;
+                notes?: string;
+                distance?: {
+                    Olinda: number | null;
+                    Paiva: number | null;
+                };
+            }[];
+            /** @constant */
+            kind: "candidate";
+            /** Format: uuid */
+            id: string;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            score: number;
+            distanceGroup: 0 | 1 | 2;
+        };
+        RecruitmentTriageList: {
+            items: components["schemas"]["RecruitmentTriageCandidate"][];
+            nextCursor: string | null;
+        };
+        RecruitmentTriageSummary: {
+            total: number;
+            stable: number;
+            directOperations: number;
+            distancePending: number;
+        };
+        RecruitmentAssessmentList: {
+            items: components["schemas"]["RecruitmentAssessment"][];
             nextCursor: string | null;
         };
         RecruitmentSettings: {

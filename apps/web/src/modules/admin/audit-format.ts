@@ -59,6 +59,7 @@ export const ACTION_GROUPS: readonly { label: string; actions: readonly (readonl
       ['recruitment.questionnaires_imported', 'Questionários importados'],
       ['recruitment.assessment_reviewed', 'Questionário revisado'],
       ['recruitment.settings_updated', 'Bases da vaga alteradas'],
+      ['recruitment.candidates_exported', 'Triagem exportada (CSV)'],
       ['migration.d1_imported', 'Migração da versão anterior'],
     ],
   },

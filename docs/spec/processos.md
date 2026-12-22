@@ -11,6 +11,7 @@
 | RF-50 | Criar processo a partir do catálogo (`process-catalog.json`), listar e consultar | ✅ |
 | RF-51 | Atualizar etapa (status, notas, prazo, horas, responsável) com as regras RN-40 a RN-46 | ✅ |
 | RF-52 | Anexar, baixar e remover documentos por etapa (PDF/PNG/JPEG/WebP) | ✅ |
+| RF-53 | Resumo dos processos: contadores de etapas e pontualidade calculados na API, sem baixar a base | ✅ |
 
 ## Regras de negócio
 
@@ -31,6 +32,7 @@
 | Método e caminho | Escopo | Observações |
 |---|---|---|
 | `GET /api/processes` ✅ | `processes:view` | `?sector&limit&cursor` → `{ items: ProcessSummary[], nextCursor }`; sem DP para quem não tem `peopleProcesses:view` (RN-47) |
+| `GET /api/processes/summary` ✅ | `processes:view` | `ProcessesSummary` (RF-53); sem DP para quem não tem `peopleProcesses:view` (RN-47) |
 | `GET /api/processes/catalog` ✅ | `processes:view` | `{ templates, indicators }` do `process-catalog.json` |
 | `GET /api/processes/assignees` ✅ | `processes:view` | `{ items: [{ id, name, role }] }`: usuários `active` e o proprietário (RN-48), até 500 (SPEC §8.1) |
 | `POST /api/processes` ✅ | `processes:edit` | `{ templateId, title (1–180), reference? (≤ 200) }` → 201 `Process` (+ `peopleProcesses:edit` p/ DP) |
@@ -51,6 +53,12 @@
 - **Catálogo (RF-50):** `process-catalog.json` da versão Sites, sem mudanças, validado por Zod no boot (JSON inválido impede a API de subir) e mantido em memória (SPEC §9). Ids de modelo e de etapa são únicos no catálogo. As etapas são copiadas para o processo na criação: mudar o catálogo não altera processos já iniciados. `templateId` inexistente → `400` "Modelo não encontrado.".
 - **Criação:** `title` 1–180 e `reference` até 200 caracteres, aparados; texto acima do limite → `400` (a versão Sites cortava). Todas as etapas nascem "Não iniciada", sem responsável, prazo ou horas. O histórico começa com "Processo criado com responsáveis em aberto.".
 - **Listagem:** ordem `(updatedAt desc, id desc)`; `limit` 1–100 (padrão 50); cursor opaco (adulterado → `400`); `sector` filtra por igualdade. Os itens trazem as etapas; histórico e anexos ficam no detalhe.
+- **Resumo (RF-53):** só agregados, sobre todos os processos da organização que a pessoa vê (RN-47), numa consulta no banco. É o que a versão Sites contava no navegador sobre a base inteira:
+  - `runs`: processos iniciados;
+  - `steps.open`: etapas não concluídas; `steps.unassigned`: as não concluídas sem responsável elegível (sem responsável, ou com um que não é mais usuário `active` nem o proprietário, RN-48); `steps.late`: as não concluídas com `due` anterior ao momento da consulta;
+  - `steps.completed`: etapas concluídas; `steps.completedWithOriginalDue`: as concluídas com `originalDue` (a base da pontualidade); `steps.completedOnTime`: as concluídas com `completedAt` até o `originalDue` (RN-43);
+  - `hours`: horas realizadas, somadas em todas as etapas (RN-45);
+  - data gravada fora do formato UTC da API não entra nas contas de prazo e nunca derruba a consulta (mesma regra do "atrasado" da visão geral). Sem cache: a contagem é feita a cada pedido.
 - **Acesso (RN-47):** o guard exige `processes:view`/`:edit`; o service confere o setor do registro. Sem `peopleProcesses:view`, os processos de DP ficam fora da lista e respondem `404` com a mesma mensagem de inexistente, inclusive nos anexos. Com `view` e sem `edit`, alterar etapa, anexar e remover → `403`. Criar processo de DP exige `peopleProcesses:edit` (`403`).
 - **Etapa (RF-51):**
   - `PATCH` parcial: campo ausente fica como está; corpo sem nenhum campo da etapa → `400`. Exige a `revision` do processo. Ordem das checagens: `404` processo → RN-47 → `404` etapa → `409 REVISION_CONFLICT` → `400` → `422`;
