@@ -21,7 +21,7 @@ COPY apps/web/package.json apps/web/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --filter "web..."
 # Só o que o build usa: os testes e restos locais (node_modules, dist) ficam de fora.
-COPY apps/web/index.html apps/web/vite.config.ts apps/web/tsconfig.json apps/web/tsconfig.app.json apps/web/tsconfig.node.json apps/web/
+COPY apps/web/index.html apps/web/vite.config.ts apps/web/csp.ts apps/web/tsconfig.json apps/web/tsconfig.app.json apps/web/tsconfig.node.json apps/web/
 COPY apps/web/src apps/web/src
 COPY apps/web/public apps/web/public
 COPY apps/web/scripts apps/web/scripts

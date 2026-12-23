@@ -134,7 +134,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [x] **Campos que a sync lia com o nome do sistema antigo:** a situação do chamado vem de `statusDescription` e as OS vinculadas de `taskIds` (branch `fix/auvo-ticket-fields`). Os chamados já gravados se corrigem ao sincronizar a competência de novo.
 - [x] **Mapeamento decidido na etapa 2:** etapa, encerramento, primeiro atendimento, prioridade e prazo do chamado, com a migration 0008 (`stage`, `first_at`, `sla_due`), o filtro de situação em Atendimentos e a RN-27 reescrita (branch `feat/ticket-sla`).
 - [ ] **Sincronizar de novo as competências passadas** (dezembro de 2026 feito em 2026-12-23), para os chamados antigos ganharem os campos (operação, não migration). A mesma sincronização corrige o responsável que a D10 passou a ler.
-- [ ] **OS sem chamado mostra "Chamado vinculado 0":** o Auvo manda `ticketId` 0 quando a OS não tem chamado (255 das 462 OS de dezembro). Ler 0 como vazio na sincronização e na ficha técnica. Só aparência: nenhum chamado tem o número 0.
+- [x] **OS sem chamado mostrava "Chamado vinculado 0":** o 0 do Auvo virou vazio, e a lista de Atendimentos ganhou o total do filtro (PR #62).
 
 ### Futuro (sem tarefa definida)
 - [ ] **API sem cookie de refresh, [ADR-018](ADR/018-csrf-refresh-logout-sem-sessao.md) (proposto, prioridade baixa):**
@@ -209,7 +209,7 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 **Armazenamento:**
 - [ ] Rodar o teste opcional dos anexos contra o bucket R2 de homologação: `pnpm --filter @zartic360/api test:s3-staging` (variáveis `S3_STAGING_*` no `DEVELOPER.md` §6.1). Não roda na CI (B07).
 
-**Implantação no servidor real (B11)**, roteiro no `DEVELOPER.md` §7.4. O ensaio local de 2026-12-11 passou; no servidor falta:
+**Implantação no servidor real (B11)**, roteiro no `DEVELOPER.md` §7.4. O ensaio local foi repetido em 2026-12-23 com a versão atual, num Linux: achou e corrigiu dois erros da implantação (`DEVELOPER.md` §7.4), e depois passou inteiro. No servidor falta:
 - [ ] Confirmar o SO com systemd (journald) e o Docker Engine com Compose v2; definir `SITE_ADDRESS`, `TLS_MODE` (certificado da CA da empresa ou `internal`) e `INTERNAL_NETWORKS`.
 - [ ] `deploy/deploy.sh --first-install` e o smoke test com uma chave real de anexo.
 - [ ] De **fora** da rede interna: `/docs` e `/metrics` → 404.

@@ -41,6 +41,9 @@ log "build do front"
 rm -rf "$web_dist.new"
 docker build -f "$ZARTIC_ROOT/apps/web/Dockerfile" --target dist --output "type=local,dest=$web_dist.new" "$ZARTIC_ROOT"
 [ -f "$web_dist.new/index.html" ] || { echo "build do front sem index.html: implantação interrompida" >&2; exit 1; }
+# O Docker cria a pasta com 700, e o Caddy (cap_drop ALL) não lê pasta de outro usuário: sem isto, o front dá 403 quando
+# quem implanta não é o root.
+chmod -R u=rwX,go=rX "$web_dist.new"
 
 if [ "$first_install" = 0 ]; then
   log "backup antes da migration"
