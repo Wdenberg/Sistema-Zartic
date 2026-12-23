@@ -114,6 +114,15 @@ test('proprietária: cadastra, importa e reimporta CSV, filtra na API, pagina e 
   await expect(row(page, 'Condomínio E2E 001')).toBeVisible();
   await expect(page).toHaveURL(`${WEB_URL}/customers`);
 
+  // ID do Auvo inteiro e cidade (D8), também só na API.
+  await search.fill('E2E-007');
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await expect(row(page, 'Condomínio E2E 007')).toBeVisible();
+  await search.fill('paulista');
+  await expect(row(page, 'Condomínio E2E 003')).toBeVisible();
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await expect(page).toHaveURL(`${WEB_URL}/customers`);
+
   // Situação: vai para a URL e para a API.
   await search.fill('Condomínio E2E');
   await page.getByLabel('Situação').selectOption('false');

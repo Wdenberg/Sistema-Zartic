@@ -76,7 +76,7 @@ export function fetchTechnicalDetail(id: string): Promise<Operation> {
 export const CUSTOMER_OPTIONS = 8;
 
 /**
- * Busca de clientes para o filtro (`GET /api/customers`, por nome ou documento, RF-20): só a primeira página, curta.
+ * Busca de clientes para o filtro (`GET /api/customers`, por nome, documento, cidade ou ID de origem, RF-20): só a primeira página, curta.
  * Exige `customers:view` ou `reports:view`.
  */
 export function searchCustomers(q: string): Promise<CustomerOption[]> {

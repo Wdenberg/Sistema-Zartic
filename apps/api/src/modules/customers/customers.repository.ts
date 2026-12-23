@@ -1,5 +1,5 @@
 import { and, asc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
-import { escapeLike } from '../../infra/db/search.js';
+import { containsFolded, escapeLike } from '../../infra/db/search.js';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
 import { customers } from '../../infra/db/schema/index.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
@@ -99,7 +99,13 @@ export class DrizzleCustomersRepository implements CustomersRepository {
     if (filter.active !== undefined) conditions.push(eq(customers.active, filter.active));
     if (filter.q) {
       const pattern = `%${escapeLike(filter.q)}%`;
-      const matches: SQL[] = [ilike(customers.name, pattern), ilike(customers.document, pattern)];
+      const matches: SQL[] = [
+        containsFolded(customers.name, filter.q),
+        containsFolded(customers.city, filter.q),
+        ilike(customers.document, pattern),
+        // D8: o ID de origem (o do Auvo ou o do CSV) só casa inteiro, como o número da OS em Atendimentos.
+        eq(customers.sourceId, filter.q),
+      ];
       // "12345678" acha "12.345.678/0001-90": compara só os dígitos do documento.
       const digits = filter.q.replace(/\D/g, '');
       if (digits.length >= 3) matches.push(sql`regexp_replace(${customers.document}, '[^0-9]', '', 'g') like ${`%${digits}%`}`);

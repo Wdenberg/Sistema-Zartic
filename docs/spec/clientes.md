@@ -8,7 +8,7 @@
 
 | ID | Requisito | Status |
 |---|---|---|
-| RF-20 | Listar clientes com busca por nome/documento, filtro `active` e paginação | ✅ |
+| RF-20 | Listar clientes com busca por nome, documento, cidade ou ID de origem, filtro `active` e paginação | ✅ |
 | RF-21 | Cadastrar cliente manual | ✅ |
 | RF-22 | Importar de 1 a 1000 clientes por CSV ou Auvo, com atualização (upsert) por `source`+`sourceId` | ✅ |
 | RF-23 | Pré-visualizar os clientes do Auvo antes de importar (somente leitura) | ✅ |
@@ -40,7 +40,8 @@ O RF-23 é atendido pela rota `POST /api/integrations/auvo/customers-preview`, e
   - Os textos são aparados, e texto vazio fica sem valor. Texto acima do limite → `400` com o campo em `details.fields`; a versão Sites cortava em silêncio. `email` e `phone` são texto livre: o Auvo junta vários valores com ", ". `active` ausente = ativo. Campo desconhecido → `400`.
 - **Listagem (RF-20):**
   - ordenada por `(name, id)`; `limit` 1–100 (padrão 50); `nextCursor` opaco; cursor adulterado → `400`;
-  - `q` (até 120 caracteres) busca parte do nome ou do documento, sem diferenciar maiúsculas, com `%` e `_` literais. Com 3 dígitos ou mais, `q` também compara só os dígitos do documento ("12345678" acha "12.345.678/0001-90");
+  - `q` (até 120 caracteres), decidido pelo mantenedor em 2026-12-23 (D8): busca parte do nome ou da cidade, sem diferenciar maiúsculas nem acentos ("sao jose" acha "São José"), parte do documento, ou o `sourceId` **igual** a `q` (o ID do Auvo ou o do CSV). `%`, `_` e `\` são literais. O contato fica de fora, por ser nome de pessoa. A mesma busca serve à escolha de cliente em Atendimentos e Relatórios;
+  - com 3 dígitos ou mais, `q` também compara só os dígitos do documento ("12345678" acha "12.345.678/0001-90");
   - `active=true|false` filtra. Quem tem só `reports:view` vê a lista completa, como na versão Sites.
 - **Cadastro manual (RF-21):** `source = manual`, sem `sourceId` e sem unicidade. Dois cadastros iguais são dois clientes. Auditoria `customer.created`, com `after` = nome, documento, `active` e origem.
 - **Importação (RF-22, RN-20/21):**

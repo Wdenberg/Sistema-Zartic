@@ -101,7 +101,7 @@ export const customerSchema = z
 export type CustomerDto = z.infer<typeof customerSchema>;
 
 export const listCustomersQuerySchema = z.object({
-  /** Parte do nome ou do documento, sem diferenciar maiúsculas. Só dígitos também acha CNPJ/CPF formatado. */
+  /** Parte do nome, da cidade (sem diferenciar maiúsculas nem acentos) ou do documento, ou o ID de origem exato. Só dígitos também acha CNPJ/CPF formatado. */
   q: z.string().trim().max(120, tooLong(120)).optional(),
   active: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
   limit: limitSchema,
