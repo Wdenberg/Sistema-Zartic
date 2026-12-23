@@ -186,6 +186,20 @@ describe('fetch de sessão: renovação', () => {
       expect(api.ended).toEqual([]);
     });
 
+    it('o limite é de tempo: com os timers atrasados (aba oculta), não cresce', async () => {
+      const api = race();
+      const timer = globalThis.setTimeout;
+      const slow = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void) => timer(run, 1_000)) as typeof setTimeout);
+      try {
+        const call = api.call('/api/customers');
+        await vi.advanceTimersByTimeAsync(RACE_WAIT_MS + 1_000);
+        expect(api.count('/api/customers')).toBe(2);
+        expect((await call).status).toBe(401);
+      } finally {
+        slow.mockRestore();
+      }
+    });
+
     it('o cookie some durante a espera (a outra aba saiu): a sessão acaba, sem repetir', async () => {
       const api = race();
       const call = api.call('/api/customers');
