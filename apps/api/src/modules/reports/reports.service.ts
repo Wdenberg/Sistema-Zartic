@@ -164,10 +164,11 @@ export class ReportsService {
       firstAt: dto.firstAt,
       closedAt: dto.closedAt,
       slaDue: dto.slaDue,
-      // RN-30: chamados sincronizados não têm prazo conferido enquanto o mapeamento não for confirmado.
+      // RN-30/31: o primeiro atendimento e o prazo automáticos do chamado valem só em Atendimentos, não no relatório.
       slaVerified: false,
       finished: dto.finished,
       needsMapping: dto.needsMapping,
+      cancelled: dto.stage === 'cancelled',
       linkedTaskIds: dto.linkedTaskIds,
       ticketId: dto.ticketId,
       auvoDetail: dto.technicalDetail,

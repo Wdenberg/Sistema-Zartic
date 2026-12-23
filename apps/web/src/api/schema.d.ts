@@ -1629,6 +1629,8 @@ export interface paths {
                     from?: string;
                     to?: string;
                     q?: string;
+                    /** @description Só chamados: em aberto, atrasados ou encerrados. */
+                    situation?: "open" | "late" | "closed";
                     limit?: number;
                     cursor?: string;
                 };
@@ -5847,6 +5849,8 @@ export interface components {
             customerSourceId: string | null;
             title: string;
             status: string | null;
+            /** @description Etapa do chamado; `null` em tarefa e em situação não reconhecida. */
+            stage: ("open" | "closed" | "cancelled") | null;
             scheduledAt: string | null;
             openedAt: string | null;
             firstAt: string | null;
@@ -6715,6 +6719,8 @@ export interface components {
             customerSourceId: string | null;
             title: string;
             status: string | null;
+            /** @description Etapa do chamado; `null` em tarefa e em situação não reconhecida. */
+            stage: ("open" | "closed" | "cancelled") | null;
             scheduledAt: string | null;
             openedAt: string | null;
             firstAt: string | null;
@@ -7077,6 +7083,8 @@ export interface components {
             customerSourceId: string | null;
             title: string;
             status: string | null;
+            /** @description Etapa do chamado; `null` em tarefa e em situação não reconhecida. */
+            stage: ("open" | "closed" | "cancelled") | null;
             scheduledAt: string | null;
             openedAt: string | null;
             firstAt: string | null;
@@ -7945,6 +7953,8 @@ export interface components {
             customerSourceId: string | null;
             title: string;
             status: string | null;
+            /** @description Etapa do chamado; `null` em tarefa e em situação não reconhecida. */
+            stage: ("open" | "closed" | "cancelled") | null;
             scheduledAt: string | null;
             openedAt: string | null;
             firstAt: string | null;

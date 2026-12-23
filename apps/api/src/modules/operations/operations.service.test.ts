@@ -232,7 +232,7 @@ describe('OperationsService', () => {
       sourcePeriod: '2026-10',
       status: null,
       scheduledAt: null,
-      closedAt: null,
+      closedAt: null, stage: null, firstAt: null, slaDue: null,
       payload: { title: 5, openedAt: '2026-10-01T09:00:00', linkedTaskIds: ['1', 2], finished: 'sim' },
       technicalDetail: { report: 'sem campos obrigatórios' },
       createdAt: clock(),

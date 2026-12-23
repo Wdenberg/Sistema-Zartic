@@ -61,6 +61,14 @@ test('credencial recusada e aceita, sincronização completa, repetida e parcial
   const rows = page.getByRole('list', { name: 'Atendimentos' }).getByRole('listitem');
   await expect(rows).toHaveCount(4);
   await expect(rows.filter({ hasText: 'Chamado simulado' })).toContainText('Residencial Atendimento E2E');
+  // Aberto em setembro, sem visita ligada: passou das 48 horas (D3).
+  await expect(rows.filter({ hasText: 'Chamado simulado' })).toContainText('Atendimento atrasado');
+  await page.getByLabel('Situação do chamado').selectOption('late');
+  await expect(rows).toHaveCount(1);
+  await page.getByLabel('Situação do chamado').selectOption('closed');
+  await expect(page.getByText('Nenhum atendimento nesta seleção.')).toBeVisible();
+  await page.getByLabel('Situação do chamado').selectOption('');
+  await expect(rows).toHaveCount(4);
   await rows.filter({ hasText: 'Visita simulada 1' }).getByRole('button').click();
   const detail = page.getByRole('dialog', { name: 'Visita simulada 1' });
   await detail.getByRole('button', { name: 'Consultar ficha do Auvo' }).click();

@@ -1,10 +1,15 @@
-import { and, desc, eq, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
 import { containsFolded } from '../../infra/db/search.js';
 import { customers, operations, syncState } from '../../infra/db/schema/index.js';
+import { CHECK_IN_LABEL } from '../integrations/auvo/auvo.operations.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
+import { changedFirstAttendances } from './first-attendance.js';
 
 export type OperationKind = 'task' | 'ticket';
+export type TicketStage = 'open' | 'closed' | 'cancelled';
+/** Filtro de situação dos chamados (RF-35). */
+export type TicketSituation = 'open' | 'late' | 'closed';
 export type SyncStatus = 'pending' | 'running' | 'succeeded' | 'failed';
 export type SyncStateResource = 'tasks' | 'tickets' | 'customers';
 
@@ -22,6 +27,10 @@ export interface StoredOperation {
   owner: string | null;
   scheduledAt: Date | null;
   closedAt: Date | null;
+  /** Só de chamado (RN-27). `firstAt` é calculado por `refreshFirstAttendance`. */
+  stage: TicketStage | null;
+  firstAt: Date | null;
+  slaDue: Date | null;
   payload: unknown;
   technicalDetail: unknown;
   createdAt: Date;
@@ -42,6 +51,8 @@ export interface OperationUpsert {
   owner: string | null;
   scheduledAt: Date | null;
   closedAt: Date | null;
+  stage: TicketStage | null;
+  slaDue: Date | null;
   payload: Record<string, unknown>;
   technicalDetail: unknown;
 }
@@ -58,6 +69,8 @@ export interface ListOperationsFilter {
    * diferenciar maiúsculas nem acentos. Já aparado e não vazio.
    */
   q?: string;
+  /** Só chamados: em aberto, atrasados (prazo vencido em `now` sem primeiro atendimento) ou encerrados. */
+  situation?: { value: TicketSituation; now: Date };
   take: number;
   /** Chave da última linha da página anterior: `(scheduled_at desc nulls last, id desc)`. */
   after?: { scheduledAt: Date | null; id: string };
@@ -91,6 +104,16 @@ export interface OperationsRepository {
    * gravado nunca é sobrescrito. O cliente vem de `customers` com `source = <source>` e o mesmo `source_id`.
    */
   upsertMany(organizationId: string, source: string, period: string, rows: OperationUpsert[], at: Date): Promise<{ created: number; updated: number }>;
+  /**
+   * Trava as escritas de atendimentos da organização até o fim da transação. Sem isso, tarefas e chamados sincronizados
+   * ao mesmo tempo não veriam um ao outro, e o primeiro atendimento ficaria em branco.
+   */
+  lockWrites(organizationId: string): Promise<void>;
+  /**
+   * RN-27: recalcula o primeiro atendimento dos chamados da organização, que é o check-in mais cedo entre as OS ligadas
+   * (`linkedTaskIds` do chamado ou `ticketId` da OS), a partir da abertura. Chame depois de gravar tarefa, chamado ou ficha.
+   */
+  refreshFirstAttendance(organizationId: string, source: string, at: Date): Promise<void>;
   /** Grava a ficha técnica; `ticketId` só substitui o do `payload` quando vem preenchido. `null` se o atendimento não existe. */
   saveTechnicalDetail(organizationId: string, id: string, detail: unknown, ticketId: string | null, at: Date): Promise<OperationRecord | null>;
 }
@@ -117,7 +140,7 @@ export interface OperationsUnitOfWork {
   run<T>(fn: (scope: OperationsTxScope) => Promise<T>): Promise<T>;
 }
 
-/** 11 parâmetros por linha: bem abaixo do limite de 65.535 do PostgreSQL. */
+/** 16 parâmetros por linha: bem abaixo do limite de 65.535 do PostgreSQL. */
 export const OPERATIONS_UPSERT_CHUNK_SIZE = 500;
 const CUSTOMER_LOOKUP_CHUNK_SIZE = 1000;
 export const SYNC_ERROR_MESSAGE_MAX = 500;
@@ -134,6 +157,9 @@ const operationColumns = {
   owner: operations.owner,
   scheduledAt: operations.scheduledAt,
   closedAt: operations.closedAt,
+  stage: operations.stage,
+  firstAt: operations.firstAt,
+  slaDue: operations.slaDue,
   payload: operations.payload,
   technicalDetail: operations.technicalDetail,
   createdAt: operations.createdAt,
@@ -158,6 +184,22 @@ const syncStateColumns = {
 
 const chunks = <T>(items: readonly T[], size: number) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
 
+const dateOrNull = (v: string | null): Date | null => (v && !Number.isNaN(Date.parse(v)) ? new Date(v) : null);
+
+/** Check-in da ficha gravada (`technical_detail.times`). Leitura defensiva: é `jsonb`. */
+function checkInOf(times: unknown): string | null {
+  const found = Array.isArray(times) ? (times as unknown[]).find((x) => (x as { label?: unknown } | null)?.label === CHECK_IN_LABEL) : undefined;
+  const value = (found as { value?: unknown } | undefined)?.value;
+  return typeof value === 'string' ? value : null;
+}
+
+function inSituation({ value, now }: { value: TicketSituation; now: Date }): SQL | undefined {
+  const ticket = eq(operations.kind, 'ticket');
+  if (value === 'closed') return and(ticket, eq(operations.stage, 'closed'));
+  const open = and(ticket, eq(operations.stage, 'open'));
+  return value === 'open' ? open : and(open, lt(operations.slaDue, now), or(isNull(operations.firstAt), gt(operations.firstAt, now)));
+}
+
 class DrizzleOperationsRepository implements OperationsRepository {
   constructor(private readonly db: DbOrTx) {}
 
@@ -168,6 +210,7 @@ class DrizzleOperationsRepository implements OperationsRepository {
     if (filter.from) where.push(gte(operations.scheduledAt, filter.from));
     if (filter.to) where.push(lt(operations.scheduledAt, filter.to));
     if (filter.q) where.push(or(eq(operations.sourceId, filter.q), containsFolded(operations.owner, filter.q), containsFolded(customers.name, filter.q)));
+    if (filter.situation) where.push(inSituation(filter.situation));
     const after = filter.after;
     if (after) {
       where.push(
@@ -217,6 +260,8 @@ class DrizzleOperationsRepository implements OperationsRepository {
             owner: r.owner,
             scheduledAt: r.scheduledAt,
             closedAt: r.closedAt,
+            stage: r.stage,
+            slaDue: r.slaDue,
             payload: r.payload,
             technicalDetail: r.technicalDetail ?? null,
             createdAt: at,
@@ -232,6 +277,8 @@ class DrizzleOperationsRepository implements OperationsRepository {
             owner: sql`excluded.owner`,
             scheduledAt: sql`excluded.scheduled_at`,
             closedAt: sql`excluded.closed_at`,
+            stage: sql`excluded.stage`,
+            slaDue: sql`excluded.sla_due`,
             // Mescla como o json_patch da versão Sites: chaves novas substituem, as demais ficam.
             payload: sql`${operations.payload} || excluded.payload`,
             // RN-26: ficha já gravada nunca é sobrescrita pela sincronização.
@@ -246,6 +293,42 @@ class DrizzleOperationsRepository implements OperationsRepository {
       }
     }
     return { created, updated };
+  }
+
+  async lockWrites(organizationId: string) {
+    await this.db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`operations:${organizationId}`}, 0))`);
+  }
+
+  async refreshFirstAttendance(organizationId: string, source: string, at: Date) {
+    // O cruzamento é em memória: em SQL, sobre `jsonb`, o plano comparava todos com todos (8 s com 1.000 chamados).
+    const own = and(eq(operations.organizationId, organizationId), eq(operations.source, source));
+    const tickets = await this.db
+      .select({ id: operations.id, sourceId: operations.sourceId, openedAt: operations.scheduledAt, firstAt: operations.firstAt, linked: sql<unknown>`${operations.payload} -> 'linkedTaskIds'` })
+      .from(operations)
+      .where(and(own, eq(operations.kind, 'ticket')));
+    if (!tickets.length) return;
+    const tasks = await this.db
+      .select({
+        sourceId: operations.sourceId,
+        ticketId: sql<string | null>`${operations.payload} ->> 'ticketId'`,
+        checkInAt: sql<string | null>`${operations.payload} ->> 'checkInAt'`,
+        times: sql<unknown>`${operations.technicalDetail} -> 'times'`,
+      })
+      .from(operations)
+      .where(and(own, eq(operations.kind, 'task')));
+    const changed = changedFirstAttendances(
+      tickets.map((t) => ({ ...t, linkedTaskIds: Array.isArray(t.linked) ? t.linked.filter((v): v is string => typeof v === 'string') : [] })),
+      // O check-in vem da sincronização ou, na falta dele, da ficha consultada.
+      tasks.map((t) => ({ sourceId: t.sourceId, ticketId: t.ticketId, checkInAt: dateOrNull(t.checkInAt ?? checkInOf(t.times)) })),
+    );
+    for (const chunk of chunks(changed, OPERATIONS_UPSERT_CHUNK_SIZE)) {
+      await this.db.execute(sql`
+        update operations o
+        set first_at = v.first_at, updated_at = ${at.toISOString()}::timestamptz
+        from jsonb_to_recordset(${JSON.stringify(chunk.map((c) => ({ id: c.id, first_at: c.firstAt })))}::jsonb) as v(id uuid, first_at timestamptz)
+        where o.organization_id = ${organizationId} and o.id = v.id
+      `);
+    }
   }
 
   async saveTechnicalDetail(organizationId: string, id: string, detail: unknown, ticketId: string | null, at: Date) {

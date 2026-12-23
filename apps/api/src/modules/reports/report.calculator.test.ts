@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { analyze, businessDeadline, coverage, firstDeadline, isHoliday, linkIndex, type ReportRecord, type SyncStateInput } from './report.calculator.js';
+import { businessDeadline, firstDeadline, isHoliday } from '../../shared/business-hours.js';
+import { analyze, coverage, linkIndex, type ReportRecord, type SyncStateInput } from './report.calculator.js';
 import { reviewInputSchema, type Review } from './review.schema.js';
 
 const TZ = 'America/Sao_Paulo';
@@ -235,6 +236,19 @@ describe('report.calculator: chamados (tests/reporting.cjs)', () => {
     expect(a.visits.done).toEqual(['visit']);
     expect(a.partial).toBe(false);
     expect(t.averageFirstHours).toBe(1);
+  });
+
+  it('encerrado ou cancelado não segue em aberto nos períodos seguintes; o prazo automático não conta (D3)', () => {
+    const ticket = { kind: 'ticket' as const, customerId: 'a', sourcePeriod: '2026-10', openedAt: '2026-10-05T10:00:00-03:00', needsMapping: false };
+    const records = [
+      { ...toRecord({ ...ticket, id: 'open', sourceId: '1' }) },
+      { ...toRecord({ ...ticket, id: 'closed', sourceId: '2', closedAt: '2026-10-06T10:00:00-03:00' }) },
+      { ...toRecord({ ...ticket, id: 'cancelled', sourceId: '3' }), cancelled: true },
+    ];
+    const month = (from: string, to: string) =>
+      analyze({ customerId: 'a', from, to, records, now: new Date('2026-12-05T00:00:00Z'), timeZone: TZ }).tickets;
+    expect(month('2026-10-01', '2026-10-31')).toMatchObject({ relevant: ['open', 'closed', 'cancelled'], pending: ['open'], closed: ['closed'], slaPercent: null, missing: 3 });
+    expect(month('2026-11-01', '2026-11-30')).toMatchObject({ relevant: ['open'], carry: ['open'], pending: ['open'] });
   });
 
   it('chamados sincronizados (sem mapeamento) ficam "A conferir"', () => {

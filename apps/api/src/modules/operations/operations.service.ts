@@ -22,7 +22,8 @@ const iso = (v: unknown) => (typeof v === 'string' && isoDateTime.safeParse(v).s
 /** Colunas + `payload` (campos da versão Sites). Leitura defensiva: o `payload` é jsonb. Também usada pelos relatórios. */
 // O responsável da resposta vem do `payload` (com "Não informado"); a coluna `owner` existe só para a busca. Por isso o
 // relatório, que não lê a coluna, também monta os campos.
-export function toOperationFields(r: Omit<StoredOperation, 'owner'>): OperationFieldsDto {
+// `firstAt` e `slaDue` daqui são os da versão Sites: os automáticos (colunas) ficam fora do relatório (RN-31).
+export function toOperationFields(r: Omit<StoredOperation, 'owner' | 'firstAt' | 'slaDue'>): OperationFieldsDto {
   const p = isRecord(r.payload) ? r.payload : {};
   const detail = technicalDetailSchema.safeParse(r.technicalDetail);
   return {
@@ -35,6 +36,7 @@ export function toOperationFields(r: Omit<StoredOperation, 'owner'>): OperationF
     customerSourceId: text(p.customerSourceId),
     title: text(p.title) ?? `${r.kind === 'task' ? 'Tarefa' : 'Ticket'} ${r.sourceId}`,
     status: r.status,
+    stage: r.stage,
     // Em chamado, `scheduled_at` guarda a abertura só para filtrar e ordenar.
     scheduledAt: r.kind === 'task' ? (r.scheduledAt?.toISOString() ?? null) : null,
     openedAt: iso(p.openedAt),
@@ -54,9 +56,15 @@ export function toOperationFields(r: Omit<StoredOperation, 'owner'>): OperationF
   };
 }
 
-/** `Operation` da API: os campos gravados e o nome do cliente vinculado. */
+/** `Operation` da API: os campos gravados, o primeiro atendimento e o prazo do chamado, e o nome do cliente vinculado. */
 export function toOperationDto(r: OperationRecord): OperationDto {
-  return { ...toOperationFields(r), customerName: r.customerName };
+  const fields = toOperationFields(r);
+  return {
+    ...fields,
+    firstAt: r.firstAt?.toISOString() ?? fields.firstAt,
+    slaDue: r.slaDue?.toISOString() ?? fields.slaDue,
+    customerName: r.customerName,
+  };
 }
 
 const cursorError = () =>
@@ -92,6 +100,7 @@ export class OperationsService {
       from: query.from ? startOfDay(query.from, this.timeZone) : undefined,
       to: query.to ? startOfNextDay(query.to, this.timeZone) : undefined,
       q: query.q || undefined,
+      situation: query.situation ? { value: query.situation, now: this.clock() } : undefined,
       take: query.limit + 1,
       after,
     });
@@ -116,7 +125,14 @@ export class OperationsService {
       throw Errors.upstream(DETAIL_MISMATCH_MESSAGE, { resource: 'task', upstreamStatus: null });
     }
 
-    const saved = await this.uow.operations.saveTechnicalDetail(organizationId, id, fetched.detail, fetched.ticketId, this.clock());
+    const saved = await this.uow.run(async ({ operations }) => {
+      const at = this.clock();
+      await operations.lockWrites(organizationId);
+      const row = await operations.saveTechnicalDetail(organizationId, id, fetched.detail, fetched.ticketId, at);
+      // A ficha pode trazer o check-in ou o vínculo que faltava ao chamado.
+      if (row) await operations.refreshFirstAttendance(organizationId, operation.source, at);
+      return row;
+    });
     if (!saved) throw Errors.notFound(OPERATION_NOT_FOUND_MESSAGE);
     // A ficha alimenta os relatórios do cliente: o do período dela e os seguintes, que a leem como histórico.
     await this.cache.set(CacheKeys.reportDataVersion(organizationId), randomUUID(), CacheTtl.reportDataVersion);

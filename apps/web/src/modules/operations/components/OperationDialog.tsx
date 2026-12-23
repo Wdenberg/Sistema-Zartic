@@ -82,6 +82,7 @@ export function OperationDialog({ operation, canFetchDetail, onClose }: { operat
         ) : (
           <>
             <Fact label="Abertura">{formatDateTime(current.openedAt)}</Fact>
+            <Fact label="Prioridade">{current.priority ?? 'Não informada'}</Fact>
             <Fact label="Primeiro atendimento">{formatDateTime(current.firstAt)}</Fact>
             <Fact label="Prazo do 1º atendimento">{formatDateTime(current.slaDue)}</Fact>
             <Fact label="Conclusão do chamado">{formatDateTime(current.closedAt)}</Fact>
@@ -95,10 +96,17 @@ export function OperationDialog({ operation, canFetchDetail, onClose }: { operat
         <div className="notice">
           <Icon name="info" size={16} />
           <span>
-            Os dados de primeiro atendimento, prazo e conclusão ainda precisam ser mapeados e validados. Esta extração não comprova o
-            cumprimento contratual.
+            A situação, a prioridade ou as datas deste chamado não foram reconhecidas. Confira no AuvoDesk e sincronize a competência de
+            novo em Integrações.
           </span>
         </div>
+      )}
+
+      {!task && !current.needsMapping && (
+        <p className="data-note">
+          Primeiro atendimento é a chegada do técnico na OS vinculada. O prazo é contado da abertura: 4 horas de expediente na prioridade
+          Alta e 48 horas nas demais. No relatório do cliente, só contam os horários conferidos na revisão.
+        </p>
       )}
 
       {task &&

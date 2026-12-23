@@ -5,6 +5,10 @@ import { cursorSchema, limitSchema } from '../../shared/pagination.js';
 export const SEARCH_MAX = 120;
 
 export const operationKinds = ['task', 'ticket'] as const;
+/** Etapa do chamado: `statusType` do AuvoDesk (RN-27). */
+export const ticketStages = ['open', 'closed', 'cancelled'] as const;
+/** Filtro de situação, só de chamados. `late` = em aberto, com o prazo vencido e sem primeiro atendimento. */
+export const ticketSituations = ['open', 'late', 'closed'] as const;
 export const syncResources = ['tasks', 'tickets'] as const;
 export type SyncResource = (typeof syncResources)[number];
 export const syncStatuses = ['pending', 'running', 'succeeded', 'failed'] as const;
@@ -74,10 +78,11 @@ export const operationFieldsSchema = z.object({
   customerSourceId: z.string().nullable(),
   title: z.string(),
   status: z.string().nullable(),
+  stage: z.enum(ticketStages).nullable().describe('Etapa do chamado; `null` em tarefa e em situação não reconhecida.'),
   /** Agendamento da tarefa. Sempre `null` em chamado (use `openedAt`). */
   scheduledAt: z.iso.datetime().nullable(),
   openedAt: z.iso.datetime().nullable(),
-  /** RN-27: `firstAt`, `closedAt`, `slaDue` e `priority` ficam nulos até o mapeamento do chamado ser conferido. */
+  /** RN-27: do chamado. `firstAt` é o check-in mais cedo das OS ligadas; `needsMapping` = algum valor não foi reconhecido. */
   firstAt: z.iso.datetime().nullable(),
   closedAt: z.iso.datetime().nullable(),
   slaDue: z.iso.datetime().nullable(),
@@ -114,6 +119,7 @@ export const listOperationsQuerySchema = z.object({
    * maiúsculas nem acentos. O título fica de fora. A query string não vai para o log das requisições.
    */
   q: z.string().trim().max(SEARCH_MAX, `Use no máximo ${SEARCH_MAX} caracteres.`).optional(),
+  situation: z.enum(ticketSituations).optional().describe('Só chamados: em aberto, atrasados ou encerrados.'),
   limit: limitSchema,
   cursor: cursorSchema.optional(),
 });

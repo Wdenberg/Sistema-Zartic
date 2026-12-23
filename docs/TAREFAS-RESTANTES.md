@@ -132,7 +132,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 
 ### D3, etapa 3 — mapeamento dos chamados (pronta para começar)
 - [x] **Campos que a sync lia com o nome do sistema antigo:** a situação do chamado vem de `statusDescription` e as OS vinculadas de `taskIds` (branch `fix/auvo-ticket-fields`). Os chamados já gravados se corrigem ao sincronizar a competência de novo.
-- [ ] **Mapeamento decidido na etapa 2:** encerramento (`closedAt`), primeiro atendimento (`firstAt`), prioridade, prazo pela RN-35 (`slaDue`), `needsMapping = false` só com os campos preenchidos. Migration aditiva com `first_at` e `sla_due`, filtro de situação em Atendimentos ("Em aberto", "Atrasados", "Concluídos") e RN-27 reescrita.
+- [x] **Mapeamento decidido na etapa 2:** etapa, encerramento, primeiro atendimento, prioridade e prazo do chamado, com a migration 0008 (`stage`, `first_at`, `sla_due`), o filtro de situação em Atendimentos e a RN-27 reescrita (branch `feat/ticket-sla`).
 - [ ] **Depois do merge:** sincronizar de novo as competências passadas, para os chamados antigos ganharem os campos (operação, não migration). A mesma sincronização corrige o responsável que a D10 passou a ler.
 
 ### Futuro (sem tarefa definida)

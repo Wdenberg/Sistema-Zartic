@@ -12,11 +12,12 @@ const ms = (iso: string | null): number | null => {
  * Selo de situação na lista, a mesma regra do legado (`status()` do `internal.js`), sem a pendência de continuidade,
  * que é da revisão do relatório:
  * - tarefa: finalizada, aberta ou "A conferir" quando o Auvo não disse;
- * - chamado com mapeamento a conferir (RN-27): "A conferir", sem deduzir prazo nem conclusão;
+ * - chamado com situação, prioridade ou data não reconhecida (RN-27): "A conferir", sem deduzir prazo nem conclusão;
+ * - chamado cancelado: "Cancelado", sem prazo;
  * - chamado: concluído, atrasado (prazo do 1º atendimento vencido sem atendimento), em andamento ou aguardando.
  */
 export function operationStatus(
-  operation: Pick<Operation, 'kind' | 'finished' | 'needsMapping' | 'closedAt' | 'firstAt' | 'slaDue'>,
+  operation: Pick<Operation, 'kind' | 'finished' | 'needsMapping' | 'stage' | 'closedAt' | 'firstAt' | 'slaDue'>,
   now: number,
 ): StatusChip {
   if (operation.kind === 'task') {
@@ -25,6 +26,8 @@ export function operationStatus(
     return { color: 'blue', label: 'A conferir' };
   }
   if (operation.needsMapping) return { color: 'blue', label: 'A conferir' };
+  // Cancelado fica fora da conta do prazo (decisão D3).
+  if (operation.stage === 'cancelled') return { color: 'blue', label: 'Cancelado' };
   const closed = ms(operation.closedAt);
   if (closed !== null && closed < now) return { color: 'green', label: 'Concluído' };
   const first = ms(operation.firstAt);
