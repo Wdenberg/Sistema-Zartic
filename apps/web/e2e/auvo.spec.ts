@@ -60,6 +60,7 @@ test('credencial recusada e aceita, sincronização completa, repetida e parcial
   await page.goto('/records?from=2026-09-01&to=2026-09-30');
   const rows = page.getByRole('list', { name: 'Atendimentos' }).getByRole('listitem');
   await expect(rows).toHaveCount(4);
+  await expect(page.getByText('4 registros encontrados')).toBeVisible();
   await expect(rows.filter({ hasText: 'Chamado simulado' })).toContainText('Residencial Atendimento E2E');
   // Aberto em setembro, sem visita ligada: passou das 48 horas (D3).
   await expect(rows.filter({ hasText: 'Chamado simulado' })).toContainText('Atendimento atrasado');

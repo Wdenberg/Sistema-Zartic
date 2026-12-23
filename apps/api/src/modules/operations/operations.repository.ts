@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
 import { containsFolded } from '../../infra/db/search.js';
 import { customers, operations, syncState } from '../../infra/db/schema/index.js';
@@ -57,7 +57,7 @@ export interface OperationUpsert {
   technicalDetail: unknown;
 }
 
-export interface ListOperationsFilter {
+export interface OperationsFilter {
   customerId?: string;
   kind?: OperationKind;
   /** Inclusivo. */
@@ -71,6 +71,9 @@ export interface ListOperationsFilter {
   q?: string;
   /** Só chamados: em aberto, atrasados (prazo vencido em `now` sem primeiro atendimento) ou encerrados. */
   situation?: { value: TicketSituation; now: Date };
+}
+
+export interface ListOperationsFilter extends OperationsFilter {
   take: number;
   /** Chave da última linha da página anterior: `(scheduled_at desc nulls last, id desc)`. */
   after?: { scheduledAt: Date | null; id: string };
@@ -97,6 +100,8 @@ export interface SyncOutcome {
 
 export interface OperationsRepository {
   list(organizationId: string, filter: ListOperationsFilter): Promise<OperationRecord[]>;
+  /** Quantos atendimentos o filtro alcança, em todas as páginas. */
+  count(organizationId: string, filter: OperationsFilter): Promise<number>;
   findById(organizationId: string, id: string): Promise<OperationRecord | null>;
   /**
    * Upsert por (`organization_id`, `kind`, `source`, `source_id`), em blocos (RN-26):
@@ -203,7 +208,7 @@ function inSituation({ value, now }: { value: TicketSituation; now: Date }): SQL
 class DrizzleOperationsRepository implements OperationsRepository {
   constructor(private readonly db: DbOrTx) {}
 
-  async list(organizationId: string, filter: ListOperationsFilter) {
+  private matching(organizationId: string, filter: OperationsFilter) {
     const where: (SQL | undefined)[] = [eq(operations.organizationId, organizationId)];
     if (filter.customerId) where.push(eq(operations.customerId, filter.customerId));
     if (filter.kind) where.push(eq(operations.kind, filter.kind));
@@ -211,6 +216,20 @@ class DrizzleOperationsRepository implements OperationsRepository {
     if (filter.to) where.push(lt(operations.scheduledAt, filter.to));
     if (filter.q) where.push(or(eq(operations.sourceId, filter.q), containsFolded(operations.owner, filter.q), containsFolded(customers.name, filter.q)));
     if (filter.situation) where.push(inSituation(filter.situation));
+    return where;
+  }
+
+  async count(organizationId: string, filter: OperationsFilter) {
+    const [row] = await this.db
+      .select({ total: count() })
+      .from(operations)
+      .leftJoin(customers, customerOfOperation)
+      .where(and(...this.matching(organizationId, filter)));
+    return row?.total ?? 0;
+  }
+
+  async list(organizationId: string, filter: ListOperationsFilter) {
+    const where = this.matching(organizationId, filter);
     const after = filter.after;
     if (after) {
       where.push(

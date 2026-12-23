@@ -5874,6 +5874,8 @@ export interface components {
         OperationListInput: {
             items: components["schemas"]["OperationInput"][];
             nextCursor: string | null;
+            /** @description Atendimentos do filtro, em todas as páginas. Só na primeira página; com `cursor`, `null`. */
+            total: number | null;
         };
         OverviewInput: {
             /**
@@ -7108,6 +7110,8 @@ export interface components {
         OperationList: {
             items: components["schemas"]["Operation"][];
             nextCursor: string | null;
+            /** @description Atendimentos do filtro, em todas as páginas. Só na primeira página; com `cursor`, `null`. */
+            total: number | null;
         };
         Overview: {
             /**

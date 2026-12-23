@@ -1389,11 +1389,25 @@
               "string",
               "null"
             ]
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Atendimentos do filtro, em todas as páginas. Só na primeira página; com `cursor`, `null`."
           }
         },
         "required": [
           "items",
-          "nextCursor"
+          "nextCursor",
+          "total"
         ]
       },
       "OverviewInput": {
@@ -7696,11 +7710,25 @@
               "string",
               "null"
             ]
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Atendimentos do filtro, em todas as páginas. Só na primeira página; com `cursor`, `null`."
           }
         },
         "required": [
           "items",
-          "nextCursor"
+          "nextCursor",
+          "total"
         ],
         "additionalProperties": false
       },

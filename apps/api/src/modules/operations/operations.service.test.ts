@@ -186,6 +186,13 @@ describe('OperationsService', () => {
       expect(await cache.get(CacheKeys.reportDataVersion(ORG_A))).toEqual(expect.any(String));
     });
 
+    it('`ticketId` "0" já gravado sai vazio', async () => {
+      const task = bySource('501');
+      task.payload = { ...(task.payload as object), ticketId: '0' };
+      const { items } = await service.list(principal(), query({ kind: 'task' }));
+      expect(items.find((o) => o.sourceId === '501')?.ticketId).toBeNull();
+    });
+
     it('sem `ticketId` na ficha, mantém o do atendimento', async () => {
       const task = bySource('501');
       task.payload = { ...(task.payload as object), ticketId: '55' };

@@ -36,7 +36,7 @@
 | `PUT /api/integrations/auvo/credentials` ✅ | `integrations:edit` | `{ apiKey, apiToken }` → testa e salva → 200 `{ configured, testedAt }` (RF-30) |
 | `POST /api/integrations/auvo/sync` ✅ | `integrations:edit` | `{ resource: "tasks"\|"tickets", period: "YYYY-MM" }` → 200 `SyncState` (síncrono) |
 | `GET /api/integrations/auvo/sync-state` ✅ | `integrations:view` ∨ `records:view` | `?from=YYYY-MM&to=YYYY-MM` → `{ items: SyncState[] }` |
-| `GET /api/operations` ✅ | `records:view` ∨ `reports:view` | `?customerId&from&to&kind&situation&q&limit&cursor` (`from`/`to` = `YYYY-MM-DD`; `q` até 120 caracteres) → `{ items: Operation[], nextCursor }` |
+| `GET /api/operations` ✅ | `records:view` ∨ `reports:view` | `?customerId&from&to&kind&situation&q&limit&cursor` (`from`/`to` = `YYYY-MM-DD`; `q` até 120 caracteres) → `{ items: Operation[], nextCursor, total }` |
 | `POST /api/operations/{id}/technical-detail` ✅ | `records:edit` ∨ `reports:edit` | Consulta `GET /v2/tasks/{id}` e grava a ficha → 200 `Operation` |
 
 ## Contratos e regras
@@ -69,7 +69,7 @@
 - **Normalização** (portada da versão Sites, mesma semântica):
   - tarefa: `taskID` → `sourceId`; `taskDate` → `scheduled_at`; `orientation` → `title`; `taskTypeDescription` → `system`; `finished`; `userToName` → `owner`;
   - chamado: `id` → `sourceId`; `title`/`description` → `title`; `taskIds` (campo do AuvoDesk) → `linkedTaskIds`, sem repetidos, com `tasks[].taskID` (versão Sites) como reserva; `statusDescription` → `status`, com `status` como reserva; `userResponsableName` (campo do AuvoDesk) → `owner`, com `responsableUserName` (nome da versão Sites) como reserva. A abertura (`creationDate`) também vai para `scheduled_at`, como **data de referência** para filtrar e ordenar; na resposta, `scheduledAt` do chamado é sempre `null`;
-  - ambos: `creationDate` → `openedAt`; `status` até 60 caracteres (na tarefa, de `taskStatus`); `customerId` → `customerSourceId`; `ticketId`. Sem ID → `502`;
+  - ambos: `creationDate` → `openedAt`; `status` até 60 caracteres (na tarefa, de `taskStatus`); `customerId` → `customerSourceId`; `ticketId` (0, que o Auvo manda na OS sem chamado, vira `null`). Sem ID → `502`;
   - **chamado, etapa e prazo (RN-27, D3)**, sem diferenciar maiúsculas nem acentos:
     - `statusType` → `stage`: "Abertura" = `open`, "Encerramento" = `closed`, "Cancelamento" = `cancelled`; outro valor = `null`;
     - `endDate` → `closed_at`, só com `stage = closed` e entre a abertura e agora (o AuvoDesk preenche `endDate` até em chamado aberto);
@@ -104,7 +104,7 @@
   - chave (`organization_id`, `kind`, `source`, `source_id`): tarefa e chamado com o mesmo número são registros distintos. O `id` não muda, então revisões (`record_reviews`) continuam ligadas;
   - cliente vinculado por `customers.source = 'auvo'` e `source_id` = `customerId` do Auvo, na mesma organização. Cliente ainda não importado → `customer_id = null` (o `customerSourceId` fica guardado e a próxima sync vincula);
   - `payload` é mesclado (chaves novas substituem as antigas), `source_period` passa a ser a última competência sincronizada, e `technical_detail` já gravado **nunca** é sobrescrito. Tarefa sem ficha recebe a que vier na listagem.
-- **Listagem (RF-35):** ordem `(scheduled_at desc, id desc)`, sem data por último; `from`/`to` são dias inclusivos no fuso `AUVO_TIMEZONE` e filtram `scheduled_at`; `limit` 1–100 (padrão 50); cursor opaco; cursor adulterado ou `from` > `to` → `400`. `customerId` de outra organização devolve lista vazia.
+- **Listagem (RF-35):** ordem `(scheduled_at desc, id desc)`, sem data por último; `from`/`to` são dias inclusivos no fuso `AUVO_TIMEZONE` e filtram `scheduled_at`; `limit` 1–100 (padrão 50); cursor opaco; cursor adulterado ou `from` > `to` → `400`. `customerId` de outra organização devolve lista vazia. `total` = quantos atendimentos o filtro alcança em todas as páginas; vem só na primeira (com `cursor`, `null`), e a tela o mostra acima da lista.
 - **Situação (D3):** `situation` = `open` (em aberto), `late` (em aberto, com o prazo vencido e sem primeiro atendimento) ou `closed` (encerrados). Só traz chamados; valor fora da lista → `400`. Encerrado sem visita e cancelado nunca contam como atrasados. Na tela, o filtro vai para a URL e some com o tipo "Visitas / tarefas".
 - **Busca (D10, decidida pelo mantenedor em 2026-12-15):** `q` aparado, até 120 caracteres (acima → `400`; só espaços = sem busca), combinado com os outros filtros e com o cursor. Casa o atendimento cujo `source_id` é **igual** a `q` (o número da OS ou do chamado), ou cujo responsável (coluna `owner`) ou nome do cliente vinculado **contém** `q`, sem diferenciar maiúsculas nem acentos ("jose" acha "José"; `translate()` no SQL, sem extensão) e com `%`, `_` e `\` literais. O título fica de fora, e "Não informado" não casa (sem responsável, a coluna é `null`). A query string não vai para o log das requisições (`SPEC.md` §10); no front, a busca fica só na tela, fora da URL.
 - **Ficha técnica (RF-33):**

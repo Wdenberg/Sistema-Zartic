@@ -5,7 +5,7 @@ import { Errors } from '../../shared/errors.js';
 import { decodeCursor, toPage, type Page } from '../../shared/pagination.js';
 import { startOfDay, startOfNextDay } from '../../shared/time-zone.js';
 import type { Principal } from '../access/principal.js';
-import type { OperationRecord, OperationsUnitOfWork, StoredOperation } from './operations.repository.js';
+import type { OperationRecord, OperationsFilter, OperationsUnitOfWork, StoredOperation } from './operations.repository.js';
 import { technicalDetailSchema, type ListOperationsQuery, type OperationDto, type OperationFieldsDto } from './operations.schemas.js';
 import type { OperationsSource } from './sync.service.js';
 
@@ -48,7 +48,8 @@ export function toOperationFields(r: Omit<StoredOperation, 'owner' | 'firstAt' |
     system: text(p.system) ?? 'A classificar',
     finished: typeof p.finished === 'boolean' ? p.finished : null,
     linkedTaskIds: Array.isArray(p.linkedTaskIds) ? p.linkedTaskIds.filter((v): v is string => typeof v === 'string') : [],
-    ticketId: text(p.ticketId),
+    // Atendimentos gravados antes guardam o "0" que o Auvo manda na OS sem chamado.
+    ticketId: p.ticketId === '0' ? null : text(p.ticketId),
     needsMapping: p.needsMapping !== false,
     technicalDetail: detail.success ? detail.data : null,
     createdAt: r.createdAt.toISOString(),
@@ -82,7 +83,7 @@ export class OperationsService {
   ) {}
 
   /** Ordem `(scheduledAt desc, id desc)`, sem data por último. `from`/`to` são dias inclusivos no fuso configurado. */
-  async list(principal: Principal, query: ListOperationsQuery): Promise<Page<OperationDto>> {
+  async list(principal: Principal, query: ListOperationsQuery): Promise<Page<OperationDto> & { total: number | null }> {
     if (query.from && query.to && query.from > query.to) {
       throw Errors.validation('A data inicial precisa ser anterior ou igual à final.', {
         fields: [{ field: 'querystring.from', message: 'Use uma data anterior ou igual a `to`.' }],
@@ -94,18 +95,19 @@ export class OperationsService {
       if (!z.uuid().safeParse(id).success || (scheduledAt !== '' && !isoDateTime.safeParse(scheduledAt).success)) throw cursorError();
       after = { scheduledAt: scheduledAt ? new Date(scheduledAt) : null, id };
     }
-    const rows = await this.uow.operations.list(principal.organizationId, {
+    const filter: OperationsFilter = {
       customerId: query.customerId,
       kind: query.kind,
       from: query.from ? startOfDay(query.from, this.timeZone) : undefined,
       to: query.to ? startOfNextDay(query.to, this.timeZone) : undefined,
       q: query.q || undefined,
       situation: query.situation ? { value: query.situation, now: this.clock() } : undefined,
-      take: query.limit + 1,
-      after,
-    });
+    };
+    const rows = await this.uow.operations.list(principal.organizationId, { ...filter, take: query.limit + 1, after });
+    // Só a primeira página conta: as seguintes têm o mesmo filtro.
+    const total = after ? null : await this.uow.operations.count(principal.organizationId, filter);
     const page = toPage(rows, query.limit, (r) => [r.scheduledAt?.toISOString() ?? '', r.id]);
-    return { items: page.items.map(toOperationDto), nextCursor: page.nextCursor };
+    return { items: page.items.map(toOperationDto), nextCursor: page.nextCursor, total };
   }
 
   /**

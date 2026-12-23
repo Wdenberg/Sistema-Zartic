@@ -5,6 +5,7 @@ import { changedFirstAttendances } from '../../src/modules/operations/first-atte
 import type {
   ListOperationsFilter,
   OperationRecord,
+  OperationsFilter,
   OperationsRepository,
   OperationsTxScope,
   OperationsUnitOfWork,
@@ -48,8 +49,7 @@ class FakeOperationsRepository implements OperationsRepository {
     return { ...r, customerName: (r.customerId && this.state().customerNames.get(r.customerId)) || null };
   }
 
-  async list(organizationId: string, filter: ListOperationsFilter) {
-    const key = (r: StoredOperation) => [r.scheduledAt?.getTime() ?? -Infinity, r.id] as const;
+  private matching(organizationId: string, filter: OperationsFilter) {
     return [...this.state().operations.values()]
       .filter((r) => r.organizationId === organizationId)
       .filter((r) => !filter.customerId || r.customerId === filter.customerId)
@@ -63,7 +63,16 @@ class FakeOperationsRepository implements OperationsRepository {
         if (r.kind !== 'ticket') return false;
         if (value !== 'late') return r.stage === value;
         return r.stage === 'open' && r.slaDue !== null && r.slaDue < now && (r.firstAt === null || r.firstAt > now);
-      })
+      });
+  }
+
+  async count(organizationId: string, filter: OperationsFilter) {
+    return this.matching(organizationId, filter).length;
+  }
+
+  async list(organizationId: string, filter: ListOperationsFilter) {
+    const key = (r: StoredOperation) => [r.scheduledAt?.getTime() ?? -Infinity, r.id] as const;
+    return this.matching(organizationId, filter)
       .sort((a, b) => {
         const [sa, ia] = key(a);
         const [sb, ib] = key(b);

@@ -322,6 +322,16 @@ describe('sincronização e atendimentos (integração)', () => {
       expect(await numbers('situation=open&kind=task')).toEqual([]);
       expect((await send(owner, 'GET', '/api/operations?situation=outra')).statusCode).toBe(400);
 
+      // Total do filtro, em todas as páginas, só na primeira.
+      const total = async (query: string) => json<{ total: number | null; nextCursor: string | null }>(await send(owner, 'GET', `/api/operations?from=2026-05-01&to=2026-05-31&${query}`));
+      const first = await total('limit=1');
+      expect(first.total).toBe(10);
+      expect((await total(`limit=1&cursor=${encodeURIComponent(first.nextCursor ?? '')}`)).total).toBeNull();
+      expect((await total('situation=open&limit=1')).total).toBe(4);
+      expect((await total('q=9101')).total).toBe(1);
+      expect((await total('q=Cliente%20Auvo%2010&kind=ticket')).total).toBe(6);
+      expect((await total('q=inexistente')).total).toBe(0);
+
       // Repetir os chamados mantém o que veio das OS; o check-in corrigido no Auvo muda o chamado, mesmo com a ficha gravada.
       await sync(owner, 'tickets', '2026-05');
       expect(await numbers('situation=late')).toEqual(['9103']);
