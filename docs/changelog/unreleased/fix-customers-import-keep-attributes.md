@@ -1,0 +1,2 @@
+- Clientes (`docs/spec/clientes.md`, RF-22, D9): a importação só troca `attributes` quando o item traz o campo. Reimportar por CSV com `auvo_id` um cliente que veio do Auvo não apaga mais o `externalId`. O CSV continua ignorando colunas desconhecidas.
+- Consulta de clientes do Auvo (`docs/spec/auvo-atendimentos.md`, RF-23): cada cliente traz sempre `attributes`, vazio quando não há `externalId`, para a importação limpar um valor removido no Auvo.

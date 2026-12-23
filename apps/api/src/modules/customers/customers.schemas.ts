@@ -31,7 +31,7 @@ const sourceIdSchema = z
   .min(1, SOURCE_ID_REQUIRED_MESSAGE)
   .max(CUSTOMER_LIMITS.sourceId, tooLong(CUSTOMER_LIMITS.sourceId));
 
-/** Campos sem coluna própria (ex.: colunas extras do CSV, `externalId` do Auvo). Texto simples, com limites. */
+/** Campos sem coluna própria (ex.: `externalId` do Auvo). Texto simples, com limites. */
 const attributesSchema = z
   .record(z.string().min(1).max(CUSTOMER_LIMITS.attributeKey), text(CUSTOMER_LIMITS.attributeValue))
   .refine((o) => Object.keys(o).length <= CUSTOMER_LIMITS.attributes, `Use no máximo ${CUSTOMER_LIMITS.attributes} atributos extras.`);

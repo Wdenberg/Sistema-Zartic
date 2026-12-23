@@ -54,7 +54,7 @@
   - auditoria `auvo.credentials_configured`, `entityType = integration`, `entityId = auvo`, `after` = `{ testedAt, replaced }`. Nunca as credenciais nem o envelope cifrado.
 - **Pré-visualização (RF-23):**
   - lê todas as páginas de `/v2/customers` e devolve itens no formato de `POST /api/customers/import` (`source: "auvo"`). O front importa em lotes de até 1000 (RN-20);
-  - mapeamento: `id` → `sourceId`; `name` (ou `description`) → `name`; `cpfCnpj` → `document`; `manager` → `contact`; listas de `email` e `phoneNumber` juntadas com ", "; `active` ≠ `false` → ativo; `externalId` → `attributes.externalId`. Campos sem valor ficam de fora;
+  - mapeamento: `id` → `sourceId`; `name` (ou `description`) → `name`; `cpfCnpj` → `document`; `manager` → `contact`; listas de `email` e `phoneNumber` juntadas com ", "; `active` ≠ `false` → ativo; `externalId` → `attributes.externalId`. Campos sem valor ficam de fora, menos `attributes`, que vai `{}` sem `externalId`, para a importação limpar o valor antigo;
   - textos do Auvo acima do limite do cadastro são **cortados** (como na versão Sites), para a importação aceitar o item;
   - cadastro sem ID ou nome, ou `sourceId` repetido → `502` com a mensagem da versão Sites. Nada é gravado.
 - **Erros próprios:**

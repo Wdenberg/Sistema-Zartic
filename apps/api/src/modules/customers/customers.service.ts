@@ -115,7 +115,7 @@ export class CustomersService {
     }
 
     const now = this.clock();
-    const rows = input.customers.map((c) => ({ ...toCustomerValues(c), sourceId: c.sourceId }));
+    const rows = input.customers.map((c) => ({ ...toCustomerValues(c), sourceId: c.sourceId, keepAttributes: c.attributes === undefined }));
     const result = await this.uow.run(async ({ repo, audit }) => {
       const counts = await repo.upsertImported(actor.organizationId, input.source, rows, now);
       const summary = { ...counts, total: rows.length };

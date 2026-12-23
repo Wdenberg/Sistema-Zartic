@@ -148,6 +148,38 @@ describe('clientes (integração)', () => {
       expect(rows.find((r) => r.sourceId === '102')).toMatchObject({ attributes: { externalId: 'ext-102' }, revision: 1 });
     });
 
+    it('D9: item sem `attributes` preserva os gravados; com `attributes` (mesmo vazio), substitui', async () => {
+      const saved = async (sourceId: string) => {
+        const [row] = await ctx.db.db
+          .select()
+          .from(customers)
+          .where(and(eq(customers.organizationId, owner.organizationId), eq(customers.source, 'auvo'), eq(customers.sourceId, sourceId)));
+        return row;
+      };
+      await importCsv(owner, [
+        { sourceId: 'd9-1', name: 'Preservado Fictício', attributes: { externalId: 'ext-1' } },
+        { sourceId: 'd9-2', name: 'Substituído Fictício', attributes: { externalId: 'ext-2' } },
+        { sourceId: 'd9-3', name: 'Limpo Fictício', attributes: { externalId: 'ext-3' } },
+      ], 'auvo');
+
+      // Igual ao gravado, sem `attributes` (o CSV com auvo_id): nada muda.
+      expect(json(await importCsv(owner, [{ sourceId: 'd9-1', name: 'Preservado Fictício' }], 'auvo'))).toEqual({ created: 0, updated: 0, total: 1 });
+      expect(await saved('d9-1')).toMatchObject({ attributes: { externalId: 'ext-1' }, revision: 1 });
+
+      // Os dois tipos de item no mesmo lote, com um cliente novo.
+      const mixed = await importCsv(owner, [
+        { sourceId: 'd9-1', name: 'Preservado Fictício', city: 'Cidade Nova' },
+        { sourceId: 'd9-2', name: 'Substituído Fictício', attributes: { outro: 'valor' } },
+        { sourceId: 'd9-3', name: 'Limpo Fictício', attributes: {} },
+        { sourceId: 'd9-4', name: 'Novo Fictício' },
+      ], 'auvo');
+      expect(json(mixed)).toEqual({ created: 1, updated: 3, total: 4 });
+      expect(await saved('d9-1')).toMatchObject({ city: 'Cidade Nova', attributes: { externalId: 'ext-1' }, revision: 2 });
+      expect((await saved('d9-2'))?.attributes).toEqual({ outro: 'valor' });
+      expect((await saved('d9-3'))?.attributes).toEqual({});
+      expect((await saved('d9-4'))?.attributes).toEqual({});
+    });
+
     it('CNPJ igual não mescla (RN-21); o mesmo sourceId em csv e auvo são clientes distintos', async () => {
       const doc = '99.888.777/0001-66';
       expect(json(await importCsv(owner, [{ sourceId: 'u1', name: 'Unidade Norte', document: doc }, { sourceId: 'u2', name: 'Unidade Sul', document: doc }]))).toEqual({

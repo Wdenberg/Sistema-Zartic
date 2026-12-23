@@ -37,6 +37,9 @@ export interface CustomerValues {
   attributes: Record<string, string>;
 }
 
+/** Linha da importação. `keepAttributes`: o item veio sem `attributes`, e a atualização preserva os já gravados (D9). */
+export type ImportedCustomerRow = CustomerValues & { sourceId: string; keepAttributes: boolean };
+
 export interface ListCustomersFilter {
   /** Texto já escapado para LIKE é responsabilidade do repositório; aqui vem o termo cru. */
   q?: string;
@@ -53,7 +56,7 @@ export interface CustomersRepository {
    * RN-21: upsert por (organization_id, source, source_id), em blocos de até 500 linhas.
    * Linhas iguais ao que já está gravado não são atualizadas (não contam e não mudam a `revision`).
    */
-  upsertImported(organizationId: string, source: ImportSource, rows: (CustomerValues & { sourceId: string })[], at: Date): Promise<{ created: number; updated: number }>;
+  upsertImported(organizationId: string, source: ImportSource, rows: ImportedCustomerRow[], at: Date): Promise<{ created: number; updated: number }>;
 }
 
 export interface CustomersTxScope {
@@ -90,6 +93,7 @@ const columns = {
 
 /** Colunas (SQL) que o import substitui; a comparação evita atualizar (e versionar) linhas idênticas. */
 const IMPORTED_COLUMNS = ['name', 'document', 'active', 'address', 'city', 'contact', 'email', 'phone', 'attributes'] as const;
+const IMPORTED_COLUMNS_KEEPING_ATTRIBUTES = IMPORTED_COLUMNS.filter((c) => c !== 'attributes');
 
 export class DrizzleCustomersRepository implements CustomersRepository {
   constructor(private readonly db: DbOrTx) {}
@@ -126,14 +130,21 @@ export class DrizzleCustomersRepository implements CustomersRepository {
     return created as CustomerRecord;
   }
 
-  async upsertImported(organizationId: string, source: ImportSource, rows: (CustomerValues & { sourceId: string })[], at: Date) {
+  async upsertImported(organizationId: string, source: ImportSource, rows: ImportedCustomerRow[], at: Date) {
+    // O SET vale para o INSERT inteiro: quem preserva `attributes` vai num comando separado de quem substitui.
+    const replaced = await this.upsertRows(organizationId, source, rows.filter((r) => !r.keepAttributes), at, IMPORTED_COLUMNS);
+    const kept = await this.upsertRows(organizationId, source, rows.filter((r) => r.keepAttributes), at, IMPORTED_COLUMNS_KEEPING_ATTRIBUTES);
+    return { created: replaced.created + kept.created, updated: replaced.updated + kept.updated };
+  }
+
+  private async upsertRows(organizationId: string, source: ImportSource, rows: ImportedCustomerRow[], at: Date, compared: readonly string[]) {
     let created = 0;
     let updated = 0;
     for (let i = 0; i < rows.length; i += UPSERT_CHUNK_SIZE) {
       const chunk = rows.slice(i, i + UPSERT_CHUNK_SIZE);
       const result = await this.db
         .insert(customers)
-        .values(chunk.map((r) => ({ organizationId, source, ...r, createdAt: at, updatedAt: at })))
+        .values(chunk.map(({ keepAttributes: _, ...r }) => ({ organizationId, source, ...r, createdAt: at, updatedAt: at })))
         .onConflictDoUpdate({
           // Alvo = índice parcial uq_customers__organization_id_source_source_id (CNPJ igual não mescla: RN-21).
           target: [customers.organizationId, customers.source, customers.sourceId],
@@ -147,11 +158,11 @@ export class DrizzleCustomersRepository implements CustomersRepository {
             contact: sql`excluded.contact`,
             email: sql`excluded.email`,
             phone: sql`excluded.phone`,
-            attributes: sql`excluded.attributes`,
+            ...(compared.includes('attributes') ? { attributes: sql`excluded.attributes` } : {}),
             revision: sql.raw(`"customers"."revision" + 1`),
             updatedAt: sql`excluded.updated_at`,
           },
-          setWhere: sql.raw(`(${IMPORTED_COLUMNS.map((c) => `"customers"."${c}"`).join(', ')}) is distinct from (${IMPORTED_COLUMNS.map((c) => `excluded.${c}`).join(', ')})`),
+          setWhere: sql.raw(`(${compared.map((c) => `"customers"."${c}"`).join(', ')}) is distinct from (${compared.map((c) => `excluded.${c}`).join(', ')})`),
         })
         // xmax = 0 → linha inserida; senão, atualizada. Linhas iguais (setWhere falso) não voltam.
         .returning({ inserted: sql<boolean>`(xmax = 0)` });
