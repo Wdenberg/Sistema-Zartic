@@ -391,6 +391,8 @@ A produção usa `docker-compose.yml` + `deploy/compose.prod.yml`, nunca o overr
 
 **Ensaio de ponta a ponta (2026-12-11, Docker Desktop, projeto `zartic360-b11`, portas 8080/8443, `TLS_MODE=internal`):** `deploy.sh --first-install` OK; proprietário criado e convite aceito; processo com um PDF anexado e baixado pela API (200, `no-store`); smoke test OK, inclusive com a chave real; `X-Forwarded-For` forjado pelo cliente ignorado (o 11º login no mesmo minuto deu 429); de fora de `INTERNAL_NETWORKS`, `/docs`, `/docs/json` e `/metrics` deram 404; só o Caddy publica portas. No Docker Desktop, o driver de log foi trocado por `local` (lá não há journald) e o IP do cliente visto pelo proxy é o gateway da rede Docker; no Linux, a porta publicada preserva o IP real.
 
+**Ensaio de ponta a ponta (2026-12-23, Linux com systemd, Docker 29, projeto `zartic360-ensaio`, portas 8080/8443, `TLS_MODE=internal`):** o primeiro com o front da F01 em diante. Achou dois erros que impediam a implantação, corrigidos: o `Dockerfile` do front não copiava o `csp.ts`, e a pasta do front saía com permissão 700, que o Caddy não lê quando quem implanta não é o root (403 em todas as telas). Depois da correção, instalação do zero, atualização de versão (com backup antes) e volta à versão anterior OK, com o smoke test inteiro em cada uma; convite aceito, login, nove telas e dois questionários no navegador sem erro no console, com a CSP do Caddy; anexo enviado e baixado com os mesmos bytes; backup restaurado (§7.7); alerta de disco disparado. Sem dados reais, sem cópia externa e sem acesso de outra máquina.
+
 ### 7.5 Migrar os arquivos para S3 (nuvem, ADR-015)
 Gatilhos: mais de uma réplica da API, migração para a nuvem ou arquivos acima da capacidade do servidor. As chaves não mudam, então o banco não muda.
 1. Inclua as `S3_*` do destino no `.env` da API, sem mudar o `STORAGE_DRIVER`: com `local`, elas são ignoradas pela API.
@@ -430,6 +432,7 @@ Regras no SPEC §11. O banco de destino já tem as migrations aplicadas, e o `.e
 | Data | Backup | Onde | Ready | Anexos (registros / sem arquivo) | Permissões (raiz / arquivo) | Duração | Resultado |
 |---|---|---|---|---|---|---|---|
 | 2026-12-11 | `20261211T231803Z` (ensaio B11, dados fictícios) | Docker Desktop, máquina de desenvolvimento | 200 | 1 / 0 | `1000:1000 700` / `1000:1000 600` | 17 s | OK |
+| 2026-12-23 | `20261223T171952Z` (ensaio local, dados fictícios) | Linux, máquina de desenvolvimento | 200 | 1 / 0 | `1000:1000 700` / `1000:1000 600` | 4 s | OK |
 
 ### 7.8 Alerta de disco e crescimento
 `deploy/disk-alert.sh` (cron a cada 15 min) mede o disco onde o Docker guarda os volumes `uploads-data` e `postgres-data` (de dentro de um container que os monta somente leitura) e o disco de `BACKUP_DIR`. **Aviso em 80%, crítico em 90%** (`DISK_WARN_PERCENT`, `DISK_CRIT_PERCENT`). Alerta só quando o nível muda (e na volta ao normal) e repete o crítico a cada 6 h.
