@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions, type InfiniteData } from '@tanstack/react-query';
 import { api, request, unwrap } from '../../api/client.ts';
-import type { components } from '../../api/schema';
+import type { components, paths } from '../../api/schema';
 
 /**
  * Chamadas de Processos e prazos (`docs/spec/processos.md`, RF-50 a RF-53) e as chaves de consulta do módulo
@@ -25,6 +25,20 @@ export type UpdateStepInput = components['schemas']['UpdateProcessStepRequest'];
 /** RN-40, na ordem da tela. */
 export const STEP_STATUSES: readonly StepStatus[] = ['Não iniciada', 'Em andamento', 'Bloqueada', 'Em validação', 'Concluída'];
 
+/** RF-54: filtro de situação, com os nomes da tela. O valor vai para a API e para a URL. */
+export type ProcessSituation = NonNullable<NonNullable<paths['/api/processes/']['get']['parameters']['query']>['situation']>;
+export const SITUATION_FILTERS: readonly (readonly [ProcessSituation, string])[] = [
+  ['late', 'Atrasado'],
+  ['attention', 'Atenção'],
+  ['on_track', 'Em dia'],
+  ['completed', 'Concluído'],
+  ['unassigned', 'Sem responsável'],
+];
+export const parseSituation = (value: string | null): ProcessSituation | '' => SITUATION_FILTERS.find(([id]) => id === value)?.[0] ?? '';
+
+/** Filtros da lista; vazio = sem filtro. */
+export type ProcessFilters = { q: string; sector: string; situation: ProcessSituation | '' };
+
 /** Setor dos Processos de DP (RN-47): exige também `peopleProcesses`. */
 export const PEOPLE_SECTOR = 'DP e RH';
 
@@ -41,7 +55,7 @@ export const FILE_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
  */
 export const processesKeys = {
   all: ['processes'] as const,
-  list: (sector: string) => ['processes', 'list', { sector }] as const,
+  list: (filters: ProcessFilters) => ['processes', 'list', filters] as const,
   summary: ['processes', 'summary'] as const,
   catalog: ['processes', 'catalog'] as const,
   assignees: ['processes', 'assignees'] as const,
@@ -49,14 +63,15 @@ export const processesKeys = {
 };
 
 /** `GET /api/processes`: uma página, dos processos alterados mais recentemente para os mais antigos. */
-export function listProcesses(sector: string, cursor: string | null): Promise<ProcessPage> {
-  return unwrap(api.GET('/api/processes/', { params: { query: { ...(sector ? { sector } : {}), ...(cursor ? { cursor } : {}) } } }));
+export function listProcesses({ q, sector, situation }: ProcessFilters, cursor: string | null): Promise<ProcessPage> {
+  const query = { ...(q ? { q } : {}), ...(sector ? { sector } : {}), ...(situation ? { situation } : {}), ...(cursor ? { cursor } : {}) };
+  return unwrap(api.GET('/api/processes/', { params: { query } }));
 }
 
-export function processesQuery(sector: string) {
+export function processesQuery(filters: ProcessFilters) {
   return infiniteQueryOptions({
-    queryKey: processesKeys.list(sector),
-    queryFn: ({ pageParam }) => listProcesses(sector, pageParam),
+    queryKey: processesKeys.list(filters),
+    queryFn: ({ pageParam }) => listProcesses(filters, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
   });

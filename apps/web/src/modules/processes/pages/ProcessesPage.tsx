@@ -5,7 +5,7 @@ import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { PageHead } from '../../../components/PageHead.tsx';
 import { useSearchParam } from '../../../lib/use-search-param.ts';
-import { catalogQuery, processesKeys, summaryQuery } from '../api.ts';
+import { catalogQuery, parseSituation, processesKeys, summaryQuery } from '../api.ts';
 import { CatalogTab } from '../components/CatalogTab.tsx';
 import { MetricsTab } from '../components/MetricsTab.tsx';
 import { RunsTab } from '../components/RunsTab.tsx';
@@ -20,15 +20,16 @@ type Tab = (typeof TABS)[number][0];
 const tabOf = (value: string | null): Tab => (value === 'runs' || value === 'metrics' ? value : 'catalog');
 
 /**
- * Processos e prazos (RF-50 a RF-53): os modelos do catálogo, os processos em acompanhamento (por cursor, setor
- * filtrado na API) e os indicadores. Os contadores vêm prontos da API, sobre todos os processos que a pessoa vê; a
- * tela não baixa a base para contar. Aba e setor ficam na URL; a busca nos modelos, não.
+ * Processos e prazos (RF-50 a RF-53): os modelos do catálogo, os processos em acompanhamento (por cursor, com
+ * busca, setor e situação filtrados na API) e os indicadores. Os contadores vêm prontos da API, sobre todos os processos que a pessoa vê; a
+ * tela não baixa a base para contar. Aba, setor e situação ficam na URL; o texto das buscas, não.
  */
 export function ProcessesPage({ me }: { me: Me }) {
   const queryClient = useQueryClient();
   const [params, setParam] = useSearchParam();
   const tab = tabOf(params.get('tab'));
   const sector = params.get('sector')?.slice(0, 60) ?? '';
+  const situation = parseSituation(params.get('situation'));
   const catalog = useQuery(catalogQuery());
   const summary = useQuery(summaryQuery());
 
@@ -109,6 +110,8 @@ export function ProcessesPage({ me }: { me: Me }) {
             catalog={catalog.data}
             sector={sector}
             onSector={(value) => setParam('sector', value)}
+            situation={situation}
+            onSituation={(value) => setParam('situation', value)}
             onChooseTemplate={() => selectTab('catalog')}
           />
         ) : (

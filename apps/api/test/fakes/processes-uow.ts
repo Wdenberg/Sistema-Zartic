@@ -45,7 +45,11 @@ class FakeProcessesRepository implements ProcessesRepository {
     private readonly hooks: { beforeInsertFile?: () => void },
   ) {}
 
+  /** Filtros recebidos. O fake não aplica `q` nem `situation`: as regras são do SQL, conferidas na integração. */
+  readonly listFilters: ListRunsFilter[] = [];
+
   async listRuns(organizationId: string, filter: ListRunsFilter) {
+    this.listFilters.push(filter);
     return [...this.state().runs.values()]
       .filter((r) => r.organizationId === organizationId)
       .filter((r) => !filter.sector || r.sector === filter.sector)

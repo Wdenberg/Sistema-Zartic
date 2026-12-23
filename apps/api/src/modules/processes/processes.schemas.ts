@@ -214,7 +214,14 @@ export const processIdParamsSchema = z.object({ id: z.uuid() });
 export const stepParamsSchema = z.object({ id: z.uuid(), stepId: z.string().regex(STEP_ID_PATTERN, 'Etapa inválida.') });
 export const fileIdParamsSchema = z.object({ fileId: z.uuid() });
 
+/** RF-54: situação do processo, com as regras da tela (`status.ts` do front). `unassigned` cruza com as outras. */
+export const PROCESS_SITUATIONS = ['late', 'attention', 'on_track', 'completed', 'unassigned'] as const;
+export type ProcessSituation = (typeof PROCESS_SITUATIONS)[number];
+
 export const listProcessesQuerySchema = z.object({
+  /** Parte do título, da referência ou do nome do modelo, sem diferenciar maiúsculas nem acentos. */
+  q: text(120).optional(),
+  situation: z.enum(PROCESS_SITUATIONS).optional(),
   sector: z.string().trim().min(1).max(60).optional(),
   limit: limitSchema,
   cursor: cursorSchema.optional(),

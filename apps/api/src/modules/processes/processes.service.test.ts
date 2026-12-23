@@ -181,6 +181,15 @@ describe('ProcessesService', () => {
       expect((await service.list(principal(), list({ sector: 'DP e RH' }))).items.map((r) => r.id)).toEqual([dp.id]);
     });
 
+    it('RF-54: repassa a busca e a situação com o relógio do service; busca vazia não filtra; RN-47 continua valendo', async () => {
+      await service.list(principal(['processes:view']), list({ q: '  câmeras ', situation: 'late' }));
+      await service.list(principal(['processes:view']), list({ q: '   ' }));
+      const [searched, blank] = uow.processes.listFilters;
+      expect(searched).toMatchObject({ q: 'câmeras', situation: { is: 'late', now: clock() }, excludeSector: 'DP e RH' });
+      expect(blank?.q).toBeUndefined();
+      expect(blank?.situation).toBeUndefined();
+    });
+
     it('cursor adulterado → 400', async () => {
       for (const cursor of ['nao-e-base64', Buffer.from(JSON.stringify(['2026-12-02', MISSING])).toString('base64url'), Buffer.from(JSON.stringify(['2026-12-02T12:00:00.000000Z', 'x'])).toString('base64url')]) {
         expect((await appErrorOf(service.list(principal(), list({ cursor })))).statusCode).toBe(400);

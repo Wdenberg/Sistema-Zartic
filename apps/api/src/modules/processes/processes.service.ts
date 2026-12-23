@@ -154,6 +154,8 @@ export class ProcessesService {
       before = { at, id };
     }
     const rows = await this.uow.processes.listRuns(principal.organizationId, {
+      q: query.q || undefined,
+      situation: query.situation && { is: query.situation, now: this.clock() },
       sector: query.sector,
       // RN-47: sem acesso a Processos de DP, esses processos não aparecem.
       excludeSector: this.canSeePeople(principal) ? undefined : PEOPLE_SECTOR,

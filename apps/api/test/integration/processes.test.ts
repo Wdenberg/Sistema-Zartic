@@ -13,7 +13,7 @@ import { createTestContext, json, ORIGIN, seedOwner, storeCookies, type CookieJa
 type ErrorBody = { error: { code: string; message: string; details: { fields?: { field: string; message: string }[] } | null } };
 type Step = { id: string; title: string; status: string; assignee: string | null; assigneeName: string | null; due: string | null; notes: string; reason: string };
 type FileBody = { id: string; stepId: string; name: string; mime: string; sizeBytes: number; uploadedBy: string | null; uploadedByName: string | null };
-type Run = { id: string; templateId: string; sector: string; title: string; revision: number; steps: Step[]; history: { action: string; reason: string | null }[]; files: FileBody[] };
+type Run = { id: string; templateId: string; templateName: string; sector: string; title: string; revision: number; steps: Step[]; history: { action: string; reason: string | null }[]; files: FileBody[] };
 type RunList = { items: Omit<Run, 'history' | 'files'>[]; nextCursor: string | null };
 
 const PASSWORD = 'frase longa e memorável';
@@ -381,6 +381,108 @@ describe('processos (integração)', () => {
         steps: { open: 0, unassigned: 0, late: 0, completed: 0, completedWithOriginalDue: 0, completedOnTime: 0 },
         hours: 0,
       });
+    });
+  });
+
+  describe('busca e situação na lista (RF-54)', () => {
+    const hour = 3600 * 1000;
+    const at = (hours: number) => new Date(ctx.clock().getTime() + hours * hour).toISOString();
+    let boss: Browser;
+    let reader: Browser;
+    let helperId: string;
+
+    const titles = async (b: Browser, query: Record<string, string>) =>
+      (await ok<RunList>(b, 'GET', `/api/processes?${new URLSearchParams(query).toString()}`)).items.map((r) => r.title).sort();
+
+    /** Processo com todas as etapas com responsável e prazo folgado ("em dia"); `first` muda a primeira etapa. */
+    async function seeded(title: string, first: Record<string, unknown> = {}, reference = '') {
+      const run = await ok<Run>(boss, 'POST', '/api/processes', { templateId: 'P14', title, reference }, 201);
+      let revision = run.revision;
+      for (const [i, step] of run.steps.entries()) {
+        const res = await patchStep(boss, run, step.id, { revision, assignee: boss.userId, due: at(24 * 10), ...(i === 0 ? first : {}) });
+        expect(res.statusCode, res.body).toBe(200);
+        revision = json<Run>(res).revision;
+      }
+      return { run, revision };
+    }
+
+    beforeAll(async () => {
+      boss = await accept((await seedOwner(ctx, 'dona-busca@empresa.invalid')).token);
+      const helper = await member('ajuda-busca@empresa.invalid', { processes: 'edit' }, boss);
+      helperId = helper.id;
+      await accept(helper.token);
+      reader = await accept((await member('leitura-busca@empresa.invalid', { processes: 'view' }, boss)).token);
+
+      await seeded('Em dia', {}, 'Condomínio São José');
+      await seeded('Atrasado 50%', { due: at(-1) });
+      await seeded('Prazo próximo', { due: at(23) });
+      await seeded('Bloqueado', { status: 'Bloqueada', reason: 'Aguardando fornecedor' });
+      await seeded('Em validação', { status: 'Em validação' });
+      await seeded('Sem dono', { assignee: null });
+      await seeded('Com ajuda', { assignee: helperId });
+      // Atrasado e sem responsável: conta nos dois filtros.
+      await seeded('Atrasado sem dono', { assignee: null, due: at(-1) });
+      const done = await seeded('Encerrado');
+      let revision = done.revision;
+      for (const step of done.run.steps) {
+        expect((await upload(boss, done.run.id, step.id, SAMPLE_FILES.pdf)).statusCode).toBe(201);
+        const res = await patchStep(boss, done.run, step.id, { revision, status: 'Concluída' });
+        expect(res.statusCode, res.body).toBe(200);
+        revision = json<Run>(res).revision;
+      }
+      await create(boss, 'P01', 'Admissão São José');
+    });
+
+    it('`q`: parte do título, da referência ou do modelo, sem acentos nem maiúsculas, com curingas literais', async () => {
+      expect(await titles(boss, { q: 'SAO JOSE' })).toEqual(['Admissão São José', 'Em dia']);
+      expect(await titles(boss, { q: '50%' })).toEqual(['Atrasado 50%']);
+      expect(await titles(boss, { q: 'encerr' })).toEqual(['Encerrado']);
+      const model = (await ok<RunList>(boss, 'GET', '/api/processes?q=encerr')).items[0]!.templateName;
+      expect(await titles(boss, { q: model })).toHaveLength(9);
+      expect(await titles(boss, { q: '   ' })).toHaveLength(10);
+      expect(await titles(boss, { q: 'inexistente' })).toEqual([]);
+    });
+
+    it('`situation`: as mesmas regras da tela, sobre todos os processos', async () => {
+      expect(await titles(boss, { situation: 'late' })).toEqual(['Atrasado 50%', 'Atrasado sem dono']);
+      expect(await titles(boss, { situation: 'attention' })).toEqual(['Admissão São José', 'Bloqueado', 'Em validação', 'Prazo próximo', 'Sem dono']);
+      expect(await titles(boss, { situation: 'on_track' })).toEqual(['Com ajuda', 'Em dia']);
+      expect(await titles(boss, { situation: 'completed' })).toEqual(['Encerrado']);
+      expect(await titles(boss, { situation: 'unassigned' })).toEqual(['Admissão São José', 'Atrasado sem dono', 'Sem dono']);
+    });
+
+    it('combina busca, situação, setor e cursor', async () => {
+      expect(await titles(boss, { q: 'atrasado', situation: 'unassigned' })).toEqual(['Atrasado sem dono']);
+      expect(await titles(boss, { q: 'sao jose', sector: 'DP e RH' })).toEqual(['Admissão São José']);
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const page: RunList = await ok<RunList>(boss, 'GET', `/api/processes?situation=attention&limit=2${cursor ? `&cursor=${cursor}` : ''}`);
+        seen.push(...page.items.map((r) => r.title));
+        cursor = page.nextCursor;
+      } while (cursor);
+      expect(seen.sort()).toEqual(['Admissão São José', 'Bloqueado', 'Em validação', 'Prazo próximo', 'Sem dono']);
+    });
+
+    it('RN-47: a busca e a situação não revelam processo de DP; outra organização não acha nada', async () => {
+      expect(await titles(reader, { q: 'sao jose' })).toEqual(['Em dia']);
+      expect(await titles(reader, { q: 'admissao' })).toEqual([]);
+      expect(await titles(reader, { situation: 'unassigned' })).toEqual(['Atrasado sem dono', 'Sem dono']);
+      expect(await titles(otherOwner, { q: 'sao jose' })).toEqual([]);
+      expect(await titles(otherOwner, { q: 'Encerrado', situation: 'completed' })).toEqual([]);
+    });
+
+    it('RN-48: responsável suspenso deixa o processo sem responsável e em atenção', async () => {
+      const [row] = await ctx.db.db.select({ revision: users.revision }).from(users).where(eq(users.id, helperId));
+      expect((await send(boss, 'PATCH', `/api/admin/users/${helperId}`, { revision: row?.revision, status: 'suspended' })).statusCode).toBe(200);
+      expect(await titles(boss, { q: 'com ajuda', situation: 'unassigned' })).toEqual(['Com ajuda']);
+      expect(await titles(boss, { q: 'com ajuda', situation: 'attention' })).toEqual(['Com ajuda']);
+      expect(await titles(boss, { situation: 'on_track' })).toEqual(['Em dia']);
+    });
+
+    it('400: busca acima de 120 caracteres ou situação desconhecida', async () => {
+      expect((await send(boss, 'GET', `/api/processes?q=${'x'.repeat(121)}`)).statusCode).toBe(400);
+      expect((await send(boss, 'GET', '/api/processes?situation=qualquer')).statusCode).toBe(400);
     });
   });
 
