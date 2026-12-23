@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-23 (F07 na `Developer`, PR #49, com as correções da revisão no PR #52; decisões D8, D9, D11 e D12 implementadas, PRs #54 a #57; CI parada pela cobrança do GitHub; F06 concluída: os sete módulos na `Developer`, PRs #40 e #42 a #47, com a trava do bundle; F05, PR #38; D10, PR #36; F04 concluída, PR #34; D3 concluída, PRs #29, #59 e #60, conferida com dezembro de 2026) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-23 (instalação de teste no servidor feita; migração da versão Sites não se aplica; F07 na `Developer`, PR #49, com as correções da revisão no PR #52; decisões D8, D9, D11 e D12 implementadas, PRs #54 a #57; CI parada pela cobrança do GitHub; F06 concluída: os sete módulos na `Developer`, PRs #40 e #42 a #47, com a trava do bundle; F05, PR #38; D10, PR #36; F04 concluída, PR #34; D3 concluída, PRs #29, #59 e #60, conferida com dezembro de 2026) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -32,8 +32,8 @@
 | B08 Recrutamento | ✅ | PR #4 | Na `main`, SPEC 0.13.0 |
 | B09 Artigos e visão geral | ✅ | PR #5 | Na `main`, SPEC 0.13.0. Inclui a classificação das leituras de B07/B08 e o teto de 500 dos responsáveis. 737 testes verdes; smoke test no Docker OK (seção 5) |
 | H02 Reduzir conflitos (SPEC por módulo, registro de módulos) | ✅ | PRs #7, #8 | Na `main`, SPEC 0.13.0. Especificação por módulo em `docs/spec/`, changelog por fragmentos e registro de módulos em `src/modules/index.ts` (ADR-017) |
-| B10 Migração D1 → PostgreSQL | ✅ | PR #10 | Na `main`, SPEC 0.13.0. CLI `import:d1` testado com um export fictício. Falta a execução com o export real (seção 5) e a lista D6 (seção 4) |
-| B11 Endurecimento e release | ✅ | PR #11 | Na `main`, SPEC 0.13.0 (entrou na `Developer` em `3725791`, 2026-12-11). **Mesclado sem a revisão independente** do `DEVELOPER.md` §7.3, que ainda pode ser feita sobre `git diff dd33c28..3725791`. Revisão de segurança (`docs/security/`), rate limit antes do guard e por principal, papel `zartic_app`, `deploy/` (Caddy, Compose de produção, backup, restauração, alerta de disco, journald), CI e teste de carga (`docs/perf/`). Ensaio de ponta a ponta local; falta o ensaio no servidor (seção 5). 807 testes verdes |
+| B10 Migração D1 → PostgreSQL | ✅ | PR #10 | Na `main`, SPEC 0.13.0. CLI `import:d1` testado com um export fictício. **Não será executada:** a versão Sites nunca foi usada, então não há dados a migrar (mantenedor, 2026-12-23). O código continua no repositório (D14, seção 4) |
+| B11 Endurecimento e release | ✅ | PR #11 | Na `main`, SPEC 0.13.0 (entrou na `Developer` em `3725791`, 2026-12-11). **Mesclado sem a revisão independente** do `DEVELOPER.md` §7.3, que ainda pode ser feita sobre `git diff dd33c28..3725791`. Revisão de segurança (`docs/security/`), rate limit antes do guard e por principal, papel `zartic_app`, `deploy/` (Caddy, Compose de produção, backup, restauração, alerta de disco, journald), CI e teste de carga (`docs/perf/`). Ensaio de ponta a ponta local e instalação de teste no servidor em 2026-12-23 (seção 5). 807 testes verdes |
 
 ### Documentação
 | Tarefa | Status | Branch / commit | Observação |
@@ -53,20 +53,20 @@
 | F05 XSS e CSP | ✅ | PR #38 (`feat/web-xss-csp`). CSP do ADR-013 §2.7 aplicada pelo Caddy às respostas do front, sem `'unsafe-inline'` nem `'unsafe-eval'` e sem exceções (texto em `apps/web/csp.ts`, conferido contra o Caddyfile). Testada no E2E, que roda contra o build e reprova qualquer violação (errata E4 do ADR-013, decisão do mantenedor). Fontes do próprio app, questionários com scripts e estilos em arquivos e rascunho do FIN-2 no `sessionStorage`. ESLint contra `innerHTML` e afins. RNF-15. [Relatório](prompts/frontend/F05-seguranca-xss-e-csp.md) |
 | F06 Modularizar, por módulo | ✅ | **Limite de +15% decidido em 2026-12-21:** tamanhos da migração aceitos, e o `bundle:check` trava o shell e cada módulo em até 10% acima da linha de base desse dia. **`admin` ✅: PR #40** (`feat/web-f06-admin`): foco depois de cancelar convite, botões dos cartões descritos pelo nome, ações da auditoria com tipo na API, códigos de erro com descrição no histórico. **`clientes` ✅: PR #42** (`feat/web-f06-clientes`): nome obrigatório anunciado, erro do CSV ligado ao campo, tabelas que rolam com foco pelo teclado, `initials()` num lugar só. **`atendimentos-integracoes` ✅: PR #43** (`feat/web-f06-atendimentos`): foco no filtro de cliente (também em Relatórios) e no resultado da sincronização, período invertido ligado ao aviso, credenciais obrigatórias anunciadas. **`relatorios` ✅: PR #44** (`feat/web-f06-relatorios`): a ficha reaberta logo depois de salvar usa a `revision` nova (sem `409`), período recusado ligado às datas. **`processos` ✅: PR #45** (`feat/web-f06-processos`): foco na remoção de documento, erro do anexo ligado ao campo, obrigatórios anunciados, tabela com foco. **`recrutamento` ✅: PR #46** (`feat/web-f06-recrutamento`): obrigatórios anunciados, erro da importação ligado ao campo, rótulos da API conferidos contra os da tela por teste. **`artigos-visao-geral` ✅: PR #47** (`feat/web-f06-artigos`): erro do "Atualizar" da Visão geral com os números na tela, resultado da busca de Artigos anunciado. **F06 concluída em 2026-12-21.** [Relatório](prompts/frontend/F06-modularizacao-typescript.md) |
 | F07 E2E e acessibilidade | ✅ | PR #49 (`feat/web-f07-e2e-acessibilidade`). `pnpm --filter web e2e` sobe PostgreSQL, Redis e um Auvo simulado e roda 76 testes, com a sessão em Chromium, Firefox e WebKit e o axe nas telas principais. Corrigiu a repetição depois do `409 refresh_race`, que levava `401` com os cookies novos atrasados. Cores de texto nos tons do `design.md`. Job `e2e` na CI. **Entrou sem a CI rodar** (seção 2). Revisão independente feita depois do merge |
-| F08 Corte e desligamento | ⏳ | Último. **Pré-requisito: robô de recrutamento adaptado ao novo contrato (externo ao repositório; seção 3)** |
+| F08 Entrada em produção | ⏳ | Último. Sem migração de dados nem versão antiga para desligar. **Pré-requisito: robô de recrutamento adaptado ao novo contrato (externo ao repositório; seção 3)** |
 
 ---
 
-## 2. Próximo passo: CI parada e ensaio no servidor
+## 2. Próximo passo: uso de teste no servidor
 
 - **CI parada pela cobrança do GitHub:** continua assim até o mantenedor regularizar o pagamento (informado em 2026-12-23). Os jobs param em 2 s, com "The job was not started because your account is locked due to a billing issue", então o vermelho nos PRs não diz nada sobre o código. Até lá, rode as verificações do `ci.yml` localmente antes de cada PR. Depois do pagamento, rode a CI na `Developer`: o que entrou nesse período ainda não passou por ela.
 - **Revisão independente da F07: feita**, sem achado alto ou médio ([relatório](reviews/2026-12-23-feat-web-f07-e2e-acessibilidade.md)). Os dois achados baixos foram corrigidos no PR #52, revisado depois do merge por duas sessões, sem achados ([primeira](reviews/2026-12-23-fix-web-refresh-race-deadline.md), [segunda](reviews/2026-12-23-fix-web-refresh-race-deadline-2.md)). Nada pendente.
-- **Próxima tarefa do plano: F08** (corte), que depende do robô de recrutamento (seção 3) e do ensaio no servidor (seção 5).
+- **Próxima tarefa do plano: F08** (entrada em produção), que depende do robô de recrutamento (seção 3) e do que falta no servidor (seção 5).
 - **Sincronizar de novo as competências com chamados** (operação, não código): desde a D10, a sync lê o responsável do chamado em `userResponsableName`. Os chamados gravados antes continuam "Não informado" até a competência deles ser sincronizada de novo, e só então a busca por responsável os acha. Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
 - **Branch padrão do GitHub:** mude para `Developer` (Settings → General → Default branch). O PR #18 entrou na `main` porque o link de PR que o `git push` mostra abre contra a branch padrão.
 - **B11** está na `Developer` (PR #11) sem a revisão independente. Ela pode ser feita a qualquer momento sobre `git diff dd33c28..3725791`. Marque o job `deploy` como obrigatório quando a CI voltar a rodar (o `shellcheck` foi corrigido no PR #51).
 - **D3 concluída** e conferida com dados reais (seção 4). Falta sincronizar as competências antigas (seção 3) e decidir a D13.
-- **Ensaio no servidor real** (seção 5), antes do corte.
+- **Servidor:** a instalação de teste está no ar desde 2026-12-23. Antes do uso definitivo faltam, principalmente, a cópia do backup fora do servidor e o canal de alerta (seção 5).
 
 ---
 
@@ -83,11 +83,6 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
   - id de candidato repetido no lote → 400, com `details.duplicates` (o legado ficava com o primeiro);
   - id de seleção só com letras sem acento, números, `.`, `_`, `:` e `-`, até 100 caracteres. Acento, espaço, `@` ou outra pontuação → 400 (o legado aceitava qualquer texto).
 - [ ] **Resposta:** `{ saved, added, existing }` → `{ selection, selectionCreated, added, existing, total, runId }`.
-- [ ] **Seleções antigas (D6):** depois da migração, usar os ids novos do `selecoes-renomeadas.csv` nas seleções ativas renomeadas.
-
-### Depois do aceite da migração (B10)
-- [ ] **Remover a tabela `legacy_id_map`** por uma migration nova, depois do aceite e do desligamento do D1 (SPEC §11). Até lá, ela garante que rodar de novo não duplica nada.
-- [ ] **Apagar os arquivos sensíveis da migração:** o export do D1, o `convites.csv` (depois de enviar os links) e o `selecoes-renomeadas.csv` (depois de passá-lo ao operador do robô).
 
 ### F05 — sobras (sem tarefa definida)
 - [ ] **Trusted Types** (ADR-013 §2.7, "depois do último script legado"): avaliar `require-trusted-types-for 'script'`, primeiro no E2E. Antes, os dois questionários estáticos (`public/questionarios/form.js` e `financeiro.js`) precisam trocar os 3 `innerHTML` por DOM; a lista de exceções está em `apps/web/tests/csp.test.ts`.
@@ -159,8 +154,8 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 | D1 | **CSV do relatório (RNF-11):** o motivo do plano sugerido inclui trecho do relato do Auvo, e há campos extraídos do questionário. Isso pode expor dados de moradores? Manter, resumir ou remover? | B06 | Risco de privacidade em arquivo enviado a clientes |
 | D13 | **Chamado aberto depois da visita:** em 34 dos 176 encerrados de dezembro, o check-in da OS ligada é anterior à abertura do chamado. Hoje eles ficam sem primeiro atendimento e fora da conta do prazo. Manter assim ou contar como atendidos no prazo? | Conferência da D3 | Baixo: não aparecem como atrasados |
 | D4 | **Ficha técnica:** o pedido manual substitui a ficha anterior sem auditoria. Deve ser auditado? | B05 | Baixo |
-| D6 | ⚠️ **Seleções antigas do recrutamento: regra provisória** (implementada no B10; `docs/spec/recrutamento.md`, "Migração (B10)"). Encerradas mantêm o id. Ativas com id fora do padrão são renomeadas, com tabela de correspondência, e o id novo é comunicado ao operador do robô. **Falta você confirmar quais seleções estarão abertas no corte**: a lista vira o parâmetro `--active-selections` da migração | B08 | Sem a lista, a migração real para nas seleções fora do padrão |
 | D7 | **Como fazer o merge dos PRs na `Developer`:** o `DEVELOPER.md` §7.3 pede *Squash and merge* e apagar a branch depois, mas os PRs #1 a #5 entraram com *merge commit*. Seguir o documento ou ajustá-lo ao que está sendo feito? | PRs #1–#5 | Baixo: os dois funcionam, mas o documento e a prática divergem |
+| D14 | **Código da migração do D1:** remover o CLI `import:d1`, os testes dele, a tabela `legacy_id_map` (migration nova) e o SPEC §11, já que a versão Sites nunca foi usada? Recomendação: remover, numa branch própria | Mantenedor, 2026-12-23 | Baixo: código sem uso para manter |
 
 ### D3: decisões, valores da API e conferência (concluída)
 
@@ -190,34 +185,34 @@ Visto na tela do AuvoDesk em 2026-12-23: 434 chamados no filtro de um ano (344 f
 
 ## 5. Validações em homologação
 
-Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por regra. Antes do corte (F08), faça os testes manuais abaixo e registre o resultado aqui.
+Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por regra. Antes da entrada em produção (F08), faça os testes manuais abaixo e registre o resultado aqui.
 
 **Auvo real** (credenciais reais num ambiente de homologação):
 - [ ] Credencial errada: que status o Auvo devolve (404? 401?) e a mensagem exibida faz sentido?
 - [ ] Paginação: o formato de `pageInformation` bate com o que o cliente espera?
 - [ ] **Formato das datas:** existe conta que manda `dd/MM/yyyy` ou outro formato? Hoje um formato desconhecido vira `null` silenciosamente.
 - [ ] Sincronizar um mês real de tarefas e chamados e comparar contagens com o painel do Auvo.
-- [ ] Gerar o relatório de um cliente e comparar com o relatório da versão Sites do mesmo mês.
-
-**Migração do D1 (B10)**, com o export real, num banco de homologação (`DEVELOPER.md` §7.6):
-- [ ] `import:d1 --dry-run`: ler o relatório inteiro. Rejeitados, descartes e a amostra de 22 tarefas fazem sentido? O teste automatizado usa só um D1 fictício.
-- [ ] Execução real: conferir o código de saída 0, ou registrar o aceite de cada divergência. Rodar de novo e confirmar que nada é inserido.
-- [ ] Credencial do Auvo: abrir a tela de integrações e testar a conexão (confirma a recriptografia com a chave de produção).
-- [ ] Anexos: `storage:migrate --from s3 --to local` a partir do R2 da versão Sites, com `Divergências: 0`; baixar um anexo de processo pela API.
-- [ ] Comparar o relatório mensal de um cliente lado a lado com a versão Sites.
+- [ ] Gerar o relatório mensal de um cliente e conferir com o painel do Auvo.
 
 **Armazenamento:**
 - [ ] Rodar o teste opcional dos anexos contra o bucket R2 de homologação: `pnpm --filter @zartic360/api test:s3-staging` (variáveis `S3_STAGING_*` no `DEVELOPER.md` §6.1). Não roda na CI (B07).
 
-**Implantação no servidor real (B11)**, roteiro no `DEVELOPER.md` §7.4. O ensaio local foi repetido em 2026-12-23 com a versão atual, num Linux: achou e corrigiu dois erros da implantação (`DEVELOPER.md` §7.4), e depois passou inteiro. No servidor falta:
-- [ ] Confirmar o SO com systemd (journald) e o Docker Engine com Compose v2; definir `SITE_ADDRESS`, `TLS_MODE` (certificado da CA da empresa ou `internal`) e `INTERNAL_NETWORKS`.
-- [ ] `deploy/deploy.sh --first-install` e o smoke test com uma chave real de anexo.
-- [ ] De **fora** da rede interna: `/docs` e `/metrics` → 404.
+**Implantação no servidor real (B11)**, roteiro no `DEVELOPER.md` §7.4. Instalação de teste feita pelo mantenedor em 2026-12-23 (Debian, SSD de 32 GB, branch `Developer`, `TLS_MODE=internal`, acesso só pela rede da empresa):
+- [x] `deploy/deploy.sh --first-install` com o smoke test inteiro OK, proprietário criado e sistema aberto em várias máquinas da rede.
+- [x] Dados do Auvo baixados: 220 clientes e 707 atendimentos (visitas e chamados).
+- [x] Certificado raiz do Caddy importado num computador; o aviso do navegador sumiu.
+- [x] Rotinas do cron instaladas, `backup.sh` com a cópia local e `restore-test.sh` OK no próprio servidor (`DEVELOPER.md` §7.7).
+- [x] Nos logs da API, o `remoteAddress` é o IP do computador na rede, e não o do proxy nem o do gateway.
+- [x] Disco: 2,7 GB usados e 22 GB livres depois do `docker builder prune -f`.
+
+Falta:
+- [ ] Guardar `.env`, `apps/api/.env` e `deploy/ops.env` fora do servidor (não entram no backup).
+- [ ] Enviar e baixar um anexo real e repetir o smoke test, que passa a usar a chave dele. Até aqui não havia nenhum anexo.
+- [ ] Se um dia houver acesso de **fora** da rede interna: `/docs` e `/metrics` → 404.
 - [ ] **CSP pelo Caddy (F05):** `curl -sI https://<SITE_ADDRESS>/` traz o `Content-Security-Policy` de `apps/web/csp.ts`, e o console do navegador fica sem violação no login, em uma tela de cada módulo e nos dois questionários. O E2E testou a política com o `vite preview`, não com o Caddy.
-- [ ] Nos logs da API, o `remoteAddress` é o IP real do cliente, e não o do proxy nem o do gateway.
 - [ ] **Canal de alerta real:** `ALERT_WEBHOOK_URL` (ou `ALERT_EMAIL`) em `deploy/ops.env`, testado com um aviso forçado (`DISK_WARN_PERCENT=1 deploy/disk-alert.sh`).
-- [ ] **Cópia fora do servidor:** `BACKUP_REMOTE` configurado e o primeiro `backup.sh` com saída 0. O `rsync` não foi exercitado no ensaio local, que roda no Windows.
-- [ ] Primeiro `restore-test.sh` em outra máquina, registrado no `DEVELOPER.md` §7.7.
+- [ ] **Cópia fora do servidor:** `BACKUP_REMOTE` configurado e o primeiro `backup.sh` com saída 0. Hoje a cópia fica no mesmo SSD do sistema, o que só serve para o teste. O `rsync` ainda não foi exercitado.
+- [ ] `restore-test.sh` em outra máquina, registrado no `DEVELOPER.md` §7.7.
 - [ ] `journalctl --disk-usage` depois de uma semana, para ajustar o `SystemMaxUse`.
 - [ ] Com `TLS_MODE=files` (certificado da CA da empresa), anotar a validade do certificado e criar o lembrete de renovação. O Caddy só renova sozinho com `internal` e `acme` (ADR-011, risco "certificado expirado").
 - [ ] Repetir o teste de carga (`docs/perf/`) no servidor, com a massa fictícia num projeto separado.

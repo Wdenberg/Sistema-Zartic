@@ -381,10 +381,18 @@ A produção usa `docker-compose.yml` + `deploy/compose.prod.yml`, nunca o overr
 2. `.env` da raiz a partir do `.env.example` (seção "Produção"): senhas com `openssl rand -hex 32` (`POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`), `API_VERSION` = versão da tag, `SITE_ADDRESS`, `TLS_MODE` (`internal`, `acme` ou `files` com o certificado da CA da empresa em `deploy/certs/`) e `INTERNAL_NETWORKS`. `apps/api/.env` a partir do `apps/api/.env.example`, com `NODE_ENV=production`, `PUBLIC_APP_URL=https://<SITE_ADDRESS>`, `JWT_SECRET` e `INTEGRATION_VAULT_KEY` novos. `chmod 600` nos dois. `DATABASE_URL`, `REDIS_URL`, `TRUST_PROXY` e `STORAGE_LOCAL_ROOT` vêm do Compose.
 3. `deploy/ops.env` a partir do `deploy/ops.env.example` (backup, cópia externa e canal de alerta), também com `chmod 600`.
 4. Logs (§7.9): `cp deploy/logging/journald-zartic360.conf /etc/systemd/journald.conf.d/zartic360.conf && systemctl restart systemd-journald`.
-5. `deploy/deploy.sh --first-install` (sem backup prévio, porque ainda não há dados).
+5. `deploy/deploy.sh --first-install` (sem backup prévio, porque ainda não há dados). O smoke test do fim acessa o `SITE_ADDRESS`, então o nome precisa resolver no próprio servidor (DNS ou `127.0.0.1 <SITE_ADDRESS>` no `/etc/hosts`). Com `TLS_MODE=internal`, rode `CURL_OPTS=-k deploy/deploy.sh --first-install`; vale também para as atualizações. Depois, `docker builder prune -f` libera as sobras do build.
 6. Proprietário: `deploy/compose.sh exec api node dist/cli/create-owner.js --org "<organização>" --name "<nome>" --email <e-mail>` e envie o link por canal seguro.
 7. Rotinas: `cp deploy/cron/zartic360 /etc/cron.d/zartic360` (troque `/opt/zartic360` se o caminho for outro): backup diário (§7.7), alerta de disco a cada 15 min (§7.8) e lembrete mensal do teste de restauração.
-8. De uma máquina **fora** da rede interna: `curl -sk -o /dev/null -w '%{http_code}' https://<SITE_ADDRESS>/docs` e `/metrics` → `404`.
+8. Com `TLS_MODE=internal`, instale o certificado raiz do Caddy em cada computador, uma vez (ver "Certificado nos computadores", abaixo).
+9. De uma máquina **fora** da rede interna: `curl -sk -o /dev/null -w '%{http_code}' https://<SITE_ADDRESS>/docs` e `/metrics` → `404`.
+
+**Certificado nos computadores (`TLS_MODE=internal`):** o Caddy assina o certificado do site com uma CA própria, que os navegadores não conhecem; sem ela, aparece "Não seguro".
+- No servidor: `deploy/compose.sh exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > /root/zartic360-ca.crt`. Distribua só o `root.crt`, **nunca** o `root.key`.
+- Windows, no Prompt de Comando como administrador: `certutil -addstore -f Root zartic360-ca.crt`.
+- Linux: importe no navegador, como autoridade confiável para sites (Chrome: `chrome://certificate-manager`; Firefox: Certificados → Autoridades).
+- Cada computador também precisa resolver o `SITE_ADDRESS` para o IP do servidor (DNS da rede ou arquivo `hosts`), e esse IP deve ser fixo.
+- O certificado do site vale 12 horas, e o Caddy o renova sozinho; o raiz vale cerca de 10 anos. Apagar o volume `caddy-data` cria um raiz novo, que precisa ser instalado de novo em todos os computadores.
 
 **Atualização:** checkout da nova tag, `API_VERSION` nova no `.env` e `deploy/deploy.sh`. O backup antes da migration faz parte do script; se ele ou o build do front falharem, nada é implantado. **Rollback:** volte o `API_VERSION` e rode `deploy/compose.sh --profile app up -d api`; as migrations são compatíveis com a versão anterior (ADR-002). O front anterior fica em `apps/web/dist.previous`: `mv apps/web/dist apps/web/dist.failed && mv apps/web/dist.previous apps/web/dist && deploy/compose.sh --profile app up -d --wait --no-deps --force-recreate caddy`. Restaure o backup (§7.7) só se a migration estragar dados.
 - **Versões até a B11:** o Caddy montava `WEB_ROOT` (a página provisória de `deploy/web-placeholder`). A variável não existe mais; se ainda estiver no `.env` do servidor, apague a linha. Ela não tem efeito.
@@ -392,6 +400,8 @@ A produção usa `docker-compose.yml` + `deploy/compose.prod.yml`, nunca o overr
 **Ensaio de ponta a ponta (2026-12-11, Docker Desktop, projeto `zartic360-b11`, portas 8080/8443, `TLS_MODE=internal`):** `deploy.sh --first-install` OK; proprietário criado e convite aceito; processo com um PDF anexado e baixado pela API (200, `no-store`); smoke test OK, inclusive com a chave real; `X-Forwarded-For` forjado pelo cliente ignorado (o 11º login no mesmo minuto deu 429); de fora de `INTERNAL_NETWORKS`, `/docs`, `/docs/json` e `/metrics` deram 404; só o Caddy publica portas. No Docker Desktop, o driver de log foi trocado por `local` (lá não há journald) e o IP do cliente visto pelo proxy é o gateway da rede Docker; no Linux, a porta publicada preserva o IP real.
 
 **Ensaio de ponta a ponta (2026-12-23, Linux com systemd, Docker 29, projeto `zartic360-ensaio`, portas 8080/8443, `TLS_MODE=internal`):** o primeiro com o front da F01 em diante. Achou dois erros que impediam a implantação, corrigidos: o `Dockerfile` do front não copiava o `csp.ts`, e a pasta do front saía com permissão 700, que o Caddy não lê quando quem implanta não é o root (403 em todas as telas). Depois da correção, instalação do zero, atualização de versão (com backup antes) e volta à versão anterior OK, com o smoke test inteiro em cada uma; convite aceito, login, nove telas e dois questionários no navegador sem erro no console, com a CSP do Caddy; anexo enviado e baixado com os mesmos bytes; backup restaurado (§7.7); alerta de disco disparado. Sem dados reais, sem cópia externa e sem acesso de outra máquina.
+
+**Instalação de teste no servidor (2026-12-23, Debian, SSD de 32 GB, `TLS_MODE=internal`):** feita pelo mantenedor com a `Developer`. Smoke test OK, dados do Auvo baixados, acesso por várias máquinas da rede, IP real do computador nos logs da API, certificado raiz importado e backup restaurado (§7.7). Uso do disco: 2,7 GB. Sem cópia externa do backup.
 
 ### 7.5 Migrar os arquivos para S3 (nuvem, ADR-015)
 Gatilhos: mais de uma réplica da API, migração para a nuvem ou arquivos acima da capacidade do servidor. As chaves não mudam, então o banco não muda.
@@ -402,17 +412,8 @@ Gatilhos: mais de uma réplica da API, migração para a nuvem ou arquivos acima
 5. Troque para `STORAGE_DRIVER=s3`, suba a API (`up -d api`) e confira `/health/ready`.
 6. Guarde o volume `uploads-data` até um ciclo de backup validado no S3; só então remova-o.
 
-### 7.6 Migrar os dados da versão Sites (D1 → PostgreSQL, B10)
-Regras no SPEC §11. O banco de destino já tem as migrations aplicadas, e o `.env` da API tem a mesma `INTEGRATION_VAULT_KEY` da versão Sites (sem ela, a credencial do Auvo é rejeitada e precisa ser configurada de novo) e o `AUVO_TIMEZONE` das datas antigas (ex.: `America/Fortaleza`).
-1. Congele a versão Sites (somente leitura) e exporte o D1: `npx wrangler d1 export <banco> --remote --output d1.sql`. O arquivo tem dados pessoais e a credencial cifrada: guarde-o fora do repositório e apague-o depois do aceite.
-2. Escreva a lista das seleções do recrutamento abertas no corte (D6), um id antigo por linha, em `ativas.txt`.
-3. Simule: `pnpm --filter @zartic360/api import:d1 -- --file d1.sql --org-name "<nome>" --active-selections ativas.txt --dry-run` (no servidor, o mesmo comando do passo 4 com `--dry-run`). Nada é gravado. Corrija o que o relatório apontar (rejeitados, seleções sem decisão) ou registre o aceite de cada item.
-4. Faça backup do PostgreSQL e rode sem `--dry-run`, com `--out-dir <pasta fora do repositório>`. No servidor, pela imagem da API, com uma pasta montada que o usuário `node` do contêiner consiga gravar: `deploy/compose.sh --profile app run --rm -v "$PWD/migracao:/migracao" api node dist/cli/import-d1.js --file /migracao/d1.sql --org-name "<nome>" --active-selections /migracao/ativas.txt --out-dir /migracao/saida`.
-5. Confira o relatório (código de saída 0 = sem divergência). Rodar de novo é seguro: não duplica nada nem gera convite novo.
-6. Envie a cada pessoa o próprio link do `convites.csv`, por canal seguro, e apague o arquivo. Link vencido: `user:reinvite`. Membros suspensos no D1 ficam convidados sem link; decida pela Administração se reenvia ou cancela o convite.
-7. Passe o `selecoes-renomeadas.csv` ao operador do robô de recrutamento: ele usa os ids novos nas seleções ativas renomeadas.
-8. Copie os anexos do R2 com as mesmas chaves: aponte as `S3_*` para o bucket da versão Sites e rode `storage:migrate -- --from s3 --to local` (ou `--to s3` para outro bucket), como no §7.5. As chaves ficam iguais, então o banco não muda.
-9. Compare um relatório mensal lado a lado com a versão Sites antes do aceite.
+### 7.6 Migração da versão Sites: não se aplica
+A versão Sites nunca foi usada (confirmado pelo mantenedor em 2026-12-23): não há D1 nem anexos no R2 para migrar. O sistema começa com o banco vazio, e clientes e atendimentos vêm do Auvo. O CLI `import:d1` (SPEC §11) continua no repositório, sem uso, até a decisão D14 do painel.
 
 ### 7.7 Backup e restauração (RNF-09, ADR-015)
 `deploy/backup.sh` (cron diário às 03:15, `deploy/cron/zartic360`), configurado em `deploy/ops.env`:
@@ -433,6 +434,7 @@ Regras no SPEC §11. O banco de destino já tem as migrations aplicadas, e o `.e
 |---|---|---|---|---|---|---|---|
 | 2026-12-11 | `20261211T231803Z` (ensaio B11, dados fictícios) | Docker Desktop, máquina de desenvolvimento | 200 | 1 / 0 | `1000:1000 700` / `1000:1000 600` | 17 s | OK |
 | 2026-12-23 | `20261223T171952Z` (ensaio local, dados fictícios) | Linux, máquina de desenvolvimento | 200 | 1 / 0 | `1000:1000 700` / `1000:1000 600` | 4 s | OK |
+| 2026-12-23 | `20261223T194255Z` (instalação de teste, dados do Auvo) | O próprio servidor | 200 | 0 / 0 | `1000:1000 700` / sem arquivos | 8 s | OK |
 
 ### 7.8 Alerta de disco e crescimento
 `deploy/disk-alert.sh` (cron a cada 15 min) mede o disco onde o Docker guarda os volumes `uploads-data` e `postgres-data` (de dentro de um container que os monta somente leitura) e o disco de `BACKUP_DIR`. **Aviso em 80%, crítico em 90%** (`DISK_WARN_PERCENT`, `DISK_CRIT_PERCENT`). Alerta só quando o nível muda (e na volta ao normal) e repete o crítico a cada 6 h.
@@ -442,7 +444,7 @@ Regras no SPEC §11. O banco de destino já tem as migrations aplicadas, e o `.e
 
 | Mês | Uploads | PostgreSQL | Backups (14 dias) | Disco dos volumes | Observação |
 |---|---|---|---|---|---|
-| 2026-12 (linha de base) | 20 KiB | 48 MiB | 58 KiB | — | Ensaio local com dados fictícios; a primeira medição real vem depois da migração do D1 (§7.6) |
+| 2026-12 (linha de base) | 20 KiB | 48 MiB | 58 KiB | — | Ensaio local com dados fictícios; a primeira medição real vem do servidor |
 
 ### 7.9 Logs: retenção de 30 dias (RNF-14)
 Em produção, todos os containers usam o driver **journald** (`deploy/compose.prod.yml`). Os logs ficam no journal do servidor, sobrevivem à recriação dos containers e saem com **30 dias** (`MaxRetentionSec=30day` em `deploy/logging/journald-zartic360.conf`, um arquivo por dia para o descarte acontecer no dia certo). `docker logs`/`deploy/compose.sh logs` continuam funcionando.
