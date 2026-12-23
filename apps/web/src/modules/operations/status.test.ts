@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { operationCustomer, operationNumber, operationStatus, referenceDate } from './status.ts';
 
 const NOW = Date.parse('2026-11-20T15:00:00Z');
-const ticket = { kind: 'ticket' as const, finished: null, needsMapping: false, closedAt: null, firstAt: null, slaDue: null };
+const ticket = { kind: 'ticket' as const, finished: null, needsMapping: false, stage: null, closedAt: null, firstAt: null, slaDue: null };
 const task = { ...ticket, kind: 'task' as const };
 
 describe('selo de situação (a regra do legado)', () => {
@@ -32,6 +32,10 @@ describe('selo de situação (a regra do legado)', () => {
       label: 'Em andamento',
     });
     expect(operationStatus({ ...ticket, slaDue: '2026-11-20T16:00:00Z' }, NOW).label).toBe('Aguardando atendimento');
+  });
+
+  it('chamado cancelado: sem prazo nem atraso, mesmo com datas', () => {
+    expect(operationStatus({ ...ticket, stage: 'cancelled', slaDue: '2026-11-02T10:00:00Z' }, NOW)).toEqual({ color: 'blue', label: 'Cancelado' });
   });
 
   it('data inválida conta como ausente', () => {

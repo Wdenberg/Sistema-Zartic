@@ -31,6 +31,7 @@ function operation(overrides: Partial<ReportOperation> & Pick<ReportOperation, '
     linkedTaskIds: [],
     ticketId: null,
     needsMapping: false,
+    stage: null,
     technicalDetail: null,
     createdAt: '2026-11-05T13:00:00.000Z',
     updatedAt: '2026-11-05T13:00:00.000Z',

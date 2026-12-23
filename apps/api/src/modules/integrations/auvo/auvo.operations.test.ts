@@ -16,6 +16,8 @@ describe('normalizeOperation', () => {
       owner: 'Técnico Fictício',
       scheduledAt: new Date('2026-10-03T11:00:00.000Z'),
       closedAt: null,
+      stage: null,
+      slaDue: null,
       payload: {
         title: 'Visita técnica fictícia 501',
         openedAt: '2026-10-01T12:30:00.000Z',
@@ -24,6 +26,7 @@ describe('normalizeOperation', () => {
         firstAt: null,
         slaDue: null,
         priority: null,
+        checkInAt: null,
         system: 'Preventiva',
         linkedTaskIds: [],
         ticketId: null,
@@ -64,6 +67,48 @@ describe('normalizeOperation', () => {
     expect(normalizeOperation('task', rawAuvoTask(11, { statusDescription: 'Outra', taskIds: [1] }), opts)).toMatchObject({ payload: { linkedTaskIds: [] } });
     expect(normalizeOperation('task', rawAuvoTask(11, { statusDescription: 'Outra' }), opts).status).not.toBe('Outra');
     expect(op).toMatchObject({ closedAt: null, payload: { firstAt: null, slaDue: null, priority: null, needsMapping: true } });
+  });
+
+  describe('etapa, encerramento e prazo do chamado (RN-27, D3)', () => {
+    // Abertura: segunda, 05/10/2026, 14h em São Paulo. A leitura é depois do encerramento.
+    const late = { ...opts, now: new Date('2026-12-01T12:00:00Z') };
+    const ticket = (extra: Record<string, unknown>) =>
+      normalizeOperation('ticket', rawAuvoTicket(90, { statusType: 'Abertura', priority: 'Média', endDate: '2026-10-06T09:00:00', ...extra }), late);
+
+    it('em aberto: prazo de 48 h; o `endDate` preenchido não encerra', () => {
+      const op = ticket({});
+      expect(op).toMatchObject({ stage: 'open', closedAt: null, slaDue: new Date('2026-10-07T17:00:00Z') });
+      expect(op.payload).toMatchObject({ priority: 'Média', needsMapping: false });
+    });
+
+    it('só Alta tem 4 h de expediente; maiúsculas e acentos não importam', () => {
+      expect(ticket({ priority: 'ALTA' }).slaDue).toEqual(new Date('2026-10-05T21:00:00Z'));
+      // Aberto às 16h: 2 h na segunda, até as 18h, e 2 h na terça, a partir das 8h.
+      expect(ticket({ priority: 'Alta', creationDate: '2026-10-05T16:00:00' }).slaDue).toEqual(new Date('2026-10-06T13:00:00Z'));
+      for (const priority of ['media', 'Baixa']) expect(ticket({ priority }).slaDue).toEqual(new Date('2026-10-07T17:00:00Z'));
+    });
+
+    it('encerrado: `endDate`; fora do intervalo entre a abertura e agora, a conferir', () => {
+      expect(ticket({ statusType: 'Encerramento' })).toMatchObject({ stage: 'closed', closedAt: new Date('2026-10-06T12:00:00Z'), payload: { needsMapping: false } });
+      for (const endDate of [null, 'ontem', '2026-10-05T13:59:59', '2027-01-01T00:00:00']) {
+        expect(ticket({ statusType: 'Encerramento', endDate }), String(endDate)).toMatchObject({ stage: 'closed', closedAt: null, payload: { needsMapping: true } });
+      }
+    });
+
+    it('cancelado: sem prazo nem encerramento, qualquer que seja a prioridade', () => {
+      expect(ticket({ statusType: 'Cancelamento', priority: null })).toMatchObject({ stage: 'cancelled', closedAt: null, slaDue: null, payload: { needsMapping: false } });
+    });
+
+    it('situação, prioridade ou abertura não reconhecida: a conferir, sem prazo', () => {
+      expect(ticket({ statusType: 'Outra' })).toMatchObject({ stage: null, slaDue: null, payload: { needsMapping: true } });
+      expect(ticket({ priority: 'Urgente' })).toMatchObject({ stage: 'open', slaDue: null, payload: { priority: 'Urgente', needsMapping: true } });
+      expect(ticket({ creationDate: null })).toMatchObject({ slaDue: null, payload: { needsMapping: true } });
+    });
+
+    it('tarefa: guarda o check-in e ignora os campos do chamado', () => {
+      const op = normalizeOperation('task', rawAuvoTask(12, { checkInDate: '2026-10-03T08:10:00', statusType: 'Encerramento', priority: 'Alta', endDate: '2026-10-03T09:00:00' }), late);
+      expect(op).toMatchObject({ stage: null, closedAt: null, slaDue: null, payload: { priority: null, checkInAt: '2026-10-03T11:10:00.000Z' } });
+    });
   });
 
   it('RN-27: tarefa finalizada com check-out não preenche primeiro atendimento nem encerramento', () => {

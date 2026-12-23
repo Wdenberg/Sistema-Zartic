@@ -10,6 +10,8 @@ import type { components } from '../../api/schema';
 
 export type Operation = components['schemas']['Operation'];
 export type OperationKind = Operation['kind'];
+/** Situação do chamado no filtro (RF-35): em aberto, atrasado ou concluído. Só chamados têm situação. */
+export type TicketSituation = 'open' | 'late' | 'closed';
 export type OperationPage = components['schemas']['OperationList'];
 export type CustomerOption = Pick<components['schemas']['Customer'], 'id' | 'name' | 'document' | 'sourceId'>;
 
@@ -17,7 +19,7 @@ export type CustomerOption = Pick<components['schemas']['Customer'], 'id' | 'nam
  * Filtros da lista, todos enviados à API: tipo, período de dias inclusivos (`YYYY-MM-DD`), cliente e a busca (`q`:
  * número exato da OS ou do chamado, ou parte do responsável ou do cliente; D10). A busca não vai para a URL da tela.
  */
-export type OperationFilters = { kind: OperationKind | null; from: string; to: string; customerId: string | null; q: string };
+export type OperationFilters = { kind: OperationKind | null; from: string; to: string; customerId: string | null; situation: TicketSituation | null; q: string };
 
 /** Limite da busca na API (`q` até 120 caracteres). */
 export const SEARCH_MAX = 120;
@@ -42,6 +44,7 @@ export function listOperations(filters: OperationFilters, cursor: string | null)
           ...(filters.from ? { from: filters.from } : {}),
           ...(filters.to ? { to: filters.to } : {}),
           ...(filters.customerId ? { customerId: filters.customerId } : {}),
+          ...(filters.situation ? { situation: filters.situation } : {}),
           ...(filters.q ? { q: filters.q } : {}),
           ...(cursor ? { cursor } : {}),
         },

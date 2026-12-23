@@ -11,7 +11,7 @@ import { uuidOrNull } from '../../../lib/uuid.ts';
 import { EmptyState, ErrorState, LoadingState, LoadMore } from '../../../components/States.tsx';
 import { integrationsKeys } from '../../integrations/api.ts';
 import { SyncSummary } from '../../integrations/components/SyncCoverage.tsx';
-import { loadedOperations, operationsKeys, operationsQuery, SEARCH_MAX, type Operation, type OperationFilters, type OperationKind } from '../api.ts';
+import { loadedOperations, operationsKeys, operationsQuery, SEARCH_MAX, type Operation, type OperationFilters, type OperationKind, type TicketSituation } from '../api.ts';
 import { CustomerFilter } from '../components/CustomerFilter.tsx';
 import { OperationDialog } from '../components/OperationDialog.tsx';
 import { OperationList } from '../components/OperationList.tsx';
@@ -20,6 +20,13 @@ const KINDS: readonly (readonly ['' | OperationKind, string])[] = [
   ['', 'Todos os registros'],
   ['ticket', 'Chamados'],
   ['task', 'Visitas / tarefas'],
+];
+
+const SITUATIONS: readonly (readonly ['' | TicketSituation, string])[] = [
+  ['', 'Todas'],
+  ['open', 'Em aberto'],
+  ['late', 'Atrasados'],
+  ['closed', 'Concluídos'],
 ];
 
 /** Dia `YYYY-MM-DD` que existe no calendário, como a API aceita (`z.iso.date()`): `2026-02-30` não passa. */
@@ -38,11 +45,14 @@ function filtersOf(params: URLSearchParams): Omit<OperationFilters, 'q'> {
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
   const customerId = params.get('customerId') ?? '';
+  const situation = SITUATIONS.find(([value]) => value !== '' && value === params.get('situation'))?.[0] || null;
   return {
     kind: kind === 'task' || kind === 'ticket' ? kind : null,
     from: isDay(from) ? from : '',
     to: isDay(to) ? to : '',
     customerId: uuidOrNull(customerId),
+    // Visita não tem situação de chamado: com o tipo "Visitas / tarefas", o filtro não vale.
+    situation: kind === 'task' ? null : situation,
   };
 }
 
@@ -56,18 +66,18 @@ export function RecordsPage({ me }: { me: Me }) {
   const queryClient = useQueryClient();
   const [params, setParam] = useSearchParam();
   const urlFilters = filtersOf(params);
-  const { kind, from, to, customerId } = urlFilters;
+  const { kind, from, to, customerId, situation } = urlFilters;
   const searchId = useId();
   const rangeErrorId = useId();
   const [search, setSearch] = useState('');
   const q = useDebouncedValue(search.trim());
-  const filters = useMemo<OperationFilters>(() => ({ kind, from, to, customerId, q }), [kind, from, to, customerId, q]);
+  const filters = useMemo<OperationFilters>(() => ({ kind, from, to, customerId, situation, q }), [kind, from, to, customerId, situation, q]);
   const invalidRange = from !== '' && to !== '' && from > to;
   const operations = useInfiniteQuery({ ...operationsQuery(filters), placeholderData: keepPreviousData, enabled: !invalidRange });
   const [chosenName, setChosenName] = useState<{ id: string; name: string } | null>(null);
   const [open, setOpen] = useState<Operation | null>(null);
   const list = loadedOperations(operations.data);
-  const filtered = kind !== null || from !== '' || to !== '' || customerId !== null || q !== '';
+  const filtered = kind !== null || from !== '' || to !== '' || customerId !== null || situation !== null || q !== '';
   const searching = operations.isPlaceholderData || search.trim() !== q;
   const canFilterCustomer = hasScope(me.scopes, 'customers') || hasScope(me.scopes, 'reports');
   const canSeeIntegrations = hasScope(me.scopes, 'integrations');
@@ -82,7 +92,7 @@ export function RecordsPage({ me }: { me: Me }) {
   const now = operations.dataUpdatedAt || lastRead;
 
   // Mudanças seguidas (limpar o tipo e logo escolher uma data) não se desfazem: `useSearchParam`.
-  const setFilter = (key: 'kind' | 'from' | 'to' | 'customerId', value: string) => setParam(key, value);
+  const setFilter = (key: 'kind' | 'from' | 'to' | 'customerId' | 'situation', value: string) => setParam(key, value);
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: operationsKeys.all });
@@ -132,6 +142,18 @@ export function RecordsPage({ me }: { me: Me }) {
             ))}
           </select>
         </label>
+        {kind !== 'task' && (
+          <label className="toolbar-field">
+            <span>Situação do chamado</span>
+            <select value={situation ?? ''} onChange={(event) => setFilter('situation', event.target.value)}>
+              {SITUATIONS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="toolbar-field">
           <span>De</span>
           <input

@@ -22,6 +22,7 @@ export interface ReportOperationRecord {
   sourceId: string;
   sourcePeriod: string;
   status: string | null;
+  stage: 'open' | 'closed' | 'cancelled' | null;
   scheduledAt: Date | null;
   closedAt: Date | null;
   payload: unknown;
@@ -94,6 +95,7 @@ const operationColumns = {
   sourceId: operations.sourceId,
   sourcePeriod: operations.sourcePeriod,
   status: operations.status,
+  stage: operations.stage,
   scheduledAt: operations.scheduledAt,
   closedAt: operations.closedAt,
   payload: operations.payload,

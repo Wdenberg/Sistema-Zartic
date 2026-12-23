@@ -150,7 +150,7 @@ export function ReportTickets({ report, operations }: Omit<Props, 'onReview'>) {
               <td>{ticket?.title}</td>
               <td>{reportDateTime(ticket?.openedAt)}</td>
               <td>{reportDateTime(ticket?.firstAt)}</td>
-              <td>{reportDateTime(ticket?.closedAt)}</td>
+              <td>{ticket?.stage === 'cancelled' ? 'Cancelado' : reportDateTime(ticket?.closedAt)}</td>
               <td>{ticket?.owner}</td>
             </tr>
           );

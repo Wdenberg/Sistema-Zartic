@@ -84,7 +84,9 @@ export class SyncService {
       const rows = await this.source.fetchOperations(organizationId, resource, period);
       const state = await this.uow.run(async ({ operations, syncState, audit }) => {
         const at = this.clock();
+        await operations.lockWrites(organizationId);
         const { created, updated } = await operations.upsertMany(organizationId, 'auvo', period, rows, at);
+        await operations.refreshFirstAttendance(organizationId, 'auvo', at);
         const done = await syncState.finish(organizationId, resource, period, { status: 'succeeded', count: rows.length, upstreamStatus: 200, errorMessage: null }, at);
         await audit(actor, { action: 'auvo.sync_finished', ...entity, after: { resource, period, count: rows.length, created, updated } });
         return done;

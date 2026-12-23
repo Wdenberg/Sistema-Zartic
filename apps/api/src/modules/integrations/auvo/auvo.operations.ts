@@ -3,15 +3,23 @@
  * sem mudar a semântica. Mudanças: datas convertidas para ISO-8601 UTC pelo fuso `AUVO_TIMEZONE`, relógio
  * injetado, e os campos filtráveis (`status`, `scheduledAt`, `closedAt`, cliente) saem do `payload` para colunas.
  *
- * RN-27: uma tarefa não é um chamado. Primeiro atendimento e encerramento (`firstAt`, `closedAt`) nunca são
- * inferidos de check-out ou `finished` da tarefa: ficam nulos até o mapeamento do chamado ser conferido (`needsMapping`).
+ * RN-27: uma tarefa não é um chamado. O encerramento do chamado vem dele mesmo (`endDate`, só com `statusType`
+ * "Encerramento"), nunca de check-out ou `finished` da tarefa. O primeiro atendimento é o check-in da OS ligada, e quem
+ * o calcula é o repositório de atendimentos, que tem as OS. Valor não reconhecido fica a conferir (`needsMapping`).
  */
+import { foldAccents } from '../../../infra/db/search.js';
+import { firstDeadline } from '../../../shared/business-hours.js';
 import { parseZonedDateTime } from '../../../shared/time-zone.js';
 import { AuvoError } from './auvo.client.js';
 
 export type OperationKind = 'task' | 'ticket';
+/** Etapa do chamado. */
+export type TicketStage = 'open' | 'closed' | 'cancelled';
 export type OperationResource = 'tasks' | 'tickets';
 export const kindOf = (resource: OperationResource): OperationKind => (resource === 'tasks' ? 'task' : 'ticket');
+
+/** Rótulo do check-in em `TechnicalDetail.times`. */
+export const CHECK_IN_LABEL = 'Check-in da visita';
 
 export interface TechnicalDetail {
   collectedAt: string;
@@ -28,15 +36,20 @@ export type OperationPayload = {
   openedAt: string | null;
   owner: string;
   finished: boolean | null;
+  /** Campos da versão Sites: na sincronização, os valores ficam nas colunas `first_at` e `sla_due`. */
   firstAt: null;
   slaDue: null;
-  priority: null;
+  /** Prioridade do chamado, como o Auvo escreve. */
+  priority: string | null;
+  /** Chegada do técnico na OS (tarefa). Fica aqui porque a ficha gravada não muda na sincronização (RN-26). */
+  checkInAt: string | null;
   system: string;
   linkedTaskIds: string[];
   ticketId: string | null;
   /** ID do cliente no Auvo, guardado mesmo quando o cliente ainda não foi importado. */
   customerSourceId: string | null;
-  needsMapping: true;
+  /** Situação, prioridade ou datas do chamado não reconhecidas. Em tarefa é sempre `true` e não tem efeito. */
+  needsMapping: boolean;
 };
 
 export interface NormalizedOperation {
@@ -49,8 +62,10 @@ export interface NormalizedOperation {
   owner: string | null;
   /** Tarefa: `taskDate`. Chamado: abertura (`creationDate`), como data de referência para filtrar e ordenar. */
   scheduledAt: Date | null;
-  /** RN-27: nulo até o mapeamento do chamado ser conferido. */
-  closedAt: null;
+  /** Encerramento do chamado (RN-27). Sempre nulo em tarefa. */
+  closedAt: Date | null;
+  stage: TicketStage | null;
+  slaDue: Date | null;
   payload: OperationPayload;
   /** Tarefa que já traz relatório, questionário ou check-in na listagem. */
   technicalDetail: TechnicalDetail | null;
@@ -81,6 +96,36 @@ function ticketTaskIds(raw: Record<string, unknown>): string[] {
   return [...new Set(ids.filter(Boolean))];
 }
 
+const STAGES = new Map<string, TicketStage>([
+  ['abertura', 'open'],
+  ['encerramento', 'closed'],
+  ['cancelamento', 'cancelled'],
+]);
+/** Só a Alta é emergência (4 horas de expediente); as outras têm 48 horas (decisão D3). */
+const EMERGENCY = new Map([
+  ['alta', true],
+  ['media', false],
+  ['baixa', false],
+]);
+const fold = (v: string) => foldAccents(v).toLowerCase();
+
+/**
+ * Etapa, encerramento e prazo do chamado (RN-27, decisão D3). O `endDate` vem preenchido até em chamado aberto, então só
+ * vale com a etapa encerrada, e se estiver entre a abertura e agora. Cancelado não tem prazo.
+ */
+function ticketProgress(raw: Record<string, unknown>, openedAt: string | null, opts: NormalizeOptions) {
+  const stage = STAGES.get(fold(clean(raw.statusType, 60))) ?? null;
+  const priority = clean(raw.priority, 60) || null;
+  const emergency = EMERGENCY.get(fold(priority ?? ''));
+  const opened = openedAt ? new Date(openedAt) : null;
+  const end = stage === 'closed' ? isoOrNull(raw.endDate, opts.timeZone) : null;
+  const ended = end ? new Date(end) : null;
+  const closedAt = ended && opened && ended >= opened && ended <= opts.now ? ended : null;
+  const slaDue = opened && stage !== null && stage !== 'cancelled' && emergency !== undefined ? new Date(firstDeadline(opened.getTime(), emergency, opts.timeZone)) : null;
+  const mapped = opened !== null && (stage === 'cancelled' || (slaDue !== null && (stage === 'open' || closedAt !== null)));
+  return { stage, priority, closedAt, slaDue, needsMapping: !mapped };
+}
+
 export function normalizeOperation(kind: OperationKind, input: unknown, opts: NormalizeOptions): NormalizedOperation {
   const raw = isRecord(input) ? input : {};
   const sourceId = clean(kind === 'task' ? raw.taskID : raw.id, 80);
@@ -98,6 +143,8 @@ export function normalizeOperation(kind: OperationKind, input: unknown, opts: No
   const owner = clean(raw.userToName || raw.userResponsableName || raw.responsableUserName) || null;
   const hasDetail = kind === 'task' && Boolean(raw.report || raw.questionnaires || raw.questionnaireAnswers || raw.checkInDate || raw.checkOutDate);
 
+  const ticket = kind === 'ticket' ? ticketProgress(raw, openedAt, opts) : null;
+
   return {
     kind,
     sourceId,
@@ -106,7 +153,9 @@ export function normalizeOperation(kind: OperationKind, input: unknown, opts: No
     status: clean((kind === 'ticket' && raw.statusDescription) || (raw.taskStatus ?? raw.status), 100).slice(0, 60) || null,
     owner,
     scheduledAt: reference ? new Date(reference) : null,
-    closedAt: null,
+    closedAt: ticket?.closedAt ?? null,
+    stage: ticket?.stage ?? null,
+    slaDue: ticket?.slaDue ?? null,
     payload: {
       title: clean(kind === 'task' ? raw.orientation : raw.title || raw.description, 200) || `${kind === 'task' ? 'Tarefa' : 'Ticket'} Auvo ${sourceId}`,
       openedAt,
@@ -114,12 +163,13 @@ export function normalizeOperation(kind: OperationKind, input: unknown, opts: No
       finished: kind === 'task' && typeof raw.finished === 'boolean' ? raw.finished : null,
       firstAt: null,
       slaDue: null,
-      priority: null,
+      priority: ticket?.priority ?? null,
+      checkInAt: kind === 'task' ? isoOrNull(raw.checkInDate, opts.timeZone) : null,
       system: kind === 'task' ? clean(raw.taskTypeDescription) || 'A classificar' : 'A classificar',
       linkedTaskIds: kind === 'ticket' ? ticketTaskIds(raw) : [],
       ticketId: clean(raw.ticketId, 80) || null,
       customerSourceId,
-      needsMapping: true,
+      needsMapping: ticket?.needsMapping ?? true,
     },
     technicalDetail: hasDetail ? technicalDetail(raw, opts) : null,
   };
@@ -159,7 +209,7 @@ export function technicalDetail(input: unknown, opts: NormalizeOptions): Technic
 
   const times = (
     [
-      ['Check-in da visita', raw.checkInDate],
+      [CHECK_IN_LABEL, raw.checkInDate],
       ['Check-out da visita', raw.checkOutDate],
     ] as const
   ).flatMap(([label, v]) => {

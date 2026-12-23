@@ -24,7 +24,7 @@
 | RN-24 | Tarefas e chamados são sincronizados independentemente: a falha de um não bloqueia o outro |
 | RN-25 | Sincronização pendente ou com falha **não** significa zero registros. Relatórios exibem a cobertura de cada mês |
 | RN-26 | Sincronização é idempotente por (`kind`, `source`, `source_id`) e **preserva** revisões e fichas técnicas já salvas |
-| RN-27 | Uma tarefa não é um chamado. Campos de primeiro atendimento/encerramento não são inferidos de check-out ou `finished` da tarefa |
+| RN-27 | Uma tarefa não é um chamado: o encerramento do chamado vem do próprio chamado, nunca de check-out ou `finished` da tarefa. O primeiro atendimento do chamado é o check-in mais cedo entre as OS ligadas a ele, a partir da abertura. Situação, prioridade ou data não reconhecida deixa o chamado "A conferir", sem dedução (decisão D3, 2026-12-23) |
 | RN-28 | Credenciais Auvo são criptografadas (AES-256-GCM, AAD = organização + provedor) e nunca retornadas ao navegador |
 
 ## Endpoints
@@ -36,7 +36,7 @@
 | `PUT /api/integrations/auvo/credentials` ✅ | `integrations:edit` | `{ apiKey, apiToken }` → testa e salva → 200 `{ configured, testedAt }` (RF-30) |
 | `POST /api/integrations/auvo/sync` ✅ | `integrations:edit` | `{ resource: "tasks"\|"tickets", period: "YYYY-MM" }` → 200 `SyncState` (síncrono) |
 | `GET /api/integrations/auvo/sync-state` ✅ | `integrations:view` ∨ `records:view` | `?from=YYYY-MM&to=YYYY-MM` → `{ items: SyncState[] }` |
-| `GET /api/operations` ✅ | `records:view` ∨ `reports:view` | `?customerId&from&to&kind&q&limit&cursor` (`from`/`to` = `YYYY-MM-DD`; `q` até 120 caracteres) → `{ items: Operation[], nextCursor }` |
+| `GET /api/operations` ✅ | `records:view` ∨ `reports:view` | `?customerId&from&to&kind&situation&q&limit&cursor` (`from`/`to` = `YYYY-MM-DD`; `q` até 120 caracteres) → `{ items: Operation[], nextCursor }` |
 | `POST /api/operations/{id}/technical-detail` ✅ | `records:edit` ∨ `reports:edit` | Consulta `GET /v2/tasks/{id}` e grava a ficha → 200 `Operation` |
 
 ## Contratos e regras
@@ -63,14 +63,20 @@
 - **Limite:** `PUT .../credentials` e `POST .../customers-preview` aceitam 10 requisições por minuto por IP (cada uma chama o Auvo).
 
 `SyncState` = `{ resource, period, status, count, upstreamStatus, errorMessage, startedAt, finishedAt, updatedAt }`.
-`Operation` = `{ id, kind: "task"|"ticket", source, sourceId, sourcePeriod, customerId, customerSourceId, title, status, scheduledAt, openedAt, firstAt, closedAt, slaDue, priority, owner, system, finished, linkedTaskIds, ticketId, needsMapping, technicalDetail, createdAt, updatedAt, customerName }`. `technicalDetail` = `{ collectedAt, report, answers: [{ question, answer }], times: [{ label, value }] }` ou `null`. `customerName` é o nome atual do cliente vinculado (`customerId`, lido do cadastro da mesma organização), ou `null` sem vínculo; vem na listagem e na resposta da ficha técnica. O `ReportOperation` dos [relatórios](relatorios.md) não tem o campo, porque o relatório já traz o cliente.
+`Operation` = `{ id, kind: "task"|"ticket", source, sourceId, sourcePeriod, customerId, customerSourceId, title, status, stage, scheduledAt, openedAt, firstAt, closedAt, slaDue, priority, owner, system, finished, linkedTaskIds, ticketId, needsMapping, technicalDetail, createdAt, updatedAt, customerName }`. `technicalDetail` = `{ collectedAt, report, answers: [{ question, answer }], times: [{ label, value }] }` ou `null`. `customerName` é o nome atual do cliente vinculado (`customerId`, lido do cadastro da mesma organização), ou `null` sem vínculo; vem na listagem e na resposta da ficha técnica. O `ReportOperation` dos [relatórios](relatorios.md) não tem o campo, porque o relatório já traz o cliente.
 **Regras de sincronização e atendimentos (B05):**
 - **Datas do Auvo:** o Auvo devolve datas sem fuso (`2026-10-03T08:00:00`). Elas são lidas como hora local de `AUVO_TIMEZONE` (padrão `America/Sao_Paulo`) e gravadas/respondidas em UTC. Data com fuso explícito é respeitada; data em outro formato fica `null`.
 - **Normalização** (portada da versão Sites, mesma semântica):
   - tarefa: `taskID` → `sourceId`; `taskDate` → `scheduled_at`; `orientation` → `title`; `taskTypeDescription` → `system`; `finished`; `userToName` → `owner`;
   - chamado: `id` → `sourceId`; `title`/`description` → `title`; `taskIds` (campo do AuvoDesk) → `linkedTaskIds`, sem repetidos, com `tasks[].taskID` (versão Sites) como reserva; `statusDescription` → `status`, com `status` como reserva; `userResponsableName` (campo do AuvoDesk) → `owner`, com `responsableUserName` (nome da versão Sites) como reserva. A abertura (`creationDate`) também vai para `scheduled_at`, como **data de referência** para filtrar e ordenar; na resposta, `scheduledAt` do chamado é sempre `null`;
   - ambos: `creationDate` → `openedAt`; `status` até 60 caracteres (na tarefa, de `taskStatus`); `customerId` → `customerSourceId`; `ticketId`. Sem ID → `502`;
-  - RN-27: `firstAt`, `closedAt`, `slaDue` e `priority` ficam `null` e `needsMapping = true` até o mapeamento do chamado ser conferido. Nada disso é derivado de check-out ou `finished` da tarefa.
+  - **chamado, etapa e prazo (RN-27, D3)**, sem diferenciar maiúsculas nem acentos:
+    - `statusType` → `stage`: "Abertura" = `open`, "Encerramento" = `closed`, "Cancelamento" = `cancelled`; outro valor = `null`;
+    - `endDate` → `closed_at`, só com `stage = closed` e entre a abertura e agora (o AuvoDesk preenche `endDate` até em chamado aberto);
+    - `priority` → `priority`. `sla_due` = abertura + prazo da RN-35: "Alta" = 4 horas de expediente; "Média" e "Baixa" = 48 horas corridas. Cancelado não tem prazo;
+    - `needsMapping = false` com a abertura, a etapa e a prioridade reconhecidas e, se encerrado, o `closed_at`. Cancelado só precisa da abertura. Nos outros casos, `true` ("A conferir");
+  - **primeiro atendimento** (`first_at`): recalculado para os chamados da organização na mesma transação da sincronização de tarefas, da de chamados e da ficha técnica, em qualquer ordem. OS ligada = `linkedTaskIds` do chamado ou `ticketId` da OS. O check-in é o `checkInDate` da última sincronização da OS (`payload.checkInAt`) ou, sem ele, o da ficha. Essas transações esperam uma pela outra (trava por organização), para uma não deixar de ver a outra;
+  - o primeiro atendimento e o prazo automáticos valem só em Atendimentos. O relatório não os usa (RN-31).
   - Para conferir o mapeamento (decisão D3), o operador do servidor roda o CLI `auvo:ticket-fields` (`DEVELOPER.md` §5):
     - lê até `--pages` páginas (1 a 40, padrão 3) dos chamados de uma competência, com a credencial gravada da organização. Só `POST /v2/login` e `GET /v2/tickets` (RN-22). Nada é gravado nem auditado, como na pré-visualização de clientes;
     - só nessa leitura, o filtro pede também as interações, as mudanças de situação e os campos personalizados (`searchInteractions`, `searchStatusChanges`, `searchCustomFields`), onde devem estar o primeiro atendimento, o encerramento e a prioridade. A sync continua com o filtro da versão Sites;
@@ -99,6 +105,7 @@
   - cliente vinculado por `customers.source = 'auvo'` e `source_id` = `customerId` do Auvo, na mesma organização. Cliente ainda não importado → `customer_id = null` (o `customerSourceId` fica guardado e a próxima sync vincula);
   - `payload` é mesclado (chaves novas substituem as antigas), `source_period` passa a ser a última competência sincronizada, e `technical_detail` já gravado **nunca** é sobrescrito. Tarefa sem ficha recebe a que vier na listagem.
 - **Listagem (RF-35):** ordem `(scheduled_at desc, id desc)`, sem data por último; `from`/`to` são dias inclusivos no fuso `AUVO_TIMEZONE` e filtram `scheduled_at`; `limit` 1–100 (padrão 50); cursor opaco; cursor adulterado ou `from` > `to` → `400`. `customerId` de outra organização devolve lista vazia.
+- **Situação (D3):** `situation` = `open` (em aberto), `late` (em aberto, com o prazo vencido e sem primeiro atendimento) ou `closed` (encerrados). Só traz chamados; valor fora da lista → `400`. Encerrado sem visita e cancelado nunca contam como atrasados. Na tela, o filtro vai para a URL e some com o tipo "Visitas / tarefas".
 - **Busca (D10, decidida pelo mantenedor em 2026-12-15):** `q` aparado, até 120 caracteres (acima → `400`; só espaços = sem busca), combinado com os outros filtros e com o cursor. Casa o atendimento cujo `source_id` é **igual** a `q` (o número da OS ou do chamado), ou cujo responsável (coluna `owner`) ou nome do cliente vinculado **contém** `q`, sem diferenciar maiúsculas nem acentos ("jose" acha "José"; `translate()` no SQL, sem extensão) e com `%`, `_` e `\` literais. O título fica de fora, e "Não informado" não casa (sem responsável, a coluna é `null`). A query string não vai para o log das requisições (`SPEC.md` §10); no front, a busca fica só na tela, fora da URL.
 - **Ficha técnica (RF-33):**
   - só para tarefa com `sourceId` numérico: chamado → `422` "A ficha técnica só existe para OS (tarefas) do Auvo."; ID inválido → `422`. Atendimento de outra organização → `404`;
@@ -111,7 +118,7 @@
 
 | Tabela | Colunas principais | Restrições/índices | Origem no D1 |
 |---|---|---|---|
-| `operations` | `customer_id?`, `kind` (`task`/`ticket`), `source`, `source_id`, `source_period` (`YYYY-MM`), `status`, `owner?` (responsável, até 250 caracteres, para a busca; o `payload` guarda o mesmo texto, ou "Não informado"; migration 0007 copiou o do `payload` dos atendimentos já gravados), `scheduled_at` (tarefa: agendamento; chamado: abertura), `closed_at`, `payload` jsonb, `technical_detail` jsonb | `uq_operations__organization_id_kind_source_source_id`, `uq_operations__organization_id_id`, `fk_operations__organization_id_customer_id` (SET NULL só em `customer_id`), `ix_operations__organization_id_customer_id_scheduled_at`, `ix_operations__organization_id_source_period` | `integration_records` |
+| `operations` | `customer_id?`, `kind` (`task`/`ticket`), `source`, `source_id`, `source_period` (`YYYY-MM`), `status`, `owner?` (responsável, até 250 caracteres, para a busca; o `payload` guarda o mesmo texto, ou "Não informado"; migration 0007 copiou o do `payload` dos atendimentos já gravados), `scheduled_at` (tarefa: agendamento; chamado: abertura), `closed_at`, `stage?`, `first_at?` e `sla_due?` (só chamado; migration 0008), `payload` jsonb, `technical_detail` jsonb | `uq_operations__organization_id_kind_source_source_id`, `uq_operations__organization_id_id`, `fk_operations__organization_id_customer_id` (SET NULL só em `customer_id`), `ix_operations__organization_id_customer_id_scheduled_at`, `ix_operations__organization_id_source_period`, `ck_operations__stage` | `integration_records` |
 | `sync_state` | PK (`organization_id`, `resource`, `period`), `status`, `count`, `upstream_status`, `error_message`, `started_at`, `finished_at` | `ck_sync_state__status` | `sync_state` |
 | `connection_secrets` | PK (`organization_id`, `provider`), `sealed`, `key_version`, `tested_at` | — | `connection_secrets` |
 

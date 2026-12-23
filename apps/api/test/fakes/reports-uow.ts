@@ -134,6 +134,7 @@ export class FakeReportsUnitOfWork implements ReportsUnitOfWork {
       source: 'auvo',
       sourcePeriod: '2026-10',
       status: null,
+      stage: null,
       scheduledAt: null,
       closedAt: null,
       payload: {},

@@ -73,6 +73,12 @@ export const operations = pgTable(
     status: varchar({ length: 60 }),
     scheduledAt: tstz(),
     closedAt: tstz(),
+    /** Etapa do chamado (`statusType` do AuvoDesk). `null` em tarefa e em situação não reconhecida (RN-27). */
+    stage: varchar({ length: 10 }).$type<'open' | 'closed' | 'cancelled'>(),
+    /** Primeiro atendimento do chamado: o check-in mais cedo entre as OS ligadas, a partir da abertura (RN-27). */
+    firstAt: tstz(),
+    /** Prazo do primeiro atendimento do chamado, contado da abertura (RN-35). */
+    slaDue: tstz(),
     /** Responsável do Auvo, copiado do `payload` para a busca (D10, RF-35). `null` quando o Auvo não informa. */
     owner: varchar({ length: 250 }),
     payload: jsonb().notNull(),
@@ -93,6 +99,7 @@ export const operations = pgTable(
     index('ix_operations__organization_id_customer_id_scheduled_at').on(t.organizationId, t.customerId, t.scheduledAt),
     index('ix_operations__organization_id_source_period').on(t.organizationId, t.sourcePeriod),
     check('ck_operations__kind', sql`${t.kind} in ('task','ticket')`),
+    check('ck_operations__stage', sql`${t.stage} in ('open','closed','cancelled')`),
     check('ck_operations__source_period', sql`${t.sourcePeriod} ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$'`),
   ],
 );

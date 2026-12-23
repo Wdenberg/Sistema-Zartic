@@ -110,7 +110,7 @@ test('proprietária: integrações sem credencial, sincronização recusada e at
   await expect(row(page, 'Chamado E2E sem imagem')).toContainText('Cliente 999 do Auvo, não importado');
   await row(page, 'Chamado E2E sem imagem').getByRole('button').click();
   let detail = page.getByRole('dialog', { name: 'Chamado E2E sem imagem' });
-  await expect(detail.getByText(/ainda precisam ser mapeados e validados/)).toBeVisible();
+  await expect(detail.getByText(/não foram reconhecidas/)).toBeVisible();
   await expect(detail.getByRole('button', { name: /ficha do Auvo/ })).toHaveCount(0);
   await detail.getByRole('button', { name: 'Fechar', exact: true }).click();
 

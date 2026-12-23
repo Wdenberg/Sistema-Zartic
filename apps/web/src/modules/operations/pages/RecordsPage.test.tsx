@@ -50,6 +50,7 @@ const operation = (overrides: Partial<Operation>): Operation => {
     customerName: 'Residencial Fictício',
     title: 'Visita preventiva',
     status: 'Finalizada',
+    stage: null,
     scheduledAt: '2026-11-20T15:00:00.000Z',
     openedAt: null,
     firstAt: null,
@@ -335,6 +336,35 @@ describe('filtros', () => {
     await waitFor(() => expect(location()).toBe('/records?to=2026-11-30'));
   });
 
+  it('situação do chamado (D3): vai para a URL e a API; some com "Visitas / tarefas"; valor desconhecido é ignorado', async () => {
+    const requests = stubRecords(VIEW, (request, url) => (isList(request, url) ? page([]) : undefined));
+    renderAt('/records?situation=late', <AppRoutes />);
+    const select = await screen.findByLabelText<HTMLSelectElement>('Situação do chamado');
+    expect(select.value).toBe('late');
+    const sent = () => requests.map((r) => new URL(r.url)).filter((url) => url.pathname === '/api/operations').map((url) => url.searchParams.get('situation'));
+    await waitFor(() => expect(sent()).toEqual(['late']));
+
+    fireEvent.change(select, { target: { value: 'closed' } });
+    await waitFor(() => expect(sent().at(-1)).toBe('closed'));
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'task' } });
+    await waitFor(() => expect(sent().at(-1)).toBeNull());
+    expect(screen.queryByLabelText('Situação do chamado')).toBeNull();
+    cleanup();
+
+    renderAt('/records?situation=outra', <AppRoutes />);
+    expect((await screen.findByLabelText<HTMLSelectElement>('Situação do chamado')).value).toBe('');
+  });
+
+  it('chamado reconhecido: prioridade, primeiro atendimento e prazo na janela, com a regra', async () => {
+    const ticket = operation({ kind: 'ticket', title: 'Chamado com prazo', stage: 'open', finished: null, scheduledAt: null, openedAt: '2026-11-19T12:00:00.000Z', firstAt: '2026-11-19T15:00:00.000Z', slaDue: '2026-11-21T12:00:00.000Z' });
+    stubRecords(VIEW, (request, url) => (isList(request, url) ? page([ticket]) : undefined));
+    renderAt('/records', <AppRoutes />);
+    fireEvent.click(await row('Chamado com prazo'));
+    const box = await screen.findByRole('dialog', { name: 'Chamado com prazo' });
+    for (const text of ['Média', '19/11/2026, 12:00', '21/11/2026, 09:00', /chegada do técnico na OS vinculada/]) expect(within(box).getByText(text)).toBeTruthy();
+    expect(within(box).queryByText(/não foram reconhecidas/)).toBeNull();
+  });
+
   it('busca (D10): vai à API, aparada e depois da pausa, sem entrar na URL; combina com o tipo; sem resultado, explica', async () => {
     const sent = stubRecords(VIEW, (request, url) => (isList(request, url) ? (url.searchParams.has('q') ? page([]) : page([operation({})])) : undefined));
     renderAt('/records?kind=task', <AppRoutes />);
@@ -530,7 +560,7 @@ describe('atendimento e ficha técnica', () => {
 
     fireEvent.click(await row('Chamado a mapear'));
     box = await screen.findByRole('dialog', { name: 'Chamado a mapear' });
-    expect(within(box).getByText(/ainda precisam ser mapeados e validados/)).toBeTruthy();
+    expect(within(box).getByText(/não foram reconhecidas/)).toBeTruthy();
     expect(within(box).queryByText(/ficha técnica desta OS/)).toBeNull();
   });
 });

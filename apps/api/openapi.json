@@ -1209,6 +1209,22 @@
               "null"
             ]
           },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "closed",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Etapa do chamado; `null` em tarefa e em situação não reconhecida."
+          },
           "scheduledAt": {
             "anyOf": [
               {
@@ -1340,6 +1356,7 @@
           "customerSourceId",
           "title",
           "status",
+          "stage",
           "scheduledAt",
           "openedAt",
           "firstAt",
@@ -5658,6 +5675,22 @@
               "null"
             ]
           },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "closed",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Etapa do chamado; `null` em tarefa e em situação não reconhecida."
+          },
           "scheduledAt": {
             "anyOf": [
               {
@@ -5792,6 +5825,7 @@
           "customerSourceId",
           "title",
           "status",
+          "stage",
           "scheduledAt",
           "openedAt",
           "firstAt",
@@ -7481,6 +7515,22 @@
               "null"
             ]
           },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "closed",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Etapa do chamado; `null` em tarefa e em situação não reconhecida."
+          },
           "scheduledAt": {
             "anyOf": [
               {
@@ -7612,6 +7662,7 @@
           "customerSourceId",
           "title",
           "status",
+          "stage",
           "scheduledAt",
           "openedAt",
           "firstAt",
@@ -12019,6 +12070,22 @@
               "null"
             ]
           },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "closed",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Etapa do chamado; `null` em tarefa e em situação não reconhecida."
+          },
           "scheduledAt": {
             "anyOf": [
               {
@@ -12153,6 +12220,7 @@
           "customerSourceId",
           "title",
           "status",
+          "stage",
           "scheduledAt",
           "openedAt",
           "firstAt",
@@ -14579,6 +14647,20 @@
             "in": "query",
             "name": "q",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "late",
+                "closed"
+              ]
+            },
+            "in": "query",
+            "name": "situation",
+            "required": false,
+            "description": "Só chamados: em aberto, atrasados ou encerrados."
           },
           {
             "schema": {

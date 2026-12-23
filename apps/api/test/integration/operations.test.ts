@@ -283,6 +283,64 @@ describe('sincronização e atendimentos (integração)', () => {
       );
     });
 
+    it('D3: primeiro atendimento pelo check-in da OS ligada, em qualquer ordem, e o filtro de situação', async () => {
+      const list = async (query: string) =>
+        json<{ items: { sourceId: string; firstAt: string | null; slaDue: string | null; closedAt: string | null; stage: string | null; needsMapping: boolean }[] }>(
+          await send(owner, 'GET', `/api/operations?from=2026-05-01&to=2026-05-31&${query}`),
+        ).items;
+      const numbers = async (query: string) => (await list(query)).map((o) => o.sourceId).sort();
+      const desk = (id: number, extra: Record<string, unknown>) =>
+        rawAuvoTicket(id, { creationDate: '2026-05-04T09:00:00', statusType: 'Abertura', priority: 'Média', endDate: '2026-05-06T09:00:00', tasks: undefined, taskIds: [], ...extra });
+      auvo.tickets = [
+        desk(9101, { taskIds: [9201, 9202, 9203] }), // atendido
+        desk(9102, {}), // ligado pela OS (`ticketId`)
+        desk(9103, {}), // sem OS: atrasado
+        desk(9104, { statusType: 'Encerramento' }), // encerrado sem visita: fora da conta
+        desk(9105, { statusType: 'Cancelamento' }),
+        desk(9106, { priority: 'Urgente' }), // a conferir
+      ];
+      await sync(owner, 'tickets', '2026-05');
+      expect(await numbers('situation=late')).toEqual(['9101', '9102', '9103']);
+
+      auvo.tasks = [
+        rawAuvoTask(9201, { taskDate: '2026-05-05T08:00:00', checkInDate: '2026-05-05T08:30:00' }),
+        rawAuvoTask(9202, { taskDate: '2026-05-04T14:00:00', checkInDate: '2026-05-04T14:10:00' }),
+        rawAuvoTask(9203, { taskDate: '2026-05-04T08:00:00', checkInDate: '2026-05-04T08:00:00' }), // antes da abertura
+        rawAuvoTask(9204, { taskDate: '2026-05-04T15:00:00', checkInDate: '2026-05-04T15:00:00', ticketId: 9102 }),
+      ];
+      await sync(owner, 'tasks', '2026-05');
+      const found = Object.fromEntries((await list('kind=ticket')).map((o) => [o.sourceId, o]));
+      expect(found['9101']).toMatchObject({ firstAt: '2026-05-04T17:10:00.000Z', slaDue: '2026-05-06T12:00:00.000Z', stage: 'open', needsMapping: false });
+      expect(found['9102']).toMatchObject({ firstAt: '2026-05-04T18:00:00.000Z' });
+      expect(found['9104']).toMatchObject({ stage: 'closed', closedAt: '2026-05-06T12:00:00.000Z', firstAt: null });
+      expect(found['9105']).toMatchObject({ stage: 'cancelled', slaDue: null });
+      expect(found['9106']).toMatchObject({ slaDue: null, needsMapping: true });
+
+      expect(await numbers('situation=late')).toEqual(['9103']);
+      expect(await numbers('situation=open')).toEqual(['9101', '9102', '9103', '9106']);
+      expect(await numbers('situation=closed')).toEqual(['9104']);
+      expect(await numbers('situation=open&kind=task')).toEqual([]);
+      expect((await send(owner, 'GET', '/api/operations?situation=outra')).statusCode).toBe(400);
+
+      // Repetir os chamados mantém o que veio das OS; o check-in corrigido no Auvo muda o chamado, mesmo com a ficha gravada.
+      await sync(owner, 'tickets', '2026-05');
+      expect(await numbers('situation=late')).toEqual(['9103']);
+      auvo.tasks = [rawAuvoTask(9202, { checkInDate: '2026-05-04T13:00:00' })];
+      await sync(owner, 'tasks', '2026-05');
+      expect((await list('kind=ticket')).find((o) => o.sourceId === '9101')?.firstAt).toBe('2026-05-04T16:00:00.000Z');
+
+      // Outra organização, com os mesmos números, não interfere.
+      await ctx.db.db.insert(operations).values({
+        organizationId: otherOwner.organizationId,
+        kind: 'task',
+        sourceId: '9201',
+        sourcePeriod: '2026-05',
+        payload: { ticketId: '9103', checkInAt: '2026-05-04T12:05:00.000Z' },
+      });
+      await sync(owner, 'tickets', '2026-05');
+      expect(await numbers('situation=late')).toEqual(['9103']);
+    });
+
     it('RN-24: falha de chamados não altera o estado nem os atendimentos de tarefas', async () => {
       auvo.tasks = [rawAuvoTask(801), rawAuvoTask(802)];
       await sync(owner, 'tasks', '2026-08');

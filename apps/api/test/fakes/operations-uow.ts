@@ -1,5 +1,7 @@
 import { foldAccents } from '../../src/infra/db/search.js';
+import { CHECK_IN_LABEL } from '../../src/modules/integrations/auvo/auvo.operations.js';
 import type { AuditActor, AuditEntry } from '../../src/modules/audit/audit.service.js';
+import { changedFirstAttendances } from '../../src/modules/operations/first-attendance.js';
 import type {
   ListOperationsFilter,
   OperationRecord,
@@ -55,6 +57,13 @@ class FakeOperationsRepository implements OperationsRepository {
       .filter((r) => !filter.from || (r.scheduledAt !== null && r.scheduledAt >= filter.from))
       .filter((r) => !filter.to || (r.scheduledAt !== null && r.scheduledAt < filter.to))
       .filter((r) => !filter.q || matchesSearch(r, filter.q, this.read(r).customerName))
+      .filter((r) => {
+        if (!filter.situation) return true;
+        const { value, now } = filter.situation;
+        if (r.kind !== 'ticket') return false;
+        if (value !== 'late') return r.stage === value;
+        return r.stage === 'open' && r.slaDue !== null && r.slaDue < now && (r.firstAt === null || r.firstAt > now);
+      })
       .sort((a, b) => {
         const [sa, ia] = key(a);
         const [sb, ib] = key(b);
@@ -92,6 +101,8 @@ class FakeOperationsRepository implements OperationsRepository {
           owner: row.owner,
           scheduledAt: row.scheduledAt,
           closedAt: row.closedAt,
+          stage: row.stage,
+          slaDue: row.slaDue,
           payload: { ...(existing.payload as object), ...row.payload },
           technicalDetail: existing.technicalDetail ?? row.technicalDetail ?? null,
           updatedAt: at,
@@ -111,6 +122,9 @@ class FakeOperationsRepository implements OperationsRepository {
           owner: row.owner,
           scheduledAt: row.scheduledAt,
           closedAt: row.closedAt,
+          stage: row.stage,
+          firstAt: null,
+          slaDue: row.slaDue,
           payload: { ...row.payload },
           technicalDetail: row.technicalDetail ?? null,
           createdAt: at,
@@ -120,6 +134,27 @@ class FakeOperationsRepository implements OperationsRepository {
       }
     }
     return { created, updated };
+  }
+
+  async lockWrites() {}
+
+  async refreshFirstAttendance(organizationId: string, source: string, at: Date) {
+    const rows = [...this.state().operations.values()].filter((r) => r.organizationId === organizationId && r.source === source);
+    type Payload = { linkedTaskIds?: string[]; ticketId?: string | null; checkInAt?: string | null };
+    const changed = changedFirstAttendances(
+      rows
+        .filter((r) => r.kind === 'ticket')
+        .map((r) => ({ ...r, openedAt: r.scheduledAt, linkedTaskIds: (r.payload as Payload).linkedTaskIds ?? [] })),
+      rows
+        .filter((r) => r.kind === 'task')
+        .map((r) => {
+          const { ticketId = null, checkInAt } = r.payload as Payload;
+          const times = (r.technicalDetail as { times?: { label: string; value: string }[] } | null)?.times ?? [];
+          const value = checkInAt ?? times.find((x) => x.label === CHECK_IN_LABEL)?.value;
+          return { sourceId: r.sourceId, ticketId, checkInAt: value ? new Date(value) : null };
+        }),
+    );
+    for (const { id, firstAt } of changed) Object.assign(this.state().operations.get(id) ?? {}, { firstAt, updatedAt: at });
   }
 
   async saveTechnicalDetail(organizationId: string, id: string, detail: unknown, ticketId: string | null, at: Date) {
