@@ -24,7 +24,10 @@ HELPER_IMAGE="${BACKUP_HELPER_IMAGE:-node:22-slim}"
 PG_IMAGE="${RESTORE_PG_IMAGE:-postgres:16-alpine}"
 REDIS_IMAGE="${RESTORE_REDIS_IMAGE:-redis:7-alpine}"
 
-[ -f "$src/db.dump" ] && [ -f "$src/uploads.tar.gz" ] && [ -f "$src/SHA256SUMS" ] || { echo "faltam db.dump, uploads.tar.gz ou SHA256SUMS em $src" >&2; exit 1; }
+if [ ! -f "$src/db.dump" ] || [ ! -f "$src/uploads.tar.gz" ] || [ ! -f "$src/SHA256SUMS" ]; then
+  echo "faltam db.dump, uploads.tar.gz ou SHA256SUMS em $src" >&2
+  exit 1
+fi
 ( cd "$src" && sha256sum --check --quiet SHA256SUMS ) || { echo "SHA256SUMS não confere: backup corrompido" >&2; exit 1; }
 case "$src" in /* | [A-Za-z]:/*) ;; *) echo "use o caminho absoluto da pasta do backup" >&2; exit 1 ;; esac
 src="${src%/}"

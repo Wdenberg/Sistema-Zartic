@@ -9,6 +9,7 @@
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
+# shellcheck disable=SC2016 # as variáveis são do contêiner: quem as expande é o sh de lá
 psql_owner() { compose exec -T postgres sh -c 'exec psql -X -q -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"'; }
 
 psql_owner < "$ZARTIC_ROOT/deploy/db/app-role.sql"

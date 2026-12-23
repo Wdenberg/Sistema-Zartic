@@ -126,7 +126,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [ ] **Volta do `forward_auth`:** o `/login?next=/questionarios/…` foi testado no componente e no E2E, sem o Caddy. Conferir no ensaio com o proxy.
 
 ### CI — job `deploy` (herdado do B11, visto na F01)
-- [ ] **`shellcheck` falha na base:** 1 erro em `deploy/lib/common.sh` (sem shebang nem diretiva `# shellcheck shell=bash`, SC2148) e notas SC2016/SC2015 em `backup.sh`, `restore-test.sh`, `smoke-test.sh` e `db/provision-app-role.sh`. Com a versão do Ubuntu 24.04 (0.9), o passo sai com 1, então o job fica vermelho em todo PR. Corrigir (diretiva no `common.sh` e ajuste ou `disable` comentado nas notas) antes de marcar o job como obrigatório.
+- [x] **`shellcheck` falha na base:** resolvido na branch `fix/deploy-shellcheck`: diretiva `shell=bash` no `common.sh`, um `if` no `restore-test.sh` e `disable` comentado onde as variáveis são do contêiner. Marque o job `deploy` como obrigatório depois do primeiro verde na CI.
 
 ### Anexos órfãos (B07, sem tarefa definida)
 - [ ] Se apagar o arquivo do armazenamento falhar, a remoção vale e o arquivo fica no disco, só com o log `process_file_object_delete_failed`. Não há rotina de limpeza, e o backup também copia esses arquivos.
