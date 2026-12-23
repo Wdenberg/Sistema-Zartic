@@ -72,7 +72,7 @@ test('proprietária: cliente e competência, ficha conferida com 409, revisão d
   await expect(page.getByText('Escolha um cliente para gerar o relatório.')).toBeVisible();
 
   // Cliente pela busca e competência: só o UUID e o mês na URL.
-  await page.getByLabel('Buscar cliente').fill('Residencial Atendimento');
+  await page.getByLabel('Buscar cliente').fill('AT-E2E-1'); // o ID do Auvo (D8)
   await page.getByRole('list', { name: 'Clientes encontrados' }).getByRole('button', { name: new RegExp(CUSTOMER) }).click();
   await page.getByLabel('Competência').fill('2026-11');
   await expect(page).toHaveURL(new RegExp(`^${WEB_URL}/reports\\?customerId=${UUID}&month=2026-11$`));

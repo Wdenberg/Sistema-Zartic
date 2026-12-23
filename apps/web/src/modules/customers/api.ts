@@ -16,7 +16,7 @@ export type ImportSource = components['schemas']['ImportCustomersRequest']['sour
 export type ImportResult = components['schemas']['ImportCustomersResult'];
 export type AuvoPreview = components['schemas']['AuvoCustomersPreview'];
 
-/** Filtros da lista, no formato da tela: `q` livre (nome ou documento) e a situação. Os dois vão para a API. */
+/** Filtros da lista, no formato da tela: `q` livre (nome, documento, cidade ou ID de origem) e a situação. Os dois vão para a API. */
 export type CustomerFilters = { q: string; active: boolean | null };
 
 /** Chaves `[módulo, recurso, parâmetros]`. Cadastro e importação invalidam o prefixo `['customers']`. */

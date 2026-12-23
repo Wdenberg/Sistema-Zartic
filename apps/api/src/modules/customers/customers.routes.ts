@@ -30,7 +30,7 @@ export const customersRoutes: FastifyPluginAsyncZod<CustomersRoutesOptions> = as
         tags,
         summary: 'Listar clientes',
         description:
-          'Ordenado por nome. `q` busca parte do nome ou do documento, sem diferenciar maiúsculas; só dígitos também acham o documento formatado. ' +
+          'Ordenado por nome. `q` busca parte do nome ou da cidade, sem diferenciar maiúsculas nem acentos, parte do documento (só dígitos também acham o formatado) ou o `sourceId` exato. ' +
           'Paginação por cursor opaco: repita a chamada com `cursor = nextCursor` até ele vir `null`.',
         querystring: listCustomersQuerySchema,
         response: { 200: customerListSchema, ...stdErrors },

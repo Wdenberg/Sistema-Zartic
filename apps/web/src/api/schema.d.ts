@@ -1147,7 +1147,7 @@ export interface paths {
         };
         /**
          * Listar clientes
-         * @description Ordenado por nome. `q` busca parte do nome ou do documento, sem diferenciar maiúsculas; só dígitos também acham o documento formatado. Paginação por cursor opaco: repita a chamada com `cursor = nextCursor` até ele vir `null`.
+         * @description Ordenado por nome. `q` busca parte do nome ou da cidade, sem diferenciar maiúsculas nem acentos, parte do documento (só dígitos também acham o formatado) ou o `sourceId` exato. Paginação por cursor opaco: repita a chamada com `cursor = nextCursor` até ele vir `null`.
          *
          *     **Escopos exigidos (qualquer um):** `customers:view`, `reports:view`
          */

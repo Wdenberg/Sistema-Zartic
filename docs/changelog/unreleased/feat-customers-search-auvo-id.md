@@ -1,0 +1,2 @@
+- Clientes (`docs/spec/clientes.md`, RF-20, D8): a busca `q` de `GET /api/customers` também acha o ID de origem exato (o do Auvo ou o do CSV) e parte da cidade, e ignora acentos no nome e na cidade. O contato fica de fora, por ser nome de pessoa. Sem mudança no formato da resposta nem no banco.
+- Front: os campos de busca de cliente em Clientes, Atendimentos e Relatórios dizem o que procuram.

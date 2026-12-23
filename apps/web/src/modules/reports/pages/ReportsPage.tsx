@@ -127,7 +127,7 @@ export function ReportsPage({ me }: { me: Me }) {
         <CustomerFilter
           selected={customerId === null ? null : { id: customerId, name: customerName }}
           label="Buscar cliente"
-          placeholder="Buscar cliente por nome ou documento…"
+          placeholder="Buscar cliente por nome, documento, cidade ou ID…"
           clearLabel="Trocar cliente"
           onSelect={(customer) => {
             setChosenName(customer ? { id: customer.id, name: customer.name } : null);
@@ -208,7 +208,7 @@ export function ReportsPage({ me }: { me: Me }) {
 
       {customerId === null ? (
         <EmptyState title="Escolha um cliente para gerar o relatório." icon="search">
-          Busque pelo nome ou documento. O relatório reúne os atendimentos sincronizados do Auvo e as fichas conferidas pela equipe.
+          Busque pelo nome, documento, cidade ou ID do Auvo. O relatório reúne os atendimentos sincronizados do Auvo e as fichas conferidas pela equipe.
         </EmptyState>
       ) : problem ? (
         <div className="notice" role="alert" id={ids.problem}>

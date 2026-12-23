@@ -217,6 +217,26 @@ describe('clientes (integração)', () => {
       expect((await list(owner, '?q=mercado&active=true')).items.map((c) => c.name)).toEqual(['Mercado_Fictício']);
     });
 
+    it('D8: busca pelo ID de origem exato e por parte da cidade, sem diferenciar acentos; o contato fica de fora', async () => {
+      await importCsv(owner, [
+        { sourceId: '770045', name: 'Edifício São José Fictício', city: 'Jaboatão dos Guararapes', contact: 'Contato Reservado' },
+        { sourceId: '7700451', name: 'Edifício Vizinho Fictício', city: 'Cidade_Modelo' },
+      ], 'auvo');
+      const names = async (q: string, b = owner) => (await list(b, `?q=${encodeURIComponent(q)}`)).items.map((c) => c.name);
+      // ID inteiro: o que só começa igual não vem.
+      expect(await names('770045')).toEqual(['Edifício São José Fictício']);
+      expect(await names('77004')).toEqual([]);
+      expect(await names('JABOATAO')).toEqual(['Edifício São José Fictício']);
+      expect(await names('sao jose')).toEqual(['Edifício São José Fictício']);
+      expect(await names('são josé')).toEqual(['Edifício São José Fictício']);
+      expect(await names('cidade_')).toEqual(['Edifício Vizinho Fictício']);
+      expect(await names('Contato Reservado')).toEqual([]);
+      // Combina com o filtro de situação e não sai da organização.
+      expect((await list(owner, '?q=770045&active=false')).items).toEqual([]);
+      expect(await names('770045', otherOwner)).toEqual([]);
+      expect(await names('jaboatao', otherOwner)).toEqual([]);
+    });
+
     it('paginação por (nome, id) com nomes repetidos cobre todos sem repetir', async () => {
       await importCsv(owner, [
         { sourceId: 'p1', name: 'Zeta Repetido' },

@@ -26,7 +26,7 @@ const parseActive = (value: string | null): boolean | null => (value === 'true' 
 const SEARCH_MAX = 120;
 
 /**
- * Carteira de clientes (RF-20 a RF-23): lista paginada por cursor, com a busca (nome ou documento) e a situação
+ * Carteira de clientes (RF-20 a RF-23): lista paginada por cursor, com a busca (nome, documento, cidade ou ID de origem) e a situação
  * filtradas na API. A busca é texto livre e não vai para a URL (ADR-013 §2.5): sai da tela ao recarregar. Cadastro e
  * importação dependem de `customers:edit`; a consulta ao Auvo, também de `integrations:edit`. Vindo do "Importar
  * clientes" de Integrações (`OPEN_IMPORT_STATE`), a janela de importação já abre.
@@ -107,7 +107,7 @@ export function CustomersPage({ me }: { me: Me }) {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             maxLength={SEARCH_MAX}
-            placeholder="Buscar por nome ou documento…"
+            placeholder="Buscar por nome, documento, cidade ou ID…"
             autoComplete="off"
           />
         </label>
