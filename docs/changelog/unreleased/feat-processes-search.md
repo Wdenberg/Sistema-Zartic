@@ -1,0 +1,2 @@
+- Processos (`docs/spec/processos.md`, RF-54, D11): `GET /api/processes` aceita `q` (parte do título, da referência ou do modelo, sem diferenciar maiúsculas nem acentos) e `situation` (`late`, `attention`, `on_track`, `completed`, `unassigned`), aditivos. Processos de DP continuam fora para quem não os vê (RN-47). Sem mudança no banco.
+- Front: busca e filtro de situação em "Em acompanhamento". A situação fica na URL; o texto da busca, não.

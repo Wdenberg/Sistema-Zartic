@@ -12,6 +12,7 @@
 | RF-51 | Atualizar etapa (status, notas, prazo, horas, responsável) com as regras RN-40 a RN-46 | ✅ |
 | RF-52 | Anexar, baixar e remover documentos por etapa (PDF/PNG/JPEG/WebP) | ✅ |
 | RF-53 | Resumo dos processos: contadores de etapas e pontualidade calculados na API, sem baixar a base | ✅ |
+| RF-54 | Buscar processos por título, referência ou modelo e filtrar por situação, na API, sobre todos os processos | ✅ |
 
 ## Regras de negócio
 
@@ -31,7 +32,7 @@
 
 | Método e caminho | Escopo | Observações |
 |---|---|---|
-| `GET /api/processes` ✅ | `processes:view` | `?sector&limit&cursor` → `{ items: ProcessSummary[], nextCursor }`; sem DP para quem não tem `peopleProcesses:view` (RN-47) |
+| `GET /api/processes` ✅ | `processes:view` | `?q&sector&situation&limit&cursor` → `{ items: ProcessSummary[], nextCursor }`; sem DP para quem não tem `peopleProcesses:view` (RN-47) |
 | `GET /api/processes/summary` ✅ | `processes:view` | `ProcessesSummary` (RF-53); sem DP para quem não tem `peopleProcesses:view` (RN-47) |
 | `GET /api/processes/catalog` ✅ | `processes:view` | `{ templates, indicators }` do `process-catalog.json` |
 | `GET /api/processes/assignees` ✅ | `processes:view` | `{ items: [{ id, name, role }] }`: usuários `active` e o proprietário (RN-48), até 500 (SPEC §8.1) |
@@ -53,6 +54,15 @@
 - **Catálogo (RF-50):** `process-catalog.json` da versão Sites, sem mudanças, validado por Zod no boot (JSON inválido impede a API de subir) e mantido em memória (SPEC §9). Ids de modelo e de etapa são únicos no catálogo. As etapas são copiadas para o processo na criação: mudar o catálogo não altera processos já iniciados. `templateId` inexistente → `400` "Modelo não encontrado.".
 - **Criação:** `title` 1–180 e `reference` até 200 caracteres, aparados; texto acima do limite → `400` (a versão Sites cortava). Todas as etapas nascem "Não iniciada", sem responsável, prazo ou horas. O histórico começa com "Processo criado com responsáveis em aberto.".
 - **Listagem:** ordem `(updatedAt desc, id desc)`; `limit` 1–100 (padrão 50); cursor opaco (adulterado → `400`); `sector` filtra por igualdade. Os itens trazem as etapas; histórico e anexos ficam no detalhe.
+- **Busca e situação (RF-54, D11, decidida pelo mantenedor em 2026-12-23):** combinam entre si, com o setor e com o cursor, e respeitam a RN-47.
+  - `q` aparado, até 120 caracteres (acima → `400`; só espaços = sem busca): parte do título, da referência ou do nome do modelo, sem diferenciar maiúsculas nem acentos, com `%`, `_` e `\` literais. O título pode ter nome de pessoa: a query string não vai para o log das requisições (`SPEC.md` §10), e no front a busca fica só na tela, fora da URL.
+  - `situation`, no momento da consulta (valor desconhecido → `400`):
+    - `late`: alguma etapa aberta com `due` vencido;
+    - `attention`: nenhuma atrasada e alguma aberta bloqueada, em validação, sem responsável elegível (RN-48), sem prazo ou com prazo em menos de 24 h;
+    - `on_track`: há etapa aberta e nenhuma nos casos acima;
+    - `completed`: nenhuma etapa aberta;
+    - `unassigned`: alguma etapa aberta sem responsável elegível. Pode coincidir com `late` ou `attention`.
+  - São as regras que a tela usa em cada linha; mudar uma exige mudar a outra.
 - **Resumo (RF-53):** só agregados, sobre todos os processos da organização que a pessoa vê (RN-47), numa consulta no banco. É o que a versão Sites contava no navegador sobre a base inteira:
   - `runs`: processos iniciados;
   - `steps.open`: etapas não concluídas; `steps.unassigned`: as não concluídas sem responsável elegível (sem responsável, ou com um que não é mais usuário `active` nem o proprietário, RN-48); `steps.late`: as não concluídas com `due` anterior ao momento da consulta;

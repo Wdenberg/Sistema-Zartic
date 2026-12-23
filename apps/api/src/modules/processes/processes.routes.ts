@@ -61,7 +61,7 @@ export const processesRoutes: FastifyPluginAsyncZod<ProcessesRoutesOptions> = as
       schema: {
         tags,
         summary: 'Listar processos',
-        description: `Mais recentes primeiro (\`updatedAt\` desc), com cursor. Filtro opcional por setor. Cada item traz as etapas; histórico e anexos vêm no detalhe. ${PEOPLE_RULE}`,
+        description: `Mais recentes primeiro (\`updatedAt\` desc), com cursor. Filtros opcionais, combinados: setor; \`q\`, parte do título, da referência ou do nome do modelo, sem diferenciar maiúsculas nem acentos; e \`situation\`: \`late\` (etapa aberta com prazo vencido), \`attention\` (sem atraso, com etapa bloqueada, em validação, sem responsável, sem prazo ou a menos de 24 h dele), \`on_track\`, \`completed\` ou \`unassigned\` (etapa aberta sem responsável ativo). Cada item traz as etapas; histórico e anexos vêm no detalhe. ${PEOPLE_RULE}`,
         querystring: listProcessesQuerySchema,
         response: { 200: processListSchema, ...stdErrors },
       },

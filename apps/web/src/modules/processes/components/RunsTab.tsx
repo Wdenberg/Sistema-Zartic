@@ -1,33 +1,47 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
+import { Icon } from '../../../components/Icon.tsx';
 import { EmptyState, ErrorState, LoadingState, LoadMore } from '../../../components/States.tsx';
 import { formatDateTime } from '../../../lib/format.ts';
-import { assigneesQuery, loadedProcesses, processesQuery, type ProcessCatalog } from '../api.ts';
+import { useDebouncedValue } from '../../../lib/use-debounced-value.ts';
+import { assigneesQuery, loadedProcesses, processesQuery, SITUATION_FILTERS, type ProcessCatalog, type ProcessSituation } from '../api.ts';
 import { eligibleIds, processSituation, runOverview } from '../status.ts';
 import { SectorSelect } from './SectorSelect.tsx';
 
 /**
- * Processos em acompanhamento (`GET /api/processes`): por cursor, com "Carregar mais", e o setor filtrado na API. A
- * situação de cada linha (atrasado, atenção, em dia) é calculada sobre as etapas daquele processo. A busca livre e o
- * filtro de situação da versão Sites saíram: filtravam a base inteira no navegador (decisão D11 no painel).
+ * Processos em acompanhamento (`GET /api/processes`): por cursor, com "Carregar mais". Busca, setor e situação são
+ * filtrados na API, sobre todos os processos (RF-54). A busca é texto livre e não vai para a URL (ADR-013 §2.5). A
+ * situação mostrada em cada linha é calculada aqui, sobre as etapas daquele processo, com as mesmas regras.
  */
+/** Limite da busca na API (`q` até 120 caracteres). */
+const SEARCH_MAX = 120;
+
 export function RunsTab({
   catalog,
   sector,
   onSector,
+  situation,
+  onSituation,
   onChooseTemplate,
 }: {
   catalog: ProcessCatalog | undefined;
   sector: string;
   onSector: (sector: string) => void;
+  situation: ProcessSituation | '';
+  onSituation: (situation: string) => void;
   onChooseTemplate: () => void;
 }) {
-  const runs = useInfiniteQuery({ ...processesQuery(sector), placeholderData: keepPreviousData });
+  const searchId = useId();
+  const [search, setSearch] = useState('');
+  const q = useDebouncedValue(search.trim());
+  const filtered = q !== '' || sector !== '' || situation !== '';
+  const runs = useInfiniteQuery({ ...processesQuery({ q, sector, situation }), placeholderData: keepPreviousData });
   const assignees = useQuery(assigneesQuery());
   const list = loadedProcesses(runs.data);
   const eligible = eligibleIds(assignees.data);
+  const searching = runs.isPlaceholderData || search.trim() !== q;
   // A situação é a do momento da leitura, a mesma para todas as linhas.
   const [lastRead, setLastRead] = useState(() => Date.now());
   if (runs.dataUpdatedAt > lastRead) setLastRead(runs.dataUpdatedAt);
@@ -36,9 +50,30 @@ export function RunsTab({
   return (
     <>
       <div className="toolbar p-toolbar">
+        <label className="search-wrap" htmlFor={searchId}>
+          <Icon name="search" size={18} />
+          <span className="sr-only">Buscar processos</span>
+          <input
+            id={searchId}
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            maxLength={SEARCH_MAX}
+            placeholder="Buscar por processo, referência ou modelo…"
+            autoComplete="off"
+          />
+        </label>
         <SectorSelect catalog={catalog} value={sector} onChange={onSector} />
+        <select aria-label="Filtrar situação" value={situation} onChange={(event) => onSituation(event.target.value)}>
+          <option value="">Todas as situações</option>
+          {SITUATION_FILTERS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
       </div>
-      {sector && !runs.isPending && runs.isPlaceholderData && (
+      {filtered && !runs.isPending && searching && (
         <p className="search-status" role="status">
           Buscando…
         </p>
@@ -49,7 +84,11 @@ export function RunsTab({
       ) : runs.isError && !runs.data ? (
         <ErrorState error={runs.error} onRetry={() => void runs.refetch()} retrying={runs.isFetching} />
       ) : list.length === 0 ? (
-        sector ? (
+        q || situation ? (
+          <EmptyState title="Nenhum processo encontrado." icon="search">
+            Confira o texto da busca ou mude os filtros.
+          </EmptyState>
+        ) : sector ? (
           <EmptyState title="Nenhum processo neste setor." icon="search">
             Escolha outro setor ou todos os setores.
           </EmptyState>

@@ -1,7 +1,9 @@
 import { and, asc, count, eq, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
 import { processFiles, processRuns, users } from '../../infra/db/schema/index.js';
+import { containsFolded } from '../../infra/db/search.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
+import type { ProcessSituation } from './processes.schemas.js';
 
 export interface ProcessRunRecord {
   id: string;
@@ -39,6 +41,10 @@ export interface AssigneeRecord {
 }
 
 export interface ListRunsFilter {
+  /** RF-54: termo cru; o repositório escapa os curingas. */
+  q?: string;
+  /** RF-54: situação do processo no momento `now`. */
+  situation?: { is: ProcessSituation; now: Date };
   sector?: string;
   /** RN-47: quem não vê Processos de DP não recebe esse setor. */
   excludeSector?: string;
@@ -149,6 +155,44 @@ const stepDone = sql`(step ->> 'status') = ${DONE_STATUS}`;
 const countSteps = (condition: SQL) =>
   sql<number>`coalesce(sum((select count(*) from jsonb_array_elements(${payloadSteps}) as step where ${condition})), 0)::int`;
 
+/** O processo tem alguma etapa que atende `condition`. */
+const hasStep = (condition: SQL) => sql`exists (select 1 from jsonb_array_elements(${payloadSteps}) as step where ${condition})`;
+/** RN-48: o responsável da etapa é um usuário `active` ou o proprietário da organização. */
+const stepAssigned = (organizationId: string) => sql`exists (
+  select 1 from ${users}
+  where ${users.organizationId} = ${organizationId}
+    and ${users.id}::text = (step ->> 'assignee')
+    and (${users.status} = 'active' or ${users.role} = 'owner')
+)`;
+/** Etapa aberta com prazo antes de `at`. Prazo ausente ou fora do formato da API → falso (nunca `null`). */
+const stepDueBefore = (at: Date) => sql`(${stepOpen} and coalesce(${isoField('due')} and (step ->> 'due') collate "C" < ${at.toISOString()}, false))`;
+
+const DAY_MS = 24 * 3600 * 1000;
+
+/** RF-54: as regras de `processSituation` do front (`apps/web/src/modules/processes/status.ts`), no banco. */
+function situationCondition(organizationId: string, { is, now }: { is: ProcessSituation; now: Date }): SQL {
+  const open = hasStep(stepOpen);
+  const late = hasStep(stepDueBefore(now));
+  const attention = hasStep(sql`${stepOpen} and (
+    (step ->> 'status') in ('Bloqueada', 'Em validação')
+    or not coalesce(${isoField('due')}, false)
+    or ${stepDueBefore(new Date(now.getTime() + DAY_MS))}
+    or not ${stepAssigned(organizationId)}
+  )`);
+  switch (is) {
+    case 'completed':
+      return sql`not ${open}`;
+    case 'late':
+      return late;
+    case 'attention':
+      return sql`(not ${late} and ${attention})`;
+    case 'on_track':
+      return sql`(${open} and not ${late} and not ${attention})`;
+    case 'unassigned':
+      return hasStep(sql`${stepOpen} and not ${stepAssigned(organizationId)}`);
+  }
+}
+
 class DrizzleProcessesRepository implements ProcessesRepository {
   constructor(private readonly db: DbOrTx) {}
 
@@ -156,6 +200,15 @@ class DrizzleProcessesRepository implements ProcessesRepository {
     const conditions: SQL[] = [eq(processRuns.organizationId, organizationId)];
     if (filter.sector) conditions.push(eq(processRuns.sector, filter.sector));
     if (filter.excludeSector) conditions.push(ne(processRuns.sector, filter.excludeSector));
+    if (filter.q) {
+      const any = or(
+        containsFolded(processRuns.title, filter.q),
+        containsFolded(sql`(${processRuns.payload} ->> 'reference')`, filter.q),
+        containsFolded(sql`(${processRuns.payload} ->> 'templateName')`, filter.q),
+      );
+      if (any) conditions.push(any);
+    }
+    if (filter.situation) conditions.push(situationCondition(organizationId, filter.situation));
     if (filter.before) {
       const at = sql`${filter.before.at}::timestamptz`;
       // O `<=` deixa o planejador usar ix_process_runs__organization_id_updated_at_id; a tupla desempata pelo id.
@@ -179,12 +232,7 @@ class DrizzleProcessesRepository implements ProcessesRepository {
   async summary(organizationId: string, filter: { excludeSector?: string }, now: Date) {
     const conditions: SQL[] = [eq(processRuns.organizationId, organizationId)];
     if (filter.excludeSector) conditions.push(ne(processRuns.sector, filter.excludeSector));
-    const eligible = sql`exists (
-      select 1 from ${users}
-      where ${users.organizationId} = ${organizationId}
-        and ${users.id}::text = (step ->> 'assignee')
-        and (${users.status} = 'active' or ${users.role} = 'owner')
-    )`;
+    const eligible = stepAssigned(organizationId);
     const onTime = sql`${stepDone} and ${isoField('originalDue')} and ${isoField('completedAt')}
       and (step ->> 'completedAt') collate "C" <= (step ->> 'originalDue') collate "C"`;
     const [row] = await this.db

@@ -178,6 +178,31 @@ describe('em acompanhamento', () => {
     ]);
   });
 
+  it('RF-54: busca enviada à API depois da pausa e fora da URL; situação na URL; sem resultado, avisa', async () => {
+    const sent = stubProcesses(EDIT, (request, url) => {
+      if (!get(request, url, '/api/processes/')) return undefined;
+      if (url.searchParams.get('situation') === 'late') return page([]);
+      return page([url.searchParams.get('q') ? run(5) : run(1)]);
+    });
+    renderAt('/processes?tab=runs&situation=invalida', <AppRoutes />);
+    expect(await screen.findByText('Processo 1')).toBeTruthy();
+
+    const search = screen.getByRole('searchbox', { name: 'Buscar processos' });
+    fireEvent.change(search, { target: { value: 'câm' } });
+    fireEvent.change(search, { target: { value: ' câmeras ' } });
+    expect(await screen.findByText('Processo 5')).toBeTruthy();
+    expect(screen.getByTestId('location').textContent).not.toContain('q=');
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filtrar situação' }), { target: { value: 'late' } });
+    expect(await screen.findByText('Nenhum processo encontrado.')).toBeTruthy();
+    expect(screen.getByTestId('location').textContent).toBe('/processes?tab=runs&situation=late');
+    expect(callsOf(sent).filter((c) => c.startsWith('GET /api/processes/?') || c === 'GET /api/processes/').map((c) => decodeURIComponent(c))).toEqual([
+      'GET /api/processes/',
+      'GET /api/processes/?q=câmeras',
+      'GET /api/processes/?q=câmeras&situation=late',
+    ]);
+  });
+
   it('vazio: leva aos modelos; com setor, diz que não há processo no setor', async () => {
     stubProcesses(EDIT, (request, url) => (get(request, url, '/api/processes/') ? page([]) : undefined));
     renderAt('/processes?tab=runs', <AppRoutes />);

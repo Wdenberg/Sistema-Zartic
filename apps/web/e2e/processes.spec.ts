@@ -134,6 +134,15 @@ test('proprietária: inicia o processo, edita a etapa, anexa, conclui e baixa', 
   const row = page.getByRole('row').filter({ hasText: 'Compra E2E de câmeras' });
   await expect(row).toContainText('1/6');
   await expect(stat(page, 'Processos iniciados')).toHaveText(String(startedBefore + 1));
+
+  // Busca sem acento e situação, filtradas na API (RF-54); só a situação vai para a URL.
+  await page.getByRole('searchbox', { name: 'Buscar processos' }).fill('compra e2e de cameras');
+  await expect(row).toBeVisible();
+  await page.getByLabel('Filtrar situação').selectOption('completed');
+  await expect(page.getByText('Nenhum processo encontrado.')).toBeVisible();
+  await expect(page).toHaveURL(`${WEB_URL}/processes?tab=runs&situation=completed`);
+  await page.getByLabel('Filtrar situação').selectOption('attention');
+  await expect(row).toBeVisible();
   await context.close();
 });
 
