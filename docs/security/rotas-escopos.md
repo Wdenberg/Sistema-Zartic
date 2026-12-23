@@ -57,6 +57,7 @@
 | GET | `/api/recruitment/candidates/{id}` | Consultar candidato | usuário | `recruitment:view` | não | — | global por IP |
 | PATCH | `/api/recruitment/candidates/{id}` | Revisar candidato | usuário | `recruitment:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/recruitment/candidates/export.csv` | Exportar a triagem (CSV) | usuário | `recruitment:view` | não | — | global por IP |
+| POST | `/api/recruitment/candidates/search` | Buscar na triagem | usuário | `recruitment:view` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/recruitment/candidates/summary` | Resumo da triagem | usuário | `recruitment:view` | não | — | global por IP |
 | POST | `/api/recruitment/import` | Importar candidatos (robô) | conta de serviço | `recruitment:import` | não | 4 MiB | global por IP; 60/min por principal |
 | GET | `/api/recruitment/questionnaires` | Questionários por vaga | usuário | `recruitment:view` | não | — | global por IP |

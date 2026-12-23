@@ -123,6 +123,36 @@ describe('triagem', () => {
     expect(screen.getByText(/Recorte: Novembro de 2026 · 30 mensagens examinadas/)).toBeTruthy();
   });
 
+  it('RF-65: a busca vai no corpo de um POST, com os filtros e o cursor, e nunca na URL; limpar volta à triagem', async () => {
+    const other = fakeCandidate({ name: 'Achada Fictícia', id: '00000000-0000-4000-8000-0000000000a3' });
+    const next = fakeCandidate({ name: 'Seguinte Fictícia', id: '00000000-0000-4000-8000-0000000000a4' });
+    const sent = stubRecruitment(VIEW, async (request, url) => {
+      if (request.method !== 'POST' || url.pathname !== '/api/recruitment/candidates/search') return undefined;
+      const body = (await request.clone().json()) as { cursor?: string };
+      return body.cursor ? page([next]) : page([other], 'cursor-2');
+    });
+    renderAt('/recruitment?criterion=near', <AppRoutes />);
+    await screen.findByRole('button', { name: 'Ver análise de Candidata Fictícia' });
+
+    const search = screen.getByRole('searchbox', { name: 'Buscar candidato' });
+    fireEvent.change(search, { target: { value: 'ach' } });
+    fireEvent.change(search, { target: { value: ' achada ' } });
+    expect(await screen.findByRole('button', { name: 'Ver análise de Achada Fictícia' })).toBeTruthy();
+    expect(screen.getByText('Os contadores e o CSV seguem os filtros da tela, sem a busca.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Carregar mais' }));
+    expect(await screen.findByRole('button', { name: 'Ver análise de Seguinte Fictícia' })).toBeTruthy();
+
+    expect(await bodies(sent, 'POST', '/api/recruitment/candidates/search')).toEqual([
+      { q: 'achada', base: 'Olinda', criterion: 'near', limit: 50 },
+      { q: 'achada', base: 'Olinda', criterion: 'near', limit: 50, cursor: 'cursor-2' },
+    ]);
+    expect(sent.some((r) => r.url.includes('achada'))).toBe(false);
+    expect(screen.getByTestId('location').textContent).toBe('/recruitment?criterion=near');
+
+    fireEvent.change(search, { target: { value: '' } });
+    expect(await screen.findByRole('button', { name: 'Ver análise de Candidata Fictícia' })).toBeTruthy();
+  });
+
   it('valor estranho na URL vale como o padrão', async () => {
     const sent = stubRecruitment(VIEW);
     renderAt('/recruitment?base=Recife&criterion=perto&status=Qualquer&selection=%3Cscript%3E', <AppRoutes />);

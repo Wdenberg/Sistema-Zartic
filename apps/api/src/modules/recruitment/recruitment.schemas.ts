@@ -325,7 +325,7 @@ export type ListRecruitmentQuery = z.infer<typeof listRecruitmentQuerySchema>;
 
 const positionCursorHint = 'Cursor opaco: a posição na ordem da triagem, nunca dado do candidato.';
 
-/** RF-62: triagem de candidatos. Os filtros vão à API; a ordem é a da RN-54. Sem busca livre: dado pessoal fica fora da URL (D12). */
+/** RF-62: triagem de candidatos. Os filtros vão à API; a ordem é a da RN-54. A busca livre é outra rota (RF-65). */
 export const triageQuerySchema = z.object({
   selection: selectionIdSchema.optional(),
   reviewStatus: z.enum(candidateStatuses, { error: RecruitmentMessages.invalidStatus }).optional(),
@@ -335,6 +335,17 @@ export const triageQuerySchema = z.object({
   cursor: cursorSchema.optional().describe(positionCursorHint),
 });
 export type TriageQuery = z.infer<typeof triageQuerySchema>;
+
+/**
+ * RF-65: a triagem com busca livre. Vai no corpo de um `POST` porque o termo costuma ser dado pessoal, que não pode ir
+ * para a URL (AGENTS §2.1). Só lê.
+ */
+export const searchCandidatesBodySchema = z
+  .strictObject({
+    q: z.string().trim().min(1, 'Informe o texto da busca.').max(120, 'Use no máximo 120 caracteres.'),
+    ...triageQuerySchema.shape,
+  })
+  .meta({ id: 'SearchRecruitmentCandidatesRequest' });
 
 /** RF-63: o CSV usa os mesmos filtros da triagem, sem paginação (até `EXPORT_MAX_ROWS`). */
 export const exportQuerySchema = triageQuerySchema.omit({ limit: true, cursor: true });

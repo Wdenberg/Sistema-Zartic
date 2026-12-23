@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { containsFolded } from '../../infra/db/search.js';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
 import { recruitmentItems } from '../../infra/db/schema/index.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
@@ -34,6 +35,8 @@ export interface ListItemsFilter {
 
 /** RF-62: filtros da triagem. A base decide o grupo de distância (RN-54). */
 export interface TriageFilter {
+  /** RF-65: termo cru, procurado em nome, local, resumo e e-mail; o repositório escapa os curingas. */
+  q?: string;
   base: Base;
   selection?: string;
   reviewStatus?: CandidateStatus;
@@ -120,6 +123,8 @@ const groupSql = (base: Base) => {
   const distance = jsonNumber(sql`${itemPayload} -> 'distance' -> ${base}`);
   return sql<DistanceGroup>`(case when ${distance} is null then 1 when ${distance} <= ${RADIUS_KM} then 0 else 2 end)`;
 };
+/** RF-65: onde a busca procura. O texto do currículo e as observações ficam de fora. */
+const SEARCHED_FIELDS = ['name', 'location', 'summary', 'email'] as const;
 const nameSql = sql`(${itemPayload} ->> 'name')`;
 
 export class DrizzleRecruitmentRepository implements RecruitmentRepository {
@@ -170,6 +175,11 @@ export class DrizzleRecruitmentRepository implements RecruitmentRepository {
     if (filter.id) conditions.push(eq(recruitmentItems.id, filter.id));
     if (filter.selection) conditions.push(sql`${itemPayload} ->> 'selection' = ${filter.selection}`);
     if (filter.reviewStatus) conditions.push(sql`${itemPayload} ->> 'reviewStatus' = ${filter.reviewStatus}`);
+    if (filter.q) {
+      const { q } = filter;
+      const any = or(...SEARCHED_FIELDS.map((field) => containsFolded(sql`(${itemPayload} ->> ${field}::text)`, q)));
+      if (any) conditions.push(any);
+    }
     switch (filter.criterion) {
       case 'near':
         conditions.push(sql`${group} = 0`);

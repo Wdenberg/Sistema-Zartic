@@ -114,12 +114,12 @@ export class RecruitmentService {
     return { items: page.items.map((r) => this.toItemDto(r)), nextCursor: page.nextCursor };
   }
 
-  /** RF-62: triagem na ordem da RN-54, com os filtros da tela. O cursor guarda só a posição (nada do candidato na URL). */
-  async triage(actor: UserPrincipal, query: TriageQuery): Promise<Page<TriageCandidateDto>> {
+  /** RF-62 e RF-65 (com `q`): triagem na ordem da RN-54, com os filtros da tela. O cursor guarda só a posição (nada do candidato na URL). */
+  async triage(actor: UserPrincipal, query: TriageQuery & { q?: string }): Promise<Page<TriageCandidateDto>> {
     const offset = this.decodePosition(query.cursor);
     const rows = await this.uow.repo.triage(
       actor.organizationId,
-      { base: query.base, selection: query.selection, reviewStatus: query.reviewStatus, criterion: query.criterion },
+      { q: query.q, base: query.base, selection: query.selection, reviewStatus: query.reviewStatus, criterion: query.criterion },
       { offset, take: query.limit + 1 },
     );
     return this.positionPage(rows, query.limit, offset, (row) => this.toTriageDto(row));

@@ -5,6 +5,7 @@ import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { PageHead } from '../../../components/PageHead.tsx';
 import { downloadBlob } from '../../../lib/download.ts';
+import { useDebouncedValue } from '../../../lib/use-debounced-value.ts';
 import { useSearchParam } from '../../../lib/use-search-param.ts';
 import {
   BASES,
@@ -12,6 +13,7 @@ import {
   CRITERIA,
   exportCandidates,
   recruitmentKeys,
+  SEARCH_MAX,
   selectionsQuery,
   settingsQuery,
   summaryQuery,
@@ -52,7 +54,8 @@ export function filtersOf(params: URLSearchParams): TriageFilters & { role: stri
 
 /**
  * Recrutamento (RF-60 a RF-64): os questionários por vaga e a triagem dos candidatos, com os filtros enviados à API e
- * a ordem da RN-54 calculada nela. Seleção, base, critério, etapa e vaga ficam na URL; não há busca livre (D12).
+ * a ordem da RN-54 calculada nela. Seleção, base, critério, etapa e vaga ficam na URL; o texto da busca (RF-65), não: é
+ * dado pessoal, fica só na tela e vai no corpo da chamada. O CSV segue os filtros, sem a busca.
  * Revisar, cadastrar, importar e salvar as bases pedem `recruitment:edit`, como na API.
  */
 export function RecruitmentPage({ me }: { me: Me }) {
@@ -64,6 +67,8 @@ export function RecruitmentPage({ me }: { me: Me }) {
   const selections = useQuery(selectionsQuery());
   const settings = useQuery(settingsQuery());
   const summary = useQuery(summaryQuery(filters.selection, filters.base));
+  const [search, setSearch] = useState('');
+  const q = useDebouncedValue(search.trim());
   const [open, setOpen] = useState<Open>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
@@ -172,6 +177,24 @@ export function RecruitmentPage({ me }: { me: Me }) {
       </div>
       {summary.isError && <ErrorNotice error={summary.error} />}
 
+      <div className="field rc-search">
+        <label htmlFor={`${ids}-search`}>Buscar candidato</label>
+        <input
+          id={`${ids}-search`}
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          maxLength={SEARCH_MAX}
+          placeholder="Nome, bairro, resumo ou e-mail…"
+          autoComplete="off"
+          aria-describedby={search.trim() ? `${ids}-search-note` : undefined}
+        />
+        {search.trim() && (
+          <small className="rc-hint" id={`${ids}-search-note`}>
+            Os contadores e o CSV seguem os filtros da tela, sem a busca.
+          </small>
+        )}
+      </div>
       <div className="rc-bar">
         <div className="field">
           <label htmlFor={`${ids}-criterion`}>Critério</label>
@@ -212,7 +235,7 @@ export function RecruitmentPage({ me }: { me: Me }) {
         </p>
       )}
 
-      <CandidateList filters={filters} onOpen={(id) => setOpen({ kind: 'candidate', id })} />
+      <CandidateList filters={filters} q={q} onOpen={(id) => setOpen({ kind: 'candidate', id })} />
       <ImportHistory selections={selections.data ?? []} />
 
       {open?.kind === 'candidate' && <CandidateDialog id={open.id} base={filters.base} editable={editable} onClose={() => setOpen(null)} onSaved={done} />}

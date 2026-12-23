@@ -1,0 +1,2 @@
+- Recrutamento (`docs/spec/recrutamento.md`, RF-65, D12): rota nova `POST /api/recruitment/candidates/search`, só de leitura, com `recruitment:view`. Busca por parte do nome, do local, do resumo ou do e-mail, sem diferenciar maiúsculas nem acentos, com os filtros e a ordem da triagem. O texto vai no corpo, porque é dado pessoal e não pode ir para a URL. Sem mudança no banco.
+- Front: campo "Buscar candidato" na triagem. O CSV e os contadores seguem os filtros, sem a busca, e a tela avisa.

@@ -2981,7 +2981,7 @@ export interface paths {
         };
         /**
          * Triagem de candidatos
-         * @description Ordem da RN-54: distância confirmada até 10 km, depois sem medição, depois acima de 10 km; em cada grupo, pontuação (vínculo de 24 meses 40, experiência operacional até 45, superior concluído 15 ou cursando 10) e nome. Sem busca livre: dado do candidato não vai para a URL. Filtros: seleção, etapa e critério (`near`, `pending`, `far`, `stable`), com a distância até `base`. Cursor opaco por posição: um item revisado entre páginas pode mudar de lugar.
+         * @description Ordem da RN-54: distância confirmada até 10 km, depois sem medição, depois acima de 10 km; em cada grupo, pontuação (vínculo de 24 meses 40, experiência operacional até 45, superior concluído 15 ou cursando 10) e nome. Filtros: seleção, etapa e critério (`near`, `pending`, `far`, `stable`), com a distância até `base`. Cursor opaco por posição: um item revisado entre páginas pode mudar de lugar.
          *
          *     **Escopos exigidos (todos):** `recruitment:view`
          */
@@ -3085,6 +3085,96 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["RecruitmentCandidate"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitment/candidates/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buscar na triagem
+         * @description A triagem com busca livre: `q` é parte do nome, do local, do resumo ou do e-mail, sem diferenciar maiúsculas nem acentos. Só lê; é `POST` para o texto, que costuma ser dado pessoal, ir no corpo e não na URL. Ordem da RN-54: distância confirmada até 10 km, depois sem medição, depois acima de 10 km; em cada grupo, pontuação (vínculo de 24 meses 40, experiência operacional até 45, superior concluído 15 ou cursando 10) e nome. Os outros campos são os filtros de `GET /api/recruitment/candidates`.
+         *
+         *     **Escopos exigidos (todos):** `recruitment:view`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SearchRecruitmentCandidatesRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecruitmentTriageList"];
                     };
                 };
                 /** @description Default Response */
@@ -6221,6 +6311,26 @@ export interface components {
             revision: number | null;
             updatedAt: string | null;
         };
+        SearchRecruitmentCandidatesRequestInput: {
+            q: string;
+            selection?: string;
+            /** @enum {string} */
+            reviewStatus?: "A revisar" | "Solicitar informações" | "Entrevistar" | "Em entrevista" | "Banco de talentos" | "Não avançar" | "Contratado";
+            /**
+             * @default Olinda
+             * @enum {string}
+             */
+            base: "Olinda" | "Paiva";
+            /**
+             * @default all
+             * @enum {string}
+             */
+            criterion: "all" | "near" | "pending" | "far" | "stable";
+            /** @default 50 */
+            limit: number;
+            /** @description Cursor opaco: a posição na ordem da triagem, nunca dado do candidato. */
+            cursor?: string;
+        };
         CreateRecruitmentCandidateRequestInput: {
             selection?: string;
             name: string;
@@ -7430,6 +7540,26 @@ export interface components {
             radiusKm: number;
             revision: number | null;
             updatedAt: string | null;
+        };
+        SearchRecruitmentCandidatesRequest: {
+            q: string;
+            selection?: string;
+            /** @enum {string} */
+            reviewStatus?: "A revisar" | "Solicitar informações" | "Entrevistar" | "Em entrevista" | "Banco de talentos" | "Não avançar" | "Contratado";
+            /**
+             * @default Olinda
+             * @enum {string}
+             */
+            base: "Olinda" | "Paiva";
+            /**
+             * @default all
+             * @enum {string}
+             */
+            criterion: "all" | "near" | "pending" | "far" | "stable";
+            /** @default 50 */
+            limit: number;
+            /** @description Cursor opaco: a posição na ordem da triagem, nunca dado do candidato. */
+            cursor?: string;
         };
         CreateRecruitmentCandidateRequest: {
             selection?: string;

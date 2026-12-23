@@ -23,6 +23,7 @@ const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  */
 const WRITES_WITHOUT_EDIT_SCOPE: Record<string, string> = {
   'POST /api/auth/password': 'Troca da própria senha (RF-08): qualquer usuário autenticado, exige a senha atual.',
+  'POST /api/recruitment/candidates/search': 'Só lê (RF-65): é POST para o texto da busca, dado pessoal, ir no corpo e não na URL (AGENTS §2.1).',
 };
 
 /**

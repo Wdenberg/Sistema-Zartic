@@ -3593,6 +3593,68 @@
           "updatedAt"
         ]
       },
+      "SearchRecruitmentCandidatesRequestInput": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "selection": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._:-]{1,100}$"
+          },
+          "reviewStatus": {
+            "type": "string",
+            "enum": [
+              "A revisar",
+              "Solicitar informações",
+              "Entrevistar",
+              "Em entrevista",
+              "Banco de talentos",
+              "Não avançar",
+              "Contratado"
+            ]
+          },
+          "base": {
+            "default": "Olinda",
+            "type": "string",
+            "enum": [
+              "Olinda",
+              "Paiva"
+            ]
+          },
+          "criterion": {
+            "default": "all",
+            "type": "string",
+            "enum": [
+              "all",
+              "near",
+              "pending",
+              "far",
+              "stable"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "description": "Cursor opaco: a posição na ordem da triagem, nunca dado do candidato.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "additionalProperties": false
+      },
       "CreateRecruitmentCandidateRequestInput": {
         "type": "object",
         "properties": {
@@ -9853,6 +9915,71 @@
         ],
         "additionalProperties": false
       },
+      "SearchRecruitmentCandidatesRequest": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "selection": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._:-]{1,100}$"
+          },
+          "reviewStatus": {
+            "type": "string",
+            "enum": [
+              "A revisar",
+              "Solicitar informações",
+              "Entrevistar",
+              "Em entrevista",
+              "Banco de talentos",
+              "Não avançar",
+              "Contratado"
+            ]
+          },
+          "base": {
+            "default": "Olinda",
+            "type": "string",
+            "enum": [
+              "Olinda",
+              "Paiva"
+            ]
+          },
+          "criterion": {
+            "default": "all",
+            "type": "string",
+            "enum": [
+              "all",
+              "near",
+              "pending",
+              "far",
+              "stable"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "description": "Cursor opaco: a posição na ordem da triagem, nunca dado do candidato.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "q",
+          "base",
+          "criterion",
+          "limit"
+        ],
+        "additionalProperties": false
+      },
       "CreateRecruitmentCandidateRequest": {
         "type": "object",
         "properties": {
@@ -16105,7 +16232,7 @@
         "tags": [
           "Recrutamento"
         ],
-        "description": "Ordem da RN-54: distância confirmada até 10 km, depois sem medição, depois acima de 10 km; em cada grupo, pontuação (vínculo de 24 meses 40, experiência operacional até 45, superior concluído 15 ou cursando 10) e nome. Sem busca livre: dado do candidato não vai para a URL. Filtros: seleção, etapa e critério (`near`, `pending`, `far`, `stable`), com a distância até `base`. Cursor opaco por posição: um item revisado entre páginas pode mudar de lugar.\n\n**Escopos exigidos (todos):** `recruitment:view`",
+        "description": "Ordem da RN-54: distância confirmada até 10 km, depois sem medição, depois acima de 10 km; em cada grupo, pontuação (vínculo de 24 meses 40, experiência operacional até 45, superior concluído 15 ou cursando 10) e nome. Filtros: seleção, etapa e critério (`near`, `pending`, `far`, `stable`), com a distância até `base`. Cursor opaco por posição: um item revisado entre páginas pode mudar de lugar.\n\n**Escopos exigidos (todos):** `recruitment:view`",
         "parameters": [
           {
             "schema": {
@@ -16311,6 +16438,107 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecruitmentCandidate"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recruitment/candidates/search": {
+      "post": {
+        "summary": "Buscar na triagem",
+        "tags": [
+          "Recrutamento"
+        ],
+        "description": "A triagem com busca livre: `q` é parte do nome, do local, do resumo ou do e-mail, sem diferenciar maiúsculas nem acentos. Só lê; é `POST` para o texto, que costuma ser dado pessoal, ir no corpo e não na URL. Ordem da RN-54: distância confirmada até 10 km, depois sem medição, depois acima de 10 km; em cada grupo, pontuação (vínculo de 24 meses 40, experiência operacional até 45, superior concluído 15 ou cursando 10) e nome. Os outros campos são os filtros de `GET /api/recruitment/candidates`.\n\n**Escopos exigidos (todos):** `recruitment:view`",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRecruitmentCandidatesRequestInput"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfToken": []
+          }
+        ],
+        "x-access": {
+          "public": false,
+          "csrf": true,
+          "principals": [
+            "user"
+          ],
+          "mode": "allOf",
+          "scopes": [
+            "recruitment:view"
+          ],
+          "bodyLimit": null,
+          "rateLimit": null,
+          "principalRateLimit": null
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecruitmentTriageList"
                 }
               }
             }

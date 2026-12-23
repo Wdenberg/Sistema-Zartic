@@ -22,6 +22,7 @@ import {
   reviewAssessmentBodySchema,
   saveSettingsBodySchema,
   settingsSchema,
+  searchCandidatesBodySchema,
   triageCandidateSchema,
   triageListSchema,
   triageQuerySchema,
@@ -69,8 +70,7 @@ export const recruitmentRoutes: FastifyPluginAsyncZod<RecruitmentRoutesOptions> 
   // RF-62 a RF-64. As rotas fixas vêm antes de `/candidates/:id` e `/assessments/:id`.
   const TRIAGE_RULE =
     'Ordem da RN-54: distância confirmada até 10 km, depois sem medição, depois acima de 10 km; em cada grupo, pontuação ' +
-    '(vínculo de 24 meses 40, experiência operacional até 45, superior concluído 15 ou cursando 10) e nome. Sem busca livre: ' +
-    'dado do candidato não vai para a URL.';
+    '(vínculo de 24 meses 40, experiência operacional até 45, superior concluído 15 ou cursando 10) e nome.';
 
   app.get(
     '/candidates',
@@ -85,6 +85,21 @@ export const recruitmentRoutes: FastifyPluginAsyncZod<RecruitmentRoutesOptions> 
       },
     },
     async (request) => recruitment.triage(requireUser(request), request.query),
+  );
+
+  app.post(
+    '/candidates/search',
+    {
+      config: { access: can('recruitment:view') },
+      schema: {
+        tags,
+        summary: 'Buscar na triagem',
+        description: `A triagem com busca livre: \`q\` é parte do nome, do local, do resumo ou do e-mail, sem diferenciar maiúsculas nem acentos. Só lê; é \`POST\` para o texto, que costuma ser dado pessoal, ir no corpo e não na URL. ${TRIAGE_RULE} Os outros campos são os filtros de \`GET /api/recruitment/candidates\`.`,
+        body: searchCandidatesBodySchema,
+        response: { 200: triageListSchema, ...stdErrors },
+      },
+    },
+    async (request) => recruitment.triage(requireUser(request), request.body),
   );
 
   app.get(

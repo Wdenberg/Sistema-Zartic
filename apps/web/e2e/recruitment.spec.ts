@@ -102,6 +102,15 @@ test('proprietária: triagem da API, revisão com 409, cadastro, bases, question
   await expect(page.getByText(/Recorte: Novembro de 2026 · 12 mensagens examinadas/)).toBeVisible();
   await expect(names(page)).toHaveText(ORDER_OLINDA);
 
+  // Busca sem acento nem maiúsculas (RF-65): o texto vai no corpo da chamada, nunca no endereço.
+  const searched = page.waitForRequest((request) => request.url().endsWith('/api/recruitment/candidates/search'));
+  await page.getByLabel('Buscar candidato').fill('bruno pendente');
+  expect((await searched).method()).toBe('POST');
+  await expect(names(page)).toHaveText(['Bruno Pendente E2E']);
+  expect(page.url()).not.toContain('bruno');
+  await page.getByLabel('Buscar candidato').fill('');
+  await expect(names(page)).toHaveText(ORDER_OLINDA);
+
   // Revisão: distância sem evidência é recusada antes do envio; com evidência, salva e o cartão mostra a distância.
   await page.getByRole('button', { name: 'Ver análise de Bruno Pendente E2E' }).click();
   let dialog = page.getByRole('dialog', { name: 'Bruno Pendente E2E' });
