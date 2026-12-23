@@ -337,7 +337,9 @@ Redis é obrigatório em produção. Falhas de cache são logadas e ignoradas (R
 
 ## 11. Migração da versão Sites (D1 → PostgreSQL)
 
-CLI `import:d1` (`apps/api/src/cli/import-d1.ts`; roteiro em `DEVELOPER.md` §7.6). Migra **um** proprietário do D1 (um `system_workspaces`) para uma organização.
+> **Não se aplica à entrada em produção.** A versão Sites nunca foi usada, então não há dados a migrar (mantenedor, 2026-12-23). As regras abaixo descrevem o CLI, que continua no repositório sem uso.
+
+CLI `import:d1` (`apps/api/src/cli/import-d1.ts`). Migra **um** proprietário do D1 (um `system_workspaces`) para uma organização.
 
 1. **Exportar** o D1 (`wrangler d1 export --output d1.sql`). O CLI lê o SQL do export ou JSON (`{ "<tabela>": [linhas] }`, ou a saída de `wrangler d1 execute --json`).
 2. **Transação única.** Tudo roda numa transação: converter, gravar, reler o destino e conferir. Com `--dry-run`, faz tudo e desfaz no fim, e nenhum link de convite vale. Se um registro gravado nesta execução não bater com a origem na releitura, tudo é desfeito (defeito de conversão).

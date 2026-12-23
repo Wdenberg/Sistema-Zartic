@@ -83,7 +83,7 @@ Backend e front andam em paralelo a partir do B00. Cada execução do **F04** de
 | [F05](frontend/F05-seguranca-xss-e-csp.md) | Auditoria de XSS, lint de `innerHTML`, CSP |
 | [F06](frontend/F06-modularizacao-typescript.md) | Acabamento: acessibilidade, testes e bundle (por módulo) |
 | [F07](frontend/F07-testes-e2e-e-acessibilidade.md) | Playwright E2E + axe |
-| [F08](frontend/F08-corte-e-desligamento.md) | Runbook de corte, rollback e desligamento |
+| [F08](frontend/F08-corte-e-desligamento.md) | Runbook de entrada em produção e rollback |
 
 ## Boas práticas ao revisar a entrega do agente
 

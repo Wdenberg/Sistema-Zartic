@@ -1,0 +1,1 @@
+- Migração do D1 (`SPEC.md` §11): não se aplica à entrada em produção, porque a versão Sites nunca foi usada. As regras ficam como descrição do CLI `import:d1`, que continua no repositório sem uso.
