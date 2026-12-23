@@ -106,7 +106,8 @@ describe('menu do usuário', () => {
     render(<UserMenu me={fakeMe(['home:view'])} navigate={navigate} />);
 
     const button = screen.getByRole('button', { name: 'Menu de Pessoa Fictícia' });
-    expect(button.textContent).toBe('PF');
+    // As iniciais são só visuais; o nome do botão vem do texto para leitor de tela.
+    expect(button.querySelector('[aria-hidden="true"]')?.textContent).toBe('PF');
     expect(button.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(button);
     expect(button.getAttribute('aria-expanded')).toBe('true');

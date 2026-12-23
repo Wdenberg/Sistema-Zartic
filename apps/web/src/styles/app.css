@@ -28,7 +28,7 @@
 .auth-footer{font-size:10px;letter-spacing:.3px;color:#8fa4c1}
 
 /* Shell: marca no topo no celular e menu do usuário. */
-.wordmark-accent{color:#b69227}
+.wordmark-accent{color:var(--amber)}
 .user-menu{position:relative}
 .user-menu-button{border:0;cursor:pointer}
 .user-menu-panel{position:absolute;right:0;top:calc(100% + 10px);min-width:230px;display:flex;flex-direction:column;gap:4px;padding:16px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);z-index:40}
@@ -43,7 +43,7 @@
 .load-more{display:flex;flex-direction:column;align-items:center;gap:10px;margin:20px 0}
 .load-more .notice{align-self:stretch;margin:0}
 .empty p{font-size:12px;line-height:1.8}
-.toolbar-field{display:flex;align-items:center;gap:8px;font-size:11px;color:#65768e}
+.toolbar-field{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}
 .toolbar-field input{border:1px solid var(--line);background:#fafbfd;border-radius:6px;min-height:36px;padding:5px 11px;color:#3c5676;font-size:11px}
 .copy-field{margin:18px 0}
 .copy-field-row{display:flex;gap:10px}
@@ -53,13 +53,13 @@
 a.button{text-decoration:none}
 
 /* Administração (F04). */
-.user-self{font-weight:500;color:#8193ab}
+.user-self{font-weight:500;color:var(--muted)}
 .audit-filters{align-items:flex-end}.audit-filters .text-link{align-self:center}
 .audit-changes{margin:0;display:grid;gap:6px}
 .audit-changes>div{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:10px}
 .audit-changes dt{font-weight:600;color:#365576}
 .audit-changes dd{margin:0;overflow-wrap:anywhere}
-.audit-meta{margin-top:10px;color:#8193ab}
+.audit-meta{margin-top:10px;color:var(--muted)}
 .audit-meta code{font-size:10px;word-break:break-all;margin-left:4px}
 @media(max-width:760px){
   .copy-field-row{flex-direction:column}
@@ -95,14 +95,14 @@ a.tab{text-decoration:none}
 .operation-facts{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px}
 .operation-facts .fact{margin:0}
 .review-source h3{font-size:13px;margin:0}
-.technical-times{font-size:11px;color:#7d8ea5;line-height:1.9;padding-left:18px;margin:10px 0}
-.integration-sub{font-size:15px;color:#8195b0}
+.technical-times{font-size:11px;color:var(--muted);line-height:1.9;padding-left:18px;margin:10px 0}
+.integration-sub{font-size:15px;color:var(--muted)}
 .integration-section-title{font-size:16px;margin-bottom:12px}
 .integration-wide .checklist{margin:0 0 16px}
 .sync-table-wrap{overflow-x:auto}
 .sync-table th[scope=row]{font-size:12px;font-weight:600;color:#2c4464;text-transform:none;letter-spacing:0;background:none;border-bottom:1px solid #eef1f5}
 .sync-table td small{margin-top:6px}
-.sync-error{font-size:11px;color:#b07648;margin:6px 0 0}
+.sync-error{font-size:11px;color:var(--amber);margin:6px 0 0}
 .sync-outcome-title{font-size:13px;margin:0 0 6px}
 @media(max-width:760px){
   .operation-facts{grid-template-columns:1fr;gap:12px}
@@ -116,7 +116,7 @@ a.tab{text-decoration:none}
   .sync-table th[scope=row]{border:0;padding:16px 21px 4px}
   .sync-table td{border:0;padding:8px 21px}
   .sync-table td:last-child{padding-bottom:16px}
-  .sync-table td::before{content:attr(data-label);display:block;font-size:9px;text-transform:uppercase;letter-spacing:1px;color:#96a4b5;margin-bottom:6px}
+  .sync-table td::before{content:attr(data-label);display:block;font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:6px}
 }
 /* Relatórios (F04): o documento usa as classes .report-* do internal.css, que já trazem a impressão. */
 .report-text{white-space:pre-line}

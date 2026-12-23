@@ -270,9 +270,9 @@ S3_TEST_ACCESS_KEY_ID=zartic S3_TEST_SECRET_ACCESS_KEY=zartic-s3-dev \
 
 Os objetos ficam sob `test/<id-aleatório>/` e são apagados no final.
 
-### 6.3 E2E do front (Playwright, F03)
+### 6.3 E2E do front (Playwright, F03 e F07)
 
-Login, convite, renovação da sessão, menu por escopo e logout num navegador real, contra a API local. O Playwright sobe a API (com as migrations) e o Vite (em `:3100`) e semeia um PostgreSQL **descartável e vazio**, indicado em `E2E_DATABASE_URL`. Passo a passo, portas e navegador: `apps/web/README.md`, seção "E2E". Nunca aponte `E2E_DATABASE_URL` para o banco de desenvolvimento: o seed cria uma organização e usuários nele.
+As telas num navegador real, contra a API local: os módulos, a sessão (em Chromium, Firefox e WebKit), a sincronização com um Auvo simulado e a acessibilidade (axe). `pnpm --filter web e2e` precisa do Docker: sobe um PostgreSQL, um Redis e o Auvo simulado só para o teste, com os dados em memória, e derruba tudo no fim. O banco de desenvolvimento nunca é usado. Portas, projetos e como rodar uma parte: `apps/web/README.md`, seção "E2E".
 
 ---
 
@@ -340,7 +340,7 @@ Se sim, obrigatório antes do merge:
 - [ ] Commits feitos depois do revisado listados, com o motivo de não precisarem de nova revisão
 ```
 
-3. **CI obrigatório** (bloqueia o merge): install com lockfile congelado, `typecheck`, `lint`, `test`, `drizzle-kit check` (migrations consistentes), varredura das dependências de produção da API e do front (`pnpm --filter <pacote> audit --prod --audit-level moderate`), no front também `build`, o orçamento de bundle (`bundle:check`, ADR-013 §2.12) e a lista de rotas do app contra o `deploy/Caddyfile` (no `test`), build da imagem Docker da API e do `dist` do front pelo mesmo Dockerfile do deploy, e a configuração de produção (`docker compose config` do `compose.prod.yml`, `caddy validate` nos três modos de TLS, uploads montados só na API e `shellcheck` dos scripts de `deploy/`). Pipeline: `.github/workflows/ci.yml` (jobs `api`, `web`, `image` e `deploy`). Roda em todo PR e nos pushes para a `main` e a `Developer`; na proteção das duas, marque os quatro jobs como obrigatórios.
+3. **CI obrigatório** (bloqueia o merge): install com lockfile congelado, `typecheck`, `lint`, `test`, `drizzle-kit check` (migrations consistentes), varredura das dependências de produção da API e do front (`pnpm --filter <pacote> audit --prod --audit-level moderate`), no front também `build`, o orçamento de bundle (`bundle:check`, ADR-013 §2.12) e a lista de rotas do app contra o `deploy/Caddyfile` (no `test`), build da imagem Docker da API e do `dist` do front pelo mesmo Dockerfile do deploy, e a configuração de produção (`docker compose config` do `compose.prod.yml`, `caddy validate` nos três modos de TLS, uploads montados só na API e `shellcheck` dos scripts de `deploy/`). E o E2E com acessibilidade (job `e2e`: Playwright com PostgreSQL, Redis e Auvo simulado de `apps/web/e2e/compose.yml`). Pipeline: `.github/workflows/ci.yml` (jobs `api`, `web`, `image`, `deploy` e `e2e`). Roda em todo PR e nos pushes para a `main` e a `Developer`; na proteção das duas, marque os cinco jobs como obrigatórios. O `e2e` pode ser obrigatório sempre: num PR que não toca `apps/web`, `apps/api`, as dependências ou a própria CI, ele termina verde sem rodar os cenários.
 4. **Revisão:** todo PR precisa de 1 aprovação humana. Se tocar em **área sensível** (autenticação, autorização, criptografia, sessão e cookies do front (cliente HTTP), migrations destrutivas ou dados de produção), precisa também de uma **revisão independente** feita por uma sessão nova do agente de IA, com o relatório anexado ao PR **antes** da aprovação humana.
    - **Sessão nova:** sem o histórico da sessão que escreveu o código. Ela recebe só o diff do PR (`git diff origin/Developer...HEAD`; no hotfix, `origin/main`), o `AGENTS.md`, o `SPEC.md`, os arquivos de `docs/spec/` dos módulos tocados e os ADRs que o diff toca.
    - **O que ela confere:** defeitos de correção e de segurança, com atenção à área sensível tocada, e o checklist do `AGENTS.md` §6 item a item.

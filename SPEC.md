@@ -266,9 +266,12 @@ Em desenvolvimento HTTP os cookies perdem o prefixo (`zartic_at`, `zartic_rt`, `
 3. Recebeu `401 TOKEN_EXPIRED` → `POST /api/auth/refresh` (uma vez, serializado entre chamadas) → repete a original uma vez.
    - `401 UNAUTHENTICATED` segue o mesmo caminho quando há cookie CSRF, exceto no login, no refresh, no logout e no aceite de convite. O cookie do access dura o mesmo que o token (15 min), e o navegador o apaga ao vencer: a API recebe a requisição sem o token e responde `UNAUTHENTICATED`, não `TOKEN_EXPIRED`.
    - Sem cookie CSRF, não há sessão para renovar (ele dura o mesmo que o cookie de refresh e sai no logout): segue direto para o passo 5, sem chamar o refresh. Só o cookie conta. O `csrfToken` em memória não renova a sessão, porque a API exige o header igual ao cookie, e o logout feito em outra aba apaga o cookie, mas não a memória desta.
-4. Recebeu `409` com `details.reason = "refresh_race"` no refresh → repete a original (outra aba já renovou).
+4. Recebeu `409` com `details.reason = "refresh_race"` no refresh → outra aba já renovou: espera o cookie CSRF mudar e repete a original uma vez.
+   - O `409` pode chegar antes dos cookies novos da outra aba, e repetir na hora levaria um `401`. O access é `HttpOnly`, mas vem na mesma resposta que o cookie CSRF, que o front consegue ler. A espera é de até 2 s; no limite, repete assim mesmo.
+   - Se o cookie CSRF some durante a espera, a outra aba saiu: segue para o passo 5, sem repetir.
 5. Qualquer um destes leva ao evento `session:ended` e à tela de login (`/login?next=<tela atual>`):
    - `401 SESSION_REVOKED` ou `UNAUTHENTICATED` no refresh;
+   - sem cookie CSRF, antes do refresh (passo 3) ou durante a espera do passo 4;
    - `403 CSRF_INVALID` no refresh quando o cookie CSRF já sumiu (logout em outra aba durante a renovação). Com o cookie presente, esse 403 não encerra a sessão: outra aba renovou e trocou o cookie, e a chamada seguinte já usa o novo;
    - `401 SESSION_REVOKED` em qualquer chamada, inclusive na repetição depois de um refresh.
 

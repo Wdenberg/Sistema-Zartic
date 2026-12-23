@@ -54,7 +54,7 @@ async function invite(api: APIRequestContext, csrfToken: string, name: string, e
   return tokenOf(((await response.json()) as { invitation: { url: string } }).invitation.url);
 }
 
-/** O seed só roda num banco vazio: com E2E_DATABASE_URL apontando por engano para outro banco, ele para aqui. */
+/** O seed só roda num banco vazio: com os serviços do Compose reaproveitados de outra execução, ele para aqui. */
 const REQUIRE_EMPTY_DATABASE = `
 import pg from 'pg';
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
