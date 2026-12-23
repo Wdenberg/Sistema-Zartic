@@ -416,7 +416,7 @@ export interface paths {
         put?: never;
         /**
          * Renovar a sessão (rotação do refresh token)
-         * @description Usa o cookie de refresh, emite novo access token e um NOVO refresh token (o anterior é invalidado). Reapresentar um refresh já usado revoga a sessão inteira. Exige header X-CSRF-Token. 409 `CONFLICT` com `details.reason = refresh_race` indica que outra aba já renovou: basta repetir a chamada original.
+         * @description Usa o cookie de refresh, emite novo access token e um NOVO refresh token (o anterior é invalidado). Reapresentar um refresh já usado revoga a sessão inteira. Exige header X-CSRF-Token. 409 `CONFLICT` com `details.reason = refresh_race` indica que outra aba já renovou: espere o cookie CSRF mudar e repita a chamada original uma vez.
          */
         post: {
             parameters: {

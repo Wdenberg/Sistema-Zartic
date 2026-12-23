@@ -1,0 +1,3 @@
+- Front e API, correções da revisão da F07:
+  - a espera de até 2 s depois do `409 refresh_race` (§8.2, passo 4) conta pelo relógio e não cresce numa aba oculta, em que o navegador atrasa os timers;
+  - a descrição de `POST /api/auth/refresh` no OpenAPI manda esperar o cookie CSRF mudar antes de repetir. Sem mudança de contrato.

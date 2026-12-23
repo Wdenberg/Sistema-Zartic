@@ -112,7 +112,9 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
    * HttpOnly, mas chega na mesma resposta que o cookie CSRF, e este dá para ler. No limite, segue e repete assim mesmo.
    */
   async function waitForOtherTabCookies(sentWith: string) {
-    for (let waited = 0; waited < RACE_WAIT_MS && deps.readCsrfCookie() === sentWith; waited += RACE_POLL_MS) {
+    // Prazo pelo relógio, não por voltas: o navegador atrasa os timers de uma aba oculta.
+    const deadline = performance.now() + RACE_WAIT_MS;
+    while (performance.now() < deadline && deps.readCsrfCookie() === sentWith) {
       await new Promise((resolve) => setTimeout(resolve, RACE_POLL_MS));
     }
   }
