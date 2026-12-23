@@ -18,6 +18,13 @@ export const REQUEST_ID_HEADER = 'X-Request-Id';
 export const CSRF_HEADER = 'X-CSRF-Token';
 export const REFRESH_PATH = '/api/auth/refresh';
 
+/**
+ * Depois de um `409 refresh_race`, quanto esperar pelos cookies novos da outra aba antes de repetir a chamada, e de
+ * quanto em quanto tempo olhar o cookie CSRF.
+ */
+export const RACE_WAIT_MS = 2_000;
+const RACE_POLL_MS = 25;
+
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
@@ -100,10 +107,21 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
     if (typeof token === 'string') csrfInMemory = token;
   }
 
+  /**
+   * O 409 pode chegar antes da resposta que traz os cookies novos à outra aba: repetir na hora levaria um 401. O access é
+   * HttpOnly, mas chega na mesma resposta que o cookie CSRF, e este dá para ler. No limite, segue e repete assim mesmo.
+   */
+  async function waitForOtherTabCookies(sentWith: string) {
+    for (let waited = 0; waited < RACE_WAIT_MS && deps.readCsrfCookie() === sentWith; waited += RACE_POLL_MS) {
+      await new Promise((resolve) => setTimeout(resolve, RACE_POLL_MS));
+    }
+  }
+
   async function refresh(): Promise<RenewResult> {
     // Sem cookie CSRF não há sessão para renovar: ele dura o mesmo que o cookie de refresh e some no logout (também no
     // de outra aba). Só o cookie conta: a API exige o header igual ao cookie, e o token em memória não renova nada.
-    if (!deps.readCsrfCookie()) {
+    const csrfCookie = deps.readCsrfCookie();
+    if (!csrfCookie) {
       endSession('UNAUTHENTICATED');
       return { ok: false, failure: null };
     }
@@ -114,8 +132,14 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
       return { ok: true };
     }
     const error = await peekErrorEnvelope(response);
-    // Outra aba renovou primeiro (janela de 10 s, ADR-004): os cookies novos já valem, basta repetir.
+    // Outra aba renovou primeiro (janela de 10 s, ADR-004): repete quando os cookies novos chegarem a este navegador.
     if (response.status === 409 && (error?.details as { reason?: unknown } | undefined)?.reason === 'refresh_race') {
+      await waitForOtherTabCookies(csrfCookie);
+      // A outra aba saiu enquanto esta esperava: não há mais sessão.
+      if (!deps.readCsrfCookie()) {
+        endSession('UNAUTHENTICATED');
+        return { ok: false, failure: null };
+      }
       generation += 1;
       return { ok: true };
     }

@@ -1,5 +1,5 @@
 # CI obrigatória do DEVELOPER.md §7.3: bloqueia o merge na main e na Developer (branch de integração, §7.1).
-# Marque os jobs "api", "web", "image" e "deploy" como obrigatórios na proteção das duas branches.
+# Marque os jobs "api", "web", "image", "deploy" e "e2e" como obrigatórios na proteção das duas branches.
 name: CI
 
 on:
@@ -95,6 +95,63 @@ jobs:
 
       - name: Varredura de dependências (pnpm audit --prod)
         run: pnpm --filter web audit --prod --audit-level moderate
+
+  # E2E e acessibilidade (F07): API, build do front e os serviços descartáveis de apps/web/e2e/compose.yml.
+  # O recorte por arquivos fica nos passos, não num `if` do job: assim o job sempre reporta e pode ser obrigatório.
+  e2e:
+    name: e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # No PR, HEAD é o merge e HEAD^1 é a branch de destino.
+          fetch-depth: 2
+
+      - name: O PR toca o front, a API ou a CI?
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          run=true
+          if [ "$EVENT" = pull_request ]; then
+            files="$(git diff --name-only HEAD^1 HEAD)"
+            grep -qE '^(apps/(web|api)/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.nvmrc$|\.github/workflows/ci\.yml$)' <<< "$files" || run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "E2E: $run"
+
+      - if: steps.scope.outputs.run == 'true'
+        uses: pnpm/action-setup@v4
+
+      - if: steps.scope.outputs.run == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install (lockfile congelado)
+        if: steps.scope.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Navegadores do Playwright
+        if: steps.scope.outputs.run == 'true'
+        run: pnpm --filter web exec playwright install --with-deps chromium firefox webkit
+
+      - name: E2E
+        if: steps.scope.outputs.run == 'true'
+        run: pnpm --filter web e2e
+
+      # Só dados fictícios do seed (e2e/seed.setup.ts).
+      - name: Relatório do Playwright
+        if: failure() && steps.scope.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7
 
   image:
     name: image

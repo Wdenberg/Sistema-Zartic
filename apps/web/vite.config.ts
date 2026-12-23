@@ -11,13 +11,17 @@ import { CONTENT_SECURITY_POLICY } from './csp.ts';
  * - O preview (build servido localmente; é o que o E2E usa) manda a CSP de produção (csp.ts). O dev não: o Vite injeta
  *   scripts e estilos inline para o recarregamento a quente.
  */
+// O E2E roda a API noutra porta quando há mais de uma execução ao mesmo tempo (e2e/slot.mjs).
+const apiTarget = process.env.E2E_API_URL ?? 'http://localhost:3333';
 const api: Record<string, ProxyOptions> = {
-  '^/api/': { target: 'http://localhost:3333' },
-  '^/health/': { target: 'http://localhost:3333' },
+  '^/api/': { target: apiTarget },
+  '^/health/': { target: apiTarget },
 };
 
 export default defineConfig({
   plugins: [react()],
+  // O Vite recusa dois previews com o mesmo cache: cada execução do E2E tem o seu.
+  cacheDir: process.env.E2E_CACHE_DIR ?? 'node_modules/.vite',
   server: { port: 3000, strictPort: true, proxy: api },
   preview: { port: 3000, strictPort: true, proxy: api, headers: { 'Content-Security-Policy': CONTENT_SECURITY_POLICY } },
   build: {

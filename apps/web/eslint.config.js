@@ -35,6 +35,9 @@ export default tseslint.config(
       'dist/**',
       'coverage/**',
       'node_modules/**',
+      // Saídas locais do Playwright (fora do git).
+      'playwright-report/**',
+      'test-results/**',
       'public/**',
       'tests/fixtures/**',
       // Gerado do OpenAPI da API (`pnpm --filter web gen:api`).
@@ -104,7 +107,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['eslint.config.js', 'scripts/**/*.mjs'],
-    languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly' } },
+    files: ['eslint.config.js', 'scripts/**/*.mjs', 'e2e/**/*.mjs'],
+    languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly', Request: 'readonly' } },
   },
 );

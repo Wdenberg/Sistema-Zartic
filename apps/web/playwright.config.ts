@@ -1,28 +1,47 @@
 import { defineConfig } from '@playwright/test';
-import { API_DIR, API_URL, apiEnv, TSX_CLI, WEB_PORT, WEB_URL } from './e2e/env.ts';
+import { API_DIR, API_URL, apiEnv, OUTPUT_DIR, TSX_CLI, WEB_DIST, WEB_PORT, WEB_URL } from './e2e/env.ts';
 
 /**
- * E2E do front (ADR-013 §2.8): a API local com um banco descartável (`E2E_DATABASE_URL`) e o build do front, com o seed no
- * projeto `setup`. Um worker: os cenários dividem o banco. Como rodar: `apps/web/README.md`.
- * O navegador é o Chromium do Playwright ou, com `E2E_BROWSER_CHANNEL` (chrome, msedge), um navegador já instalado.
+ * E2E do front (ADR-013 §2.8; F07): a API local e o build do front, com o PostgreSQL, o Redis e o Auvo simulado de
+ * `e2e/compose.yml`. Rode por `pnpm --filter web e2e`, que sobe e derruba esses serviços (`scripts/e2e.mjs`).
+ * Um worker: os cenários dividem o banco. O Chromium é o do Playwright ou, com `E2E_BROWSER_CHANNEL` (chrome, msedge), um
+ * já instalado.
+ *
+ * Projetos, nesta ordem:
+ * - `setup`: o seed;
+ * - `a11y`: axe nas telas principais;
+ * - `chromium`: os cenários de cada módulo;
+ * - `sessao-*`: sessão nos três motores (renovação, duas abas, corrida, suspensão);
+ * - `auvo`: por último, porque grava a credencial do Auvo e atendimentos, e os outros contam com a integração sem credencial.
  */
 const channel = process.env.E2E_BROWSER_CHANNEL || undefined;
+const chromium = { browserName: 'chromium' as const, channel };
 
-// O E2E usa o cache e o limite de requisições em memória: um REDIS_URL exportado no terminal ligaria a API a um Redis de
-// verdade, que o Playwright repassaria (ele soma o ambiente do terminal ao do `webServer`).
-delete process.env.REDIS_URL;
+// O único valor opcional da API que não pode ser fixado vazio (e2e/env.ts).
+delete process.env.METRICS_TOKEN;
+
+const SESSION = /session\.spec\.ts/;
+const AUVO = /auvo\.spec\.ts/;
+const A11Y = /a11y\.spec\.ts/;
 
 export default defineConfig({
   testDir: './e2e',
+  outputDir: OUTPUT_DIR,
   workers: 1,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  reporter: [['list']],
-  use: { baseURL: WEB_URL, trace: 'retain-on-failure' },
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  // Idioma e fuso da equipe: datas e números aparecem como na tela dela, em qualquer máquina.
+  use: { baseURL: WEB_URL, trace: 'retain-on-failure', locale: 'pt-BR', timezoneId: 'America/Recife' },
   projects: [
     { name: 'setup', testMatch: /seed\.setup\.ts/ },
-    { name: 'chromium', testMatch: /\.spec\.ts/, dependencies: ['setup'], use: { browserName: 'chromium', channel } },
+    { name: 'a11y', testMatch: A11Y, dependencies: ['setup'], use: chromium },
+    { name: 'chromium', testMatch: /\.spec\.ts/, testIgnore: [SESSION, AUVO, A11Y], dependencies: ['setup'], use: chromium },
+    { name: 'sessao-chromium', testMatch: SESSION, dependencies: ['setup'], use: chromium },
+    { name: 'sessao-firefox', testMatch: SESSION, dependencies: ['setup'], use: { browserName: 'firefox' } },
+    { name: 'sessao-webkit', testMatch: SESSION, dependencies: ['setup'], use: { browserName: 'webkit' } },
+    { name: 'auvo', testMatch: AUVO, dependencies: ['setup'], use: chromium },
   ],
   webServer: [
     {
@@ -38,8 +57,9 @@ export default defineConfig({
       // O build de produção, servido pelo `vite preview` com a CSP de produção (csp.ts): o E2E é o modo de teste da
       // política, e a guarda de e2e/fixtures.ts reprova qualquer violação (F05). O dev do Vite não serve: ele injeta
       // scripts e estilos inline.
-      command: `node node_modules/vite/bin/vite.js build && node node_modules/vite/bin/vite.js preview --port ${WEB_PORT} --strictPort`,
+      command: `node node_modules/vite/bin/vite.js build --outDir ${WEB_DIST} && node node_modules/vite/bin/vite.js preview --outDir ${WEB_DIST} --port ${WEB_PORT} --strictPort`,
       url: WEB_URL,
+      env: { E2E_API_URL: API_URL, E2E_CACHE_DIR: `${WEB_DIST}-cache` },
       reuseExistingServer: false,
       timeout: 120_000,
     },

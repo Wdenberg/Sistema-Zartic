@@ -1,0 +1,4 @@
+- Front, E2E e acessibilidade (F07, ADR-013 §2.8):
+  - **renovação da sessão entre abas (§8.2, passo 4):** depois do `409 refresh_race`, o front espera o cookie CSRF mudar, até 2 s, antes de repetir a chamada. Antes, repetia na hora e podia levar um `401` se os cookies novos da outra aba ainda não tivessem chegado. Se o cookie some na espera, a sessão acabou;
+  - cores de texto do front trocadas pelos tons do `apps/web/design.md` com contraste de 4,5:1 (AA). Sem mudança de layout;
+  - job `e2e` na CI: Playwright com PostgreSQL, Redis e Auvo simulado, sessão em Chromium, Firefox e WebKit, e axe sem violação *serious* ou *critical*.

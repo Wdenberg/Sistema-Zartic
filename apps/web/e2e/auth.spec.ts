@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import { SEED_FILE, WEB_URL, type Seed } from './env.ts';
 
 /**
- * F03 de ponta a ponta: login, convite, bootstrap, renovação da sessão, menu por escopo e logout, com a API local e o
- * banco semeado por `seed.setup.ts`.
+ * F03 de ponta a ponta: login, convite, bootstrap e menu por escopo, com a API local e o banco semeado por
+ * `seed.setup.ts`. A renovação da sessão e o logout ficam em `session.spec.ts`, nos três motores.
  */
 
 let cached: Seed | undefined;
@@ -110,49 +110,4 @@ test('menu por escopo: o membro vê só Visão geral e Clientes; a proprietária
   await login(owner, seed().owner);
   await expect(nav(owner).getByRole('link', { name: 'Administração' })).toBeVisible();
   await owner.close();
-});
-
-test('sessão: com o access vencido, a página renova sem passar pelo login', async ({ page, context }) => {
-  await page.goto('/login');
-  await login(page, seed().member);
-  await expect(nav(page)).toBeVisible();
-
-  const access = (await context.cookies()).find((cookie) => cookie.name === 'zartic_at');
-  expect(access, 'cookie do access').toBeDefined();
-  // TTL curto do ambiente de teste (60 s): o navegador apaga o cookie quando o access vence.
-  expect(access!.expires - Date.now() / 1000).toBeLessThanOrEqual(61);
-  await context.clearCookies({ name: 'zartic_at' });
-
-  const refresh = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/auth/refresh');
-  await page.reload();
-
-  expect((await refresh).status()).toBe(200);
-  await expect(nav(page)).toBeVisible();
-  await expect(page).toHaveURL(`${WEB_URL}/`);
-  expect((await context.cookies()).some((cookie) => cookie.name === 'zartic_at')).toBe(true);
-});
-
-test('logout: volta para /login, a sessão acaba e a outra aba também cai no login', async ({ page, context }) => {
-  await page.goto('/login');
-  await login(page, seed().member);
-  await expect(nav(page)).toBeVisible();
-  const other = await context.newPage();
-  await other.setExtraHTTPHeaders({ 'X-Forwarded-For': '198.18.254.3' });
-  await other.goto('/');
-  await expect(nav(other)).toBeVisible();
-  // Espera a visão geral terminar de ler a API: uma leitura que chegasse depois do logout levaria esta aba ao login.
-  await expect(other.locator('.overview-stats')).toBeVisible();
-
-  await page.getByRole('button', { name: /^Menu de / }).click();
-  await page.getByRole('button', { name: 'Sair' }).click();
-  await expect(page).toHaveURL(`${WEB_URL}/login`);
-  await expect(page.getByLabel('Senha')).toBeVisible();
-
-  // A outra aba ainda mostra o shell: o logout dela recebe 403 CSRF_INVALID (o cookie CSRF sumiu) e vai para o login.
-  await other.getByRole('button', { name: /^Menu de / }).click();
-  await other.getByRole('button', { name: 'Sair' }).click();
-  await expect(other).toHaveURL(`${WEB_URL}/login`);
-
-  await page.goto('/');
-  await expect(page).toHaveURL(`${WEB_URL}/login`);
 });

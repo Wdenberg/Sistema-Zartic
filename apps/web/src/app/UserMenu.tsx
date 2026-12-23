@@ -28,12 +28,12 @@ export function UserMenu({ me, navigate = replaceLocation }: { me: Me; navigate?
       <button
         type="button"
         className="avatar amber user-menu-button"
-        aria-label={`Menu de ${me.user.name}`}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
       >
-        {initials(me.user.name)}
+        <span aria-hidden="true">{initials(me.user.name)}</span>
+        <span className="sr-only">Menu de {me.user.name}</span>
       </button>
       <div className="user-menu-panel" id={panelId} hidden={!open}>
         <strong>{me.user.name}</strong>
