@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-23 (F07 na `Developer`, PR #49, com as correções da revisão no PR #52; CI parada pela cobrança do GitHub; F06 concluída: os sete módulos na `Developer`, PRs #40 e #42 a #47, com a trava do bundle; F05, PR #38; D10, PR #36; F04 concluída, PR #34; D3: respostas da etapa 2 pendentes no AuvoDesk) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-23 (F07 na `Developer`, PR #49, com as correções da revisão no PR #52; decisões D8, D9, D11 e D12 implementadas, PRs #54 a #57; CI parada pela cobrança do GitHub; F06 concluída: os sete módulos na `Developer`, PRs #40 e #42 a #47, com a trava do bundle; F05, PR #38; D10, PR #36; F04 concluída, PR #34; D3: respostas da etapa 2 pendentes no AuvoDesk) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -57,15 +57,14 @@
 
 ---
 
-## 2. Próximo passo: CI parada, D3 no servidor, decisão D12 e ensaio no servidor
+## 2. Próximo passo: CI parada, respostas da D3 e ensaio no servidor
 
 - **CI parada pela cobrança do GitHub:** continua assim até o mantenedor regularizar o pagamento (informado em 2026-12-23). Os jobs param em 2 s, com "The job was not started because your account is locked due to a billing issue", então o vermelho nos PRs não diz nada sobre o código. Até lá, rode as verificações do `ci.yml` localmente antes de cada PR. Depois do pagamento, rode a CI na `Developer`: o que entrou nesse período ainda não passou por ela.
 - **Revisão independente da F07: feita**, sem achado alto ou médio ([relatório](reviews/2026-12-23-feat-web-f07-e2e-acessibilidade.md)). Os dois achados baixos foram corrigidos no PR #52, revisado depois do merge por duas sessões, sem achados ([primeira](reviews/2026-12-23-fix-web-refresh-race-deadline.md), [segunda](reviews/2026-12-23-fix-web-refresh-race-deadline-2.md)). Nada pendente.
 - **Próxima tarefa do plano: F08** (corte), que depende do robô de recrutamento (seção 3) e do ensaio no servidor (seção 5).
 - **Sincronizar de novo as competências com chamados** (operação, não código): desde a D10, a sync lê o responsável do chamado em `userResponsableName`. Os chamados gravados antes continuam "Não informado" até a competência deles ser sincronizada de novo, e só então a busca por responsável os acha. Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
-- **Decisão D12 (seção 4):** busca livre na triagem do Recrutamento. Veio da F04 do módulo e não bloqueia a próxima tarefa.
 - **Branch padrão do GitHub:** mude para `Developer` (Settings → General → Default branch). O PR #18 entrou na `main` porque o link de PR que o `git push` mostra abre contra a branch padrão.
-- **B11** está na `Developer` (PR #11) sem a revisão independente. Ela pode ser feita a qualquer momento sobre `git diff dd33c28..3725791`. Marque o job `deploy` como obrigatório depois de corrigir o `shellcheck` (seção 3).
+- **B11** está na `Developer` (PR #11) sem a revisão independente. Ela pode ser feita a qualquer momento sobre `git diff dd33c28..3725791`. Marque o job `deploy` como obrigatório quando a CI voltar a rodar (o `shellcheck` foi corrigido no PR #51).
 - **D3, etapa 2 (seção 4, "D3, etapa 2: respostas pendentes"):** o comando `auvo:ticket-fields` rodou em 2026-12-15, na competência 2026-10. Ela teve 1 chamado só, então a tabela mostrou a estrutura, sem os valores. Os campos candidatos estão identificados. Faltam cinco respostas, que você vai conferir no AuvoDesk. Outra opção é rodar o comando de novo numa competência com 3 chamados ou mais: aí a tabela mostra os valores de prioridade e de situação.
 - **Ensaio no servidor real** (seção 5), antes do corte.
 
@@ -163,7 +162,6 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 | D4 | **Ficha técnica:** o pedido manual substitui a ficha anterior sem auditoria. Deve ser auditado? | B05 | Baixo |
 | D6 | ⚠️ **Seleções antigas do recrutamento: regra provisória** (implementada no B10; `docs/spec/recrutamento.md`, "Migração (B10)"). Encerradas mantêm o id. Ativas com id fora do padrão são renomeadas, com tabela de correspondência, e o id novo é comunicado ao operador do robô. **Falta você confirmar quais seleções estarão abertas no corte**: a lista vira o parâmetro `--active-selections` da migração | B08 | Sem a lista, a migração real para nas seleções fora do padrão |
 | D7 | **Como fazer o merge dos PRs na `Developer`:** o `DEVELOPER.md` §7.3 pede *Squash and merge* e apagar a branch depois, mas os PRs #1 a #5 entraram com *merge commit*. Seguir o documento ou ajustá-lo ao que está sendo feito? | PRs #1–#5 | Baixo: os dois funcionam, mas o documento e a prática divergem |
-| D12 | **Busca livre na triagem do Recrutamento:** o legado buscava no navegador por nome, bairro, resumo e e-mail. São dados pessoais e não podem ir na URL (AGENTS §2.1), então uma busca na API teria de ir no corpo de um `POST` ou num campo que não fica no endereço. Vale a tarefa? Por quais campos? | F04 `recrutamento` | Para achar um candidato, a equipe usa seleção, critério e a ordem da triagem |
 
 ### D3, etapa 2: respostas pendentes (você confere no AuvoDesk)
 
@@ -238,7 +236,8 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 |---|---|
 | F06: limite de +15% sobre o legado (decisão: tamanhos aceitos, trava de +10% sobre a linha de base de 2026-12-21 no `bundle:check`); foco depois de cancelar um convite; conferência visual do aviso depois de "Recarregar" e do "Ver só o que … fez"; teste dos rótulos da trilha sem ler o código da API (lista `AUDIT_ACTIONS` com tipo); código de erro com descrição no histórico | F06 `admin` (PR #40) |
 | Cabeçalhos do front (CSP e `frame-ancestors`), fontes fora do Google Fonts e fonte de reserva da marca no celular (`Manrope, system-ui, sans-serif`), herdados do B11, da F01 e da F03 | F05 (PR #38) |
-| D11, busca em Processos: `GET /api/processes?q` (título, referência ou modelo, sem acentos) e `?situation` (atrasado, atenção, em dia, concluído, sem responsável), calculados no banco sobre todos os processos e com a RN-47 (RF-54) | D11 (`feat/processes-search`) |
+| D12, busca na triagem do Recrutamento: `POST /api/recruitment/candidates/search`, só de leitura, por nome, local, resumo ou e-mail, sem acentos, com os filtros e a ordem da triagem. O texto vai no corpo, por ser dado pessoal (RF-65). O CSV e os contadores não aplicam a busca | D12 (PR #56) |
+| D11, busca em Processos: `GET /api/processes?q` (título, referência ou modelo, sem acentos) e `?situation` (atrasado, atenção, em dia, concluído, sem responsável), calculados no banco sobre todos os processos e com a RN-47 (RF-54) | D11 (PR #57) |
 | D9, colunas extras do CSV de clientes: a importação preserva `attributes` quando o item não traz o campo, então o CSV não apaga o `externalId` do Auvo; o CSV continua ignorando colunas desconhecidas | D9 (PR #55) |
 | D8, busca de clientes: `GET /api/customers?q` também acha o ID de origem exato e parte da cidade, e ignora acentos no nome e na cidade (RF-20). Vale para Clientes e para a escolha de cliente em Atendimentos e Relatórios. O contato fica de fora, por ser nome de pessoa (decisão do mantenedor em 2026-12-23) | D8 (PR #54) |
 | D10, busca em Atendimentos: `GET /api/operations?q`, pelo número exato da OS ou do chamado, ou por parte do responsável ou do nome do cliente, sem maiúsculas nem acentos (o título fica de fora); campo de busca em `/records`, fora da URL. Coluna `operations.owner` (migration `0007_operations_owner`, com a cópia do `payload` aceita pelo mantenedor), gravada pela sync e pela migração do D1. O responsável do chamado vem de `userResponsableName` (campo do AuvoDesk; item da D3, etapa 3). As requisições vão para o log sem a query string | D10 (PR #36) |
