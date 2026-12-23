@@ -71,6 +71,11 @@ export const RECRUITMENT_LIMITS = {
   questionnaireBatchBytes: 4 * 1024 * 1024,
 } as const;
 
+/** Limite da busca na API (`q` até 120 caracteres). */
+export const SEARCH_MAX = 120;
+/** Candidatos por página da busca: o mesmo padrão da triagem. */
+const SEARCH_PAGE = 50;
+
 /** Os filtros da triagem, como vão para a API (ids e valores fixos: nada do candidato na URL). */
 export type TriageFilters = { selection: string; reviewStatus: string; base: Base; criterion: Criterion };
 
@@ -80,7 +85,7 @@ export type TriageFilters = { selection: string; reviewStatus: string; base: Bas
  */
 export const recruitmentKeys = {
   all: ['recruitment'] as const,
-  triage: (filters: TriageFilters) => ['recruitment', 'triage', filters] as const,
+  triage: (filters: TriageFilters, q: string) => ['recruitment', 'triage', filters, q] as const,
   summary: (selection: string, base: Base) => ['recruitment', 'summary', { selection, base }] as const,
   candidate: (id: string, base: Base) => ['recruitment', 'candidate', id, base] as const,
   assessments: (role: string) => ['recruitment', 'assessments', { role }] as const,
@@ -101,15 +106,19 @@ function triageQuery(filters: TriageFilters) {
   };
 }
 
-/** `GET /api/recruitment/candidates` (RF-62): uma página, na ordem da RN-54. */
-export function listCandidates(filters: TriageFilters, cursor: string | null): Promise<TriagePage> {
+/**
+ * Uma página da triagem, na ordem da RN-54: `GET /api/recruitment/candidates` (RF-62) ou, com texto de busca,
+ * `POST /api/recruitment/candidates/search` (RF-65), que leva o texto no corpo: é dado pessoal e não vai para a URL.
+ */
+export function listCandidates(filters: TriageFilters, q: string, cursor: string | null): Promise<TriagePage> {
+  if (q) return unwrap(api.POST('/api/recruitment/candidates/search', { body: { q, criterion: filters.criterion, limit: SEARCH_PAGE, ...triageQuery(filters), ...(cursor ? { cursor } : {}) } }));
   return unwrap(api.GET('/api/recruitment/candidates', { params: { query: { ...triageQuery(filters), ...(cursor ? { cursor } : {}) } } }));
 }
 
-export function candidatesQuery(filters: TriageFilters) {
+export function candidatesQuery(filters: TriageFilters, q: string) {
   return infiniteQueryOptions({
-    queryKey: recruitmentKeys.triage(filters),
-    queryFn: ({ pageParam }) => listCandidates(filters, pageParam),
+    queryKey: recruitmentKeys.triage(filters, q),
+    queryFn: ({ pageParam }) => listCandidates(filters, q, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
   });

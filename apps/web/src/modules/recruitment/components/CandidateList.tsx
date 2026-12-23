@@ -5,17 +5,17 @@ import { distanceLabel, educationLabel, stabilityLabel } from '../labels.ts';
 
 /**
  * Candidatos ranqueados (RF-62): a ordem, a pontuação e o grupo de distância vêm da API (RN-54); a tela só mostra.
- * "Carregar mais" traz a página seguinte, com os filtros da tela.
+ * "Carregar mais" traz a página seguinte, com a busca e os filtros da tela.
  */
-export function CandidateList({ filters, onOpen }: { filters: TriageFilters; onOpen: (id: string) => void }) {
-  const query = useInfiniteQuery(candidatesQuery(filters));
+export function CandidateList({ filters, q, onOpen }: { filters: TriageFilters; q: string; onOpen: (id: string) => void }) {
+  const query = useInfiniteQuery(candidatesQuery(filters, q));
   const rows = loadedItems(query.data);
 
   if (query.isPending) return <LoadingState label="Carregando os candidatos…" />;
   if (query.isError && !query.data) return <ErrorState error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
   if (rows.length === 0) {
     return (
-      <EmptyState title="Nenhum candidato corresponde aos filtros.">
+      <EmptyState title={q ? 'Nenhum candidato corresponde à busca e aos filtros.' : 'Nenhum candidato corresponde aos filtros.'}>
         <p>Distâncias ainda não medidas aparecem em “Distância pendente”.</p>
       </EmptyState>
     );

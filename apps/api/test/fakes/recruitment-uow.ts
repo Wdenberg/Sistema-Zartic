@@ -62,6 +62,7 @@ class FakeRecruitmentRepository implements RecruitmentRepository {
     return [...this.state().items.values()].filter((r) => r.organizationId === organizationId && r.kind === kind);
   }
 
+  /** O fake não aplica `q` (RF-65): a busca é do SQL, conferida na integração. */
   async triage(organizationId: string, filter: TriageFilter, page: PositionPage) {
     return this.rows(organizationId, 'candidate')
       .map((r) => ({ r, p: r.payload as Loose }))

@@ -13,6 +13,7 @@
 | RF-62 | Triagem de candidatos na API: filtros por seleção, etapa, base e critério de distância, na ordem da RN-54, paginada | ✅ |
 | RF-63 | Resumo da triagem (contadores da seleção) e CSV com os filtros da tela, até 2000 linhas | ✅ |
 | RF-64 | Avaliações de questionário por vaga, em ordem de vaga, nota e nome, paginadas | ✅ |
+| RF-65 | Buscar candidatos na triagem por nome, local, resumo ou e-mail, com os filtros e a ordem dela, sem o texto na URL | ✅ |
 
 ## Regras de negócio
 
@@ -30,6 +31,7 @@
 |---|---|---|
 | `GET /api/recruitment` ✅ | `recruitment:view` | `?kind&limit&cursor` → `{ items: RecruitmentItem[], nextCursor }` |
 | `GET /api/recruitment/candidates` ✅ | `recruitment:view` | Triagem (RF-62, RN-54): `?selection&reviewStatus&base&criterion&limit&cursor` → `{ items: RecruitmentTriageCandidate[], nextCursor }` |
+| `POST /api/recruitment/candidates/search` ✅ | `recruitment:view` | Triagem com busca (RF-65), só leitura: `{ q, selection?, reviewStatus?, base?, criterion?, limit?, cursor? }` → `{ items: RecruitmentTriageCandidate[], nextCursor }` |
 | `GET /api/recruitment/candidates/summary` ✅ | `recruitment:view` | `?selection&base` → `{ total, stable, directOperations, distancePending }` (RF-63) |
 | `GET /api/recruitment/candidates/export.csv` ✅ | `recruitment:view` | Os filtros da triagem, sem paginação → CSV (RF-63); acima de 2000 linhas, `422` |
 | `GET /api/recruitment/candidates/{id}` ✅ | `recruitment:view` | `?base` → `RecruitmentTriageCandidate`; `404` |
@@ -65,7 +67,7 @@
   - A pontuação e o grupo de distância saem de uma única expressão SQL sobre o `payload`, e a resposta e o CSV leem esse resultado. Valor fora do formato (migração, edição manual) conta como "a confirmar" na conta; o payload ilegível continua dando `500` ao montar a resposta.
   - `base` é `Olinda` (padrão) ou `Paiva`. `criterion`: `all` (padrão), `near` (confirmada até 10 km), `pending` (sem medição), `far` (acima de 10 km) e `stable` (vínculo de 24 meses).
   - `selection` usa o formato do id de seleção; seleção inexistente devolve lista vazia. `reviewStatus` é uma das etapas. Valor fora do formato → `400`.
-  - **Sem busca livre:** nome, local, resumo e e-mail são dados pessoais e não vão para a URL (decisão D12 do painel).
+  - **Busca livre (RF-65, D12, decidida pelo mantenedor em 2026-12-23):** nome, local, resumo e e-mail são dados pessoais e não vão para a URL, então a busca é um `POST` só de leitura, com o texto no corpo. `q` aparado, de 1 a 120 caracteres (fora disso → `400`), é parte de um dos quatro campos, sem diferenciar maiúsculas nem acentos, com `%`, `_` e `\` literais. O texto do currículo e as observações ficam de fora. Filtros, ordem e cursor são os da triagem; o cursor não leva o texto. No front, o texto fica só na tela. O resumo e o CSV não aplicam a busca, e a tela avisa.
   - Cursor opaco **por posição** (`["p", "<n>"]`), para o nome do candidato não ir para a URL. Um candidato revisado entre uma página e outra pode mudar de lugar (a tela tira os repetidos). Cursor adulterado → `400`.
 - **Resumo e CSV (RF-63):**
   - O resumo conta os candidatos da seleção (ou de todas), sem aplicar etapa e critério, como na versão Sites: `total`, `stable` (vínculo de 24 meses), `directOperations` (experiência operacional 3) e `distancePending` (sem medição até `base`).

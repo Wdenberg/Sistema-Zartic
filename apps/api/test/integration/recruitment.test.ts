@@ -456,6 +456,58 @@ describe('recrutamento (integração)', () => {
       expect(await names('?selection=selecao-inexistente')).toEqual([]);
     });
 
+    it('RF-65: busca no corpo por nome, local, resumo e e-mail, sem acentos, com os filtros e a ordem da triagem', async () => {
+      // Organização própria: os candidatos da busca não entram nas contagens dos outros testes.
+      const hr = await accept((await seedOwner(ctx, 'dona-busca@empresa.invalid')).token);
+      const key = (await seedServiceAccount(ctx, hr.organizationId, ['recruitment:import'], 'Robô da busca')).key;
+      const batch = robotBatch(
+        [
+          candidate('s1', { name: 'João Araújo', location: 'Jardim Atlântico', summary: 'Manutenção de elevadores', email: 'joao.busca@candidato.invalid', stability: 0, operations: 1, education: null }),
+          candidate('s2', { name: 'Maria 100%', location: 'Casa Caiada', summary: 'Auxiliar de manutencao predial', email: 'maria.busca@candidato.invalid', stability: 1, operations: 3, education: null, text: 'Segredo do currículo' }),
+        ],
+        'selecao-busca',
+      );
+      expect((await asService(key, 'POST', '/api/recruitment/import', batch)).statusCode).toBe(200);
+      const search = async (body: Record<string, unknown>, b: Browser = hr) => {
+        const res = await send(b, 'POST', '/api/recruitment/candidates/search', body);
+        expect(res.statusCode, res.body).toBe(200);
+        return json<TriageBody>(res);
+      };
+      const found = async (body: Record<string, unknown>, b: Browser = hr) => (await search(body, b)).items.map((c) => c.name);
+
+      expect(await found({ q: 'JOAO' })).toEqual(['João Araújo']);
+      expect(await found({ q: 'jardim atlantico' })).toEqual(['João Araújo']);
+      expect(await found({ q: 'maria.busca@' })).toEqual(['Maria 100%']);
+      expect(await found({ q: '100%' })).toEqual(['Maria 100%']);
+      // Mesma ordem da triagem (pontuação), e não a de cadastro.
+      expect(await found({ q: 'manutenção', selection: 'selecao-busca' })).toEqual(['Maria 100%', 'João Araújo']);
+      expect(await found({ q: 'manutenção', selection: 'selecao-busca', criterion: 'stable' })).toEqual(['Maria 100%']);
+      expect(await found({ q: 'joao', reviewStatus: 'Entrevistar' })).toEqual([]);
+      // O texto do currículo fica de fora.
+      expect(await found({ q: 'Segredo do currículo' })).toEqual([]);
+
+      const first = await search({ q: 'manutenção', selection: 'selecao-busca', limit: 1 });
+      expect(first.items.map((c) => c.name)).toEqual(['Maria 100%']);
+      expect(Buffer.from(first.nextCursor!, 'base64url').toString()).not.toMatch(/manuten|Maria/i);
+      expect(await found({ q: 'manutenção', selection: 'selecao-busca', limit: 1, cursor: first.nextCursor })).toEqual(['João Araújo']);
+
+      // Outra organização não acha; entradas inválidas → 400.
+      expect(await found({ q: 'joao' }, owner)).toEqual([]);
+      for (const body of [{}, { q: '   ' }, { q: 'x'.repeat(121) }, { q: 'joao', outro: 1 }, { q: 'joao', cursor: 'adulterado' }]) {
+        expect((await send(hr, 'POST', '/api/recruitment/candidates/search', body)).statusCode, JSON.stringify(body)).toBe(400);
+      }
+    });
+
+    it('RF-65: 401 sem sessão, 403 sem o escopo ou sem CSRF; recruitment:view basta', async () => {
+      const url = '/api/recruitment/candidates/search';
+      expect((await send(null, 'POST', url, { q: 'joao' })).statusCode).toBe(401);
+      const outsider = await member('fora-busca@empresa.invalid', { customers: 'edit' });
+      expect((await send(outsider, 'POST', url, { q: 'joao' })).statusCode).toBe(403);
+      const reader = await member('leitura-busca@empresa.invalid', { recruitment: 'view' });
+      expect((await send(reader, 'POST', url, { q: 'joao' })).statusCode).toBe(200);
+      expect((await send({ ...reader, csrf: 'invalido' }, 'POST', url, { q: 'joao' })).statusCode).toBe(403);
+    });
+
     it('pagina por posição sem repetir; o cursor não leva dado do candidato; entradas inválidas → 400', async () => {
       const seen: string[] = [];
       let url: string | null = '/api/recruitment/candidates?limit=2';
