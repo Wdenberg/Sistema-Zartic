@@ -86,6 +86,12 @@ const isoOrNull = (v: unknown, timeZone: string) => {
   return text ? (parseZonedDateTime(text, timeZone)?.toISOString() ?? null) : null;
 };
 
+/** Chamado da OS. O Auvo manda 0 quando a OS não tem chamado. */
+export function linkedTicketId(v: unknown): string | null {
+  const id = clean(v, 80);
+  return id === '' || id === '0' ? null : id;
+}
+
 /** OS ligadas ao chamado: `taskIds` do AuvoDesk (lista de números) ou, sem ele, `tasks[].taskID` da versão Sites. */
 function ticketTaskIds(raw: Record<string, unknown>): string[] {
   const ids = Array.isArray(raw.taskIds)
@@ -167,7 +173,7 @@ export function normalizeOperation(kind: OperationKind, input: unknown, opts: No
       checkInAt: kind === 'task' ? isoOrNull(raw.checkInDate, opts.timeZone) : null,
       system: kind === 'task' ? clean(raw.taskTypeDescription) || 'A classificar' : 'A classificar',
       linkedTaskIds: kind === 'ticket' ? ticketTaskIds(raw) : [],
-      ticketId: clean(raw.ticketId, 80) || null,
+      ticketId: linkedTicketId(raw.ticketId),
       customerSourceId,
       needsMapping: ticket?.needsMapping ?? true,
     },

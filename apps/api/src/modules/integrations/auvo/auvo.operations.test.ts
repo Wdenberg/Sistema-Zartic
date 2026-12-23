@@ -69,6 +69,12 @@ describe('normalizeOperation', () => {
     expect(op).toMatchObject({ closedAt: null, payload: { firstAt: null, slaDue: null, priority: null, needsMapping: true } });
   });
 
+  it('OS sem chamado: o Auvo manda `ticketId` 0, que vira vazio', () => {
+    const ticketOf = (ticketId: unknown) => normalizeOperation('task', rawAuvoTask(13, { ticketId }), opts).payload.ticketId;
+    expect([0, '0', '', null].map(ticketOf)).toEqual([null, null, null, null]);
+    expect(ticketOf(826)).toBe('826');
+  });
+
   describe('etapa, encerramento e prazo do chamado (RN-27, D3)', () => {
     // Abertura: segunda, 05/10/2026, 14h em São Paulo. A leitura é depois do encerramento.
     const late = { ...opts, now: new Date('2026-12-01T12:00:00Z') };

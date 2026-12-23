@@ -5,7 +5,7 @@ import type { UserPrincipal } from '../../access/principal.js';
 import { AuvoError, type AuvoCredentials } from './auvo.client.js';
 import { normalizeAuvoCustomer } from './auvo.customers.js';
 import type { AuvoGateway } from './auvo.gateway.js';
-import { kindOf, normalizeOperation, technicalDetail, type NormalizedOperation, type OperationResource, type TechnicalDetail } from './auvo.operations.js';
+import { kindOf, linkedTicketId, normalizeOperation, technicalDetail, type NormalizedOperation, type OperationResource, type TechnicalDetail } from './auvo.operations.js';
 import type { AuvoUnitOfWork } from './auvo.repository.js';
 import type { AuvoCredentialsInput, AuvoCustomersPreviewDto, AuvoStatusDto } from './auvo.schemas.js';
 
@@ -103,7 +103,7 @@ export class AuvoService {
     return {
       taskId: idText(raw.taskID),
       customerSourceId: idText(raw.customerId),
-      ticketId: idText(raw.ticketId),
+      ticketId: linkedTicketId(raw.ticketId),
       detail: technicalDetail(raw, { timeZone: this.timeZone, now: this.clock() }),
     };
   }

@@ -125,6 +125,12 @@ export const listOperationsQuerySchema = z.object({
 });
 export type ListOperationsQuery = z.infer<typeof listOperationsQuerySchema>;
 
-export const operationListSchema = z.object({ items: z.array(operationSchema), nextCursor: z.string().nullable() }).meta({ id: 'OperationList' });
+export const operationListSchema = z
+  .object({
+    items: z.array(operationSchema),
+    nextCursor: z.string().nullable(),
+    total: z.number().int().nullable().describe('Atendimentos do filtro, em todas as páginas. Só na primeira página; com `cursor`, `null`.'),
+  })
+ .meta({ id: 'OperationList' });
 
 export const operationIdParamsSchema = z.object({ id: z.uuid() });

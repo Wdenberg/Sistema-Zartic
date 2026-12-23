@@ -67,6 +67,14 @@ export function loadedOperations(data: InfiniteData<OperationPage> | undefined):
   return data?.pages.flatMap((page) => page.items) ?? [];
 }
 
+/** "176 chamados encontrados, 50 na tela". O total vem da primeira página e vale para todas. */
+export function totalLabel(total: number, shown: number, filters: Pick<OperationFilters, 'kind' | 'situation'>): string {
+  const [one, many, found] =
+    filters.kind === 'task' ? ['visita', 'visitas', 'encontrada'] : filters.kind === 'ticket' || filters.situation ? ['chamado', 'chamados', 'encontrado'] : ['registro', 'registros', 'encontrado'];
+  const text = `${total.toLocaleString('pt-BR')} ${total === 1 ? one : many} ${found}${total === 1 ? '' : 's'}`;
+  return shown < total ? `${text}, ${shown.toLocaleString('pt-BR')} na tela` : text;
+}
+
 /**
  * `POST /api/operations/{id}/technical-detail` (RF-33): lê a ficha da OS no Auvo (somente leitura) e grava no
  * atendimento, no lugar da anterior. Só para tarefa: chamado → `422`. Devolve o atendimento atualizado.

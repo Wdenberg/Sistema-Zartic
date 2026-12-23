@@ -11,7 +11,7 @@ import { uuidOrNull } from '../../../lib/uuid.ts';
 import { EmptyState, ErrorState, LoadingState, LoadMore } from '../../../components/States.tsx';
 import { integrationsKeys } from '../../integrations/api.ts';
 import { SyncSummary } from '../../integrations/components/SyncCoverage.tsx';
-import { loadedOperations, operationsKeys, operationsQuery, SEARCH_MAX, type Operation, type OperationFilters, type OperationKind, type TicketSituation } from '../api.ts';
+import { loadedOperations, operationsKeys, operationsQuery, SEARCH_MAX, totalLabel, type Operation, type OperationFilters, type OperationKind, type TicketSituation } from '../api.ts';
 import { CustomerFilter } from '../components/CustomerFilter.tsx';
 import { OperationDialog } from '../components/OperationDialog.tsx';
 import { OperationList } from '../components/OperationList.tsx';
@@ -77,6 +77,7 @@ export function RecordsPage({ me }: { me: Me }) {
   const [chosenName, setChosenName] = useState<{ id: string; name: string } | null>(null);
   const [open, setOpen] = useState<Operation | null>(null);
   const list = loadedOperations(operations.data);
+  const total = operations.data?.pages[0]?.total ?? null;
   const filtered = kind !== null || from !== '' || to !== '' || customerId !== null || situation !== null || q !== '';
   const searching = operations.isPlaceholderData || search.trim() !== q;
   const canFilterCustomer = hasScope(me.scopes, 'customers') || hasScope(me.scopes, 'reports');
@@ -236,6 +237,7 @@ export function RecordsPage({ me }: { me: Me }) {
             )
           ) : (
             <>
+              {total !== null && !searching && <p className="data-note">{totalLabel(total, list.length, filters)}</p>}
               <OperationList operations={list} now={now} onOpen={setOpen} />
               <p className="data-note">Chamados e visitas são registros separados: uma visita não conclui um chamado.</p>
               <LoadMore

@@ -1,0 +1,2 @@
+- Atendimentos (`docs/spec/auvo-atendimentos.md`, RF-35): `GET /api/operations` devolve `total`, a quantidade do filtro em todas as páginas (só na primeira página), e a tela o mostra acima da lista.
+- OS sem chamado: o `ticketId` 0 do Auvo vira `null`, inclusive nos atendimentos já gravados. A janela mostrava "Chamado vinculado 0".

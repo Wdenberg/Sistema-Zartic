@@ -332,7 +332,7 @@ describe('sincronização', () => {
     stubIntegrations(EDIT, { extra: (request, url) => (isSync(request, url) ? run.promise : undefined) });
     const { client } = renderAt('/integrations', <AppRoutes />);
     const listKey = operationsKeys.list({ kind: null, from: '', to: '', customerId: null, situation: null, q: '' });
-    client.setQueryData(listKey, { pages: [{ items: [], nextCursor: null }], pageParams: [null] });
+    client.setQueryData(listKey, { pages: [{ items: [], nextCursor: null, total: 0 }], pageParams: [null] });
 
     const box = await start('tasks');
 

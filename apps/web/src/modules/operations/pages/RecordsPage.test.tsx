@@ -7,7 +7,7 @@ import { apiError, callsOf, deferred, json, stubModuleApi, type Route } from '..
 import { installDialogPolyfill } from '../../../test/dialog.ts';
 import { renderAt, setBrowserPath } from '../../../test/render.tsx';
 import type { SyncState } from '../../integrations/api.ts';
-import type { Operation } from '../api.ts';
+import { totalLabel, type Operation } from '../api.ts';
 
 /**
  * Atendimentos (F04, ADR-013 §2.8): lista com carga, vazio e erro; filtros de tipo, período e cliente na API, com
@@ -70,7 +70,7 @@ const operation = (overrides: Partial<Operation>): Operation => {
   };
 };
 
-const page = (items: Operation[], nextCursor: string | null = null) => json(200, { items, nextCursor });
+const page = (items: Operation[], nextCursor: string | null = null, total: number | null = items.length) => json(200, { items, nextCursor, total });
 const isList = (request: Request, url: URL) => request.method === 'GET' && url.pathname === '/api/operations';
 const isSyncState = (request: Request, url: URL) => request.method === 'GET' && url.pathname === '/api/integrations/auvo/sync-state';
 
@@ -334,6 +334,26 @@ describe('filtros', () => {
       fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: '' } });
     });
     await waitFor(() => expect(location()).toBe('/records?to=2026-11-30'));
+  });
+
+  it('total do filtro: vem da primeira página e continua depois de "Carregar mais"', async () => {
+    stubRecords(VIEW, (request, url) =>
+      !isList(request, url)
+        ? undefined
+        : url.searchParams.get('cursor')
+          ? page([operation({ title: 'Segunda' })], null, null)
+          : page([operation({ title: 'Primeira' })], 'c1', 2),
+    );
+    renderAt('/records', <AppRoutes />);
+    expect(await screen.findByText('2 registros encontrados, 1 na tela')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Carregar mais/ }));
+    expect(await screen.findByText('2 registros encontrados')).toBeTruthy();
+  });
+
+  it('total: a palavra segue o filtro', () => {
+    expect(totalLabel(1176, 50, { kind: 'ticket', situation: null })).toBe('1.176 chamados encontrados, 50 na tela');
+    expect(totalLabel(1, 1, { kind: null, situation: 'late' })).toBe('1 chamado encontrado');
+    expect(totalLabel(1, 1, { kind: 'task', situation: null })).toBe('1 visita encontrada');
   });
 
   it('situação do chamado (D3): vai para a URL e a API; some com "Visitas / tarefas"; valor desconhecido é ignorado', async () => {
