@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-23 (F07 na `Developer`, PR #49, com as correções da revisão no PR #52; decisões D8, D9, D11 e D12 implementadas, PRs #54 a #57; CI parada pela cobrança do GitHub; F06 concluída: os sete módulos na `Developer`, PRs #40 e #42 a #47, com a trava do bundle; F05, PR #38; D10, PR #36; F04 concluída, PR #34; D3: respostas da etapa 2 pendentes no AuvoDesk) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-23 (F07 na `Developer`, PR #49, com as correções da revisão no PR #52; decisões D8, D9, D11 e D12 implementadas, PRs #54 a #57; CI parada pela cobrança do GitHub; F06 concluída: os sete módulos na `Developer`, PRs #40 e #42 a #47, com a trava do bundle; F05, PR #38; D10, PR #36; F04 concluída, PR #34; D3 concluída, PRs #29, #59 e #60, conferida com dezembro de 2026) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -57,7 +57,7 @@
 
 ---
 
-## 2. Próximo passo: CI parada, etapa 3 da D3 e ensaio no servidor
+## 2. Próximo passo: CI parada e ensaio no servidor
 
 - **CI parada pela cobrança do GitHub:** continua assim até o mantenedor regularizar o pagamento (informado em 2026-12-23). Os jobs param em 2 s, com "The job was not started because your account is locked due to a billing issue", então o vermelho nos PRs não diz nada sobre o código. Até lá, rode as verificações do `ci.yml` localmente antes de cada PR. Depois do pagamento, rode a CI na `Developer`: o que entrou nesse período ainda não passou por ela.
 - **Revisão independente da F07: feita**, sem achado alto ou médio ([relatório](reviews/2026-12-23-feat-web-f07-e2e-acessibilidade.md)). Os dois achados baixos foram corrigidos no PR #52, revisado depois do merge por duas sessões, sem achados ([primeira](reviews/2026-12-23-fix-web-refresh-race-deadline.md), [segunda](reviews/2026-12-23-fix-web-refresh-race-deadline-2.md)). Nada pendente.
@@ -65,7 +65,7 @@
 - **Sincronizar de novo as competências com chamados** (operação, não código): desde a D10, a sync lê o responsável do chamado em `userResponsableName`. Os chamados gravados antes continuam "Não informado" até a competência deles ser sincronizada de novo, e só então a busca por responsável os acha. Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
 - **Branch padrão do GitHub:** mude para `Developer` (Settings → General → Default branch). O PR #18 entrou na `main` porque o link de PR que o `git push` mostra abre contra a branch padrão.
 - **B11** está na `Developer` (PR #11) sem a revisão independente. Ela pode ser feita a qualquer momento sobre `git diff dd33c28..3725791`. Marque o job `deploy` como obrigatório quando a CI voltar a rodar (o `shellcheck` foi corrigido no PR #51).
-- **D3, etapa 2 (seção 4, "D3, etapa 2"):** o comando `auvo:ticket-fields` rodou em 2026-12-15, na competência 2026-10. Ela teve 1 chamado só, então a tabela mostrou a estrutura, sem os valores. As regras foram decididas em 2026-12-23, e os valores da API foram vistos na competência 2026-12. A próxima é a etapa 3 (seção 3).
+- **D3 concluída** e conferida com dados reais (seção 4). Falta sincronizar as competências antigas (seção 3) e decidir a D13.
 - **Ensaio no servidor real** (seção 5), antes do corte.
 
 ---
@@ -130,10 +130,11 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 ### Anexos órfãos (B07, sem tarefa definida)
 - [ ] Se apagar o arquivo do armazenamento falhar, a remoção vale e o arquivo fica no disco, só com o log `process_file_object_delete_failed`. Não há rotina de limpeza, e o backup também copia esses arquivos.
 
-### D3, etapa 3 — mapeamento dos chamados (pronta para começar)
+### D3, etapa 3 — mapeamento dos chamados (feita; falta sincronizar os meses antigos)
 - [x] **Campos que a sync lia com o nome do sistema antigo:** a situação do chamado vem de `statusDescription` e as OS vinculadas de `taskIds` (branch `fix/auvo-ticket-fields`). Os chamados já gravados se corrigem ao sincronizar a competência de novo.
 - [x] **Mapeamento decidido na etapa 2:** etapa, encerramento, primeiro atendimento, prioridade e prazo do chamado, com a migration 0008 (`stage`, `first_at`, `sla_due`), o filtro de situação em Atendimentos e a RN-27 reescrita (branch `feat/ticket-sla`).
-- [ ] **Depois do merge:** sincronizar de novo as competências passadas, para os chamados antigos ganharem os campos (operação, não migration). A mesma sincronização corrige o responsável que a D10 passou a ler.
+- [ ] **Sincronizar de novo as competências passadas** (dezembro de 2026 feito em 2026-12-23), para os chamados antigos ganharem os campos (operação, não migration). A mesma sincronização corrige o responsável que a D10 passou a ler.
+- [ ] **OS sem chamado mostra "Chamado vinculado 0":** o Auvo manda `ticketId` 0 quando a OS não tem chamado (255 das 462 OS de dezembro). Ler 0 como vazio na sincronização e na ficha técnica. Só aparência: nenhum chamado tem o número 0.
 
 ### Futuro (sem tarefa definida)
 - [ ] **API sem cookie de refresh, [ADR-018](ADR/018-csrf-refresh-logout-sem-sessao.md) (proposto, prioridade baixa):**
@@ -156,12 +157,12 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 | # | Decisão | Origem | Impacto se adiar |
 |---|---|---|---|
 | D1 | **CSV do relatório (RNF-11):** o motivo do plano sugerido inclui trecho do relato do Auvo, e há campos extraídos do questionário. Isso pode expor dados de moradores? Manter, resumir ou remover? | B06 | Risco de privacidade em arquivo enviado a clientes |
-| D3 | **Chamados (needsMapping):** qual campo do AuvoDesk é o primeiro atendimento, qual é o encerramento, e qual é a regra de SLA por prioridade? Enquanto não houver definição, o SLA de chamados fica "A conferir". **Etapa 1 feita (PR #29) e rodada em 2026-12-15:** campos candidatos identificados. **Regras decididas em 2026-12-23** e valores da API conferidos (abaixo, "D3, etapa 2"). O mapeamento (etapa 3) vem depois (seção 3) | B05, B06, F04 `atendimentos-integracoes` | Relatório sem SLA de chamados. Em Atendimentos, todo chamado aparece "A conferir", e os filtros de situação do legado ("Em aberto", "Atrasados", "Concluídos") não voltam |
+| D13 | **Chamado aberto depois da visita:** em 34 dos 176 encerrados de dezembro, o check-in da OS ligada é anterior à abertura do chamado. Hoje eles ficam sem primeiro atendimento e fora da conta do prazo. Manter assim ou contar como atendidos no prazo? | Conferência da D3 | Baixo: não aparecem como atrasados |
 | D4 | **Ficha técnica:** o pedido manual substitui a ficha anterior sem auditoria. Deve ser auditado? | B05 | Baixo |
 | D6 | ⚠️ **Seleções antigas do recrutamento: regra provisória** (implementada no B10; `docs/spec/recrutamento.md`, "Migração (B10)"). Encerradas mantêm o id. Ativas com id fora do padrão são renomeadas, com tabela de correspondência, e o id novo é comunicado ao operador do robô. **Falta você confirmar quais seleções estarão abertas no corte**: a lista vira o parâmetro `--active-selections` da migração | B08 | Sem a lista, a migração real para nas seleções fora do padrão |
 | D7 | **Como fazer o merge dos PRs na `Developer`:** o `DEVELOPER.md` §7.3 pede *Squash and merge* e apagar a branch depois, mas os PRs #1 a #5 entraram com *merge commit*. Seguir o documento ou ajustá-lo ao que está sendo feito? | PRs #1–#5 | Baixo: os dois funcionam, mas o documento e a prática divergem |
 
-### D3, etapa 2: decisões e valores da API (concluída)
+### D3: decisões, valores da API e conferência (concluída)
 
 Decidido pelo mantenedor em 2026-12-23:
 
@@ -182,6 +183,8 @@ Visto na tela do AuvoDesk em 2026-12-23: 434 chamados no filtro de um ano (344 f
 - `endDate`: preenchido nos 243, inclusive nos 54 em aberto. **Só vale como encerramento com `statusType` = "Encerramento"**, e se não for anterior à abertura;
 - `taskIds`: 179 dos 243 têm OS ligada;
 - `sla` zerado, `userResponsableName` e `requestTypeDescription` vazios em todos: o prazo é calculado aqui, o responsável fica "Não informado" e não há tipo de chamado para mostrar.
+
+**Conferência com dados reais** (dezembro de 2026, sincronizado em 2026-12-23, contado no banco): 244 chamados, com 176 encerrados, 55 em aberto e 13 cancelados, e nenhum "A conferir". Dos encerrados, 98 foram atendidos no prazo, 29 fora dele e 49 não têm primeiro atendimento (34 deles pela D13). Em aberto, 28 estão atrasados. O primeiro atendimento de um chamado foi comparado com o check-in da ficha da OS dele, e é igual.
 
 ---
 
@@ -235,6 +238,7 @@ Nenhum teste automatizado chama o Auvo real nem o bucket de homologação, por r
 |---|---|
 | F06: limite de +15% sobre o legado (decisão: tamanhos aceitos, trava de +10% sobre a linha de base de 2026-12-21 no `bundle:check`); foco depois de cancelar um convite; conferência visual do aviso depois de "Recarregar" e do "Ver só o que … fez"; teste dos rótulos da trilha sem ler o código da API (lista `AUDIT_ACTIONS` com tipo); código de erro com descrição no histórico | F06 `admin` (PR #40) |
 | Cabeçalhos do front (CSP e `frame-ancestors`), fontes fora do Google Fonts e fonte de reserva da marca no celular (`Manrope, system-ui, sans-serif`), herdados do B11, da F01 e da F03 | F05 (PR #38) |
+| D3, prazo dos chamados: situação, encerramento, prioridade, primeiro atendimento (check-in da OS ligada) e prazo, com o filtro de situação em Atendimentos e a migration 0008 (RN-27, RF-35) | D3 (PRs #59 e #60) |
 | D12, busca na triagem do Recrutamento: `POST /api/recruitment/candidates/search`, só de leitura, por nome, local, resumo ou e-mail, sem acentos, com os filtros e a ordem da triagem. O texto vai no corpo, por ser dado pessoal (RF-65). O CSV e os contadores não aplicam a busca | D12 (PR #56) |
 | D11, busca em Processos: `GET /api/processes?q` (título, referência ou modelo, sem acentos) e `?situation` (atrasado, atenção, em dia, concluído, sem responsável), calculados no banco sobre todos os processos e com a RN-47 (RF-54) | D11 (PR #57) |
 | D9, colunas extras do CSV de clientes: a importação preserva `attributes` quando o item não traz o campo, então o CSV não apaga o `externalId` do Auvo; o CSV continua ignorando colunas desconhecidas | D9 (PR #55) |
