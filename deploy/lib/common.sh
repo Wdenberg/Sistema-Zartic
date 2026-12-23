@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Funções comuns dos scripts de operação do Zartic 360° (B11). Carregado com `. deploy/lib/common.sh`.
 #
 # Configuração do servidor em deploy/ops.env (modelo: deploy/ops.env.example; não versionado, permissão 600).

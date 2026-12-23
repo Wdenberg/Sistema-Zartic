@@ -37,6 +37,7 @@ chmod 700 "$BACKUP_DIR"
 mkdir "$partial"
 
 log "backup $stamp: pg_dump"
+# shellcheck disable=SC2016 # as variáveis são do contêiner: quem as expande é o sh de lá
 compose exec -T postgres sh -c 'exec pg_dump --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --format=custom --no-owner --no-privileges' \
   > "$partial/db.dump"
 [ -s "$partial/db.dump" ] || fail "pg_dump vazio"
