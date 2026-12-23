@@ -551,4 +551,39 @@ describe('CSV e impressão', () => {
     expect(seen).toEqual([{ title: 'Zartic 360° · Relatório técnico', count: expect.stringMatching(/^2 de 2 OS/) as unknown as string }]);
     expect(document.title).toBe(title);
   });
+
+  it('RN-70: texto da ficha sem conferência aparece na tela e não vai para a impressão; o conferido vai', async () => {
+    const secret = 'Moradora Fictícia do apto 101';
+    const report = fakeReport();
+    const task = report.analysis.tasks[0]!;
+    task.pendingEvidence = `Pendência: ${secret}`;
+    Object.assign(report.analysis.occurrences[0]!, { type: 'corrective', location: `L ${secret}`, equipment: `E ${secret}`, diagnosis: `D ${secret}`, service: `S ${secret}`, tests: `T ${secret}` });
+    report.analysis.locations[0]!.label = `L ${secret}`;
+    report.analysis.actions[1]!.reason = `Plano sugerido. Evidência: ${task.pendingEvidence} · Aprovação do cliente`;
+    report.analysis.actions.push({ ...report.analysis.actions[1]!, reason: `Motivo em outro formato: ${secret}` });
+    report.analysis.issues.push({ operationId: PREVENTIVE_ID, severity: 'yellow', title: 'Possível pendência', detail: task.pendingEvidence });
+    report.analysis.cases.push({ ...report.analysis.cases[0]!, key: PREVENTIVE_ID, operationIds: [CORRECTIVE_ID, PREVENTIVE_ID] });
+    report.operations[0]!.technicalDetail = {
+      collectedAt: '2026-11-06T12:00:00.000Z',
+      report: `Relato: ${secret}`,
+      answers: [{ question: 'Observação', answer: secret }],
+      times: [],
+    } as unknown as Report['operations'][number]['technicalDetail'];
+    stubReports(VIEW, () => report);
+    renderAt(NOVEMBER, <AppRoutes />);
+    const paper = await openDocument();
+
+    expect(paper.textContent).toContain(`D ${secret}`);
+    expect(paper.textContent).toContain(`Relato: ${secret}`);
+
+    // O que sobra na impressão: a folha de estilo tira `.report-screen-only` (o E2E confere no navegador).
+    const printed = paper.cloneNode(true) as HTMLElement;
+    for (const element of printed.querySelectorAll('.report-screen-only')) element.remove();
+    expect(printed.textContent).not.toContain('Moradora');
+    expect(printed.textContent).toContain('Plano sugerido. Evidência: A conferir na ficha · Aprovação do cliente');
+    expect(printed.textContent).toContain('Preventiva mensal de CFTV');
+    expect(printed.textContent).toContain('Engrenagem gasta');
+    expect(printed.textContent).toContain('Portaria social');
+    expect(printed.textContent).toContain('Motor no fim da vida útil');
+  });
 });

@@ -151,7 +151,6 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 
 | # | Decisão | Origem | Impacto se adiar |
 |---|---|---|---|
-| D1 | **CSV do relatório (RNF-11):** o motivo do plano sugerido inclui trecho do relato do Auvo, e há campos extraídos do questionário. Isso pode expor dados de moradores? Manter, resumir ou remover? | B06 | Risco de privacidade em arquivo enviado a clientes |
 | D13 | **Chamado aberto depois da visita:** em 34 dos 176 encerrados de dezembro, o check-in da OS ligada é anterior à abertura do chamado. Hoje eles ficam sem primeiro atendimento e fora da conta do prazo. Manter assim ou contar como atendidos no prazo? | Conferência da D3 | Baixo: não aparecem como atrasados |
 | D4 | **Ficha técnica:** o pedido manual substitui a ficha anterior sem auditoria. Deve ser auditado? | B05 | Baixo |
 | D7 | **Como fazer o merge dos PRs na `Developer`:** o `DEVELOPER.md` §7.3 pede *Squash and merge* e apagar a branch depois, mas os PRs #1 a #5 entraram com *merge commit*. Seguir o documento ou ajustá-lo ao que está sendo feito? | PRs #1–#5 | Baixo: os dois funcionam, mas o documento e a prática divergem |
@@ -233,6 +232,7 @@ Falta:
 |---|---|
 | F06: limite de +15% sobre o legado (decisão: tamanhos aceitos, trava de +10% sobre a linha de base de 2026-12-21 no `bundle:check`); foco depois de cancelar um convite; conferência visual do aviso depois de "Recarregar" e do "Ver só o que … fez"; teste dos rótulos da trilha sem ler o código da API (lista `AUDIT_ACTIONS` com tipo); código de erro com descrição no histórico | F06 `admin` (PR #40) |
 | Cabeçalhos do front (CSP e `frame-ancestors`), fontes fora do Google Fonts e fonte de reserva da marca no celular (`Manrope, system-ui, sans-serif`), herdados do B11, da F01 e da F03 | F05 (PR #38) |
+| D1, privacidade do relatório: texto copiado da ficha Auvo só sai no CSV e na impressão/PDF depois de conferido; antes disso, sai "A conferir na ficha" (RN-70). Na tela nada muda, e o título da OS continua saindo (decisão do mantenedor em 2026-12-23) | D1 (`fix/report-unreviewed-text`) |
 | D3, prazo dos chamados: situação, encerramento, prioridade, primeiro atendimento (check-in da OS ligada) e prazo, com o filtro de situação em Atendimentos e a migration 0008 (RN-27, RF-35) | D3 (PRs #59 e #60) |
 | D12, busca na triagem do Recrutamento: `POST /api/recruitment/candidates/search`, só de leitura, por nome, local, resumo ou e-mail, sem acentos, com os filtros e a ordem da triagem. O texto vai no corpo, por ser dado pessoal (RF-65). O CSV e os contadores não aplicam a busca | D12 (PR #56) |
 | D11, busca em Processos: `GET /api/processes?q` (título, referência ou modelo, sem acentos) e `?situation` (atrasado, atenção, em dia, concluído, sem responsável), calculados no banco sobre todos os processos e com a RN-47 (RF-54) | D11 (PR #57) |

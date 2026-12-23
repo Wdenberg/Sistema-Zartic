@@ -374,6 +374,9 @@ function taskType(w: Work): ReviewType {
   return /preventiv/.test(name) ? 'preventive' : /corretiv/.test(name) ? 'corrective' : name && name !== 'a classificar' ? 'other' : 'unknown';
 }
 
+/** Início do motivo do plano sugerido (RN-39). Depois dele vem o texto da ficha, que só sai do sistema conferido (RN-70). */
+export const SUGGESTED_PLAN_PREFIX = 'Plano sugerido. Evidência: ';
+
 function suggestedLocation(w: Work): string {
   const text = norm(w.rec.title);
   const places = PLACES.filter(([key]) => text.includes(key));
@@ -825,7 +828,7 @@ export function analyze(input: AnalyzeInput): ReportAnalysis {
         operationId: t.rec.id,
         description,
         owner,
-        reason: `Plano sugerido. Evidência: ${t.pendingEvidence} · ${dependency}`,
+        reason: `${SUGGESTED_PLAN_PREFIX}${t.pendingEvidence} · ${dependency}`,
         status: 'open',
         dueAt: null,
         priority: 'high',

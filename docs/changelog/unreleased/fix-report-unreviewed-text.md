@@ -1,0 +1,1 @@
+- Relatórios (`docs/spec/relatorios.md`, RN-70 nova, RF-43, RNF-11): texto copiado da ficha Auvo sem conferência não sai mais no CSV nem na impressão/PDF; aparece "A conferir na ficha". Na tela nada muda. Decisão D1 do mantenedor (2026-12-23).

@@ -178,3 +178,6 @@ export function ledgerRows(report: Report, operations: ReadonlyMap<string, Repor
 export function operationNumber(operations: ReadonlyMap<string, ReportOperation>, operationId: string): string {
   return operations.get(operationId)?.sourceId ?? 'não localizada';
 }
+
+/** Início do motivo do plano sugerido, como a API o escreve (RN-39); depois dele vem o texto da ficha. */
+export const SUGGESTED_PLAN_PREFIX = 'Plano sugerido. Evidência: ';

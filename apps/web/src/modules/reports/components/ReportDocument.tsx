@@ -68,6 +68,12 @@ export function ReportDocument({
       <div className="report-watermark">
         {watermark} · {analysis.totals.reviewed}/{analysis.totals.count} fichas conferidas
       </div>
+      {analysis.quality.unreviewed > 0 && (
+        <p className="report-screen-only report-provenance">
+          No PDF e no CSV, os textos copiados das fichas ainda não conferidas saem como “A conferir na ficha”. Confira as fichas antes de enviar o
+          relatório ao cliente.
+        </p>
+      )}
       <div className="report-identification">
         <div>
           <small>Identificação</small>

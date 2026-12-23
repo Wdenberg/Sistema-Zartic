@@ -302,5 +302,49 @@ describe('ReportsService', () => {
       expect(lines.at(-2)).toBe('"CONCLUSAO TECNICA";"Tudo conferido"');
       expect(content).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}/);
     });
+
+    it('RN-70: texto da ficha sem conferência sai como "A conferir na ficha"; conferido, sai o da revisão', async () => {
+      const answers = [
+        ['Local específico', 'Apto 101 da Moradora Fictícia'],
+        ['Equipamento atendido', 'Interfone da Moradora Fictícia'],
+        ['Diagnóstico', 'Moradora Fictícia relatou ruído'],
+        ['Serviço executado', 'Ajuste pedido pela Moradora Fictícia'],
+        ['Testes realizados', 'Chamada com a Moradora Fictícia'],
+      ].map(([question, answer]) => ({ question, answer }));
+      const detail = (report: string, extra: { question: string; answer: string }[] = []) => ({
+        collectedAt: '2026-10-20T12:00:00.000Z',
+        report,
+        answers: [...answers, ...extra],
+        times: [],
+      });
+      const add = (n: number, day: string, technicalDetail: unknown) =>
+        uow.addOperation({
+          id: OP(n),
+          organizationId: ORG_A,
+          customerId: CUSTOMER,
+          sourceId: String(9000 + n),
+          scheduledAt: new Date(`2026-10-${day}T12:00:00Z`),
+          payload: { title: `Interfone ${n}`, owner: 'Técnico Fictício', finished: true },
+          technicalDetail,
+        });
+      add(20, '12', detail('Aguardando a Moradora Fictícia liberar o acesso.')); // pendência tirada do relato livre
+      add(21, '13', detail('', [{ question: 'Pendência', answer: 'Trocar a peça com a Moradora Fictícia' }])); // e do questionário
+
+      // Na tela, o texto continua: é com ele que a ficha é conferida.
+      expect(JSON.stringify((await service.get(principal(), CUSTOMER, OCTOBER)).analysis)).toContain('Moradora Fictícia');
+
+      const before = (await service.exportCsv(principal(), CUSTOMER, OCTOBER)).content;
+      expect(before).not.toContain('Moradora');
+      const row = before.split('\r\n').find((l) => l.startsWith('"9020";'));
+      expect(row).toContain('"A conferir na ficha";"A conferir na ficha";"Interfone 20";"A conferir na ficha";"A conferir na ficha";"A conferir na ficha"');
+      expect(before.match(/"Plano sugerido\. Evidência: A conferir na ficha · [^"]+"/g)?.length).toBeGreaterThanOrEqual(2);
+      // Campo que a ficha não traz continua como estava.
+      expect(before.split('\r\n').find((l) => l.startsWith('"9001";'))).not.toContain('A conferir na ficha');
+
+      await service.saveReview(principal(), OP(20), review({ occurrences: [{ system: 'Interfonia', location: 'Bloco A', diagnosis: 'Ruído na linha', result: 'normalized' }] }));
+      const after = (await service.exportCsv(principal(), CUSTOMER, OCTOBER)).content;
+      expect(after).not.toContain('Moradora');
+      expect(after.split('\r\n').find((l) => l.startsWith('"9020";'))).toMatch(/"Bloco A".*"Ruído na linha"/);
+    });
   });
 });

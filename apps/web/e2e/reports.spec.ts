@@ -168,6 +168,32 @@ test('proprietária: cliente e competência, ficha conferida com 409, revisão d
   await context.close();
 });
 
+test('RN-70: texto da ficha sem conferência aparece na tela e some na impressão', async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await newPage(context);
+  await login(page, seed().reportsViewer);
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Clientes' }).click();
+  await page.getByRole('searchbox', { name: 'Buscar clientes' }).fill('Residencial Atendimento');
+  await page.getByRole('link', { name: `Ver relatório de ${CUSTOMER}` }).click();
+
+  // O seed não tem ficha do Auvo: a resposta real ganha um diagnóstico extraído, ainda não conferido.
+  const secret = 'Moradora Fictícia do apto 101';
+  await page.route(/\/api\/reports\/[^/]+\?from=2026-11-01/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { analysis: { occurrences: Record<string, unknown>[] } };
+    Object.assign(body.analysis.occurrences.at(-1)!, { method: 'extracted', diagnosis: secret });
+    await route.fulfill({ response, json: body });
+  });
+  await page.getByLabel('Competência').fill('2026-11');
+  await expect(paper(page).getByText(secret).first()).toBeVisible();
+  await expect(paper(page).getByText('A conferir na ficha', { exact: true }).first()).toBeHidden();
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(paper(page).getByText(secret).first()).toBeHidden();
+  await expect(paper(page).getByText('A conferir na ficha', { exact: true }).first()).toBeVisible();
+  await context.close();
+});
+
 test('só consulta: abre pela lista de Clientes, sem ações; escritas forçadas voltam 403', async ({ browser }) => {
   const context = await browser.newContext();
   const page = await newPage(context);

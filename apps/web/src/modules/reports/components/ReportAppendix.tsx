@@ -1,7 +1,7 @@
 import { safeExternalUrl } from '../../../lib/safe-url.ts';
 import type { Report, ReportOperation, ReviewContent } from '../api.ts';
-import { autoConclusion, openActions, operationNumber, reportDateTime, RESULT_COLORS, RESULT_LABELS, STAGE_LABELS } from '../labels.ts';
-import { Chip, ReportTable, ReviewButton, Text, type OpenReview } from './report-parts.tsx';
+import { autoConclusion, openActions, SUGGESTED_PLAN_PREFIX, operationNumber, reportDateTime, RESULT_COLORS, RESULT_LABELS, STAGE_LABELS } from '../labels.ts';
+import { Chip, OccurrenceText, ReportTable, ReviewButton, Text, Unchecked, type OpenReview } from './report-parts.tsx';
 
 type Props = {
   report: Report;
@@ -63,21 +63,21 @@ export function ReportMaintenance({ report, operations }: Props) {
                     <strong>{operation?.sourceId ?? '—'}</strong>
                   </td>
                   <td>
-                    {o.location || 'Local a confirmar'}
+                    <OccurrenceText occurrence={o} field="location" empty="Local a confirmar" />
                     <small>
-                      {o.system} · {o.equipment}
+                      {o.system} · <OccurrenceText occurrence={o} field="equipment" empty="" />
                     </small>
                   </td>
                   <td>
                     <Text value={o.problem} />
                     <small>
-                      <Text value={o.diagnosis} />
+                      <OccurrenceText occurrence={o} field="diagnosis" />
                     </small>
                   </td>
                   <td>
-                    <Text value={o.service} />
+                    <OccurrenceText occurrence={o} field="service" />
                     <small>
-                      <Text value={o.tests} />
+                      <OccurrenceText occurrence={o} field="tests" />
                     </small>
                   </td>
                   <td>
@@ -95,9 +95,23 @@ export function ReportMaintenance({ report, operations }: Props) {
   );
 }
 
+/** Motivo do plano sugerido (RN-39): o trecho copiado da ficha não sai na impressão (RN-70). */
+function SuggestedReason({ reason, evidence }: { reason: string; evidence: string }) {
+  const quoted = SUGGESTED_PLAN_PREFIX + evidence;
+  if (!evidence || !reason.startsWith(quoted)) return <Unchecked>{reason}</Unchecked>;
+  return (
+    <>
+      {SUGGESTED_PLAN_PREFIX}
+      <Unchecked>{evidence}</Unchecked>
+      {reason.slice(quoted.length)}
+    </>
+  );
+}
+
 /** Seção 8: pendências e plano de ação, inclusive ações anteriores com prazo até o fim do período e as sugeridas. */
 export function ReportActions({ report, operations, onReview }: Props & { onReview: OpenReview }) {
-  const { actions } = report.analysis;
+  const { actions, tasks } = report.analysis;
+  const evidenceOf = new Map(tasks.map((task) => [task.operationId, task.pendingEvidence]));
   return (
     <section className="report-section report-activity" id="report-actions" aria-labelledby="report-actions-title">
       <h3 id="report-actions-title">8. Pendências e plano de ação</h3>
@@ -117,7 +131,7 @@ export function ReportActions({ report, operations, onReview }: Props & { onRevi
               </td>
               <td>
                 <strong>{action.description}</strong>
-                <small>{action.reason}</small>
+                <small>{action.suggested ? <SuggestedReason reason={action.reason} evidence={evidenceOf.get(action.operationId) ?? ''} /> : action.reason}</small>
               </td>
               <td>{action.owner}</td>
               <td>{action.dueAt ? reportDateTime(action.dueAt) : 'A definir · prioridade alta'}</td>
@@ -258,8 +272,8 @@ export function ReportClosing({ report }: { report: Report }) {
           ))}
         </div>
         <p>
-          Análise automática por regras e extração de respostas. Não há modelo de IA semântica conectado nesta versão. Relatos livres permanecem
-          visíveis; inferências e vínculos prováveis exigem conferência. Ausência de registro não equivale a ausência de pendência.
+          Análise automática por regras e extração de respostas. Não há modelo de IA semântica conectado nesta versão. Textos copiados da ficha
+          só saem na impressão e no CSV depois de conferidos; inferências e vínculos prováveis exigem conferência. Ausência de registro não equivale a ausência de pendência.
         </p>
         <p>
           Fonte: Auvo para OS e tarefas; AuvoDesk para chamados; fichas de análise preenchidas na Zartic. A situação é a registrada na última
