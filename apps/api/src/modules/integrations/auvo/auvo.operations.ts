@@ -43,7 +43,7 @@ export interface NormalizedOperation {
   kind: OperationKind;
   sourceId: string;
   customerSourceId: string | null;
-  /** `taskStatus` / `status` do Auvo, até 60 caracteres (coluna). */
+  /** `taskStatus` da tarefa ou `statusDescription` do chamado (`status` na versão Sites), até 60 caracteres (coluna). */
   status: string | null;
   /** Responsável (coluna da busca, D10): `null` quando o Auvo não informa. No `payload`, vira "Não informado". */
   owner: string | null;
@@ -71,6 +71,16 @@ const isoOrNull = (v: unknown, timeZone: string) => {
   return text ? (parseZonedDateTime(text, timeZone)?.toISOString() ?? null) : null;
 };
 
+/** OS ligadas ao chamado: `taskIds` do AuvoDesk (lista de números) ou, sem ele, `tasks[].taskID` da versão Sites. */
+function ticketTaskIds(raw: Record<string, unknown>): string[] {
+  const ids = Array.isArray(raw.taskIds)
+    ? raw.taskIds.map((id: unknown) => clean(id, 80))
+    : Array.isArray(raw.tasks)
+      ? raw.tasks.map((t: unknown) => (isRecord(t) ? clean(t.taskID ?? t.id, 80) : ''))
+      : [];
+  return [...new Set(ids.filter(Boolean))];
+}
+
 export function normalizeOperation(kind: OperationKind, input: unknown, opts: NormalizeOptions): NormalizedOperation {
   const raw = isRecord(input) ? input : {};
   const sourceId = clean(kind === 'task' ? raw.taskID : raw.id, 80);
@@ -92,7 +102,8 @@ export function normalizeOperation(kind: OperationKind, input: unknown, opts: No
     kind,
     sourceId,
     customerSourceId,
-    status: clean(raw.taskStatus ?? raw.status, 100).slice(0, 60) || null,
+    // Chamado do AuvoDesk: `statusDescription`; `status` era o nome da versão Sites.
+    status: clean((kind === 'ticket' && raw.statusDescription) || (raw.taskStatus ?? raw.status), 100).slice(0, 60) || null,
     owner,
     scheduledAt: reference ? new Date(reference) : null,
     closedAt: null,
@@ -105,10 +116,7 @@ export function normalizeOperation(kind: OperationKind, input: unknown, opts: No
       slaDue: null,
       priority: null,
       system: kind === 'task' ? clean(raw.taskTypeDescription) || 'A classificar' : 'A classificar',
-      linkedTaskIds:
-        kind === 'ticket' && Array.isArray(raw.tasks)
-          ? raw.tasks.map((t: unknown) => (isRecord(t) ? clean(t.taskID ?? t.id, 80) : '')).filter(Boolean)
-          : [],
+      linkedTaskIds: kind === 'ticket' ? ticketTaskIds(raw) : [],
       ticketId: clean(raw.ticketId, 80) || null,
       customerSourceId,
       needsMapping: true,

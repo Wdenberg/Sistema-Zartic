@@ -16,7 +16,7 @@ const task = (id, day, title) => ({
   taskStatus: 'Finalizada', finished: true, userToName: 'Técnica Simulada', taskTypeDescription: 'CFTV',
 });
 const TASK_PAGES = [[task(6001, '02', 'Visita simulada 1'), task(6002, '03', 'Visita simulada 2')], [task(6003, '04', 'Visita simulada 3')]];
-const TICKETS = [{ id: 6101, customerId: 'AT-E2E-1', title: 'Chamado simulado', creationDate: '2026-09-05T10:00:00', status: 'Aberto', userResponsableName: 'Central Simulada', tasks: [] }];
+const TICKETS = [{ id: 6101, customerId: 'AT-E2E-1', title: 'Chamado simulado', creationDate: '2026-09-05T10:00:00', statusDescription: 'Aberto', userResponsableName: 'Central Simulada', taskIds: [] }];
 const CUSTOMERS = [{ id: 'AT-E2E-1', name: 'Residencial Atendimento E2E', active: true, city: 'Recife' }];
 
 const requests = [];

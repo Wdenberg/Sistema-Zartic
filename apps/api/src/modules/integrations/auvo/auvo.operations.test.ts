@@ -48,6 +48,24 @@ describe('normalizeOperation', () => {
     });
   });
 
+  it('chamado do AuvoDesk: situação de `statusDescription` e OS de `taskIds`, com os nomes antigos como reserva (D3)', () => {
+    const desk = rawAuvoTicket(78, { status: undefined, tasks: undefined, statusDescription: '  Aguardando fictício ', taskIds: [501, ' 502 ', 501, '', null, { id: 9 }] });
+    const op = normalizeOperation('ticket', desk, opts);
+    expect(op.status).toBe('Aguardando fictício');
+    expect(op.payload.linkedTaskIds).toEqual(['501', '502']);
+
+    const both = normalizeOperation('ticket', rawAuvoTicket(79, { statusDescription: 'Do AuvoDesk', taskIds: [601] }), opts);
+    expect(both.status).toBe('Do AuvoDesk');
+    expect(both.payload.linkedTaskIds).toEqual(['601']);
+    // Lista vazia é resposta do AuvoDesk (sem OS), e não campo ausente.
+    expect(normalizeOperation('ticket', rawAuvoTicket(80, { taskIds: [] }), opts).payload.linkedTaskIds).toEqual([]);
+
+    // Só do chamado: a tarefa segue com `taskStatus`. O mapeamento de prazo continua a conferir (RN-27).
+    expect(normalizeOperation('task', rawAuvoTask(11, { statusDescription: 'Outra', taskIds: [1] }), opts)).toMatchObject({ payload: { linkedTaskIds: [] } });
+    expect(normalizeOperation('task', rawAuvoTask(11, { statusDescription: 'Outra' }), opts).status).not.toBe('Outra');
+    expect(op).toMatchObject({ closedAt: null, payload: { firstAt: null, slaDue: null, priority: null, needsMapping: true } });
+  });
+
   it('RN-27: tarefa finalizada com check-out não preenche primeiro atendimento nem encerramento', () => {
     const op = normalizeOperation('task', rawAuvoTask(9, { finished: true, checkInDate: '2026-10-03T08:10:00', checkOutDate: '2026-10-03T09:00:00' }), opts);
     expect(op.closedAt).toBeNull();
