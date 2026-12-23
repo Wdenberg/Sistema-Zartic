@@ -36,7 +36,7 @@ O RF-23 é atendido pela rota `POST /api/integrations/auvo/customers-preview`, e
 **Regras de clientes (B03):**
 - **Campos e limites** (os mesmos da versão Sites):
   - `name` até 250 caracteres, `document` até 30, `sourceId` até 80; `address`, `city`, `contact`, `email` e `phone` até 250 cada;
-  - `attributes` guarda o que não tem coluna própria (ex.: colunas extras do CSV, `externalId` do Auvo): até 20 chaves (≤ 60 caracteres), valores de texto até 250.
+  - `attributes` guarda o que não tem coluna própria (ex.: `externalId` do Auvo): até 20 chaves (≤ 60 caracteres), valores de texto até 250.
   - Os textos são aparados, e texto vazio fica sem valor. Texto acima do limite → `400` com o campo em `details.fields`; a versão Sites cortava em silêncio. `email` e `phone` são texto livre: o Auvo junta vários valores com ", ". `active` ausente = ativo. Campo desconhecido → `400`.
 - **Listagem (RF-20):**
   - ordenada por `(name, id)`; `limit` 1–100 (padrão 50); `nextCursor` opaco; cursor adulterado → `400`;
@@ -48,7 +48,7 @@ O RF-23 é atendido pela rota `POST /api/integrations/auvo/customers-preview`, e
   - Contagem, nome e `sourceId` são validados no schema, com as mensagens da versão Sites em `details.fields`: "Informe de 1 a 1000 clientes por importação.", "Todo cliente precisa ter nome.", "A importação exige um ID por cliente.".
   - `sourceId` repetido no lote → `400` com a mensagem "A importação contém IDs repetidos. Corrija antes de salvar." e `details` = `{ duplicates: [...] (até 50), duplicateCount }`. Nada é gravado.
   - Upsert por (`organization_id`, `source`, `source_id`), em blocos de até 500 linhas, numa única transação (tudo ou nada). O mesmo `sourceId` em `csv` e em `auvo` gera clientes distintos, e documento igual não mescla.
-  - A reimportação substitui nome, documento, `active`, contato, endereço e `attributes`. Cliente idêntico ao gravado não é tocado e não incrementa `revision`. `updated` conta só os que mudaram; `total` = tamanho do lote.
+  - A reimportação substitui nome, documento, `active`, contato e endereço. `attributes` só muda quando o item traz o campo: presente (mesmo `{}`), substitui; ausente, os gravados ficam (D9, decidida pelo mantenedor em 2026-12-23). O CSV não leva `attributes` e ignora colunas desconhecidas; a consulta ao Auvo leva sempre. Cliente idêntico ao gravado não é tocado e não incrementa `revision`. `updated` conta só os que mudaram; `total` = tamanho do lote.
   - Corpo de até 4 MiB nesta rota. Auditoria `customer.imported` com `after` = `{ source, created, updated, total }`, sem a lista de clientes.
 - **Cache:** cadastro e importação invalidam `overview:v1:{orgId}` depois do commit. A importação também troca a versão `report-data:v1:{orgId}`, porque pode mudar o nome de um cliente que o relatório pronto mostra.
 

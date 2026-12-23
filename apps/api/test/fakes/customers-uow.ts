@@ -5,6 +5,7 @@ import type {
   CustomersTxScope,
   CustomersUnitOfWork,
   CustomerValues,
+  ImportedCustomerRow,
   ListCustomersFilter,
 } from '../../src/modules/customers/customers.repository.js';
 import type { ImportSource } from '../../src/modules/customers/customers.schemas.js';
@@ -22,7 +23,7 @@ const sameValues = (a: Omit<CustomerValues, 'attributes'> & { attributes: Record
 
 class FakeCustomersRepository implements CustomersRepository {
   /** Chamadas de upsert recebidas (para conferir a normalização feita pelo service). */
-  upsertCalls: { organizationId: string; source: ImportSource; rows: (CustomerValues & { sourceId: string })[] }[] = [];
+  upsertCalls: { organizationId: string; source: ImportSource; rows: ImportedCustomerRow[] }[] = [];
 
   constructor(private readonly state: () => State) {}
 
@@ -43,12 +44,13 @@ class FakeCustomersRepository implements CustomersRepository {
     return row;
   }
 
-  async upsertImported(organizationId: string, source: ImportSource, rows: (CustomerValues & { sourceId: string })[], at: Date) {
+  async upsertImported(organizationId: string, source: ImportSource, rows: ImportedCustomerRow[], at: Date) {
     this.upsertCalls.push({ organizationId, source, rows });
     let created = 0;
     let updated = 0;
-    for (const { sourceId, ...values } of rows) {
+    for (const { sourceId, keepAttributes, ...input } of rows) {
       const existing = [...this.state().customers.values()].find((c) => c.organizationId === organizationId && c.source === source && c.sourceId === sourceId);
+      const values = existing && keepAttributes ? { ...input, attributes: existing.attributes as Record<string, string> } : input;
       if (!existing) {
         const row: CustomerRecord = { id: nextId(), organizationId, source, sourceId, ...values, revision: 1, createdAt: at, updatedAt: at };
         this.state().customers.set(row.id, row);
