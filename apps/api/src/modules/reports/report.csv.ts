@@ -1,17 +1,21 @@
 import { toCsv } from '../../shared/csv.js';
 import { zonedWallTime } from '../../shared/time-zone.js';
+import { SUGGESTED_PLAN_PREFIX } from './report.calculator.js';
 import type { ReportDto } from './reports.schemas.js';
 
 /**
  * CSV de conferência (RF-43) — porte de `Zartic360UI.csv` (versão Sites). Formato em `shared/csv.ts`.
  * Mesmas seções e colunas. RNF-11: sem identificadores internos (OS pelo número do Auvo, nada de UUID, usuário
  * ou organização), sem contato/documento do cliente e sem o relato e o questionário completos da ficha Auvo
- * (só os campos conferidos ou extraídos dela).
+ * (só os campos conferidos ou extraídos). RN-70: texto copiado da ficha sem conferência sai como "A conferir na ficha".
  * Diferenças: datas na hora local do fuso (`AAAA-MM-DD HH:mm`) e horas com vírgula decimal.
  */
 
 const TYPE_LABELS: Record<string, string> = { preventive: 'Preventiva', corrective: 'Corretiva', other: 'Outro serviço', unknown: 'Tipo a confirmar' };
 const RESULT_LABELS: Record<string, string> = { normalized: 'Normalizado', partial: 'Parcialmente normalizado', pending: 'Pendente', unknown: 'Não documentado' };
+
+/** RN-70: no lugar do texto da ficha que ninguém conferiu. O front usa o mesmo texto na impressão. */
+export const UNCHECKED = 'A conferir na ficha';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -33,6 +37,12 @@ export function reportCsv(report: ReportDto, timeZone: string): string {
     if (op?.finished === true) return 'Finalizada no Auvo';
     if (op?.finished === false) return op.scheduledAt && Date.parse(op.scheduledAt) > cutoff ? 'Programada' : 'Aberta no Auvo';
     return 'Situação a conferir';
+  };
+  const checked = (o: ReportDto['analysis']['occurrences'][number], value: string) => (o.method === 'extracted' && value ? UNCHECKED : value);
+  const reasonOf = (action: ReportDto['analysis']['actions'][number]) => {
+    if (!action.suggested) return action.reason;
+    const quoted = `${SUGGESTED_PLAN_PREFIX}${taskOf.get(action.operationId)?.pendingEvidence ?? ''}`;
+    return action.reason.startsWith(quoted) ? `${SUGGESTED_PLAN_PREFIX}${UNCHECKED}${action.reason.slice(quoted.length)}` : UNCHECKED;
   };
   const reviewOf = (id: string) => ops.get(id)?.review?.review;
 
@@ -83,12 +93,12 @@ export function reportCsv(report: ReportDto, timeZone: string): string {
         situation(o.operationId),
         TYPE_LABELS[o.type],
         o.system,
-        o.location,
-        o.equipment,
+        checked(o, o.location),
+        checked(o, o.equipment),
         o.problem,
-        o.diagnosis,
-        o.service,
-        o.tests,
+        checked(o, o.diagnosis),
+        checked(o, o.service),
+        checked(o, o.tests),
         RESULT_LABELS[o.result],
         o.method === 'reviewed' ? 'Conferida' : 'Sugerida',
         when(t?.demandAt),
@@ -122,7 +132,7 @@ export function reportCsv(report: ReportDto, timeZone: string): string {
     [],
     ['PLANO ATUAL DE ACOES'],
     ['OS', 'Providencia', 'Motivo', 'Responsavel', 'Prazo', 'Situacao', 'Vencida'],
-    ...a.actions.map((x) => [os(x.operationId), x.description, x.reason, x.owner, when(x.dueAt), x.status, x.overdue ? 'Sim' : 'Não']),
+    ...a.actions.map((x) => [os(x.operationId), x.description, reasonOf(x), x.owner, when(x.dueAt), x.status, x.overdue ? 'Sim' : 'Não']),
     [],
     ['CONCLUSAO TECNICA', notes?.conclusion || 'Pendente de revisão'],
     ['Escopo informado', notes?.scope || 'Não informado'],

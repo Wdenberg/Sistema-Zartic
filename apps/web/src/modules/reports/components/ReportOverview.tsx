@@ -1,6 +1,6 @@
 import type { AnalysisTask, Report, ReportOperation } from '../api.ts';
 import { autoConclusion, formatHours, operationNumber, pendingOperationCount, topSystems } from '../labels.ts';
-import { ReportTable, ReviewButton, Stat, Text, type OpenReview } from './report-parts.tsx';
+import { ReportTable, ReviewButton, Stat, Text, Unchecked, type OpenReview } from './report-parts.tsx';
 
 type Props = {
   report: Report;
@@ -16,6 +16,8 @@ const ISSUES_SHOWN = 12;
 export function ReportManagement({ report, operations, onReview }: Omit<Props, 'tasks'>) {
   const { analysis, notes } = report;
   const { totals, typeCounts, quality, issues } = analysis;
+  // O detalhe da pendência é o texto da ficha, sem conferência (RN-70).
+  const evidenceOf = new Map(analysis.tasks.map((task) => [task.operationId, task.pendingEvidence]));
   const concentrated = topSystems(analysis).filter((row) => row.count >= 3);
   return (
     <section className="report-section" id="report-overview" aria-labelledby="report-overview-title">
@@ -46,7 +48,7 @@ export function ReportManagement({ report, operations, onReview }: Omit<Props, '
                 <strong>
                   {issue.title} · OS {operationNumber(operations, issue.operationId)}
                 </strong>
-                <span>{issue.detail}</span>
+                <span>{issue.detail && issue.detail === evidenceOf.get(issue.operationId) ? <Unchecked>{issue.detail}</Unchecked> : issue.detail}</span>
                 <ReviewButton operationId={issue.operationId} number={operationNumber(operations, issue.operationId)} onReview={onReview} />
               </li>
             ))}
@@ -111,39 +113,40 @@ export function ReportTimes({ report, operations, tasks }: Omit<Props, 'onReview
         </p>
         {cases.length ? (
           <ReportTable heads={['Caso / OS', 'Vínculo e retorno', 'Intervalos entre atendimentos', 'Tempo total / situação']}>
-            {cases.map((item) => (
-              <tr key={item.key}>
-                <td>{item.operationIds.map(number).join(' → ')}</td>
-                <td>
-                  {item.operationIds.map((id) => (
-                    <span key={id} className="report-line">
-                      {tasks.get(id)?.linkMethod ?? ''}
-                    </span>
-                  ))}
-                  <small>
-                    {item.operationIds
-                      .map((id) => tasks.get(id)?.pendingEvidence ?? '')
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </small>
-                </td>
-                <td>
-                  {item.gaps.length
-                    ? item.gaps.map((gap) => (
-                        <span key={`${gap.from}:${gap.to}`} className="report-line">
-                          {number(gap.from)} → {number(gap.to)}: {formatHours(gap.hours)}
-                        </span>
-                      ))
-                    : 'Sem retorno vinculado'}
-                </td>
-                <td>
-                  {item.resolved
-                    ? `Resolução documentada: ${formatHours(item.totalHours)}`
-                    : `Resolução não comprovada${item.openHours !== null ? ` · aberto até o corte: ${formatHours(item.openHours)}` : ''}`}
-                  {!item.confirmed && <small>Correlação provável; confirmar antes de calcular resolução</small>}
-                </td>
-              </tr>
-            ))}
+            {cases.map((item) => {
+              const evidence = item.operationIds
+                .map((id) => tasks.get(id)?.pendingEvidence ?? '')
+                .filter(Boolean)
+                .join(' · ');
+              return (
+                <tr key={item.key}>
+                  <td>{item.operationIds.map(number).join(' → ')}</td>
+                  <td>
+                    {item.operationIds.map((id) => (
+                      <span key={id} className="report-line">
+                        {tasks.get(id)?.linkMethod ?? ''}
+                      </span>
+                    ))}
+                    <small>{evidence && <Unchecked>{evidence}</Unchecked>}</small>
+                  </td>
+                  <td>
+                    {item.gaps.length
+                      ? item.gaps.map((gap) => (
+                          <span key={`${gap.from}:${gap.to}`} className="report-line">
+                            {number(gap.from)} → {number(gap.to)}: {formatHours(gap.hours)}
+                          </span>
+                        ))
+                      : 'Sem retorno vinculado'}
+                  </td>
+                  <td>
+                    {item.resolved
+                      ? `Resolução documentada: ${formatHours(item.totalHours)}`
+                      : `Resolução não comprovada${item.openHours !== null ? ` · aberto até o corte: ${formatHours(item.openHours)}` : ''}`}
+                    {!item.confirmed && <small>Correlação provável; confirmar antes de calcular resolução</small>}
+                  </td>
+                </tr>
+              );
+            })}
           </ReportTable>
         ) : (
           <p>Nenhum caso com OS vinculadas nesta seleção.</p>
@@ -161,7 +164,8 @@ export function ReportSystems({ report, tasks }: Pick<Props, 'report' | 'tasks'>
   const caseOf = (id: string) => cases.find((item) => item.operationIds.includes(id));
   const reason = (task: AnalysisTask) => {
     const first = caseOf(task.operationId)?.operationIds[0];
-    return task.pendingEvidence || (first ? tasks.get(first)?.pendingEvidence : '') || 'Motivo não documentado';
+    const evidence = task.pendingEvidence || (first ? tasks.get(first)?.pendingEvidence : '');
+    return evidence ? <Unchecked>{evidence}</Unchecked> : 'Motivo não documentado';
   };
   return (
     <section className="report-section" id="report-systems" aria-labelledby="report-systems-title">
@@ -226,7 +230,7 @@ export function ReportSystems({ report, tasks }: Pick<Props, 'report' | 'tasks'>
         <ReportTable heads={['Local / equipamento', 'OS únicas', 'Itens / menções', 'Origem']}>
           {locations.map((location) => (
             <tr key={location.label}>
-              <td>{location.label}</td>
+              <td>{location.confirmed ? location.label : <Unchecked>{location.label}</Unchecked>}</td>
               <td>{location.operations}</td>
               <td>{location.count}</td>
               <td>{location.confirmed ? 'Ficha conferida' : 'Sugestão / localização a confirmar'}</td>

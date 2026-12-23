@@ -12,7 +12,7 @@ import {
   type LedgerFilters,
   type LedgerStatus,
 } from '../labels.ts';
-import { Chip, ReportTable, ReviewButton, Text, type OpenReview } from './report-parts.tsx';
+import { Chip, OccurrenceText, ReportTable, ReviewButton, Text, Unchecked, type OpenReview } from './report-parts.tsx';
 
 type Props = {
   report: Report;
@@ -106,7 +106,7 @@ function LedgerRow({ task, report, operation, onReview }: { task: AnalysisTask; 
       </td>
       <td>
         {task.systems.join(', ')}
-        <small>{occurrences[0]?.location || 'Local a confirmar'}</small>
+        <small>{occurrences[0] ? <OccurrenceText occurrence={occurrences[0]} field="location" empty="Local a confirmar" /> : 'Local a confirmar'}</small>
       </td>
       <td>{TYPE_LABELS[task.type]}</td>
       <td>
@@ -118,7 +118,11 @@ function LedgerRow({ task, report, operation, onReview }: { task: AnalysisTask; 
             <Chip color={RESULT_COLORS[o.result]}>{RESULT_LABELS[o.result]}</Chip>
           </small>
         ))}
-        {task.pendingEvidence && <small>Pendência: {task.pendingEvidence}</small>}
+        {task.pendingEvidence && (
+          <small>
+            Pendência: <Unchecked>{task.pendingEvidence}</Unchecked>
+          </small>
+        )}
         <small>{task.linkMethod}</small>
       </td>
       <td>{operation?.owner || 'Não informado'}</td>
@@ -210,7 +214,7 @@ export function ReportCaseSheets({ report, operations, onReview }: Props) {
                 ))}
               </div>
               {detail ? (
-                <details className="review-source">
+                <details className="review-source report-screen-only">
                   <summary>Relato e questionário originais · {reportDateTime(detail.collectedAt)}</summary>
                   <p>
                     <Text value={detail.report} />
@@ -229,23 +233,22 @@ export function ReportCaseSheets({ report, operations, onReview }: Props) {
               {occurrences.map((o, index) => (
                 <div className="report-occurrence" key={index}>
                   <h5>
-                    {o.system} · {o.location || 'Local a confirmar'} · {o.equipment || 'Equipamento não individualizado'}
+                    {o.system} · <OccurrenceText occurrence={o} field="location" empty="Local a confirmar" /> ·{' '}
+                    <OccurrenceText occurrence={o} field="equipment" empty="Equipamento não individualizado" />
                   </h5>
                   <p className="report-provenance">{PROVENANCE[o.method](saved?.review.reviewedBy ?? '')}</p>
                   <dl>
                     {(
                       [
-                        ['Problema / condição encontrada', o.problem],
-                        ['Diagnóstico / causa identificada', o.diagnosis],
-                        ['Serviço executado', o.service],
-                        ['Testes realizados', o.tests],
+                        ['Problema / condição encontrada', <Text value={o.problem} />],
+                        ['Diagnóstico / causa identificada', <OccurrenceText occurrence={o} field="diagnosis" />],
+                        ['Serviço executado', <OccurrenceText occurrence={o} field="service" />],
+                        ['Testes realizados', <OccurrenceText occurrence={o} field="tests" />],
                       ] as const
                     ).map(([label, value]) => (
                       <div key={label}>
                         <dt>{label}</dt>
-                        <dd>
-                          <Text value={value} />
-                        </dd>
+                        <dd>{value}</dd>
                       </div>
                     ))}
                     <div>

@@ -128,7 +128,9 @@ a.tab{text-decoration:none}
 .review-source h4{font-size:12px;margin:14px 0 6px;color:#365a81}
 .technical-modal .notice{margin:0 0 16px}
 /* Na impressão a célula do registro cai para 8px (internal.css); o texto secundário acompanha, menor que a linha principal. */
-@media print{.report-page-notice{display:none!important}.report360 .report-ledger td small{font-size:7px!important}}
+/* RN-70: texto da ficha sem conferência aparece na tela; na impressão, só o aviso que o substitui. */
+.report-print-only{display:none}
+@media print{.report-print-only{display:inline!important}.report-page-notice{display:none!important}.report360 .report-ledger td small{font-size:7px!important}}
 
 /* Visão geral e Artigos 360 (F04 artigos-visao-geral): os cartões são links para a área ou para o artigo. */
 .overview-stats{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
