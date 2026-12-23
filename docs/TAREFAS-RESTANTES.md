@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-23 (F07 na `Developer`, PR #49; CI parada pela cobrança do GitHub; F06 concluída: os sete módulos na `Developer`, PRs #40 e #42 a #47, com a trava do bundle; F05, PR #38; D10, PR #36; F04 concluída, PR #34; D3: respostas da etapa 2 pendentes no AuvoDesk) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-23 (F07 na `Developer`, PR #49, com as correções da revisão no PR #52; CI parada pela cobrança do GitHub; F06 concluída: os sete módulos na `Developer`, PRs #40 e #42 a #47, com a trava do bundle; F05, PR #38; D10, PR #36; F04 concluída, PR #34; D3: respostas da etapa 2 pendentes no AuvoDesk) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -57,10 +57,10 @@
 
 ---
 
-## 2. Próximo passo: CI parada, revisão da F07, D3 no servidor, decisões D8, D9, D11 e D12 e ensaio no servidor
+## 2. Próximo passo: CI parada, D3 no servidor, decisões D8, D9, D11 e D12 e ensaio no servidor
 
-- **CI parada pela cobrança do GitHub:** os jobs param em 2 s, sem rodar, com "The job was not started because your account is locked due to a billing issue" (mensagem conferida no PR #48; no PR #49 os cinco jobs pararam do mesmo jeito). Resolva em Settings → Billing and plans e rode a CI de novo na `Developer`: o que entrou nesse período ainda não passou por ela.
-- **Revisão independente da F07:** feita em 2026-12-23 ([relatório](reviews/2026-12-23-feat-web-f07-e2e-acessibilidade.md)), sem achado alto ou médio. Os dois baixos foram corrigidos na branch `fix/web-refresh-race-deadline`. Falta revisar esse commit, que mexe em `session-fetch.ts`, antes do merge.
+- **CI parada pela cobrança do GitHub:** continua assim até o mantenedor regularizar o pagamento (informado em 2026-12-23). Os jobs param em 2 s, com "The job was not started because your account is locked due to a billing issue", então o vermelho nos PRs não diz nada sobre o código. Até lá, rode as verificações do `ci.yml` localmente antes de cada PR. Depois do pagamento, rode a CI na `Developer`: o que entrou nesse período ainda não passou por ela.
+- **Revisão independente da F07: feita**, sem achado alto ou médio ([relatório](reviews/2026-12-23-feat-web-f07-e2e-acessibilidade.md)). Os dois achados baixos foram corrigidos no PR #52, revisado depois do merge por duas sessões, sem achados ([primeira](reviews/2026-12-23-fix-web-refresh-race-deadline.md), [segunda](reviews/2026-12-23-fix-web-refresh-race-deadline-2.md)). Nada pendente.
 - **Próxima tarefa do plano: F08** (corte), que depende do robô de recrutamento (seção 3) e do ensaio no servidor (seção 5).
 - **Sincronizar de novo as competências com chamados** (operação, não código): desde a D10, a sync lê o responsável do chamado em `userResponsableName`. Os chamados gravados antes continuam "Não informado" até a competência deles ser sincronizada de novo, e só então a busca por responsável os acha. Se ainda não foi feito, marque o job `web` da CI como obrigatório na proteção da `Developer` e da `main`.
 - **Decisões D11 e D12 (seção 4):** busca livre em Processos e na triagem do Recrutamento. Vieram das F04 desses módulos e não bloqueiam a próxima tarefa.
@@ -122,6 +122,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [x] **E2E na CI, banco, ambiente e idioma do E2E:** resolvidos na F07 (PR #49). Serviços descartáveis em `apps/web/e2e/compose.yml`, sem `E2E_DATABASE_URL`; variáveis da API fixadas em `e2e/env.ts`; `pt-BR` e fuso de Recife.
 - [ ] **Job `e2e` obrigatório:** ainda não rodou no GitHub. Depois do primeiro verde, marque-o na proteção da `Developer` e da `main`.
 - [ ] **`403 CSRF_INVALID` no refresh com o cookie presente:** se a outra aba troca o cookie entre a leitura e o envio, a chamada termina em erro (`SPEC.md` §8.2). Tratar como a corrida do `409` é uma mudança pequena no cliente, com revisão independente.
+- [ ] **Notas da revisão do PR #52** (sem urgência, junto com a próxima mudança no cliente ou na rota): dizer no comentário de `waitForOtherTabCookies` que o relógio precisa ser monotônico (`performance.now()`, não `Date.now()`), e completar a descrição do refresh no OpenAPI com o limite de 2 s e o caso do cookie que some (`SPEC.md` §8.2).
 - [ ] **axe fora das telas principais:** os questionários estáticos e as violações *moderate* e *minor* não são conferidos.
 - [ ] **Volta do `forward_auth`:** o `/login?next=/questionarios/…` foi testado no componente e no E2E, sem o Caddy. Conferir no ensaio com o proxy.
 
