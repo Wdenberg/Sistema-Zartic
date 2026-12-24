@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Teste de restauração mensal (RNF-09, ADR-015): restaura o dump E o volume de uploads juntos, num ambiente separado,
-# sobe a API e confere que todo process_files.object_key existe no volume restaurado.
+# sobe a API e confere que todo object_key de process_files e article_files existe no volume restaurado.
 #
 #   deploy/restore-test.sh <pasta do backup>      ex.: deploy/restore-test.sh /var/backups/zartic360/20261211T031500Z
 #
@@ -86,7 +86,13 @@ done
 
 psql() { docker exec -i "$id-pg" psql --username zartic --dbname zartic360 -tA -v ON_ERROR_STOP=1 "$@"; }
 counts="$(psql -c "select 'organizations=' || (select count(*) from organizations) || ' users=' || (select count(*) from users) || ' customers=' || (select count(*) from customers) || ' operations=' || (select count(*) from operations) || ' process_files=' || (select count(*) from process_files) || ' audit_log=' || (select count(*) from audit_log)")"
-psql -c "select object_key from process_files order by object_key" > "$keys_file"
+# article_files não existe num backup anterior à migration 0010.
+: > "$keys_file"
+for table in process_files article_files; do
+  if [ "$(psql -c "select to_regclass('public.$table') is not null")" = "t" ]; then
+    psql -c "select object_key from $table order by object_key" >> "$keys_file"
+  fi
+done
 total="$(grep -c . "$keys_file" || true)"
 missing="$(docker run --rm -i --network none --user 0:0 -v "$id-uploads:/data/uploads:ro" "$HELPER_IMAGE" \
   sh -c 'n=0; while IFS= read -r k; do [ -z "$k" ] && continue; [ -f "/data/uploads/$k" ] || { echo "faltando: $k" >&2; n=$((n+1)); }; done; echo $n' < "$keys_file")"
@@ -105,7 +111,7 @@ Teste de restauração — $(date -u +%Y-%m-%d)
   imagem da API: $API_IMAGE
   /health/ready: ${ready:-sem resposta}
   contagens:     $counts
-  anexos:        $total registros em process_files, $missing sem arquivo no volume
+  anexos:        $total registros em process_files e article_files, $missing sem arquivo no volume
   permissões:    $(echo "$perms" | tr '\n' ' ')(raiz e um arquivo; esperado 1000:1000 700 e 1000:1000 600)
   duração:       ${elapsed}s
   resultado:     $([ "$ok" = 1 ] && echo "OK" || echo "FALHOU")

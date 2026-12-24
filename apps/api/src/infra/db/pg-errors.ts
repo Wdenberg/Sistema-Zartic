@@ -33,12 +33,16 @@ const constraintMessages: Record<string, string> = {
   uq_report_notes__organization_id_customer_id_period: 'Já existem notas para este cliente e período.',
   ck_report_notes__period: 'A data inicial deve ser anterior ou igual à final.',
   ck_process_files__size: 'Envie um arquivo de até 10 MB.',
+  ck_article_files__size: 'Envie um arquivo de até 10 MB.',
+  ck_article_files__mime: 'Formato não aceito. Use PDF, JPG, PNG ou WebP.',
   ck_process_files__mime: 'Formato não aceito. Use PDF, JPG, PNG ou WebP.',
   // FKs compostas com organization_id: pai de outra organização = pai inexistente (não revela que ele existe).
   fk_operations__organization_id_customer_id: 'Cliente não encontrado.',
   fk_report_notes__organization_id_customer_id: 'Cliente não encontrado.',
   fk_record_reviews__organization_id_operation_id: 'Atendimento não encontrado.',
   fk_record_reviews__organization_id_reviewed_by: 'Usuário não encontrado.',
+  fk_article_files__organization_id_article_id: 'Artigo não encontrado.',
+  fk_article_files__organization_id_uploaded_by: 'Usuário não encontrado.',
   fk_process_files__organization_id_run_id: 'Processo não encontrado.',
   fk_process_files__organization_id_uploaded_by: 'Usuário não encontrado.',
 };

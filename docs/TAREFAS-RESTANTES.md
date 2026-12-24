@@ -100,7 +100,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
   - segredo digitado (como a credencial do Auvo) não vira `variables` de mutação: ele fica no cache do React Query. Use o padrão da `CredentialsDialog` (referência zerada no envio, `gcTime: 0` e `networkMode: 'always'`).
 
 ### F06 — Modularização (herdado das F04)
-- [ ] **Folga do bundle nos módulos pequenos:** depois da F06, Artigos tem 2,4 KiB (trava 2,6) e Visão geral 3,3 KiB (trava 3,6). Uma mudança pequena neles pode pedir decisão sua (`BASELINE` em `apps/web/scripts/check-bundle.mjs`).
+- [ ] **Folga do bundle nos módulos pequenos:** depois da F06, Visão geral tem 3,3 KiB (trava 3,6). Uma mudança pequena nela pode pedir decisão sua (`BASELINE` em `apps/web/scripts/check-bundle.mjs`).
 - [ ] **Rótulo do registro no histórico** (Administração): "Usuário suspenso · Usuário" e "Convite aceito · Usuário" mostram o tipo, porque essas gravações não levam o nome no `before`/`after`. Corrigir pede gravar o nome na API ou buscá-lo pelo id no front.
 - [ ] **Teste que importa os perfis da API:** o `permissions.test.ts` do front importa os perfis de `apps/api/src/modules/access/permissions.ts`, como o teste da trilha importa a lista de ações. Uma mudança de caminho na API quebra o teste do front (o que é o objetivo, mas fica a dependência).
 - [ ] **CSS podado na última F04:** cerca de 230 seletores saíram de `styles.css` e `internal.css`, conferidos contra as classes do `src/` (inclusive as montadas com prefixo, como `attention-${…}`). As telas novas e os E2E passaram, mas as telas dos outros módulos não foram revistas uma a uma no navegador.

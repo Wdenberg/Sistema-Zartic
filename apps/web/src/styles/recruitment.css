@@ -29,7 +29,7 @@
 .rc-tags .good{background:#e8f3ec;color:#2e6849}
 .rc-tags .pending{background:#fbf2da;color:#7a6427}
 .rc-history{margin:25px 0;font-size:12px}
-.rc-hint{display:block;font-size:11px;color:var(--muted);margin-top:6px}
+.field-hint{display:block;font-size:11px;color:var(--muted);margin-top:6px}
 .rc-modal{width:min(880px,calc(100vw - 28px));max-width:880px}
 .rc-detail pre{max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;background:#f2f5f8;padding:14px}
 .rc-detail fieldset{border:0;padding:0;margin:0;display:grid;gap:15px;min-width:0}

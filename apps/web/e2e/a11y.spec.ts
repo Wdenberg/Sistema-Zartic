@@ -85,6 +85,7 @@ test('janelas de formulário e área sem permissão', async ({ browser }, testIn
     ['/admin', 'Convidar usuário', 'Convidar usuário'],
     ['/integrations', 'Configurar Auvo', 'Conectar sua conta Auvo'],
     ['/integrations', 'Sincronizar atendimentos', 'Sincronizar atendimentos'],
+    ['/articles', 'Novo artigo', 'Novo artigo'],
     ['/processes', 'Iniciar processo de Requisição até recebimento', 'Iniciar processo'],
   ] as const) {
     await page.goto(path);

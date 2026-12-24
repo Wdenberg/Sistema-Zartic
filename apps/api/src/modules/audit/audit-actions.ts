@@ -9,6 +9,8 @@ export const AUDIT_ACTIONS = [
   'article.created',
   'article.deactivated',
   'article.deleted',
+  'article.file_deleted',
+  'article.file_uploaded',
   'article.updated',
   'auth.account_locked',
   'auth.login',
@@ -53,6 +55,7 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export const AUDIT_ENTITY_TYPES = [
   'article',
+  'article_file',
   'customer',
   'integration',
   'migration',

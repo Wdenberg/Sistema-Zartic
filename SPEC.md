@@ -221,6 +221,8 @@ erDiagram
   customers ||--o{ report_notes : "resumo por período"
   operations ||--o| record_reviews : "revisão técnica"
   process_runs ||--o{ process_files : anexos
+  organizations ||--o{ articles : publica
+  articles ||--o{ article_files : "imagens e PDFs"
 ```
 
 As tabelas de cada módulo, com colunas, restrições e origem no D1, ficam no arquivo dele, na seção **Modelo de dados** (antes, §7.1 Identidade e §7.2 Negócio).

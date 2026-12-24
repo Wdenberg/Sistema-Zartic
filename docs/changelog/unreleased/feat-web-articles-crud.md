@@ -1,0 +1,7 @@
+- Artigos 360 (`docs/spec/artigos-visao-geral.md`, RF-72 a RF-74): tela para criar, editar, desativar, reativar e excluir artigos em `/articles`, para quem tem `articles:edit`. Quem só lê continua com a mesma tela.
+- Imagens e PDFs nos artigos (RF-75, RN-84): até 10 por artigo, de até 10 MB, ao criar ou editar. As imagens aparecem na leitura e os PDFs são baixados.
+  - Rotas novas `POST /api/articles/:id/files` e `GET`/`DELETE /api/articles/:id/files/:fileId`; `Article` ganha `files`.
+  - Migration 0010: tabela `article_files`. O teste de restauração confere também esses arquivos.
+  - O código de envio e download de Processos passou a ser compartilhado (`shared/files.ts` e `infra/http/upload.ts`), sem mudança nas rotas de Processos.
+  - Linha de base do bundle do módulo: de 2,33 para 8,6 KiB, decisão do mantenedor.
+  - `Field` (campo de formulário) saiu de Recrutamento para `components/`, para os dois módulos usarem.

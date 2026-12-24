@@ -1,9 +1,12 @@
 import { z } from 'zod';
+import { UPLOAD_MIMES } from '../../shared/files.js';
 
 /** Artigos 360 (docs/spec/artigos-visao-geral.md, RF-70 a RF-74). */
 
 /** Teto por organização: a lista vai inteira para a tela, que busca no navegador (RN-82). */
 export const MAX_ARTICLES = 200;
+/** RN-84. */
+export const MAX_FILES_PER_ARTICLE = 10;
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 
@@ -31,10 +34,17 @@ const contentFields = {
   sections: z.array(articleSectionSchema).min(1).max(20),
 };
 
+export const articleFileSchema = z
+  .object({ id: z.uuid(), name: z.string(), mime: z.enum(UPLOAD_MIMES), sizeBytes: z.number().int(), createdAt: z.iso.datetime() })
+  .meta({ id: 'ArticleFile' });
+export type ArticleFileDto = z.infer<typeof articleFileSchema>;
+
 export const articleSchema = z
   .strictObject({
     id: articleIdSchema,
     ...contentFields,
+    /** Imagens e PDFs, na ordem de envio. */
+    files: z.array(articleFileSchema),
     active: z.boolean(),
     revision: z.number().int(),
     createdAt: z.iso.datetime(),
@@ -47,6 +57,7 @@ export const articleListSchema = z.object({ items: z.array(articleSchema) }).met
 export type ArticleList = z.infer<typeof articleListSchema>;
 
 export const articleParamsSchema = z.object({ id: articleIdSchema });
+export const articleFileParamsSchema = z.object({ id: articleIdSchema, fileId: z.uuid() });
 
 export const listArticlesQuerySchema = z.object({
   status: z

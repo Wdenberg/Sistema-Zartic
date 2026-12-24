@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { Readable } from 'node:stream';
 import { z } from 'zod';
 import { InvalidObjectKeyError, type ObjectStorage } from '../../infra/storage/object-storage.js';
 import { AppError, Errors } from '../../shared/errors.js';
+import { detectFileMime, MAX_FILE_BYTES, sanitizeFileName, type FileDownload, type UploadedFile } from '../../shared/files.js';
 import { decodeCursor, toPage, type Page } from '../../shared/pagination.js';
 import type { UserPrincipal } from '../access/principal.js';
 import { diff } from '../audit/audit.service.js';
 import type { ProcessCatalog } from './process-catalog.js';
-import { detectFileMime, MAX_FILE_BYTES, MAX_FILES_PER_STEP, processFileKey, sanitizeFileName } from './process-files.js';
+import { MAX_FILES_PER_STEP, processFileKey } from './process-files.js';
 import type { ProcessesUnitOfWork, ProcessFileRecord, ProcessRunRecord } from './processes.repository.js';
 import {
   ASSIGNEES_LIMIT,
@@ -52,21 +52,6 @@ const uuidSchema = z.uuid();
 
 type Mode = 'view' | 'edit';
 type LoggerLike = { warn: (obj: object, msg: string) => void; error: (obj: object, msg: string) => void };
-
-export interface UploadedFile {
-  /** Nome informado pelo navegador; só vira rótulo (sanitizado). */
-  filename: string | undefined;
-  bytes: Uint8Array;
-}
-
-export interface FileDownload {
-  body: Readable;
-  /** Sempre o de `process_files.mime`: o driver local não guarda o tipo (ADR-015). */
-  mime: string;
-  name: string;
-  /** Tamanho do objeto lido, quando o driver informa. */
-  size: number | undefined;
-}
 
 const fieldError = (field: string, message: string) => Errors.validation(message, { fields: [{ field, message }] });
 

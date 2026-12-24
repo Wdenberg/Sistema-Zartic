@@ -92,7 +92,7 @@ Verificação:
 
 **Arquivos (disco local, ADR-015):**
 - Com `STORAGE_DRIVER=local` (padrão), a API grava em `STORAGE_LOCAL_ROOT`. Em dev é `./uploads`, ou seja, `apps/api/uploads`: criada no boot e ignorada pelo Git.
-- A chave do arquivo é o caminho relativo à raiz (`processes/<org>/<run>/<fileId>`), com pastas `0700` e arquivos `0600`. O tipo do arquivo não fica no disco: está em `process_files.mime`.
+- A chave do arquivo é o caminho relativo à raiz (`processes/<org>/<run>/<fileId>` ou `articles/<org>/<artigo>/<fileId>`), com pastas `0700` e arquivos `0600`. O tipo do arquivo não fica no disco: está em `process_files.mime` ou `article_files.mime`.
 - API no Docker: os arquivos vão para o volume `uploads-data`, montado em `/data/uploads` e com dono `node`. Para listar: `docker compose exec api ls -lR /data/uploads`.
 - Essa pasta nunca é servida por HTTP. O download é sempre pela API, com checagem de escopo.
 
@@ -417,7 +417,7 @@ A versão Sites nunca foi usada (confirmado pelo mantenedor em 2026-12-23): não
 
 ### 7.7 Backup e restauração (RNF-09, ADR-015)
 `deploy/backup.sh` (cron diário às 03:15, `deploy/cron/zartic360`), configurado em `deploy/ops.env`:
-1. `pg_dump` (formato custom) e, **logo depois**, o `tar` do volume `uploads-data`, montado **somente leitura** num container temporário sem rede, preservando dono e permissões (`node`, `0700`/`0600`). Nessa ordem, todo registro do dump tem o arquivo na cópia, porque o arquivo é gravado antes da linha em `process_files`.
+1. `pg_dump` (formato custom) e, **logo depois**, o `tar` do volume `uploads-data`, montado **somente leitura** num container temporário sem rede, preservando dono e permissões (`node`, `0700`/`0600`). Nessa ordem, todo registro do dump tem o arquivo na cópia, porque o arquivo é gravado antes da linha em `process_files` ou `article_files`.
 2. Os dois artefatos ficam na mesma pasta `BACKUP_DIR/<carimbo UTC>/` (`db.dump`, `uploads.tar.gz`, `SHA256SUMS`). A pasta só aparece completa: o backup é escrito numa `.parcial-*` e renomeado no fim.
 3. Retenção de 14 dias (`RETENTION_DAYS`) e cópia fora do servidor por `rsync` para `BACKUP_REMOTE` (outro host por SSH ou um NAS montado), com a mesma retenção.
 4. Saída 0 = ok; 2 = backup local feito, mas sem cópia externa (alerta de aviso); 1 = falhou (alerta crítico). A saída vai para o journald (`journalctl -t zartic360-cron`).
@@ -428,7 +428,7 @@ A versão Sites nunca foi usada (confirmado pelo mantenedor em 2026-12-23): não
 3. Arquivos: `docker run --rm --network none -v zartic360_uploads-data:/data/uploads -v <pasta>:/backup:ro node:22-slim sh -c 'find /data/uploads -mindepth 1 -delete && tar --numeric-owner -xpzf /backup/uploads.tar.gz -C /data'`.
 4. `deploy/compose.sh --profile app up -d api` e confira `/health/ready`.
 
-**Teste de restauração mensal** (lembrete no dia 1, pelo cron): `deploy/restore-test.sh <pasta do backup>`, de preferência em outra máquina com Docker e a imagem da API (`RESTORE_API_IMAGE=zartic360-api:<versão>`). Ele sobe um PostgreSQL, um Redis e a API **isolados** (rede interna própria, segredos descartáveis, nada da produção), restaura o dump e o volume, espera o `/health/ready` 200 e confere que **todo** `process_files.object_key` existe no volume restaurado, com dono e modo. Tudo é removido no fim. Registre o resultado na tabela:
+**Teste de restauração mensal** (lembrete no dia 1, pelo cron): `deploy/restore-test.sh <pasta do backup>`, de preferência em outra máquina com Docker e a imagem da API (`RESTORE_API_IMAGE=zartic360-api:<versão>`). Ele sobe um PostgreSQL, um Redis e a API **isolados** (rede interna própria, segredos descartáveis, nada da produção), restaura o dump e o volume, espera o `/health/ready` 200 e confere que **todo** `object_key` de `process_files` e `article_files` existe no volume restaurado, com dono e modo. Tudo é removido no fim. Registre o resultado na tabela:
 
 | Data | Backup | Onde | Ready | Anexos (registros / sem arquivo) | Permissões (raiz / arquivo) | Duração | Resultado |
 |---|---|---|---|---|---|---|---|

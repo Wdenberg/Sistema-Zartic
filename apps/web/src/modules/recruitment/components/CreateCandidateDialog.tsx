@@ -4,7 +4,7 @@ import { fieldErrors } from '../../../api/errors.ts';
 import { Dialog } from '../../../components/Dialog.tsx';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { createCandidate, RECRUITMENT_LIMITS, recruitmentKeys, type CreateCandidateInput, type Selection } from '../api.ts';
-import { Field } from './Field.tsx';
+import { Field } from '../../../components/Field.tsx';
 
 const FORM_ID = 'recruitment-create-form';
 type Key = 'name' | 'email' | 'location' | 'selection' | 'stability' | 'operations' | 'education' | 'preference' | 'summary' | 'text';

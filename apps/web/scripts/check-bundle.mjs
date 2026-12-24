@@ -18,7 +18,8 @@ const LIMITS = { vendor: 100 * KiB, route: 150 * KiB };
 const BASELINE = {
   shell: 11.25,
   'src/modules/overview/pages/OverviewPage.tsx': 3.3,
-  'src/modules/articles/ArticlesModule.tsx': 2.33,
+  // 2,33 até a tela de edição (RF-72 a RF-74), decisão do mantenedor em 2026-12-24.
+  'src/modules/articles/ArticlesModule.tsx': 8.6,
   'src/modules/admin/AdminModule.tsx': 13.07,
   'src/modules/customers/CustomersModule.tsx': 7.93,
   'src/modules/operations/OperationsModule.tsx': 9.68,

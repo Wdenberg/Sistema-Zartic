@@ -1,8 +1,12 @@
-import type { ArticleRecord, ArticlesRepository, ArticlesTxScope, ArticlesUnitOfWork, ArticleValues, NewArticle } from '../../src/modules/articles/articles.repository.js';
+import { randomUUID } from 'node:crypto';
+import type { ArticleFileRecord, ArticleRecord, ArticlesRepository, ArticlesTxScope, ArticlesUnitOfWork, ArticleValues, NewArticle } from '../../src/modules/articles/articles.repository.js';
 import type { AuditActor, AuditEntry } from '../../src/modules/audit/audit.service.js';
 
 class FakeArticlesRepository implements ArticlesRepository {
-  constructor(private readonly rows: ArticleRecord[]) {}
+  constructor(
+    private readonly rows: ArticleRecord[],
+    private readonly files: ArticleFileRecord[],
+  ) {}
 
   private index(organizationId: string, slug: string) {
     return this.rows.findIndex((r) => r.organizationId === organizationId && r.slug === slug);
@@ -18,7 +22,7 @@ class FakeArticlesRepository implements ArticlesRepository {
     return this.rows.filter((r) => r.organizationId === organizationId).map((r) => r.slug);
   }
   async insert({ at, ...row }: NewArticle) {
-    const created: ArticleRecord = { ...row, revision: 1, createdAt: at, updatedAt: at };
+    const created: ArticleRecord = { ...row, id: randomUUID(), revision: 1, createdAt: at, updatedAt: at };
     this.rows.push(created);
     return created;
   }
@@ -34,12 +38,24 @@ class FakeArticlesRepository implements ArticlesRepository {
     const i = this.index(organizationId, slug);
     return i < 0 ? null : (this.rows.splice(i, 1)[0] ?? null);
   }
+  async listFiles(organizationId: string, articleIds: string[]) {
+    return this.files.filter((f) => f.organizationId === organizationId && articleIds.includes(f.articleId));
+  }
+  async insertFile(row: ArticleFileRecord) {
+    this.files.push(row);
+    return row;
+  }
+  async deleteFile(organizationId: string, articleId: string, fileId: string) {
+    const i = this.files.findIndex((f) => f.organizationId === organizationId && f.articleId === articleId && f.id === fileId);
+    return i < 0 ? null : (this.files.splice(i, 1)[0] ?? null);
+  }
 }
 
 export class FakeArticlesUnitOfWork implements ArticlesUnitOfWork {
   readonly rows: ArticleRecord[] = [];
+  readonly files: ArticleFileRecord[] = [];
   readonly audit: { actor: AuditActor; entry: AuditEntry }[] = [];
-  readonly repo: ArticlesRepository = new FakeArticlesRepository(this.rows);
+  readonly repo: ArticlesRepository = new FakeArticlesRepository(this.rows, this.files);
 
   run<T>(fn: (scope: ArticlesTxScope) => Promise<T>): Promise<T> {
     return fn({ repo: this.repo, audit: async (actor, entry) => void this.audit.push({ actor, entry }) });
