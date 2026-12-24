@@ -1,0 +1,4 @@
+- Artigos 360 (`docs/spec/artigos-visao-geral.md`, RF-70, RF-72 a RF-74, RN-80 a RN-83, ADR-019): os artigos passam do arquivo para o banco, por organização, com criar, alterar, desativar, reativar e excluir na API. A tela de edição fica para outra entrega.
+  - `articles` vira módulo editável, com o escopo novo `articles:edit` (RN-05). Quem já tem conta continua no nível que tinha; o proprietário edita desde já, e os perfis Administrador e Gestor passam a sugerir edição.
+  - `Article` ganha `active`, `revision`, `createdAt` e `updatedAt` (aditivo). `GET /api/articles` continua devolvendo só os ativos.
+  - Migration 0009: cria a tabela `articles` e copia os 8 artigos para cada organização existente, com os mesmos endereços.

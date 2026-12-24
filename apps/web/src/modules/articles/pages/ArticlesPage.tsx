@@ -10,7 +10,7 @@ import { ArticleDialog } from '../components/ArticleDialog.tsx';
 export const ARTICLE_NOT_FOUND = 'Artigo não encontrado.';
 
 /**
- * Artigos 360 (`/articles`, RF-70). A busca filtra no navegador os poucos artigos fixos que a API entrega e não vai
+ * Artigos 360 (`/articles`, RF-70). A busca filtra no navegador os artigos que a API entrega (até 200) e não vai
  * para a URL. Cada artigo abre em `/articles/<id>` (o id é do conteúdo, não de uma pessoa), para o link poder ser
  * compartilhado com a equipe.
  */

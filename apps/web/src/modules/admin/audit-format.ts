@@ -47,6 +47,16 @@ export const ACTION_GROUPS: readonly { label: string; actions: readonly (readonl
     ],
   },
   {
+    label: 'Artigos 360',
+    actions: [
+      ['article.created', 'Artigo criado'],
+      ['article.updated', 'Artigo alterado'],
+      ['article.activated', 'Artigo reativado'],
+      ['article.deactivated', 'Artigo desativado'],
+      ['article.deleted', 'Artigo excluído'],
+    ],
+  },
+  {
     label: 'Processos e recrutamento',
     actions: [
       ['process.created', 'Processo criado'],
@@ -90,6 +100,7 @@ const ENTITY_TYPES: Record<string, string> = {
   session: 'Sessão',
   service_account: 'Conta de serviço',
   organization: 'Organização',
+  article: 'Artigo',
   customer: 'Cliente',
   operation: 'Atendimento',
   integration: 'Integração',
@@ -147,6 +158,12 @@ const FIELD_LABELS: Record<string, string> = {
   customers: 'Clientes',
   reports: 'Relatórios',
   title: 'Título',
+  category: 'Categoria',
+  icon: 'Ícone',
+  color: 'Cor',
+  minutes: 'Minutos de leitura',
+  summary: 'Resumo',
+  textChanged: 'Texto alterado',
   sector: 'Setor',
   assignee: 'Responsável',
   assigneeName: 'Responsável',

@@ -112,7 +112,7 @@ describe('administração de usuários e convites (integração)', () => {
         { name: 'X', email: 'x@empresa.invalid' },
         { name: 'X', email: 'nao-email', permissions: viewer },
         { name: 'X', email: 'x@empresa.invalid', permissions: { ...viewer, financeiro: 'edit' } },
-        { name: 'X', email: 'x@empresa.invalid', permissions: { ...viewer, articles: 'edit' } },
+        { name: 'X', email: 'x@empresa.invalid', permissions: { ...viewer, home: 'edit' } },
         { name: 'X', email: 'x@empresa.invalid', permissions: viewer, role: 'owner' },
         { name: '', email: 'x@empresa.invalid', permissions: viewer },
       ];

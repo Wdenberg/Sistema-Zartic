@@ -42,7 +42,7 @@ export const PERMISSION_MODULES = [
     editable: true,
     description: 'Consultar e exportar. Editar permite revisar fichas, conclusões e planos de ação.',
   },
-  { id: 'articles', label: 'Artigos 360', editable: false, description: 'Leitura dos artigos internos.' },
+  { id: 'articles', label: 'Artigos 360', editable: true, description: 'Ler os artigos internos. Editar permite criar, alterar, desativar e excluir.' },
   {
     id: 'integrations',
     label: 'Integrações',
@@ -151,7 +151,7 @@ export function toMatrix(levels: Readonly<Record<string, string>>): PermissionMa
 
 /**
  * Muda o nível de um módulo, mantendo as regras da API:
- * - RN-05: módulo somente leitura (Visão geral, Artigos 360) não aceita `edit`; fica em `view`;
+ * - RN-05: módulo somente leitura (Visão geral) não aceita `edit`; fica em `view`;
  * - RN-06: Processos de DP nunca acima de Processos e prazos. A API rebaixa o DP em silêncio; a tela evita a surpresa:
  *   subir o DP sobe Processos junto, e baixar Processos baixa o DP junto.
  */

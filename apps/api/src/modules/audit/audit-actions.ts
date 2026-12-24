@@ -5,6 +5,11 @@
  * (`apps/web/src/modules/admin/audit-format.ts`), e um teste do front importa estas listas para conferir.
  */
 export const AUDIT_ACTIONS = [
+  'article.activated',
+  'article.created',
+  'article.deactivated',
+  'article.deleted',
+  'article.updated',
   'auth.account_locked',
   'auth.login',
   'auth.login_failed',
@@ -47,6 +52,7 @@ export const AUDIT_ACTIONS = [
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export const AUDIT_ENTITY_TYPES = [
+  'article',
   'customer',
   'integration',
   'migration',
