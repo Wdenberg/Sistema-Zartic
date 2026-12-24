@@ -21,6 +21,10 @@
 | POST | `/api/admin/users/{id}/invitations` | Reenviar convite | usuário | `admin:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/admin/users/invitations` | Convidar usuário | usuário | `admin:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/articles` | Listar os Artigos 360 | usuário | `articles:view` | não | — | global por IP |
+| POST | `/api/articles` | Criar artigo | usuário | `articles:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/articles/{id}` | Ler um artigo | usuário | `articles:view` | não | — | global por IP |
+| PATCH | `/api/articles/{id}` | Alterar, ativar ou desativar artigo | usuário | `articles:edit` | sim | 2 MiB (padrão) | global por IP |
+| DELETE | `/api/articles/{id}` | Excluir artigo | usuário | `articles:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/auth/invitations/accept` | Aceitar convite e definir a senha | público | — | não | 2 MiB (padrão) | 10/min por IP |
 | POST | `/api/auth/login` | Entrar com e-mail e senha | público | — | não | 2 MiB (padrão) | 10/min por IP |
 | POST | `/api/auth/logout` | Encerrar a sessão | público | — | sim | 2 MiB (padrão) | global por IP |

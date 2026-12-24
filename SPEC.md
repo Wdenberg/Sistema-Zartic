@@ -139,7 +139,7 @@ Sistema interno da Zartic (segurança eletrônica) que consolida clientes e aten
 | `customers` | Clientes | sim | `customers:view`, `customers:edit` | — |
 | `records` | Atendimentos | sim | `records:view`, `records:edit` | — |
 | `reports` | Relatórios mensais | sim | `reports:view`, `reports:edit` | — |
-| `articles` | Artigos 360 | não | `articles:view` | — |
+| `articles` | Artigos 360 | sim | `articles:view`, `articles:edit` | — |
 | `integrations` | Integrações | sim | `integrations:view`, `integrations:edit` | — |
 | `admin` | Administração | sim | `admin:view`, `admin:edit` | — |
 | — | (só contas de serviço) | — | `recruitment:import` | — |
@@ -239,7 +239,7 @@ Tabela transversal da migração (§11), fora do diagrama e removível depois do
 - Base: `/api`. JSON UTF-8. Datas ISO-8601 UTC (`2026-12-02T20:46:00.000Z`); datas sem hora `YYYY-MM-DD`; competência `YYYY-MM`.
 - IDs: UUID v4.
 - **Paginação** (listas): `?limit=1..100` (padrão 50) e `&cursor=<opaco>` → `{ "items": [...], "nextCursor": "…" | null }`.
-- **Nenhuma rota devolve a base inteira** (o antigo `GET /api/internal/data` não tem equivalente). Toda leitura de dados que crescem com o uso é paginada. Sem paginação, só o que é limitado por natureza: a sessão, agregados, conteúdo estático, um registro, um cliente num período de até 12 meses, tabelas de controle (estado da sync), o cadastro de contas de serviço e os responsáveis elegíveis de processos (usuários ativos, RN-48), com teto de 500 no código: o proprietário vem sempre primeiro, e o corte gera o log `process_assignees_truncated`. A classificação de cada `GET` fica em `test/integration/list-routes.test.ts`: rota nova sem classificação falha no CI.
+- **Nenhuma rota devolve a base inteira** (o antigo `GET /api/internal/data` não tem equivalente). Toda leitura de dados que crescem com o uso é paginada. Sem paginação, só o que é limitado por natureza: a sessão, agregados, conteúdo estático, um registro, um cliente num período de até 12 meses, tabelas de controle (estado da sync), o cadastro de contas de serviço, os Artigos 360 (até 200 por organização, RN-82) e os responsáveis elegíveis de processos (usuários ativos, RN-48), com teto de 500 no código: o proprietário vem sempre primeiro, e o corte gera o log `process_assignees_truncated`. A classificação de cada `GET` fica em `test/integration/list-routes.test.ts`: rota nova sem classificação falha no CI.
 - **Concorrência**: entidades com `revision` exigem `revision` no corpo de `PATCH`; divergência → `409 REVISION_CONFLICT`.
 - **Cabeçalhos**: `X-Request-Id` (aceito se válido, sempre devolvido); `X-CSRF-Token` em métodos não seguros com sessão; `Cache-Control: private, no-store` em respostas autenticadas.
 - **Corpo máximo**: 2 MB (JSON); 4 MB nos lotes de recrutamento; 11 MB no upload multipart. O proxy recusa corpo acima de 12 MB.
@@ -318,7 +318,7 @@ Os endpoints, contratos e regras detalhadas de cada módulo ficam no arquivo del
 
 | Chave | Conteúdo | TTL | Invalidação |
 |---|---|---|---|
-| Catálogos/artigos | JSON estático | memória do processo | Deploy |
+| Catálogos | JSON estático | memória do processo | Deploy |
 
 As chaves de cada módulo ficam no arquivo dele, na seção **Cache**. Toda chave passa por `CacheKeys`/`CacheTtl`, com a invalidação documentada no mesmo PR (`AGENTS.md` §4.6).
 

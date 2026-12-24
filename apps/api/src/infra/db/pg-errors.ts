@@ -29,6 +29,7 @@ export function findPgError(error: unknown, depth = 0): PgErrorLike | null {
 const constraintMessages: Record<string, string> = {
   uq_users__email: 'Este e-mail já está cadastrado. Edite o usuário existente.',
   uq_customers__organization_id_source_source_id: 'Já existe um cliente com este ID de origem.',
+  uq_articles__organization_id_slug: 'Já existe um artigo com este endereço. Tente salvar de novo.',
   uq_report_notes__organization_id_customer_id_period: 'Já existem notas para este cliente e período.',
   ck_report_notes__period: 'A data inicial deve ser anterior ou igual à final.',
   ck_process_files__size: 'Envie um arquivo de até 10 MB.',

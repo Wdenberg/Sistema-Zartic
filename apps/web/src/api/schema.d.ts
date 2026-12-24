@@ -145,13 +145,16 @@ export interface paths {
         };
         /**
          * Listar os Artigos 360
-         * @description Conteúdo estático versionado com a API (`content/articles.json`), validado no boot e mantido em memória. Muda só com deploy.
+         * @description Artigos da organização, na ordem de criação (até 200). Sem `status`, só os ativos; os desativados só aparecem para quem tem `articles:edit`.
          *
          *     **Escopos exigidos (todos):** `articles:view`
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description `inactive` e `all` exigem `articles:edit` (403 sem ele). */
+                    status?: "active" | "inactive" | "all";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -215,11 +218,373 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Criar artigo
+         * @description O `id` (endereço `/articles/<id>`) sai do título e não muda depois. `active: false` cria o artigo desativado. Até 200 artigos por organização (acima, 422).
+         *
+         *     **Escopos exigidos (todos):** `articles:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateArticleRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Article"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/articles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ler um artigo
+         * @description Artigo desativado → 404 para quem não tem `articles:edit`.
+         *
+         *     **Escopos exigidos (todos):** `articles:view`
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Article"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Excluir artigo
+         * @description Exclusão definitiva, sem volta. Para tirar do ar sem perder o texto, desative. Sem corpo: envie sem `Content-Type`.
+         *
+         *     **Escopos exigidos (todos):** `articles:edit`
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Artigo excluído. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Alterar, ativar ou desativar artigo
+         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só os campos enviados mudam; `sections` substitui a lista inteira. `active: false` desativa e `active: true` reativa.
+         *
+         *     **Escopos exigidos (todos):** `articles:edit`
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateArticleRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Article"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/api/admin/audit": {
@@ -5657,9 +6022,41 @@ export interface components {
             summary: string;
             intro: string;
             sections: components["schemas"]["ArticleSectionInput"][];
+            active: boolean;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         ArticleListInput: {
             items: components["schemas"]["ArticleInput"][];
+        };
+        CreateArticleRequestInput: {
+            title: string;
+            category: string;
+            /** @default book */
+            icon: string;
+            /** @default null */
+            color: ("gold" | "mint") | null;
+            minutes: number;
+            summary: string;
+            intro: string;
+            sections: components["schemas"]["ArticleSectionInput"][];
+            /** @default true */
+            active: boolean;
+        };
+        UpdateArticleRequestInput: {
+            revision: number;
+            title?: string;
+            category?: string;
+            icon?: string;
+            color?: ("gold" | "mint") | null;
+            minutes?: number;
+            summary?: string;
+            intro?: string;
+            sections?: components["schemas"]["ArticleSectionInput"][];
+            active?: boolean;
         };
         AuditEntryInput: {
             /** Format: uuid */
@@ -6788,7 +7185,7 @@ export interface components {
         };
         CreateServiceAccountRequestInput: {
             name: string;
-            scopes: ("recruitment:view" | "recruitment:edit" | "home:view" | "processes:view" | "processes:edit" | "peopleProcesses:view" | "peopleProcesses:edit" | "customers:view" | "customers:edit" | "records:view" | "records:edit" | "reports:view" | "reports:edit" | "articles:view" | "integrations:view" | "integrations:edit" | "admin:view" | "admin:edit" | "recruitment:import")[];
+            scopes: ("recruitment:view" | "recruitment:edit" | "home:view" | "processes:view" | "processes:edit" | "peopleProcesses:view" | "peopleProcesses:edit" | "customers:view" | "customers:edit" | "records:view" | "records:edit" | "reports:view" | "reports:edit" | "articles:view" | "articles:edit" | "integrations:view" | "integrations:edit" | "admin:view" | "admin:edit" | "recruitment:import")[];
             /** Format: date-time */
             expiresAt?: string;
         };
@@ -6892,9 +7289,41 @@ export interface components {
             summary: string;
             intro: string;
             sections: components["schemas"]["ArticleSection"][];
+            active: boolean;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         ArticleList: {
             items: components["schemas"]["Article"][];
+        };
+        CreateArticleRequest: {
+            title: string;
+            category: string;
+            /** @default book */
+            icon: string;
+            /** @default null */
+            color: ("gold" | "mint") | null;
+            minutes: number;
+            summary: string;
+            intro: string;
+            sections: components["schemas"]["ArticleSection"][];
+            /** @default true */
+            active: boolean;
+        };
+        UpdateArticleRequest: {
+            revision: number;
+            title?: string;
+            category?: string;
+            icon?: string;
+            color?: ("gold" | "mint") | null;
+            minutes?: number;
+            summary?: string;
+            intro?: string;
+            sections?: components["schemas"]["ArticleSection"][];
+            active?: boolean;
         };
         AuditEntry: {
             /** Format: uuid */
@@ -8024,7 +8453,7 @@ export interface components {
         };
         CreateServiceAccountRequest: {
             name: string;
-            scopes: ("recruitment:view" | "recruitment:edit" | "home:view" | "processes:view" | "processes:edit" | "peopleProcesses:view" | "peopleProcesses:edit" | "customers:view" | "customers:edit" | "records:view" | "records:edit" | "reports:view" | "reports:edit" | "articles:view" | "integrations:view" | "integrations:edit" | "admin:view" | "admin:edit" | "recruitment:import")[];
+            scopes: ("recruitment:view" | "recruitment:edit" | "home:view" | "processes:view" | "processes:edit" | "peopleProcesses:view" | "peopleProcesses:edit" | "customers:view" | "customers:edit" | "records:view" | "records:edit" | "reports:view" | "reports:edit" | "articles:view" | "articles:edit" | "integrations:view" | "integrations:edit" | "admin:view" | "admin:edit" | "recruitment:import")[];
             /** Format: date-time */
             expiresAt?: string;
         };

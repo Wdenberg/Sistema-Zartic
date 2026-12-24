@@ -13,7 +13,7 @@ export const modules = [
   { id: 'customers', label: 'Clientes', editable: true },
   { id: 'records', label: 'Atendimentos', editable: true },
   { id: 'reports', label: 'Relatórios mensais', editable: true },
-  { id: 'articles', label: 'Artigos 360', editable: false },
+  { id: 'articles', label: 'Artigos 360', editable: true },
   { id: 'integrations', label: 'Integrações', editable: true },
   { id: 'admin', label: 'Administração', editable: true },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; editable: boolean; defaultNone?: boolean }>;

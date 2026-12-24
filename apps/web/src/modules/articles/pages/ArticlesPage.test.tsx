@@ -41,6 +41,10 @@ const article = (patch: Partial<Article>): Article => ({
     { title: 'Antes de chamar', items: ['Passo um fictício.', 'Passo dois fictício.'] },
     { title: 'Quando abrir um chamado', text: 'Parágrafo fictício.' },
   ],
+  active: true,
+  revision: 1,
+  createdAt: '2026-12-24T12:00:00.000Z',
+  updatedAt: '2026-12-24T12:00:00.000Z',
   ...patch,
 });
 const ARTICLES = [article({}), article({ id: 'rede', title: 'Câmeras sem imagem', category: 'CFTV', icon: 'desconhecido', color: null, summary: 'Rede e energia.' })];

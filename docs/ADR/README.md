@@ -15,7 +15,7 @@ Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alterna
 | [006](006-rbac-escopos-fail-closed.md) | RBAC por escopo, declaração obrigatória por rota, contas de serviço | Aceito | 2026-12-02 |
 | [007](007-auditoria-transacional.md) | Auditoria append-only na mesma transação | Aceito | 2026-12-02 |
 | [008](008-observabilidade.md) | Logs pino, correlation ID, Prometheus e healthchecks | Aceito | 2026-12-02 |
-| [009](009-cache-redis.md) | Redis cache-aside com TTL e invalidação explícita | Aceito | 2026-12-02 |
+| [009](009-cache-redis.md) | Redis cache-aside com TTL e invalidação explícita | Aceito · parcialmente substituído pelo [019](019-artigos-no-banco.md) nos artigos | 2026-12-02 |
 | [010](010-armazenamento-s3.md) | Arquivos via API S3 (MinIO local, R2 produção) | Aceito · substituído pelo [015](015-armazenamento-disco-local.md) no local de armazenamento (antes, parcialmente pelo [014](014-s3-local-seaweedfs.md)) | 2026-12-02 |
 | [011](011-implantacao-servidor-empresa.md) | Implantação no servidor da empresa, mesma origem, Compose + proxy TLS | Aceito | 2026-12-02 |
 | [012](012-envelope-erros-contratos.md) | Contratos Zod/OpenAPI e envelope único de erro | Aceito | 2026-12-02 |
@@ -25,6 +25,7 @@ Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alterna
 | [016](016-recuperacao-de-acesso-pelo-operador.md) | Recuperação de acesso por link reemitido pelo operador (CLI `user:reinvite`) | Aceito | 2026-12-10 |
 | [017](017-registro-de-modulos.md) | Registro dos módulos da API por uma lista em `src/modules/index.ts` | Aceito | 2026-12-11 |
 | [018](018-csrf-refresh-logout-sem-sessao.md) | Exigir o CSRF em refresh e logout só quando há cookie de refresh (altera o ADR-005 §2.3) | Proposto | 2026-12-13 |
+| [019](019-artigos-no-banco.md) | Guardar os Artigos 360 no banco, por organização (altera o ADR-009 §2 nos artigos) | Aceito | 2026-12-24 |
 
 ## Como propor um novo ADR
 

@@ -37,7 +37,7 @@
 | RN-02 | Status do usuário: `invited` (sem senha) → `active` (aceitou o convite) ↔ `suspended`. Só `active` autentica. Suspender revoga os links de acesso pendentes (RF-15), e reativar não os restaura |
 | RN-03 | O proprietário tem todos os escopos, não pode ser editado ou suspenso pelo menu e seu e-mail não pode ser convidado |
 | RN-04 | Ninguém altera o próprio acesso pelo menu de administração |
-| RN-05 | Editar implica visualizar. Módulos somente leitura (`home`, `articles`) não aceitam `edit` |
+| RN-05 | Editar implica visualizar. Módulo somente leitura (`home`) não aceita `edit` |
 | RN-06 | `peopleProcesses` nunca excede o nível de `processes` (a API ajusta para baixo) |
 | RN-07 | Qualquer mudança de permissão ou status incrementa `permission_version`, e os access tokens emitidos antes deixam de valer |
 | RN-08 | Refresh token reapresentado após rotação (fora da janela de 10 s) indica roubo: a família inteira é revogada e o evento é auditado. Token revogado por outro motivo (logout, suspensão, troca de senha) só recebe `401 SESSION_REVOKED`, sem auditoria de reuso |

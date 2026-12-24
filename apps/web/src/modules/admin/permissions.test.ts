@@ -41,7 +41,7 @@ describe('espelho da API (apps/api/src/modules/access/permissions.ts)', () => {
 describe('setLevel', () => {
   it('RN-05: módulo somente leitura não aceita edit (fica view)', () => {
     expect(setLevel(NONE, 'home', 'edit').home).toBe('view');
-    expect(setLevel(NONE, 'articles', 'edit').articles).toBe('view');
+    expect(setLevel(NONE, 'articles', 'edit').articles).toBe('edit');
     expect(setLevel(NONE, 'customers', 'edit').customers).toBe('edit');
   });
 

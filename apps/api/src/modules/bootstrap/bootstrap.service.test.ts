@@ -15,6 +15,7 @@ function fakeUow() {
     users: [] as Parameters<BootstrapRepository['insertOwner']>[0][],
     existingUsers: [] as BootstrapUserRecord[],
     invitations: [] as InvitationRow[],
+    articles: [] as Parameters<BootstrapRepository['insertArticles']>[0],
     audit: [] as { actor: AuditActor; entry: AuditEntry }[],
   };
   let seq = 0;
@@ -25,6 +26,7 @@ function fakeUow() {
       return { id };
     },
     insertOwner: async (row) => (state.users.push(row), { id: `user-${++seq}` }),
+    insertArticles: async (rows) => void state.articles.push(...rows),
     insertInvitation: async (row) => (state.invitations.push({ ...row, revokedAt: null }), { id: `inv-${++seq}` }),
     findUserByEmail: async (email) => state.existingUsers.find((u) => u.email === email) ?? null,
     revokePendingInvitations: async (userId, at) => {
@@ -50,6 +52,9 @@ describe('BootstrapService.createOwner', () => {
     const result = await service.createOwner({ organizationName: ' Zartic ', name: 'Dona Teste', email: ' Dona@Empresa.INVALID ' }, actor);
 
     expect(state.orgs[0]?.name).toBe('Zartic');
+    // RN-83: a organização nova começa com os artigos do content/articles.json.
+    expect(state.articles).toHaveLength(8);
+    expect(state.articles[0]).toMatchObject({ organizationId: result.organizationId, slug: 'acesso', active: true });
     expect(state.users[0]).toMatchObject({ email: 'dona@empresa.invalid', name: 'Dona Teste', permissions: fullPermissions });
     expect(result.expiresAt).toEqual(new Date(clock().getTime() + 72 * 3_600_000));
     const token = /#token=(.+)$/.exec(result.invitationUrl)?.[1] ?? '';

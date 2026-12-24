@@ -17,8 +17,8 @@ describe('scopesFromMatrix', () => {
   });
 
   it('módulos somente leitura nunca geram :edit, mesmo se a matriz vier adulterada', () => {
-    const scopes = scopesFromMatrix({ ...none, home: 'edit', articles: 'edit' });
-    expect([...scopes].sort()).toEqual(['articles:view', 'home:view']);
+    const scopes = scopesFromMatrix({ ...none, home: 'edit' });
+    expect([...scopes].sort()).toEqual(['home:view']);
   });
 
   it('matriz completa = todos os escopos de usuário (sem os exclusivos de serviço)', () => {
