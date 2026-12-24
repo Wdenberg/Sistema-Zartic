@@ -8,7 +8,7 @@ import { ErrorState, LoadingState } from '../../../components/States.tsx';
 import { rebaseParts, reloadedMessage } from '../../../lib/rebase.ts';
 import { BASES, RECRUITMENT_LIMITS, recruitmentKeys, saveSettings, settingsQuery, type Settings } from '../api.ts';
 import { DEFAULT_BASE_ADDRESS } from '../labels.ts';
-import { Field } from './Field.tsx';
+import { Field } from '../../../components/Field.tsx';
 
 const FORM_ID = 'recruitment-settings-form';
 type Draft = { Olinda: string; Paiva: string };

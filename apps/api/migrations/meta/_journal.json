@@ -71,6 +71,13 @@
       "when": 1798127603319,
       "tag": "0009_articles",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798129900217,
+      "tag": "0010_article_files",
+      "breakpoints": true
     }
   ]
 }

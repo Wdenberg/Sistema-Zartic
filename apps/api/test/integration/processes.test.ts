@@ -5,7 +5,7 @@ import { and, asc, eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditLog, processFiles, users } from '../../src/infra/db/schema/index.js';
 import { createLocalFsStorage } from '../../src/infra/storage/local-fs-storage.js';
-import { MAX_FILE_BYTES, MAX_UPLOAD_BODY_BYTES } from '../../src/modules/processes/process-files.js';
+import { MAX_FILE_BYTES, MAX_UPLOAD_BODY_BYTES } from '../../src/shared/files.js';
 import { ASSIGNEES_LIMIT } from '../../src/modules/processes/processes.schemas.js';
 import { SAMPLE_FILES } from '../fixtures/processes/files.js';
 import { createTestContext, json, ORIGIN, seedOwner, storeCookies, type CookieJar, type TestContext } from './helpers.js';

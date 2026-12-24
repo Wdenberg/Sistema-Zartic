@@ -32,7 +32,7 @@ export function Field({
         ...(required ? { 'aria-required': true as const } : {}),
         ...(error ? { 'aria-invalid': true as const, 'aria-describedby': `${id}-error` } : {}),
       })}
-      {hint && <small className="rc-hint">{hint}</small>}
+      {hint && <small className="field-hint">{hint}</small>}
       {error && (
         <p className="form-error" id={`${id}-error`}>
           {error}

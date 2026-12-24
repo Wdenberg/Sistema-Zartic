@@ -190,7 +190,7 @@ export function RecruitmentPage({ me }: { me: Me }) {
           aria-describedby={search.trim() ? `${ids}-search-note` : undefined}
         />
         {search.trim() && (
-          <small className="rc-hint" id={`${ids}-search-note`}>
+          <small className="field-hint" id={`${ids}-search-note`}>
             Os contadores e o CSV seguem os filtros da tela, sem a busca.
           </small>
         )}

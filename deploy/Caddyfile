@@ -5,7 +5,7 @@
 # - O resto é o front estático (apps/web/dist, montado em /srv/web): index.html só nas rotas do app, /questionarios/*
 #   só com sessão (ADR-013), com a CSP do front (ADR-013 §2.7). As respostas da API levam a CSP da própria API.
 # - NUNCA servir /data/uploads: o volume uploads-data é montado só no serviço api. Nenhum file_server, root ou
-#   alias aponta para ele; todo download passa por GET /api/processes/files/{fileId}, com escopo e organização.
+#   alias aponta para ele; todo download passa pela API (Processos e Artigos), com escopo e organização.
 #
 # Variáveis (do .env da raiz, repassadas pelo compose):
 #   SITE_ADDRESS       nome do site, ex.: zartic360.empresa.local

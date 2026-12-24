@@ -8,7 +8,7 @@ import { AppError } from '../../shared/errors.js';
 import type { Scope } from '../access/permissions.js';
 import type { UserPrincipal } from '../access/principal.js';
 import { loadProcessCatalog } from './process-catalog.js';
-import { MAX_FILE_BYTES } from './process-files.js';
+import { MAX_FILE_BYTES } from '../../shared/files.js';
 import { ASSIGNEES_LIMIT, listProcessesQuerySchema, updateStepBodySchema, type ProcessDetailDto } from './processes.schemas.js';
 import { HISTORY_LIMIT, ProcessMessages, ProcessesService } from './processes.service.js';
 import { StepRuleMessages } from './step.rules.js';

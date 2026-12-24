@@ -1,6 +1,7 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
-import { articles, type ArticleSectionValue } from '../../infra/db/schema/index.js';
+import { articleFiles, articles, type ArticleSectionValue } from '../../infra/db/schema/index.js';
+import type { UploadMime } from '../../shared/files.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
 
 export interface ArticleValues {
@@ -16,6 +17,8 @@ export interface ArticleValues {
 }
 
 export interface ArticleRecord extends ArticleValues {
+  /** Chave interna, usada só pelos arquivos. Não sai na API. */
+  id: string;
   organizationId: string;
   /** O `id` da API (RN-80). */
   slug: string;
@@ -24,19 +27,36 @@ export interface ArticleRecord extends ArticleValues {
   updatedAt: Date;
 }
 
+export interface ArticleFileRecord {
+  id: string;
+  organizationId: string;
+  articleId: string;
+  objectKey: string;
+  name: string;
+  mime: UploadMime;
+  sizeBytes: number;
+  uploadedBy: string | null;
+  createdAt: Date;
+}
+
 export type NewArticle = ArticleValues & { organizationId: string; slug: string; at: Date };
 
 export interface ArticlesRepository {
   /** Na ordem de criação. `active` ausente = todos. */
   list(organizationId: string, filter: { active?: boolean; take: number }): Promise<ArticleRecord[]>;
-  findBySlug(organizationId: string, slug: string): Promise<ArticleRecord | null>;
+  /** `forUpdate` trava o artigo até o fim da transação. */
+  findBySlug(organizationId: string, slug: string, opts?: { forUpdate?: boolean }): Promise<ArticleRecord | null>;
   /** Todos os endereços em uso, inclusive de artigos desativados. */
   listSlugs(organizationId: string): Promise<string[]>;
   insert(row: NewArticle): Promise<ArticleRecord>;
   /** `null` = a `revision` divergiu (ou o artigo não existe mais): nada foi gravado. */
   update(organizationId: string, slug: string, expectedRevision: number, patch: Partial<ArticleValues>, at: Date): Promise<ArticleRecord | null>;
-  /** Devolve o artigo apagado; `null` = não existia. */
+  /** Devolve o artigo apagado; `null` = não existia. Os registros dos arquivos saem junto (cascade). */
   delete(organizationId: string, slug: string): Promise<ArticleRecord | null>;
+  /** Arquivos dos artigos, na ordem de envio. */
+  listFiles(organizationId: string, articleIds: string[]): Promise<ArticleFileRecord[]>;
+  insertFile(row: ArticleFileRecord): Promise<ArticleFileRecord>;
+  deleteFile(organizationId: string, articleId: string, fileId: string): Promise<ArticleFileRecord | null>;
 }
 
 export interface ArticlesTxScope {
@@ -51,6 +71,7 @@ export interface ArticlesUnitOfWork {
 }
 
 const columns = {
+  id: articles.id,
   organizationId: articles.organizationId,
   slug: articles.slug,
   title: articles.title,
@@ -79,8 +100,9 @@ export class DrizzleArticlesRepository implements ArticlesRepository {
       .limit(filter.take);
   }
 
-  async findBySlug(organizationId: string, slug: string) {
-    const [row] = await this.db.select(columns).from(articles).where(this.key(organizationId, slug)).limit(1);
+  async findBySlug(organizationId: string, slug: string, opts: { forUpdate?: boolean } = {}) {
+    const query = this.db.select(columns).from(articles).where(this.key(organizationId, slug)).limit(1);
+    const [row] = await (opts.forUpdate ? query.for('update') : query);
     return row ?? null;
   }
 
@@ -106,6 +128,29 @@ export class DrizzleArticlesRepository implements ArticlesRepository {
 
   async delete(organizationId: string, slug: string) {
     const [row] = await this.db.delete(articles).where(this.key(organizationId, slug)).returning(columns);
+    return row ?? null;
+  }
+
+  async listFiles(organizationId: string, articleIds: string[]) {
+    if (!articleIds.length) return [];
+    return this.db
+      .select()
+      .from(articleFiles)
+      .where(and(eq(articleFiles.organizationId, organizationId), inArray(articleFiles.articleId, articleIds)))
+      .orderBy(asc(articleFiles.createdAt), asc(articleFiles.id));
+  }
+
+  async insertFile(row: ArticleFileRecord) {
+    const [created] = await this.db.insert(articleFiles).values(row).returning();
+    if (!created) throw new Error('insert_returned_no_rows');
+    return created;
+  }
+
+  async deleteFile(organizationId: string, articleId: string, fileId: string) {
+    const [row] = await this.db
+      .delete(articleFiles)
+      .where(and(eq(articleFiles.organizationId, organizationId), eq(articleFiles.articleId, articleId), eq(articleFiles.id, fileId)))
+      .returning();
     return row ?? null;
   }
 

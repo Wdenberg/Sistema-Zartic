@@ -1,14 +1,12 @@
-import fastifyMultipart from '@fastify/multipart';
-import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { Errors, errorResponseSchema, stdErrors } from '../../shared/errors.js';
+import { readUpload, registerUploads, sendDownload, uploadRateLimit, uploadRoute } from '../../infra/http/upload.js';
+import { errorResponseSchema, stdErrors } from '../../shared/errors.js';
+import { fileContentSchema } from '../../shared/files.js';
 import { can, requireUser } from '../access/guard.plugin.js';
-import { attachmentDisposition, MAX_FILE_BYTES, MAX_UPLOAD_BODY_BYTES } from './process-files.js';
 import {
   assigneesResponseSchema,
   createProcessBodySchema,
-  fileContentSchema,
   fileIdParamsSchema,
   listProcessesQuerySchema,
   processCatalogResponseSchema,
@@ -20,7 +18,7 @@ import {
   stepParamsSchema,
   updateStepBodySchema,
 } from './processes.schemas.js';
-import { ProcessMessages, type ProcessesService, type UploadedFile } from './processes.service.js';
+import type { ProcessesService } from './processes.service.js';
 
 export interface ProcessesRoutesOptions {
   processes: ProcessesService;
@@ -28,31 +26,11 @@ export interface ProcessesRoutesOptions {
 
 const tags = ['Processos'];
 const PEOPLE_RULE = 'Processos do setor "DP e RH" exigem também `peopleProcesses:view` (sem ele → 404) e, para alterar, `peopleProcesses:edit` (RN-47).';
-const FILE_FIELD = 'file';
-/** Cada envio grava até 10 MB no disco do servidor: limite próprio, abaixo do global. */
-const uploadRateLimit = { ipRateLimit: { max: 30, timeWindow: '1 minute' } };
-
-const fileFieldError = (message: string) => Errors.validation(message, { fields: [{ field: `body.${FILE_FIELD}`, message }] });
-
-/** Lê o único arquivo do corpo multipart. O service recebe só nome e bytes (não conhece HTTP). */
-async function readUpload(request: FastifyRequest): Promise<UploadedFile> {
-  if (!request.isMultipart()) throw Errors.unsupportedMediaType('Envie o arquivo como multipart/form-data, no campo "file".');
-  try {
-    const part = await request.file({ limits: { fileSize: MAX_FILE_BYTES, files: 1, fields: 5, fieldSize: 1024, parts: 6 } });
-    if (!part) throw fileFieldError(ProcessMessages.fileSize);
-    const bytes = await part.toBuffer();
-    if (part.fieldname !== FILE_FIELD) throw fileFieldError('Envie o arquivo no campo "file".');
-    return { filename: part.filename, bytes };
-  } catch (error) {
-    if ((error as { code?: string } | null)?.code === 'FST_REQ_FILE_TOO_LARGE') throw Errors.payloadTooLarge(ProcessMessages.fileSize);
-    throw error;
-  }
-}
 
 /** `/api/processes` — docs/spec/processos.md, RF-50 a RF-52, RN-40 a RN-48. */
 export const processesRoutes: FastifyPluginAsyncZod<ProcessesRoutesOptions> = async (app, { processes }) => {
   // Só as rotas deste módulo aceitam multipart (o plugin fica encapsulado aqui).
-  await app.register(fastifyMultipart, { throwFileSizeLimit: true, limits: { fileSize: MAX_FILE_BYTES, files: 1 } });
+  await registerUploads(app);
 
   app.get(
     '/',
@@ -167,15 +145,7 @@ export const processesRoutes: FastifyPluginAsyncZod<ProcessesRoutesOptions> = as
     '/:id/steps/:stepId/files',
     {
       config: { access: can('processes:edit'), ...uploadRateLimit },
-      // Explícito para a tabela rota × escopo e para qualquer parser que respeite o limite; o multipart confere o arquivo.
-      bodyLimit: MAX_UPLOAD_BODY_BYTES,
-      // Antes de ler o corpo (e depois do guard): tipo de conteúdo e tamanho declarado.
-      onRequest: async (request) => {
-        if (!request.headers['content-type']?.toLowerCase().startsWith('multipart/form-data')) {
-          throw Errors.unsupportedMediaType('Envie o arquivo como multipart/form-data, no campo "file".');
-        }
-        if (Number(request.headers['content-length'] ?? 0) > MAX_UPLOAD_BODY_BYTES) throw Errors.payloadTooLarge(ProcessMessages.fileSize);
-      },
+      ...uploadRoute,
       schema: {
         tags,
         summary: 'Anexar documento à etapa',
@@ -218,11 +188,7 @@ export const processesRoutes: FastifyPluginAsyncZod<ProcessesRoutesOptions> = as
       },
     },
     async (request, reply) => {
-      const file = await processes.openFile(requireUser(request), request.params.fileId);
-      reply.header('content-type', file.mime);
-      reply.header('content-disposition', attachmentDisposition(file.name));
-      if (file.size !== undefined) reply.header('content-length', String(file.size));
-      return reply.send(file.body);
+      return sendDownload(reply, await processes.openFile(requireUser(request), request.params.fileId));
     },
   );
 

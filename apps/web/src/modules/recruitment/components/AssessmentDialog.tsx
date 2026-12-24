@@ -16,7 +16,7 @@ import {
   type Assessment,
   type AssessmentStatus,
 } from '../api.ts';
-import { Field } from './Field.tsx';
+import { Field } from '../../../components/Field.tsx';
 
 const FORM_ID = 'recruitment-assessment-form';
 /** A mensagem da API (RN-52), conferida antes do envio. */

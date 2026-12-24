@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router';
+import { useShell } from '../../app/shell-context.ts';
 import { ArticlesPage } from './pages/ArticlesPage.tsx';
 
 /**
@@ -6,10 +7,11 @@ import { ArticlesPage } from './pages/ArticlesPage.tsx';
  * conferiu `articles:view`. O artigo aberto fica em `/articles/<id>`.
  */
 export function ArticlesModule() {
+  const { me } = useShell();
   return (
     <Routes>
-      <Route index element={<ArticlesPage />} />
-      <Route path=":id" element={<ArticlesPage />} />
+      <Route index element={<ArticlesPage me={me} />} />
+      <Route path=":id" element={<ArticlesPage me={me} />} />
       <Route path="*" element={<Navigate to="/articles" replace />} />
     </Routes>
   );

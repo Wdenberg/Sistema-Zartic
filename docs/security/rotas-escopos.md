@@ -25,6 +25,9 @@
 | GET | `/api/articles/{id}` | Ler um artigo | usuário | `articles:view` | não | — | global por IP |
 | PATCH | `/api/articles/{id}` | Alterar, ativar ou desativar artigo | usuário | `articles:edit` | sim | 2 MiB (padrão) | global por IP |
 | DELETE | `/api/articles/{id}` | Excluir artigo | usuário | `articles:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/articles/{id}/files` | Anexar imagem ou PDF | usuário | `articles:edit` | sim | 11 MiB | 30/min por IP |
+| GET | `/api/articles/{id}/files/{fileId}` | Abrir imagem ou PDF do artigo | usuário | `articles:view` | não | — | global por IP |
+| DELETE | `/api/articles/{id}/files/{fileId}` | Remover imagem ou PDF do artigo | usuário | `articles:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/auth/invitations/accept` | Aceitar convite e definir a senha | público | — | não | 2 MiB (padrão) | 10/min por IP |
 | POST | `/api/auth/login` | Entrar com e-mail e senha | público | — | não | 2 MiB (padrão) | 10/min por IP |
 | POST | `/api/auth/logout` | Encerrar a sessão | público | — | sim | 2 MiB (padrão) | global por IP |

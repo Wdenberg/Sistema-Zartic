@@ -16,7 +16,7 @@ describe('migration 0009_articles', () => {
 
   beforeAll(async () => {
     db = await createTestDatabase();
-    await db.client.exec('DROP TABLE articles');
+    await db.client.exec('DROP TABLE article_files, articles');
     for (const org of ORGS) await db.client.query('INSERT INTO organizations (id, name) VALUES ($1, $2)', [org, 'Organização fictícia']);
     const file = readFileSync(path.join(migrationsFolder, '0009_articles.sql'), 'utf8');
     for (const statement of file.split('--> statement-breakpoint')) await db.client.exec(statement);

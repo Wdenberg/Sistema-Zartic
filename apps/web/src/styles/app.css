@@ -138,3 +138,16 @@ a.stat,a.article-card{display:block;color:inherit;text-decoration:none}
 a.stat:hover{border-color:#cfd9e6}
 a.stat:focus-visible,a.article-card:focus-visible{outline:2px solid #b4922a;outline-offset:3px}
 .internal-grid>.notice{align-self:start}
+
+/* Formulário dos Artigos 360 */
+.article-section{border:1px solid var(--line);border-radius:10px;padding:16px;margin:18px 0}
+.article-section legend{font-size:12px;font-weight:700;padding:0 6px}
+.article-discard{margin-right:auto;align-self:center;font-size:12px}
+.article-file-list,.article-documents{list-style:none;margin:0 0 14px;padding:0}
+.article-file-list li{display:flex;align-items:center;gap:8px;font-size:12px;overflow-wrap:anywhere}
+.article-file-list small{color:var(--muted)}
+.article-file-list .link-button{margin-left:auto}
+.article-documents li{margin-top:8px}
+.article-documents .button{white-space:normal;text-align:left}
+.article-image{display:block;max-width:100%;height:auto;border-radius:10px;margin:22px 0}
+.article-image-error{color:var(--muted);font-size:12px}

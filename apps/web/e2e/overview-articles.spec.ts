@@ -7,7 +7,8 @@ import { SEED_FILE, WEB_URL, type Seed } from './env.ts';
  * F04, Visão geral (`/`) e Artigos 360 (`/articles`) em React, sem nenhum script legado na página. A proprietária vê
  * os indicadores de `GET /api/overview` e vai de um deles à área; abre os artigos pelo menu e pelo endereço antigo,
  * busca, lê um artigo em `/articles/<id>` e volta. O membro sem `articles:view` vê "Área sem permissão" e recebe 403
- * ao forçar a leitura.
+ * ao forçar a leitura. A proprietária também cria, edita, desativa, reativa e exclui um artigo pela tela (RF-72 a RF-74), com
+ * uma imagem e um PDF (RF-75).
  */
 
 let cached: Seed | undefined;
@@ -93,6 +94,73 @@ test('proprietária: indicadores da API, ida à área, artigos pelo menu e pelo 
   await expect(page.getByRole('alert').filter({ hasText: 'Artigo não encontrado.' })).toBeVisible();
   await expect(page.locator('.article-card')).toHaveCount(8);
 
+  await context.close();
+});
+
+/** PNG de verdade (1×1): o navegador precisa conseguir abrir a imagem. */
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const PDF = Buffer.from('%PDF-1.4\n%%EOF\n');
+
+test('proprietária: cria, edita, desativa, reativa e exclui um artigo', async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await newPage(context);
+  await login(page, seed().owner);
+  await page.goto('/articles');
+  await page.getByRole('button', { name: 'Novo artigo' }).click();
+  const form = page.getByRole('dialog', { name: 'Novo artigo' });
+  await form.getByLabel('Título', { exact: true }).fill('Artigo do E2E');
+  await form.getByLabel('Categoria').fill('Teste');
+  await form.getByLabel('Resumo').fill('Resumo fictício.');
+  await form.getByLabel('Introdução').fill('Introdução fictícia.');
+  await form.getByLabel('Título da seção').fill('Passos');
+  await form.getByLabel('Formato').selectOption('Lista de passos');
+  await form.getByLabel('Passos (um por linha)').fill('Primeiro.\nSegundo.');
+  await form.getByLabel('Adicionar imagem ou PDF').setInputFiles([
+    { name: 'planta-e2e.png', mimeType: 'image/png', buffer: PNG },
+    { name: 'manual-e2e.pdf', mimeType: 'application/pdf', buffer: PDF },
+  ]);
+  await form.getByRole('button', { name: 'Salvar artigo' }).click();
+  await expect(page.getByText('Artigo "Artigo do E2E" criado.')).toBeVisible();
+
+  const card = page.getByRole('link', { name: /Artigo do E2E/ });
+  await card.click();
+  await expect(page).toHaveURL(`${WEB_URL}/articles/artigo-do-e2e`);
+  await expect(page.getByRole('dialog').locator('ol li')).toHaveText(['Primeiro.', 'Segundo.']);
+  // A imagem abre de fato (CSP e sessão), e o PDF baixa com o nome dele.
+  const image = page.getByRole('img', { name: 'planta-e2e' });
+  await expect.poll(() => image.evaluate((el) => (el as unknown as { naturalWidth: number }).naturalWidth)).toBe(1);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'manual-e2e.pdf (PDF)' }).click();
+  expect((await download).suggestedFilename()).toBe('manual-e2e.pdf');
+  await page.getByRole('button', { name: 'Editar' }).click();
+  await page.getByLabel('Título', { exact: true }).fill('Artigo do E2E, revisto');
+  await page.getByRole('button', { name: 'Remover planta-e2e.png' }).click();
+  await page.getByRole('button', { name: 'Salvar artigo' }).click();
+  await expect(page.getByText('Artigo "Artigo do E2E, revisto" salvo.')).toBeVisible();
+
+  await card.click();
+  await expect(page.getByRole('button', { name: 'manual-e2e.pdf (PDF)' })).toBeVisible();
+  await expect(image).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // Desativado: sai da lista e do que a API entrega a quem só lê; volta ao reativar.
+  await card.click();
+  await page.getByRole('button', { name: 'Desativar' }).click();
+  await expect(card).toHaveCount(0);
+  const active = (await (await page.request.get('/api/articles')).json()) as { items: { id: string }[] };
+  expect(active.items.map((a) => a.id)).not.toContain('artigo-do-e2e');
+  await page.getByLabel('Situação').selectOption('Desativados');
+  await card.click();
+  await page.getByRole('button', { name: 'Reativar' }).click();
+  await expect(card).toHaveCount(0);
+  await page.getByLabel('Situação').selectOption('Ativos');
+
+  // Excluir deixa a lista como estava: os outros cenários contam os 8 artigos do seed.
+  await card.click();
+  await page.getByRole('button', { name: 'Excluir', exact: true }).click();
+  await page.getByRole('button', { name: 'Excluir de vez' }).click();
+  await expect(page.getByText('Artigo "Artigo do E2E, revisto" excluído.')).toBeVisible();
+  await expect(page.locator('.article-card')).toHaveCount(8);
   await context.close();
 });
 

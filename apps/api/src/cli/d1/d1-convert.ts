@@ -18,7 +18,7 @@ import { emailSchema } from '../../modules/auth/auth.schemas.js';
 import type { TechnicalDetail } from '../../modules/integrations/auvo/auvo.operations.js';
 import { technicalDetailSchema } from '../../modules/operations/operations.schemas.js';
 import { STEP_ID_PATTERN } from '../../modules/processes/process-catalog.js';
-import { sanitizeFileName } from '../../modules/processes/process-files.js';
+import { sanitizeFileName } from '../../shared/files.js';
 import { PROCESS_FILE_MIMES, storedRunPayloadSchema, type RunPayload as ProcessPayload } from '../../modules/processes/processes.schemas.js';
 import { importedCandidateId } from '../../modules/recruitment/recruitment.rules.js';
 import {

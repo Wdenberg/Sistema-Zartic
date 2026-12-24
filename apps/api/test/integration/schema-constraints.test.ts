@@ -122,6 +122,8 @@ describe('FK de tabela filha multi-tenant é composta com organization_id (AGENT
        order by c.conname`);
 
     expect(rows.map((r) => r.name)).toEqual([
+      'fk_article_files__organization_id_article_id',
+      'fk_article_files__organization_id_uploaded_by',
       'fk_operations__organization_id_customer_id',
       'fk_process_files__organization_id_run_id',
       'fk_process_files__organization_id_uploaded_by',

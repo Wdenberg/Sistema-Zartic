@@ -1,5 +1,5 @@
-import { Readable } from 'node:stream';
 import { z } from 'zod';
+import { UPLOAD_MIMES } from '../../shared/files.js';
 import { cursorSchema, limitSchema } from '../../shared/pagination.js';
 import { processIndicatorSchema, processTemplateSchema, STEP_ID_PATTERN } from './process-catalog.js';
 
@@ -8,7 +8,7 @@ export const STEP_STATUSES = ['Não iniciada', 'Em andamento', 'Bloqueada', 'Em 
 export type StepStatus = (typeof STEP_STATUSES)[number];
 
 /** RN-46: tipos aceitos, detectados por magic bytes. Os mesmos do `ck_process_files__mime`. */
-export const PROCESS_FILE_MIMES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'] as const;
+export const PROCESS_FILE_MIMES = UPLOAD_MIMES;
 export type ProcessFileMime = (typeof PROCESS_FILE_MIMES)[number];
 
 /** Limites da versão Sites. Texto acima do limite é recusado (400), nunca cortado em silêncio. */
@@ -196,17 +196,6 @@ export type AssigneeDto = z.infer<typeof assigneeSchema>;
 /** Teto da lista de responsáveis (§8.1): a rota não é paginada, então o limite é real e não cresce com a base. */
 export const ASSIGNEES_LIMIT = 500;
 export const assigneesResponseSchema = z.object({ items: z.array(assigneeSchema).max(ASSIGNEES_LIMIT) }).meta({ id: 'ProcessAssignees' });
-
-/**
- * Download: o corpo é o próprio arquivo (stream), com o `Content-Type` gravado em `process_files.mime`.
- * O Fastify não serializa streams; o schema serve à tipagem da rota e ao OpenAPI. O `content` documenta os tipos
- * só nesta resposta (o `produces` da rota valeria também para os erros, que são JSON).
- */
-const binary = { schema: { type: 'string', format: 'binary' } };
-export const fileContentSchema = z.custom<Readable>((value) => value instanceof Readable).meta({
-  description: 'Conteúdo do arquivo (PDF, PNG, JPEG ou WebP).',
-  content: Object.fromEntries(PROCESS_FILE_MIMES.map((mime) => [mime, binary])),
-});
 
 // ───────────────────────────── entradas ─────────────────────────────
 

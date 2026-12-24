@@ -22,7 +22,7 @@ import {
 } from '../api.ts';
 import { candidatePatch, draftFromCandidate, draftKeyOf, rebaseCandidate, type CandidateDraft, type DraftKey } from '../candidate-draft.ts';
 import { educationLabel, interviewPoints, stabilityLabel } from '../labels.ts';
-import { Field } from './Field.tsx';
+import { Field } from '../../../components/Field.tsx';
 
 const FORM_ID = 'recruitment-candidate-form';
 
