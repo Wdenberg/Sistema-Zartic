@@ -1,9 +1,10 @@
 import { PDF_MARGIN, type PdfDocument, type PdfNode } from '../../../../infra/pdf/pdf.js';
 import { formatBrl } from '../../../../shared/money.js';
+import { ZARTIC_LOGO } from './zartic-logo.js';
 
 /**
  * Proposta comercial em PDF (RN-160). Só o visual: os dados chegam prontos, e o tipo não tem campo para o fornecedor nem
- * para o preço de catálogo (RN-161). Logo e textos da empresa entram aqui.
+ * para o preço de catálogo (RN-161). Os textos da empresa (validade, pagamento, garantia) entram aqui.
  */
 export interface Proposal {
   tier: 'gold' | 'premium';
@@ -18,7 +19,8 @@ export interface Proposal {
   photos: Uint8Array[];
 }
 
-const NAVY = '#11284b';
+/** O azul da logo. */
+const NAVY = '#142a74';
 const LINE = '#dfe5ee';
 const TIERS = { gold: { label: 'GOLD', color: '#ffd34f', text: NAVY }, premium: { label: 'PREMIUM', color: NAVY, text: '#ffffff' } };
 const CONTENT_WIDTH = 595 - 2 * PDF_MARGIN;
@@ -39,7 +41,7 @@ export function proposalTemplate(p: Proposal): PdfDocument {
       heading: { fontSize: 12, bold: true, color: NAVY },
       muted: { color: '#5d6e86' },
     },
-    images: Object.fromEntries(p.photos.map((bytes, i) => [`photo${i}`, bytes])),
+    images: { logo: ZARTIC_LOGO, ...Object.fromEntries(p.photos.map((bytes, i) => [`photo${i}`, bytes])) },
     content: [header(p), customer(p), items(p), ...photos(p.photos.length)],
   };
 }
@@ -49,7 +51,8 @@ function header({ tier, documentNumber, date, projectName }: Proposal): PdfNode 
   return {
     margin: [0, 0, 0, 18],
     columns: [
-      { width: '*', stack: [{ text: 'Proposta comercial', style: 'title' }, { ...typed(projectName), fontSize: 11, margin: [0, 2, 12, 0] }] },
+      { width: 108, image: 'logo', fit: [92, 80] },
+      { width: '*', margin: [0, 14, 0, 0], stack: [{ text: 'Proposta comercial', style: 'title' }, { ...typed(projectName), fontSize: 11, margin: [0, 2, 12, 0] }] },
       {
         width: 150,
         stack: [

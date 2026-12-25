@@ -291,7 +291,7 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 **Regras detalhadas da exportação (B16):**
 - **O arquivo não é guardado:** fica só o registro. Exportar de novo gera o documento com os dados do momento e o **mesmo número**; a `revision` e a data distinguem as versões no histórico.
 - **Fotos (P1):** com mais de 24 marcadas, a exportação do PDF é recusada (422), em vez de sair com fotos a menos. Foto sem arquivo ou ilegível também → 422, com o nome dela. O Excel não leva fotos.
-- **PDF:** a descrição é o nome do produto. Marca, código do fabricante e observações do projeto não saem. Rascunho e finalizado geram o mesmo documento.
+- **PDF:** o cabeçalho leva a logo da Zartic (versão para fundo branco). A descrição é o nome do produto. Marca, código do fabricante e observações do projeto não saem. Rascunho e finalizado geram o mesmo documento.
 - **Excel:** pede ao menos um item no projeto, em qualquer pacote. Texto que começa com `=`, `+`, `-` ou `@` ganha um apóstrofo na frente. Os totais são valores, não fórmulas.
 - **Data do documento:** a da exportação, no fuso da empresa.
 - **Carga:** um PDF por vez, com até 20 s e 512 MB, numa thread à parte; até 10 na espera. Além disso, 503 com pedido de nova tentativa.

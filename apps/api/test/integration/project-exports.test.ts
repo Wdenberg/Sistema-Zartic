@@ -160,7 +160,8 @@ describe('exportação de projetos (integração)', () => {
     const ids = [await addPhoto(p.id, await makePhoto()), await addPhoto(p.id, await makePhoto({ format: 'webp', width: 80 })), await addPhoto(p.id, await makePhoto({ format: 'png', width: 100 })), await addPhoto(p.id, await makePhoto({ width: 120 }))];
     for (const id of ids.slice(0, 3)) await mark(p.id, id);
     const pdf = (await file(p.id, GOLD)).rawPayload;
-    expect(pdfImageCount(pdf)).toBe(3);
+    // As três fotos e a logo.
+    expect(pdfImageCount(pdf)).toBe(4);
     const pages = pdfPages(pdf);
     expect(pages).toHaveLength(3);
     expect([pages[1], pages[2]]).toEqual([expect.stringMatching(/Fotos.*Foto1.*Foto2/), expect.stringContaining('Foto3')]);
