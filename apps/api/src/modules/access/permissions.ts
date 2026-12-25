@@ -74,6 +74,17 @@ export const permissionLevelsSchema = z.record(z.enum(moduleIds), levelSchema).m
 
 const rank = (l: Level) => (l === 'edit' ? 2 : l === 'view' ? 1 : 0);
 
+/**
+ * Matriz lida do banco: módulo ausente vira `none` (nunca dá acesso) e módulo desconhecido some. Quem foi gravado por
+ * outra versão da API, no deploy ou num rollback, continua legível: o formato de saída exige exatamente estes módulos.
+ */
+export function storedPermissions(stored: Partial<Record<string, Level>>): PermissionMatrix {
+  return Object.fromEntries(moduleIds.map((id) => [id, stored[id] ?? 'none'])) as PermissionMatrix;
+}
+
+/** Linha de `users` com a matriz normalizada. */
+export const withStoredPermissions = <T extends { permissions: PermissionMatrix }>(row: T): T => ({ ...row, permissions: storedPermissions(row.permissions) });
+
 /** "Editar implica visualizar." */
 export function scopesFromMatrix(matrix: PermissionMatrix): Set<Scope> {
   const scopes = new Set<Scope>();

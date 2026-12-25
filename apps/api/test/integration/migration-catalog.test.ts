@@ -52,4 +52,20 @@ describe('migrations do catálogo', () => {
     const me = await ctx.app.inject({ method: 'GET', url: '/api/auth/me', cookies: storeCookies({}, res) });
     expect(json<{ scopes: string[] }>(me).scopes.sort()).toEqual([...scopesFromMatrix(fullPermissions)].sort());
   });
+
+  it('matriz gravada pela versão anterior, ou por uma futura, não derruba o login nem a lista de usuários', async () => {
+    const email = 'membro@empresa.invalid';
+    const password = 'frase longa e memorável';
+    await ctx.db.client.query(`update users set status = 'active', permissions = $1, password_hash = (select password_hash from users where role = 'owner' limit 1) where email = $2`, [
+      JSON.stringify({ ...OLD_MATRIX, futuro: 'edit' }),
+      email,
+    ]);
+    const login = (who: string) => ctx.app.inject({ method: 'POST', url: '/api/auth/login', headers: { origin: ORIGIN }, payload: { email: who, password } });
+    const member = await login(email);
+    expect(member.statusCode, member.body).toBe(200);
+    const list = await ctx.app.inject({ method: 'GET', url: '/api/admin/users', cookies: storeCookies({}, await login('dona@empresa.invalid')) });
+    expect(list.statusCode, list.body).toBe(200);
+    const listed = json<{ items: { email: string; permissions: PermissionMatrix }[] }>(list).items.find((u) => u.email === email);
+    expect(listed?.permissions).toEqual({ ...OLD_MATRIX, catalog: 'none', projects: 'none' });
+  });
 });

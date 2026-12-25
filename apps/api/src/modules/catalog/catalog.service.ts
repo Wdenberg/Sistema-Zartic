@@ -170,6 +170,7 @@ export class CatalogService {
     const slug = input.slug ?? slugify(input.name, SLUG_MAX);
     if (!slug) throw invalidField('name', 'Use ao menos uma letra ou número no nome.');
     return this.uow.run(async ({ repo, audit }) => {
+      await repo.lockCategories(actor.organizationId);
       const existing = await repo.listCategories(actor.organizationId);
       if (existing.length >= MAX_CATEGORIES) throw Errors.unprocessable(`O limite é de ${MAX_CATEGORIES} categorias. Reaproveite uma categoria existente.`);
       const last = existing.at(-1)?.sortOrder ?? 0;

@@ -22,7 +22,7 @@ const documentSchema = z
   .trim()
   .max(20, tooLong(20))
   .nullable()
-  .transform((v) => (v && normalizeCnpj(v)) || null)
+  .transform((v) => (v ? normalizeCnpj(v) : null))
   .refine((v) => v === null || isValidCnpj(v), 'CNPJ inválido. Confira os 14 caracteres.');
 
 const eanSchema = z

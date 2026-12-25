@@ -55,6 +55,7 @@ class FakeCatalogRepository implements CatalogRepository {
   async listCategories(organizationId: string) {
     return this.db.categories.filter((c) => c.organizationId === organizationId).sort((a, b) => a.sortOrder - b.sortOrder || byName(a, b));
   }
+  async lockCategories() {}
   async insertCategory(row: Parameters<CatalogRepository['insertCategory']>[0]) {
     return this.create(this.db.categories, row as never) as CategoryRecord;
   }

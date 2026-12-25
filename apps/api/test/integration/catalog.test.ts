@@ -184,6 +184,17 @@ describe('catálogo (integração)', () => {
     expect(await found(`categoryId=${infra.id}&active=true`)).toEqual(['Câmera Bullet 4MP']);
   });
 
+  it('nome no tamanho máximo e todo acentuado ainda pagina', async () => {
+    const [a, b] = [`${'ã'.repeat(249)}1`, `${'ã'.repeat(249)}2`];
+    await newProduct({ name: a });
+    await newProduct({ name: b });
+    const q = encodeURIComponent('ã'.repeat(20));
+    const page = json<List<Product>>(await send(reader, 'GET', `/products?q=${q}&limit=1`));
+    const next = await send(reader, 'GET', `/products?q=${q}&limit=1&cursor=${page.nextCursor}`);
+    expect(next.statusCode).toBe(200);
+    expect([...page.items, ...json<List<Product>>(next).items].map((p) => p.name)).toEqual([a, b]);
+  });
+
   it('ofertas: vários fornecedores, unicidade e histórico paginado, na mesma transação da auditoria (RN-101, RN-102, RN-106)', async () => {
     const [s1, s2] = [await create<Item>(editor, '/suppliers', { name: 'Alfa Ofertas' }), await create<Item>(editor, '/suppliers', { name: 'Beta Ofertas' })];
     const [p1, p2] = [await newProduct({ name: 'Oferta 1' }), await newProduct({ name: 'Oferta 2' })];

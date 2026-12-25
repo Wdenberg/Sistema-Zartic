@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allScopes, fullPermissions, permissionMatrixSchema, presets, satisfies, scopesFromMatrix, type PermissionMatrix, type Scope } from './permissions.js';
+import { allScopes, fullPermissions, storedPermissions, permissionMatrixSchema, presets, satisfies, scopesFromMatrix, type PermissionMatrix, type Scope } from './permissions.js';
 
 const none: PermissionMatrix = {
   recruitment: 'none', home: 'none', processes: 'none', peopleProcesses: 'none', customers: 'none',
@@ -57,6 +57,12 @@ describe('permissionMatrixSchema', () => {
   it('catálogo e projetos nos perfis: só o Administrador edita o catálogo', () => {
     const levels = Object.entries(presets).map(([id, m]) => [id, m.catalog, m.projects]);
     expect(levels).toEqual([['admin', 'edit', 'edit'], ['manager', 'view', 'edit'], ['analyst', 'none', 'none'], ['viewer', 'none', 'none']]);
+  });
+
+  it('matriz gravada por outra versão: ausente vira none, desconhecido some, e o resto fica como está', () => {
+    const { catalog: _c, projects: _p, ...old } = presets.manager;
+    expect(storedPermissions({ ...old, financeiro: 'edit' })).toEqual({ ...presets.manager, catalog: 'none', projects: 'none' });
+    expect(storedPermissions(presets.analyst)).toEqual(presets.analyst);
   });
 
   it('todos os presets são matrizes válidas', () => {

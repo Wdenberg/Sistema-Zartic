@@ -3,7 +3,8 @@ import { Errors } from './errors.js';
 
 /** `?limit=1..100` (padrão 50) e `&cursor=<opaco>` — SPEC §8.1. */
 export const limitSchema = z.coerce.number().int().min(1).max(100).default(50);
-export const cursorSchema = z.string().min(1).max(512);
+/** O cursor leva a chave de ordenação inteira: cabe um nome de 250 caracteres fora do ASCII (3 bytes cada, em base64). */
+export const cursorSchema = z.string().min(1).max(2048);
 
 export interface Page<T> {
   items: T[];

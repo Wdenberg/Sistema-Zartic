@@ -147,6 +147,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [x] **OS sem chamado mostrava "Chamado vinculado 0":** o 0 do Auvo virou vazio, e a lista de Atendimentos ganhou o total do filtro (PR #62).
 
 ### Futuro (sem tarefa definida)
+- [ ] **Caractere nulo (`\u0000`) em texto ou busca dá 500 em vez de 400** (nota da revisão do B12): acontece no catálogo e já acontecia em `/api/customers`. Recusar na validação ou tratar em `pg-errors.ts`, para todos os módulos.
 - [ ] **Índice de trigramas na busca de produtos (`pg_trgm`), adiado pelo mantenedor em 2026-12-25:** a busca por nome usa `ILIKE` e percorre os produtos da organização. Reavaliar quando o catálogo passar de dezenas de milhares de itens ou a busca ficar lenta. A extensão exige aprovação e uma migration.
 - [ ] **API sem cookie de refresh, [ADR-018](ADR/018-csrf-refresh-logout-sem-sessao.md) (proposto, prioridade baixa):**
   - a proposta: `POST /api/auth/refresh` responderia `401 UNAUTHENTICATED` e `POST /api/auth/logout` responderia `204`, em vez de `403 CSRF_INVALID`. Com cookie de refresh, o CSRF continua obrigatório;

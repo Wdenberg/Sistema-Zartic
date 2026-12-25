@@ -78,7 +78,7 @@ describe('CatalogService', () => {
       expect(document('12.345.678/0001-95')).toBe('12345678000195');
       expect(document('12.abc.345/01de-35')).toBe('12ABC34501DE35');
       expect([document(''), document(null)]).toEqual([null, null]);
-      for (const bad of ['123', '12.345.678/0001-90', '12.abc.345/01de-36', '12.345.678/0001-9X', '1234567800019500']) expect(createSupplierBodySchema.safeParse({ name: 'X', document: bad }).success, bad).toBe(false);
+      for (const bad of ['123', '...', '12.345.678/0001-90', '12.abc.345/01de-36', '12.345.678/0001-9X', '1234567800019500']) expect(createSupplierBodySchema.safeParse({ name: 'X', document: bad }).success, bad).toBe(false);
     });
 
     it('desativa por PATCH e audita', async () => {

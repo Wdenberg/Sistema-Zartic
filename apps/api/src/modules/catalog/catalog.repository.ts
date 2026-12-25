@@ -92,6 +92,8 @@ export interface CatalogRepository {
 
   /** Todas, ativas ou não, por `(sort_order, name, id)`. */
   listCategories(organizationId: string): Promise<CategoryRecord[]>;
+  /** Uma criação de categoria por vez na organização, até o fim da transação: a contagem do teto (RN-108) vale. */
+  lockCategories(organizationId: string): Promise<void>;
   insertCategory(row: New<CategoryValues>): Promise<CategoryRecord>;
   updateCategory(organizationId: string, id: string, expectedRevision: number, patch: Partial<CategoryValues>, at: Date): Promise<CategoryRecord | null>;
 
@@ -186,6 +188,10 @@ export class DrizzleCatalogRepository implements CatalogRepository {
 
   async listCategories(organizationId: string) {
     return this.db.select().from(categories).where(eq(categories.organizationId, organizationId)).orderBy(asc(categories.sortOrder), asc(categories.name), asc(categories.id));
+  }
+
+  async lockCategories(organizationId: string) {
+    await this.db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`categories:${organizationId}`}, 0))`);
   }
 
   async insertCategory({ at, ...row }: New<CategoryValues>) {

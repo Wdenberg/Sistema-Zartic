@@ -4607,7 +4607,7 @@
             "description": "Cursor opaco: a posição na ordem da triagem, nunca dado do candidato.",
             "type": "string",
             "minLength": 1,
-            "maxLength": 512
+            "maxLength": 2048
           }
         },
         "required": [
@@ -11828,7 +11828,7 @@
             "description": "Cursor opaco: a posição na ordem da triagem, nunca dado do candidato.",
             "type": "string",
             "minLength": 1,
-            "maxLength": 512
+            "maxLength": 2048
           }
         },
         "required": [
@@ -15740,7 +15740,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512
+              "maxLength": 2048
             },
             "in": "query",
             "name": "cursor",
@@ -16754,7 +16754,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512
+              "maxLength": 2048
             },
             "in": "query",
             "name": "cursor",
@@ -17492,7 +17492,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512
+              "maxLength": 2048
             },
             "in": "query",
             "name": "cursor",
@@ -18113,7 +18113,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512
+              "maxLength": 2048
             },
             "in": "query",
             "name": "cursor",
@@ -18267,7 +18267,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512
+              "maxLength": 2048
             },
             "in": "query",
             "name": "cursor",
@@ -18901,7 +18901,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512
+              "maxLength": 2048
             },
             "in": "query",
             "name": "cursor",
@@ -19286,7 +19286,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512
+              "maxLength": 2048
             },
             "in": "query",
             "name": "cursor",
@@ -20466,7 +20466,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512
+              "maxLength": 2048
             },
             "in": "query",
             "name": "cursor",
@@ -20635,7 +20635,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512
+              "maxLength": 2048
             },
             "in": "query",
             "name": "cursor",
@@ -21490,7 +21490,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512
+              "maxLength": 2048
             },
             "in": "query",
             "name": "cursor",
@@ -23786,7 +23786,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512
+              "maxLength": 2048
             },
             "in": "query",
             "name": "cursor",

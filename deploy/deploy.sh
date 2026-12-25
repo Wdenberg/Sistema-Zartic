@@ -10,7 +10,7 @@
 # Variáveis opcionais: SMOKE_URL e CURL_OPTS (repassadas ao smoke-test.sh).
 # Rollback: volte API_VERSION no .env para a versão anterior e rode `compose up -d api` (as migrations são
 # compatíveis com a versão anterior, ADR-002); o front volta com apps/web/dist.previous (DEVELOPER.md §7.4). Restaurar o
-# backup só se a migration tiver estragado dados.
+# backup só se a migration tiver estragado dados. Voltar para antes do catálogo exige um UPDATE (DEVELOPER.md §7.4).
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 cd "$ZARTIC_ROOT"

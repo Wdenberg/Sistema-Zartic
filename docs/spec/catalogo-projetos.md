@@ -38,6 +38,7 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 - `projects:edit` cria e edita projetos, envia fotos e exporta.
 - Editar um projeto exige ler o catálogo: `projects:edit` implica a leitura das ofertas **dentro do fluxo do projeto** (o endpoint de busca de produtos para o projeto aceita `projects:edit`), sem dar acesso às telas de catálogo.
 - A migration que adiciona os módulos grava `none` para todos os usuários existentes: nenhum acesso novo implícito. O proprietário tem todos os escopos pelo papel (RN-03), não pela matriz gravada.
+- Matriz gravada sem um módulo (por outra versão da API) é lida com `none` nele; módulo desconhecido é ignorado.
 - Perfis iniciais (atalhos da tela, `SPEC.md` §2.1): Administrador sugere edição nos dois módulos; Gestor, `catalog:view` e `projects:edit`; Analista de relatórios e Somente consulta, `none`.
 
 ---
