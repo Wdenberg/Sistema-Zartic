@@ -1,0 +1,36 @@
+import type { Category, Offer, Product, Supplier } from './api.ts';
+
+/** Registros fictícios para os testes do Catálogo. */
+let seq = 0;
+const base = () => {
+  seq += 1;
+  return { id: `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`, active: true, revision: 1, createdAt: '2026-12-01T12:00:00.000Z', updatedAt: '2026-12-01T12:00:00.000Z' };
+};
+
+export const fakeSupplier = (patch: Partial<Supplier> = {}): Supplier => ({ ...base(), name: `Fornecedor Fictício ${seq}`, document: null, ...patch });
+export const fakeCategory = (patch: Partial<Category> = {}): Category => ({ ...base(), name: `Categoria ${seq}`, slug: `categoria-${seq}`, sortOrder: seq, ...patch });
+export const fakeOffer = (patch: Partial<Offer> = {}): Offer => {
+  const record = base();
+  return {
+    ...record,
+    productId: record.id,
+    supplierId: record.id,
+    supplierName: `Fornecedor Fictício ${seq}`,
+    supplierCode: `COD-${seq}`,
+    priceCents: 1000,
+    priceUpdatedAt: record.createdAt,
+    ...patch,
+  };
+};
+export const fakeProduct = (patch: Partial<Product> = {}): Product => ({
+  ...base(),
+  name: `Produto Fictício ${seq}`,
+  description: null,
+  brand: null,
+  manufacturerCode: null,
+  ean: null,
+  primaryCategoryId: '',
+  categoryIds: [],
+  offers: [],
+  ...patch,
+});

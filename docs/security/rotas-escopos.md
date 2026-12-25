@@ -43,6 +43,7 @@
 | GET | `/api/catalog/offers/{id}/price-history` | Histórico de preços da oferta | usuário | `catalog:view` | não | — | global por IP |
 | GET | `/api/catalog/products` | Listar produtos com as ofertas | usuário | `catalog:view` | não | — | global por IP |
 | POST | `/api/catalog/products` | Cadastrar produto | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/catalog/products/{id}` | Consultar produto com as ofertas | usuário | `catalog:view` | não | — | global por IP |
 | PATCH | `/api/catalog/products/{id}` | Alterar ou desativar produto | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/catalog/products/{id}/offers` | Cadastrar oferta de um fornecedor | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/catalog/suppliers` | Listar fornecedores | usuário | `catalog:view` | não | — | global por IP |

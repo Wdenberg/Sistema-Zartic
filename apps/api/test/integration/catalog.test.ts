@@ -77,7 +77,7 @@ describe('catálogo (integração)', () => {
     const supplier = await create<Item>(editor, '/suppliers', { name: 'Fornecedor das permissões' });
     const product = await newProduct({ name: 'Produto das permissões' });
     const offer = await create<Offer>(editor, `/products/${product.id}/offers`, { supplierId: supplier.id, supplierCode: 'PERM', priceCents: 1 });
-    const reads = ['/suppliers', '/categories', '/products', `/offers/${offer.id}/price-history`];
+    const reads = ['/suppliers', '/categories', '/products', `/products/${product.id}`, `/offers/${offer.id}/price-history`];
     const writes: ['POST' | 'PATCH', string, Record<string, unknown>][] = [
       ['POST', '/suppliers', { name: 'X' }],
       ['PATCH', `/suppliers/${supplier.id}`, { revision: 1, name: 'X' }],
@@ -184,6 +184,16 @@ describe('catálogo (integração)', () => {
     expect(await found(`categoryId=${infra.id}&active=true`)).toEqual(['Câmera Bullet 4MP']);
   });
 
+  it('consulta um produto com as ofertas e as categorias; id inexistente → 404, inválido → 400', async () => {
+    const supplier = await create<Item>(editor, '/suppliers', { name: 'Fornecedor da consulta' });
+    const product = await newProduct({ name: 'Produto da consulta', categoryIds: [cftv.id, infra.id] });
+    await create(editor, `/products/${product.id}/offers`, { supplierId: supplier.id, supplierCode: 'CONS', priceCents: 1999, active: false });
+    const res = await send(reader, 'GET', `/products/${product.id}`);
+    expect([res.statusCode, json<Product>(res)]).toMatchObject([200, { name: 'Produto da consulta', categoryIds: [cftv.id, infra.id], offers: [{ priceCents: 1999, active: false }] }]);
+    expect((await send(reader, 'GET', `/products/${GHOST}`)).statusCode).toBe(404);
+    expect((await send(reader, 'GET', '/products/abc')).statusCode).toBe(400);
+  });
+
   it('nome no tamanho máximo e todo acentuado ainda pagina', async () => {
     const [a, b] = [`${'ã'.repeat(249)}1`, `${'ã'.repeat(249)}2`];
     await newProduct({ name: a });
@@ -239,6 +249,7 @@ describe('catálogo (integração)', () => {
       ['PATCH', `/categories/${cftv.id}`, { revision: 1, name: 'Invadida' }],
       ['PATCH', `/products/${product.id}`, { revision: 1, name: 'Invadido' }],
       ['PATCH', `/offers/${offer.id}`, { revision: 1, priceCents: 1 }],
+      ['GET', `/products/${product.id}`],
       ['GET', `/offers/${offer.id}/price-history`],
       ['POST', `/products/${product.id}/offers`, { supplierId: supplier.id, supplierCode: 'X', priceCents: 1 }],
     ];

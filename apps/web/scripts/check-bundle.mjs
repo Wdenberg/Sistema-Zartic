@@ -22,6 +22,8 @@ const BASELINE = {
   'src/modules/articles/ArticlesModule.tsx': 8.6,
   // 13,07 até os rótulos de auditoria do catálogo e dos projetos (B12 a B14), decisão do mantenedor em 2026-12-25.
   'src/modules/admin/AdminModule.tsx': 14.4,
+  // Módulo novo (F09), decisão do mantenedor em 2026-12-25.
+  'src/modules/catalog/CatalogModule.tsx': 11.8,
   'src/modules/customers/CustomersModule.tsx': 7.93,
   'src/modules/operations/OperationsModule.tsx': 9.68,
   'src/modules/integrations/IntegrationsModule.tsx': 9.19,

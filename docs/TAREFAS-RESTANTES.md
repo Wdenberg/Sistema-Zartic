@@ -44,8 +44,8 @@ Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md)
 | B13 Importação de planilha de preços | ✅ | B12 (ADR-020 ✅) | PR #72. Testada só com planilhas sintéticas |
 | B14 Projetos: numeração, itens, congelamento e totais | ✅ | B12 | PR #71 |
 | B15 Fotos do projeto | ✅ | B14 (ADR-020 ✅) | PR #73 |
-| B16 Exportação: PDF Gold/Premium e Excel interno | ✅ | B14, B15 (ADR-020 ✅) | Branch `feat/projects-exports`. Com a logo da Zartic. Faltam os textos da empresa: identificação, validade, prazo, pagamento e garantia; os dois últimos dependem do chefe (`export/pdf/proposal-template.ts`) |
-| F09 Telas do catálogo | ⏳ | B12 (F02 e F03 já concluídas) | |
+| B16 Exportação: PDF Gold/Premium e Excel interno | ✅ | B14, B15 (ADR-020 ✅) | PR #74. Com a logo da Zartic. Faltam os textos da empresa: identificação, validade, prazo, pagamento e garantia; os dois últimos dependem do chefe (`export/pdf/proposal-template.ts`) |
+| F09 Telas do catálogo | ✅ | B12 (F02 e F03 já concluídas) | Branch `feat/web-catalog` |
 | F10 Tela de importação de planilha | ⏳ | B13, F09 | |
 | F11 Área de projetos e tela do projeto | ⏳ | B14, F09 | O menu Exportar precisa também do B16 |
 | F12 Envio e organização das fotos | ⏳ | B15, F11 | |

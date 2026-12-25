@@ -1,11 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { login, newPage, seed } from './session.ts';
+import { apiWrite, login, newPage, seed } from './session.ts';
 
 /**
  * F07, acessibilidade: axe nas telas principais e nas janelas de formulário, sem violação "serious" ou "critical" (as
- * "moderate" e "minor" não reprovam). Só leitura, com os dados do seed.
+ * "moderate" e "minor" não reprovam). Só leitura, com os dados do seed; o Catálogo cadastra os próprios.
  */
 
 async function expectAccessible(page: Page, where: string) {
@@ -27,6 +27,8 @@ const SCREENS: { path: string; name: string; ready: (page: Page) => ReturnType<P
   { path: '/processes', name: 'Processos', ready: (page) => page.getByRole('button', { name: /^Iniciar processo de / }).first() },
   { path: '/recruitment', name: 'Recrutamento', ready: (page) => page.getByText('Alice Perto E2E').first() },
   { path: '/articles', name: 'Artigos 360', ready: (page) => page.locator('.article-card').first() },
+  { path: '/catalog', name: 'Catálogo', ready: (page) => page.getByText('Produto acessível').or(page.getByText('O catálogo está vazio.')) },
+  { path: '/catalog/categorias', name: 'Categorias', ready: (page) => page.getByRole('row').filter({ hasText: 'CFTV' }) },
   { path: '/integrations', name: 'Integrações', ready: (page) => page.getByText('Aguardando configuração') },
   { path: '/admin', name: 'Administração', ready: (page) => page.getByRole('article').first() },
   { path: '/admin/auditoria', name: 'Histórico', ready: (page) => page.getByRole('region', { name: 'Histórico de alterações' }).locator('summary').first() },
@@ -86,6 +88,9 @@ test('janelas de formulário e área sem permissão', async ({ browser }, testIn
     ['/integrations', 'Configurar Auvo', 'Conectar sua conta Auvo'],
     ['/integrations', 'Sincronizar atendimentos', 'Sincronizar atendimentos'],
     ['/articles', 'Novo artigo', 'Novo artigo'],
+    ['/catalog', 'Novo produto', 'Novo produto'],
+    ['/catalog/fornecedores', 'Novo fornecedor', 'Novo fornecedor'],
+    ['/catalog/categorias', 'Nova categoria', 'Nova categoria'],
     ['/processes', 'Iniciar processo de Requisição até recebimento', 'Iniciar processo'],
   ] as const) {
     await page.goto(path);
@@ -102,4 +107,34 @@ test('janelas de formulário e área sem permissão', async ({ browser }, testIn
   await expect(member.getByRole('heading', { name: 'Área sem permissão' })).toBeVisible();
   await expectAccessible(member, 'área sem permissão');
   await memberContext.close();
+});
+
+test('catálogo com dados: lista, fornecedores, produto, oferta e histórico, em 1280 e 390 px', async ({ browser }, testInfo) => {
+  test.setTimeout(60_000);
+  const context = await browser.newContext();
+  const page = await newPage(context, testInfo);
+  await login(page, seed().owner);
+  const { items } = (await (await page.request.get('/api/catalog/categories')).json()) as { items: { id: string }[] };
+  const supplier = (await apiWrite(page, 'POST', '/api/catalog/suppliers', { name: 'Fornecedor acessível' })) as { id: string };
+  const product = (await apiWrite(page, 'POST', '/api/catalog/products', { name: 'Produto acessível', primaryCategoryId: items[0]!.id, categoryIds: [items[0]!.id] })) as { id: string };
+  await apiWrite(page, 'POST', `/api/catalog/products/${product.id}/offers`, { supplierId: supplier.id, supplierCode: 'A11Y', priceCents: 123456 });
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    for (const path of ['/catalog', '/catalog/fornecedores']) {
+      await page.goto(path);
+      await expect(page.getByRole('row').filter({ hasText: 'acessível' })).toBeVisible();
+      await expectAccessible(page, `${path} em ${viewport.width} px`);
+    }
+    await page.goto(`/catalog/produtos/${product.id}`);
+    await expect(page.getByRole('row').filter({ hasText: 'A11Y' })).toBeVisible();
+    await expectAccessible(page, `produto em ${viewport.width} px`);
+    for (const [button, dialog] of [['Editar oferta de Fornecedor acessível', 'Editar oferta'], ['Histórico de preços de Fornecedor acessível', 'Histórico de preços']] as const) {
+      await page.getByRole('button', { name: button }).click();
+      await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();
+      if (dialog === 'Histórico de preços') await expect(page.getByRole('dialog').getByText('Digitado na tela')).toBeVisible();
+      await expectAccessible(page, `janela "${dialog}" em ${viewport.width} px`);
+      await page.keyboard.press('Escape');
+    }
+  }
+  await context.close();
 });

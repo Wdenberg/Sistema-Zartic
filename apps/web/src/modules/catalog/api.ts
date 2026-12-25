@@ -1,0 +1,90 @@
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import { api, unwrap } from '../../api/client.ts';
+import type { components } from '../../api/schema';
+
+/** Chamadas do Catálogo (`docs/spec/catalogo-projetos.md` §6.1, RF-101 a RF-106) e as chaves de consulta do módulo. */
+
+type Schemas = components['schemas'];
+export type Supplier = Schemas['Supplier'];
+export type Category = Schemas['CatalogCategory'];
+export type Product = Schemas['Product'];
+export type Offer = Schemas['Offer'];
+export type PriceChange = Schemas['OfferPriceChange'];
+
+/** O OpenAPI descreve o texto opcional do corpo como `unknown` (a API o normaliza): aqui ele é texto ou `null`. */
+type Texts<T, K extends string> = Omit<T, K> & { [key in K]?: string | null };
+type ProductText = 'description' | 'brand' | 'manufacturerCode' | 'ean';
+
+export type ProductFilters = { q: string; categoryId: string | null; supplierId: string | null; active: boolean | null };
+
+/** Toda gravação invalida o prefixo `['catalog']`: o nome de um fornecedor ou de uma categoria aparece nas outras telas. */
+export const catalogKeys = {
+  all: ['catalog'] as const,
+  suppliers: ['catalog', 'suppliers'] as const,
+  categories: ['catalog', 'categories'] as const,
+  products: (filters: ProductFilters) => ['catalog', 'products', filters] as const,
+  product: (id: string) => ['catalog', 'product', id] as const,
+  history: (offerId: string) => ['catalog', 'price-history', offerId] as const,
+};
+
+/** Todos os fornecedores, por nome: são poucos, e os filtros e o cadastro de oferta precisam da lista inteira. */
+export async function listSuppliers(): Promise<Supplier[]> {
+  const items: Supplier[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: Schemas['SupplierList'] = await unwrap(api.GET('/api/catalog/suppliers', { params: { query: { limit: 100, ...(cursor ? { cursor } : {}) } } }));
+    items.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return items;
+}
+
+/** Todas as categorias (até 100, RN-108), na ordem da grade do projeto. */
+export const listCategories = async (): Promise<Category[]> => (await unwrap(api.GET('/api/catalog/categories'))).items;
+
+export const suppliersQuery = () => queryOptions({ queryKey: catalogKeys.suppliers, queryFn: listSuppliers });
+export const categoriesQuery = () => queryOptions({ queryKey: catalogKeys.categories, queryFn: listCategories });
+
+export function productsQuery(filters: ProductFilters) {
+  const { q, categoryId, supplierId, active } = filters;
+  return infiniteQueryOptions({
+    queryKey: catalogKeys.products(filters),
+    queryFn: ({ pageParam }) =>
+      unwrap(
+        api.GET('/api/catalog/products', {
+          params: {
+            query: {
+              ...(q ? { q } : {}),
+              ...(categoryId ? { categoryId } : {}),
+              ...(supplierId ? { supplierId } : {}),
+              ...(active === null ? {} : { active: active ? 'true' : 'false' }),
+              ...(pageParam ? { cursor: pageParam } : {}),
+            },
+          },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
+}
+
+export const getProduct = (id: string): Promise<Product> => unwrap(api.GET('/api/catalog/products/{id}', { params: { path: { id } } }));
+export const productQuery = (id: string) => queryOptions({ queryKey: catalogKeys.product(id), queryFn: () => getProduct(id) });
+
+/** RF-106: do mais recente para o mais antigo. */
+export const historyQuery = (offerId: string) =>
+  infiniteQueryOptions({
+    queryKey: catalogKeys.history(offerId),
+    queryFn: ({ pageParam }) => unwrap(api.GET('/api/catalog/offers/{id}/price-history', { params: { path: { id: offerId }, query: pageParam ? { cursor: pageParam } : {} } })),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
+
+export const createSupplier = (body: Texts<Schemas['CreateSupplierRequest'], 'document'>) => unwrap(api.POST('/api/catalog/suppliers', { body }));
+export const updateSupplier = (id: string, body: Texts<Schemas['UpdateSupplierRequest'], 'document'>) => unwrap(api.PATCH('/api/catalog/suppliers/{id}', { params: { path: { id } }, body }));
+export const createCategory = (body: Schemas['CreateCatalogCategoryRequest']) => unwrap(api.POST('/api/catalog/categories', { body }));
+export const updateCategory = (id: string, body: Schemas['UpdateCatalogCategoryRequest']) => unwrap(api.PATCH('/api/catalog/categories/{id}', { params: { path: { id } }, body }));
+export const createProduct = (body: Texts<Schemas['CreateProductRequest'], ProductText>) => unwrap(api.POST('/api/catalog/products', { body }));
+export const updateProduct = (id: string, body: Texts<Schemas['UpdateProductRequest'], ProductText>) => unwrap(api.PATCH('/api/catalog/products/{id}', { params: { path: { id } }, body }));
+export const createOffer = (productId: string, body: Schemas['CreateOfferRequest']) => unwrap(api.POST('/api/catalog/products/{id}/offers', { params: { path: { id: productId } }, body }));
+export const updateOffer = (id: string, body: Schemas['UpdateOfferRequest']) => unwrap(api.PATCH('/api/catalog/offers/{id}', { params: { path: { id } }, body }));
