@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { png } from './photo-files.ts';
 import { apiWrite, login, newPage, seed } from './session.ts';
 
 /**
@@ -206,5 +207,34 @@ test('projetos com dados: lista, criação, grade com erro, menu e finalizado, e
   await page.goto(`/projects/${project.id}`);
   await expect(page.getByText('Finalizado: dados e itens só para leitura.')).toBeVisible();
   await check('projeto finalizado em 390 px');
+  await context.close();
+});
+
+test('fotos do projeto: vazia, fila, recusa e grade, em 1280 e 390 px', async ({ browser }, testInfo) => {
+  test.setTimeout(60_000);
+  const context = await browser.newContext();
+  const page = await newPage(context, testInfo);
+  const check = async (where: string) => {
+    await expectAccessible(page, where);
+    expect.soft(await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth'), `largura em ${where}`).toBe(0);
+  };
+  await login(page, seed().owner);
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    const at = `em ${viewport.width} px`;
+    const { id } = (await apiWrite(page, 'POST', '/api/projects/', { name: 'Fotos acessíveis', customer: { name: 'Cliente acessível' } })) as { id: string };
+    await page.goto(`/projects/${id}/fotos`);
+    await expect(page.getByText('Nenhuma foto ainda.')).toBeVisible();
+    await check(`fotos, vazia, ${at}`);
+    await page.getByLabel('Enviar fotos').setInputFiles([1, 2, 3].map((n) => png(`acessivel-${n}.png`, [n * 60, 90, 160])));
+    await expect(page.getByRole('heading', { name: '3 de 200 fotos' })).toBeVisible();
+    await page.getByLabel('Incluir na proposta: acessivel-1.png').check();
+    await page.route('**/photos', () => new Promise<void>(() => {}));
+    await page.getByLabel('Enviar fotos').setInputFiles([png('presa.png', [0, 0, 0]), { name: 'IMG_1.HEIC', mimeType: 'image/heic', buffer: Buffer.from('x') }]);
+    await expect(page.getByRole('progressbar', { name: 'Envio de presa.png' })).toBeVisible();
+    await check(`fotos, com fila e recusa, ${at}`);
+    await page.getByRole('button', { name: 'Cancelar envios' }).click();
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
   await context.close();
 });

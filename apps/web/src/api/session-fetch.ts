@@ -52,8 +52,12 @@ export interface SessionFetchDeps {
   events: EventTarget;
 }
 
+/** Quem leva a requisição até a API: o `fetch`, ou o envio com progresso (`xhr-upload.ts`). */
+export type Transport = (request: Request) => Promise<Response>;
+
 export interface SessionFetch {
-  (request: Request): Promise<Response>;
+  /** `transport` troca só o envio desta chamada (e da repetição dela); a renovação da sessão usa sempre o `fetch`. */
+  (request: Request, transport?: Transport): Promise<Response>;
   /** Guarda o `csrfToken` em memória (o login e a renovação já fazem isso sozinhos). `null` limpa. */
   setCsrfToken(token: string | null): void;
 }
@@ -74,7 +78,7 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
   }
 
   /** Envia uma requisição com os cabeçalhos da sessão. Falha de rede vira `ApiError` `NETWORK_ERROR`. */
-  async function send(request: Request): Promise<Response> {
+  async function send(request: Request, transport: Transport = deps.fetch): Promise<Response> {
     const requestId = deps.newRequestId();
     const headers = new Headers(request.headers);
     headers.set(REQUEST_ID_HEADER, requestId);
@@ -86,7 +90,7 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
 
     let response: Response;
     try {
-      response = await deps.fetch(prepared);
+      response = await transport(prepared);
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') throw error;
       throw networkError(requestId);
@@ -166,7 +170,7 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
     return renewing;
   }
 
-  const sessionFetch = async (request: Request): Promise<Response> => {
+  const sessionFetch = async (request: Request, transport?: Transport): Promise<Response> => {
     const url = new URL(request.url);
     // CSRF e cookies só vão para a API (a mesma origem do app). O `openapi-fetch` aceita `baseUrl` por chamada.
     if (deps.baseUrl && url.origin !== new URL(deps.baseUrl).origin) throw new TypeError(`Requisição fora da origem da API: ${url.origin}`);
@@ -181,7 +185,7 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
     // A cópia sai antes do envio: o corpo de uma requisição só pode ser lido uma vez.
     const retry = request.clone();
     const sentAt = generation;
-    const response = await send(request);
+    const response = await send(request, transport);
     if (response.status !== 401) return response;
 
     const error = await peekErrorEnvelope(response);
@@ -199,7 +203,7 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
       if (!result.ok) return result.failure ? result.failure.clone() : response;
     }
     // Uma única repetição. Suspenso entre a renovação e a repetição: a sessão acaba aqui, não na próxima chamada.
-    return endIfRevoked(await send(retry));
+    return endIfRevoked(await send(retry, transport));
   };
 
   return Object.assign(sessionFetch, {

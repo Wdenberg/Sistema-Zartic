@@ -1,0 +1,2 @@
+- Fotos do projeto em `/projects/{id}/fotos` (F12, `docs/spec/catalogo-projetos.md` §7; RF-140 a RF-142): envio de várias em fila, com progresso, nova tentativa e cancelamento; reordenar, baixar, remover e marcar as que saem na proposta. Vale também em projeto finalizado.
+- Correção: salvar o projeto, ir às fotos e voltar mostrava a versão anterior, e salvar de novo dava 409.

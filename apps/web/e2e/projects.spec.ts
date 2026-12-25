@@ -86,6 +86,16 @@ test('criar, montar os dois pacotes, salvar, exportar, finalizar e reabrir', asy
   await expect(page.getByLabel('Quantidade de Proj câmera')).toBeEditable();
   await page.getByRole('link', { name: 'Próxima' }).click();
   await expect(page.getByRole('heading', { name: 'Fotos', level: 1 })).toBeVisible();
+  // De volta, o projeto é o que foi salvo, e dá para salvar de novo sem 409. Duas vezes: na segunda, a tela de fotos já está carregada.
+  for (const quantity of ['5', '6']) {
+    await page.getByRole('link', { name: '← Projeto', exact: true }).click();
+    await page.getByLabel('Quantidade de Proj câmera').fill(quantity);
+    await save(page);
+    await page.getByRole('link', { name: 'Próxima' }).click();
+    await expect(page.getByRole('heading', { name: 'Fotos', level: 1 })).toBeVisible();
+  }
+  await page.getByRole('link', { name: '← Projeto', exact: true }).click();
+  await expect(page.getByLabel('Quantidade de Proj câmera')).toHaveValue('6');
   await context.close();
 });
 

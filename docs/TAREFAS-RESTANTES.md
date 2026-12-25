@@ -47,8 +47,8 @@ Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md)
 | B16 Exportação: PDF Gold/Premium e Excel interno | ✅ | B14, B15 (ADR-020 ✅) | PR #74. Com a logo da Zartic. Faltam os textos da empresa: identificação, validade, prazo, pagamento e garantia; os dois últimos dependem do chefe (`export/pdf/proposal-template.ts`) |
 | F09 Telas do catálogo | ✅ | B12 (F02 e F03 já concluídas) | PR #75 |
 | F10 Tela de importação de planilha | ✅ | B13, F09 | PR #76 |
-| F11 Área de projetos e tela do projeto | ✅ | B14, F09 | Branch `feat/web-projects` |
-| F12 Envio e organização das fotos | ⏳ | B15, F11 | |
+| F11 Área de projetos e tela do projeto | ✅ | B14, F09 | PR #77 |
+| F12 Envio e organização das fotos | ✅ | B15, F11 | Branch `feat/web-project-photos` |
 
 **No fim da feature, antes de ir para a `main`** (decisões do mantenedor em 2026-12-25):
 - [ ] Testar a importação com uma planilha real de cada fornecedor (B13).

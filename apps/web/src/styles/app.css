@@ -263,3 +263,33 @@ a.stat:focus-visible,a.article-card:focus-visible{outline:2px solid #b4922a;outl
 .project-foot-actions .button{padding:8px 11px;font-size:11px}
 .project-export-menu{right:auto;left:0}
 }
+
+/* Fotos do projeto (F12) */
+.photo-drop{padding:20px 22px;margin-bottom:18px;border:1px dashed #b9c6d6;font-size:12px}
+.photo-drop label{display:block;font-weight:700;font-size:14px;margin-bottom:10px}
+.photo-drop input{max-width:100%}
+.photo-drop p{margin:10px 0 0;color:var(--muted)}
+.photo-dropping .photo-drop{border-color:#2c4464;background:#f3f6fa}
+.photo-refused ul{margin:6px 0;padding-left:18px;max-height:160px;overflow:auto}
+.photo-status{font-size:12px;color:var(--green);margin:0 0 14px}
+.photo-queue{padding:16px 20px;margin-bottom:18px;font-size:12px}
+.photo-queue-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.photo-queue-head p{flex:1;min-width:180px;margin:0}
+.photo-queue ul{list-style:none;margin:12px 0 0;padding:0;max-height:260px;overflow:auto}
+.photo-queue li{display:flex;align-items:center;gap:14px;padding:8px 2px;border-top:1px solid var(--line)}
+.photo-queue li>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.photo-queue small{display:block;color:var(--muted)}
+.photo-queue small.form-error{color:var(--red)}
+.photo-queue progress{width:120px;height:9px;accent-color:#25496f}
+.photo-grid{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.photo-grid li{padding:12px;display:flex;flex-direction:column;font-size:12px;content-visibility:auto;contain-intrinsic-size:auto 330px}
+.photo-grid li[draggable=true]{cursor:grab}
+.photo-grid .dragged{opacity:.45}
+.photo-grid .over{outline:2px solid #2c4464}
+.photo-thumb{display:block;width:100%;height:160px;object-fit:contain;background:#eef2f7;border:0;border-radius:8px;font-size:11px;color:var(--muted)}
+.photo-grid p{margin:10px 0 0;flex:1;overflow-wrap:anywhere}
+.photo-grid small{display:block;color:var(--muted)}
+.photo-grid .chip{align-self:flex-start;margin-top:10px}
+.photo-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.photo-actions .button{padding:7px 10px;font-size:11px;min-height:0}
+.photo-actions .button[aria-disabled]{opacity:.45;cursor:default}

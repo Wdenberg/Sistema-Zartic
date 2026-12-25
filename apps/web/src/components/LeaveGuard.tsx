@@ -10,7 +10,19 @@ import { Dialog } from './Dialog.tsx';
  * - botão Voltar: a primeira alteração repete o endereço no histórico, com uma marca. Voltar cai no mesmo endereço, sem
  *   a marca, e a tela continua montada. Sem nada pendente, segue para a página anterior.
  */
-export function LeaveGuard({ when }: { when: boolean }) {
+export function LeaveGuard({
+  when,
+  title = 'Sair sem salvar?',
+  message = 'As alterações que você ainda não salvou serão perdidas.',
+  stayLabel = 'Continuar editando',
+  leaveLabel = 'Sair sem salvar',
+}: {
+  when: boolean;
+  title?: string;
+  message?: string;
+  stayLabel?: string;
+  leaveLabel?: string;
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const [target, setTarget] = useState<string | null>(null);
@@ -29,6 +41,11 @@ export function LeaveGuard({ when }: { when: boolean }) {
       void navigate(`${location.pathname}${location.search}`, { state: { ...(location.state as object | null), guard: true } });
     }
   }, [when, marked, wentBack, navigate, location]);
+
+  // O que faltava terminou com a janela aberta (um envio, uma gravação): a saída pedida segue.
+  useEffect(() => {
+    if (!when && target !== null) void navigate(target, { replace: true });
+  }, [when, target, navigate]);
 
   useEffect(() => {
     if (!when) return;
@@ -64,20 +81,20 @@ export function LeaveGuard({ when }: { when: boolean }) {
 
   return (
     <Dialog
-      title="Sair sem salvar?"
+      title={title}
       onClose={stay}
       footer={
         <>
           <button type="button" className="button secondary" autoFocus onClick={stay}>
-            Continuar editando
+            {stayLabel}
           </button>
           <button type="button" className="button danger" onClick={leave}>
-            Sair sem salvar
+            {leaveLabel}
           </button>
         </>
       }
     >
-      <p>As alterações que você ainda não salvou serão perdidas.</p>
+      <p>{message}</p>
     </Dialog>
   );
 }

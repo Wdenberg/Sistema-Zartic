@@ -10,11 +10,13 @@ import {
   type SessionEndedEvent,
   type SessionFetchDeps,
 } from './session-fetch.ts';
+import { xhrTransport } from './xhr-upload.ts';
 
 /**
  * Camada única de acesso à API (ADR-013 §2.4). Só `src/api/` chama `fetch` (regra de lint no resto de `src/`).
  * - `api`: cliente `openapi-fetch` tipado pelos `paths` do OpenAPI (`schema.d.ts`, gerado por `pnpm --filter web gen:api`).
  *   Os módulos chamam por `unwrap(api.GET(...))`, nas funções do `src/modules/<m>/api.ts`.
+ * - `upload`: o envio de um arquivo com progresso (as fotos dos projetos);
  * - `request`: chamada sem tipos, para o que o `openapi-fetch` não monta (o envio `multipart` de Processos).
  */
 
@@ -41,7 +43,18 @@ export function createApiClient(deps: ApiClientDeps) {
       init.body = JSON.stringify(body);
       init.headers = { 'Content-Type': 'application/json' };
     }
-    const response = await sessionFetch(new Request(`${deps.baseUrl}${path}`, init));
+    return readJson(await sessionFetch(new Request(`${deps.baseUrl}${path}`, init)));
+  }
+
+  /** Envia um arquivo no campo `file`, com o progresso e com cancelamento (que rejeita com `AbortError`). */
+  async function upload(path: string, file: File, { signal, onProgress }: { signal: AbortSignal; onProgress: (sent: number) => void }): Promise<unknown> {
+    if (!path.startsWith('/api/')) throw new TypeError(`Caminho fora da API: ${path}`);
+    const body = new FormData();
+    body.set('file', file);
+    return readJson(await sessionFetch(new Request(`${deps.baseUrl}${path}`, { method: 'POST', body, signal }), xhrTransport(onProgress)));
+  }
+
+  async function readJson(response: Response): Promise<unknown> {
     const text = await response.text();
     let data: unknown = null;
     if (text) {
@@ -70,7 +83,7 @@ export function createApiClient(deps: ApiClientDeps) {
    */
   const hasCsrfCookie = () => deps.readCsrfCookie() !== null;
 
-  return { api, request, sessionFetch, onSessionEnded, setCsrfToken: sessionFetch.setCsrfToken, hasCsrfCookie };
+  return { api, request, upload, sessionFetch, onSessionEnded, setCsrfToken: sessionFetch.setCsrfToken, hasCsrfCookie };
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
@@ -108,7 +121,7 @@ const browser = createApiClient({
   newRequestId,
 });
 
-export const { api, request, onSessionEnded, setCsrfToken, hasCsrfCookie } = browser;
+export const { api, request, upload, onSessionEnded, setCsrfToken, hasCsrfCookie } = browser;
 
 // Fim de sessão: navegação completa para o login, que descarta todo o estado em memória
 // (ADR-013 §2.5). `replace`: voltar não reabre a tela sem sessão.
