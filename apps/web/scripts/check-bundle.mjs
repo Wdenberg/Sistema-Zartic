@@ -24,6 +24,8 @@ const BASELINE = {
   'src/modules/admin/AdminModule.tsx': 14.4,
   // Módulo novo (F09), decisão do mantenedor em 2026-12-25.
   'src/modules/catalog/CatalogModule.tsx': 11.8,
+  // Tela nova, carregada à parte (F10), decisão do mantenedor em 2026-12-25.
+  'src/modules/catalog/import/ImportPage.tsx': 7.4,
   'src/modules/customers/CustomersModule.tsx': 7.93,
   'src/modules/operations/OperationsModule.tsx': 9.68,
   'src/modules/integrations/IntegrationsModule.tsx': 9.19,
