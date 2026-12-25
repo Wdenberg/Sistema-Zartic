@@ -40,7 +40,7 @@ Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md)
 
 | Tarefa | Status | Depende de | Observação |
 |---|---|---|---|
-| B12 Catálogo: fornecedores, categorias, produtos e ofertas | ✅ | — | Branch `feat/catalog-base`, ainda sem PR: falta a revisão independente (`DEVELOPER.md` §7.3, toca autorização). O [ADR-020](ADR/020-bibliotecas-planilhas-imagens-pdf.md) (bibliotecas de planilha, imagem e PDF) foi aceito em 2026-12-25 |
+| B12 Catálogo: fornecedores, categorias, produtos e ofertas | ✅ | — | Branch `feat/catalog-base`. Revisão independente feita por duas sessões ([primeira](reviews/2026-12-25-feat-catalog-base.md), [correção](reviews/2026-12-25-feat-catalog-base-correcao.md)), com todos os achados corrigidos. O [ADR-020](ADR/020-bibliotecas-planilhas-imagens-pdf.md) (bibliotecas de planilha, imagem e PDF) foi aceito em 2026-12-25 |
 | B13 Importação de planilha de preços | ⏳ | B12 (ADR-020 ✅) | |
 | B14 Projetos: numeração, itens, congelamento e totais | ⏳ | B12 | Não usa as bibliotecas do ADR-020 |
 | B15 Fotos do projeto | ⏳ | B14 (ADR-020 ✅) | |

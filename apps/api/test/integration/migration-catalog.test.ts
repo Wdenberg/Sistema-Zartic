@@ -53,7 +53,7 @@ describe('migrations do catálogo', () => {
     expect(json<{ scopes: string[] }>(me).scopes.sort()).toEqual([...scopesFromMatrix(fullPermissions)].sort());
   });
 
-  it('matriz gravada pela versão anterior, ou por uma futura, não derruba o login nem a lista de usuários', async () => {
+  it('matriz gravada pela versão anterior, ou por uma futura, não derruba login, renovação, lista nem edição de usuários', async () => {
     const email = 'membro@empresa.invalid';
     const password = 'frase longa e memorável';
     await ctx.db.client.query(`update users set status = 'active', permissions = $1, password_hash = (select password_hash from users where role = 'owner' limit 1) where email = $2`, [
@@ -63,9 +63,25 @@ describe('migrations do catálogo', () => {
     const login = (who: string) => ctx.app.inject({ method: 'POST', url: '/api/auth/login', headers: { origin: ORIGIN }, payload: { email: who, password } });
     const member = await login(email);
     expect(member.statusCode, member.body).toBe(200);
-    const list = await ctx.app.inject({ method: 'GET', url: '/api/admin/users', cookies: storeCookies({}, await login('dona@empresa.invalid')) });
+    const jar = storeCookies({}, member);
+    const refresh = await ctx.app.inject({ method: 'POST', url: '/api/auth/refresh', cookies: jar, headers: { origin: ORIGIN, 'x-csrf-token': json<{ csrfToken: string }>(member).csrfToken } });
+    expect(refresh.statusCode, refresh.body).toBe(200);
+
+    const owner = await login('dona@empresa.invalid');
+    const cookies = storeCookies({}, owner);
+    const list = await ctx.app.inject({ method: 'GET', url: '/api/admin/users', cookies });
     expect(list.statusCode, list.body).toBe(200);
-    const listed = json<{ items: { email: string; permissions: PermissionMatrix }[] }>(list).items.find((u) => u.email === email);
+    const listed = json<{ items: { id: string; revision: number; email: string; permissions: PermissionMatrix }[] }>(list).items.find((u) => u.email === email);
     expect(listed?.permissions).toEqual({ ...OLD_MATRIX, catalog: 'none', projects: 'none' });
+
+    const patched = await ctx.app.inject({
+      method: 'PATCH',
+      url: `/api/admin/users/${listed?.id}`,
+      cookies,
+      headers: { origin: ORIGIN, 'x-csrf-token': json<{ csrfToken: string }>(owner).csrfToken },
+      payload: { name: 'Membro Renomeado', revision: listed?.revision },
+    });
+    expect(patched.statusCode, patched.body).toBe(200);
+    expect(patched.body).toContain('Membro Renomeado');
   });
 });
