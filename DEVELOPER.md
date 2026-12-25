@@ -104,6 +104,10 @@ Verificação:
 
 **pnpm 12:** dependências com script de instalação precisam estar em `allowBuilds` no `pnpm-workspace.yaml` (hoje `argon2` e `esbuild`). O pnpm também recusa versões publicadas há menos de 1 dia (`minimumReleaseAge`); prefira uma versão anterior a adicionar exceções.
 
+**Dependabot** (`.github/dependabot.yml`): toda segunda-feira, abre PRs contra a `Developer` com as versões novas das dependências **de produção** da API e do front. Minor e patch vêm juntos; cada major, separada. As de desenvolvimento ficam por conta da equipe.
+- O PR segue o fluxo do §7.3: CI verde e aprovação humana. Nada entra sozinho.
+- **Correção de segurança** não espera a segunda-feira, mas precisa estar ligada no GitHub: Settings → Advanced Security → Dependabot alerts e Dependabot security updates.
+
 **Front** (`apps/web`, ADR-013): em outro terminal, `pnpm --filter web dev`, em `http://localhost:3000`. O Vite faz proxy de `/api` e `/health` para `http://localhost:3333`, mantendo **a mesma origem**, como em produção. Não habilite CORS para contornar isso.
 - **Scripts:** `typecheck`, `lint`, `test` (Vitest, com testes de componente em jsdom), `e2e` (Playwright, §6.3), `build` (gera `apps/web/dist`, com hash nos arquivos de `dist/assets/`), `bundle:check` (orçamento do ADR-013 §2.12, sobre o `dist`), `gen:api` (tipos da API, abaixo) e `preview` (serve o `dist` em `:3000`, com o mesmo proxy).
 - **Chamadas à API** (ADR-013 §2.4): só pelo cliente de `src/api/client.ts`, que cuida de CSRF, `X-Request-Id`, renovação da sessão e erros (`ApiError`). O ESLint recusa `fetch` fora de `src/api/`.
