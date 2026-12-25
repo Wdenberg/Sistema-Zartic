@@ -1,0 +1,10 @@
+- Fotos do projeto (`docs/spec/catalogo-projetos.md`, RF-140 a RF-142, RN-140, RN-141 e RN-143), em `/api/projects/{id}/photos`. A tela fica para F12.
+  - Envio de JPEG, PNG e WebP, até 200 fotos e 1 GB por projeto, também em projeto finalizado.
+  - A foto é gravada já girada, em sRGB e sem nenhum metadado, inclusive a localização GPS. Miniatura de até 400 px.
+  - Marcar para a proposta, reordenar, remover e baixar a foto ou a miniatura.
+  - Apagar um rascunho apaga também os arquivos das fotos.
+- Consulta do projeto: novo campo `photos`.
+- Teste de restauração do backup: confere também as fotos e as miniaturas.
+- Dependência nova na API: `sharp` 0.35.6, em versão fixa (ADR-020).
+- Trilha de auditoria: rótulos em português para foto enviada e removida.
+- Imagem Docker da API: `MALLOC_ARENA_MAX=2`, para limitar a memória no tratamento de fotos grandes.

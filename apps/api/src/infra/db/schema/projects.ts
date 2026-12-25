@@ -146,3 +146,47 @@ export const projectItems = pgTable(
     check('ck_project_items__price_overridden', sql`${t.priceOverridden} = (${t.unitPrice} <> ${t.catalogUnitPrice})`),
   ],
 );
+
+/** Fotos do projeto (RN-140 a RN-143). Os arquivos ficam na porta ObjectStorage, já sem metadados; aqui, o registro. */
+export const projectPhotos = pgTable(
+  'project_photos',
+  {
+    id: id(),
+    organizationId: uuid().notNull(),
+    projectId: uuid().notNull(),
+    /** projects/<org>/<projeto>/<id> */
+    objectKey: varchar({ length: 300 }).notNull(),
+    /** projects/<org>/<projeto>/<id>.thumb.webp */
+    thumbKey: varchar({ length: 300 }).notNull(),
+    fileName: varchar({ length: 180 }).notNull(),
+    mime: varchar({ length: 60 }).$type<'image/png' | 'image/jpeg' | 'image/webp'>().notNull(),
+    /** Do arquivo gravado, depois do tratamento. */
+    sizeBytes: integer().notNull(),
+    width: integer().notNull(),
+    height: integer().notNull(),
+    includeInProposal: boolean().notNull().default(false),
+    sortOrder: integer().notNull(),
+    uploadedBy: uuid(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    primaryKey({ name: 'pk_project_photos', columns: [t.id] }),
+    foreignKey({ name: 'fk_project_photos__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'fk_project_photos__organization_id_project_id',
+      columns: [t.organizationId, t.projectId],
+      foreignColumns: [projects.organizationId, projects.id],
+    }).onDelete('cascade'),
+    // SQL: ON DELETE SET NULL ("uploaded_by").
+    foreignKey({
+      name: 'fk_project_photos__organization_id_uploaded_by',
+      columns: [t.organizationId, t.uploadedBy],
+      foreignColumns: [users.organizationId, users.id],
+    }).onDelete('set null'),
+    index('ix_project_photos__organization_id_project_id_sort_order').on(t.organizationId, t.projectId, t.sortOrder),
+    index('ix_project_photos__organization_id_uploaded_by').on(t.organizationId, t.uploadedBy),
+    check('ck_project_photos__size', sql`${t.sizeBytes} > 0 and ${t.sizeBytes} <= 10485760`),
+    check('ck_project_photos__mime', sql`${t.mime} in ('image/png','image/jpeg','image/webp')`),
+    check('ck_project_photos__dimensions', sql`${t.width} > 0 and ${t.height} > 0`),
+  ],
+);

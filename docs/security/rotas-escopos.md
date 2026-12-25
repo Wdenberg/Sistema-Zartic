@@ -78,6 +78,12 @@
 | DELETE | `/api/projects/{id}` | Apagar rascunho | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/projects/{id}/archive` | Arquivar projeto finalizado | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/projects/{id}/finalize` | Finalizar projeto | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/projects/{id}/photos` | Enviar foto do projeto | usuário | `projects:edit` | sim | 11 MiB | global por IP; 60/min por principal |
+| GET | `/api/projects/{id}/photos/{photoId}` | Baixar foto | usuário | `projects:view` | não | — | global por IP |
+| PATCH | `/api/projects/{id}/photos/{photoId}` | Marcar foto para a proposta ou mudar a posição | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
+| DELETE | `/api/projects/{id}/photos/{photoId}` | Remover foto | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/projects/{id}/photos/{photoId}/thumb` | Baixar miniatura da foto | usuário | `projects:view` | não | — | global por IP |
+| PUT | `/api/projects/{id}/photos/order` | Reordenar fotos | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/projects/{id}/refresh-prices` | Atualizar preços pelo catálogo | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/projects/{id}/reopen` | Reabrir projeto finalizado | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/projects/product-search` | Buscar produtos para o projeto | usuário | `projects:edit` | não | — | global por IP |

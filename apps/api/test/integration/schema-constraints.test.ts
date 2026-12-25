@@ -140,6 +140,8 @@ describe('FK de tabela filha multi-tenant é composta com organization_id (AGENT
       'fk_project_items__organization_id_project_id',
       'fk_project_items__organization_id_supplier_id',
       'fk_project_items__organization_id_supplier_offer_id',
+      'fk_project_photos__organization_id_project_id',
+      'fk_project_photos__organization_id_uploaded_by',
       'fk_projects__organization_id_created_by',
       'fk_projects__organization_id_customer_id',
       'fk_record_reviews__organization_id_operation_id',

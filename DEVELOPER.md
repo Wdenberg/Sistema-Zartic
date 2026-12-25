@@ -92,7 +92,7 @@ Verificação:
 
 **Arquivos (disco local, ADR-015):**
 - Com `STORAGE_DRIVER=local` (padrão), a API grava em `STORAGE_LOCAL_ROOT`. Em dev é `./uploads`, ou seja, `apps/api/uploads`: criada no boot e ignorada pelo Git.
-- A chave do arquivo é o caminho relativo à raiz (`processes/<org>/<run>/<fileId>` ou `articles/<org>/<artigo>/<fileId>`), com pastas `0700` e arquivos `0600`. O tipo do arquivo não fica no disco: está em `process_files.mime` ou `article_files.mime`.
+- A chave do arquivo é o caminho relativo à raiz (`processes/<org>/<run>/<fileId>`, `articles/<org>/<artigo>/<fileId>` ou `projects/<org>/<projeto>/<fotoId>`, com a miniatura em `<fotoId>.thumb.webp`), com pastas `0700` e arquivos `0600`. O tipo do arquivo não fica no disco: está em `process_files.mime`, `article_files.mime` ou `project_photos.mime`.
 - API no Docker: os arquivos vão para o volume `uploads-data`, montado em `/data/uploads` e com dono `node`. Para listar: `docker compose exec api ls -lR /data/uploads`.
 - Essa pasta nunca é servida por HTTP. O download é sempre pela API, com checagem de escopo.
 

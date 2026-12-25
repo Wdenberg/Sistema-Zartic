@@ -26,8 +26,8 @@ describe('migrations do catálogo', () => {
     const { client } = ctx.db;
     await client.query(`update users set permissions = $1`, [JSON.stringify(OLD_MATRIX)]);
     await client.query(`insert into users (organization_id, name, email, permissions) values ($1, 'Membro', 'membro@empresa.invalid', $2)`, [organizationId, JSON.stringify(OLD_MATRIX)]);
-    await client.exec('DROP TABLE project_items, projects, project_number_counters, supplier_import_mappings, offer_price_history, catalog_imports, supplier_offers, product_categories, products, categories, suppliers');
-    for (const name of ['0011_catalog.sql', '0012_catalog_projects_permissions.sql', '0013_projects.sql', '0014_catalog_imports.sql']) {
+    await client.exec('DROP TABLE project_photos, project_items, projects, project_number_counters, supplier_import_mappings, offer_price_history, catalog_imports, supplier_offers, product_categories, products, categories, suppliers');
+    for (const name of ['0011_catalog.sql', '0012_catalog_projects_permissions.sql', '0013_projects.sql', '0014_catalog_imports.sql', '0015_project_photos.sql']) {
       for (const statement of readFileSync(path.join(migrationsFolder, name), 'utf8').split('--> statement-breakpoint')) await client.exec(statement);
     }
   });
