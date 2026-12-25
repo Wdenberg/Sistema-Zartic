@@ -4,7 +4,9 @@ import { decodeCursor, toPage, type Page } from '../../shared/pagination.js';
 import { zonedWallTime } from '../../shared/time-zone.js';
 import type { UserPrincipal } from '../access/principal.js';
 import { diff } from '../audit/audit.service.js';
-import type { ItemRecord, ProjectRecord, ProjectsRepository, ProjectsTxScope, ProjectsUnitOfWork, ProjectValues, Subtotals } from './projects.repository.js';
+import type { ObjectStorage } from '../../infra/storage/object-storage.js';
+import { deletePhotoObjects, photoDto, type LoggerLike } from './project-photos.js';
+import type { ItemRecord, PhotoRecord, ProjectRecord, ProjectsRepository, ProjectsTxScope, ProjectsUnitOfWork, ProjectValues, Subtotals } from './projects.repository.js';
 import { fitsTotals, formatProjectNumber, groupByCategory, isOverridden, keepsSnapshot, planItems, refreshPrices, subtotals, type FieldError, type ItemValues } from './projects.rules.js';
 import type {
   CreateProjectInput,
@@ -63,7 +65,7 @@ const itemDto = (i: ItemRecord): ProjectItemDto => ({
   sortOrder: i.sortOrder,
 });
 
-const projectDto = (p: ProjectRecord, items: ItemRecord[]): ProjectDto => ({
+const projectDto = (p: ProjectRecord, items: ItemRecord[], photos: PhotoRecord[]): ProjectDto => ({
   ...summaryDto(p, {
     subtotalGoldCents: items.reduce((sum, i) => sum + i.totalGoldCents, 0),
     subtotalPremiumCents: items.reduce((sum, i) => sum + i.totalPremiumCents, 0),
@@ -79,6 +81,7 @@ const projectDto = (p: ProjectRecord, items: ItemRecord[]): ProjectDto => ({
   },
   notes: p.notes,
   groups: groupByCategory(items).map((g) => ({ categoryId: g.categoryId, categoryName: g.categoryName, items: g.items.map(itemDto) })),
+  photos: photos.map(photoDto),
 });
 
 const toValues = ({ name, customer, notes }: CreateProjectInput): ProjectValues => ({
@@ -106,6 +109,8 @@ const itemView = (i: ItemValues) =>
 export class ProjectsService {
   constructor(
     private readonly uow: ProjectsUnitOfWork,
+    private readonly storage: ObjectStorage,
+    private readonly log: LoggerLike,
     /** O ano do número é o do fuso da empresa, não o UTC (RN-120). */
     private readonly timeZone: string,
     private readonly clock: () => Date = () => new Date(),
@@ -141,7 +146,7 @@ export class ProjectsService {
       const numberSeq = await repo.nextNumber(org, numberYear);
       const project = await repo.insert({ ...values, organizationId: org, numberYear, numberSeq, createdBy: actor.userId, at });
       await audit(actor, { action: 'project.created', entityType: 'project', entityId: project.id, after: { number: numberOf(project), ...auditView(project) } });
-      return projectDto(project, []);
+      return projectDto(project, [], []);
     });
   }
 
@@ -171,7 +176,7 @@ export class ProjectsService {
       const itemsChanged = added.length + changed.length + removed.length > 0;
       const changes = diff(auditView(project), auditView(values));
       const contacts = Object.keys(diff(contactView(project), contactView(values)).after);
-      if (!itemsChanged && !contacts.length && !Object.keys(changes.after).length) return projectDto(project, current);
+      if (!itemsChanged && !contacts.length && !Object.keys(changes.after).length) return this.dto(repo, project);
 
       if (itemsChanged) await repo.replaceItems(org, id, items, at);
       const saved = await repo.update(org, id, values, at);
@@ -213,7 +218,7 @@ export class ProjectsService {
       const project = await this.lockDraft(repo, org, id, revision);
       const current = await repo.listItems(org, id);
       const { items, changed, unavailable } = refreshPrices(current, await repo.listAvailableOffers(org, current.map((i) => i.productId)));
-      if (!changed.length) return { project: projectDto(project, current), changed, unavailable };
+      if (!changed.length) return { project: await this.dto(repo, project), changed, unavailable };
       if (!fitsTotals(items)) throw Errors.unprocessable(TOTAL_TOO_LARGE);
       await repo.replaceItems(org, id, items, at);
       const saved = await repo.update(org, id, {}, at);
@@ -259,22 +264,26 @@ export class ProjectsService {
     });
   }
 
-  /** RN-130: só rascunho. Os itens saem pela FK. B15: apagar aqui também as fotos, com os arquivos depois do commit. */
+  /** RN-130: só rascunho. Itens e fotos saem pela FK; os arquivos das fotos, depois do commit. */
   async delete(actor: UserPrincipal, id: string): Promise<void> {
     const org = actor.organizationId;
-    await this.uow.run(async ({ repo, audit }) => {
+    const photos = await this.uow.run(async ({ repo, audit }) => {
+      // Travado: um envio de foto simultâneo espera e, sem o projeto, apaga os próprios arquivos.
       const project = await repo.find(org, id, { forUpdate: true });
       if (!project) throw Errors.notFound(PROJECT_NOT_FOUND);
       if (project.status !== 'draft') throw Errors.unprocessable('Só um rascunho pode ser apagado. Projeto finalizado pode ser arquivado.');
       const items = await repo.listItems(org, id);
+      const attached = await repo.listPhotos(org, id);
       await repo.delete(org, id);
       await audit(actor, {
         action: 'project.deleted',
         entityType: 'project',
         entityId: id,
-        before: { number: numberOf(project), ...auditView(project), ...subtotals(items), items: items.length },
+        before: { number: numberOf(project), ...auditView(project), ...subtotals(items), items: items.length, photos: attached.length },
       });
+      return attached;
     });
+    await deletePhotoObjects(this.storage, this.log, photos);
   }
 
   /** RF-123. */
@@ -341,6 +350,7 @@ export class ProjectsService {
   }
 
   private async dto(repo: ProjectsRepository, project: ProjectRecord): Promise<ProjectDto> {
-    return projectDto(project, await repo.listItems(project.organizationId, project.id));
+    const { organizationId, id } = project;
+    return projectDto(project, await repo.listItems(organizationId, id), await repo.listPhotos(organizationId, id));
   }
 }

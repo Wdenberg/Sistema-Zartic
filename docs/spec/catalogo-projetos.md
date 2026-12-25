@@ -3,7 +3,7 @@
 > Parte da especificação do Zartic 360°. O [`SPEC.md`](../../SPEC.md) traz o que vale para todos os módulos: atores e escopos (§2), requisitos não funcionais (§4), auditoria (§6), modelo geral de dados (§7), convenções da API (§8.1 a §8.3) e o índice dos módulos.
 >
 > **Código:** `apps/api/src/modules/catalog` e `projects`. **IDs:** RF-100 a RF-199 e RN-100 a RN-199.
-> **Status:** RF-101 a RF-106 e RN-101 a RN-109 ✅ (B12); RF-107 a RF-109 e RN-110 a RN-117 ✅ (B13); RF-120 a RF-127 e RN-120 a RN-133 ✅ (B14), menos fotos e exportações; os demais 📋 especificados.
+> **Status:** RF-101 a RF-106 e RN-101 a RN-109 ✅ (B12); RF-107 a RF-109 e RN-110 a RN-117 ✅ (B13); RF-120 a RF-127 e RN-120 a RN-133 ✅ (B14); RF-140 a RF-142 e RN-140, RN-141 e RN-143 ✅ (B15); os demais 📋 especificados.
 
 ---
 
@@ -134,8 +134,8 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 ### 4.4 Fotos
 | ID | Regra |
 |---|---|
-| RN-140 | Até **200 fotos** por projeto, até 10 MB cada e até 1 GB somados por projeto. Tipos detectados por *magic bytes*: JPEG, PNG, WebP. HEIC fica fora da v1 (o front orienta o usuário a converter ou enviar como JPEG) |
-| RN-141 | No envio, o servidor **aplica a rotação EXIF e remove todos os metadados** (inclusive a localização GPS) antes de gravar, e gera uma miniatura WebP de até 400 px no maior lado |
+| RN-140 | Até **200 fotos** por projeto, até 10 MB cada e até 1 GB somados por projeto. Tipos detectados por *magic bytes*: JPEG, PNG, WebP. HEIC fica fora da v1 (o front orienta o usuário a converter ou enviar como JPEG). O 1 GB soma os arquivos gravados, sem as miniaturas. Até **50 megapixels** por foto |
+| RN-141 | No envio, o servidor **aplica a rotação EXIF e remove todos os metadados** (inclusive a localização GPS) antes de gravar, e gera uma miniatura WebP de até 400 px no maior lado. A foto é regravada no mesmo formato, em sRGB e sem perder resolução; o arquivo enviado não é guardado |
 | RN-142 | Só as fotos marcadas "incluir na proposta" saem no PDF, na ordem definida |
 | RN-143 | Chaves no storage: `projects/<org>/<project>/<photoId>` e `…/<photoId>.thumb.webp`. A pasta nunca é servida pelo proxy; o download passa pela API |
 
@@ -168,7 +168,7 @@ Convenções do `AGENTS.md` §4.3. Toda tabela tem `organization_id`, e toda FK 
 | `project_number_counters` | `year`, `last_seq` | PK (`organization_id`, `year`) |
 | `projects` | `number_year`, `number_seq`, `name`, `customer_id?`, `customer_name`, `customer_address?`, `customer_contact?`, `customer_attention?`, `customer_email?`, `apartments_count?`, `notes?`, `status` (`draft`/`finalized`), `archived_at?`, `revision`, `created_by` | uq (`organization_id`, `number_year`, `number_seq`); ix (`organization_id`, `updated_at`, `id`); ck status; ck arquivado só se finalizado (RN-130); ck `apartments_count` |
 | `project_items` | `project_id`, `product_id`, `supplier_offer_id?`, `supplier_id`, snapshots (`product_name`, `product_code`, `brand`, `category_id`, `category_name`, `category_sort`, `supplier_name`, `supplier_code`), `quantity`, `catalog_unit_price`, `unit_price`, `price_overridden`, `included_gold`, `included_premium`, `total_gold`, `total_premium` (geradas), `sort_order` | uq (`organization_id`, `project_id`, `product_id`); ck `quantity between 1 and 100000`; ck `included_gold or included_premium`; ck preços `>= 0`; ck `price_overridden` = preços diferentes |
-| `project_photos` | `project_id`, `object_key`, `thumb_key`, `file_name`, `mime`, `size_bytes`, `width`, `height`, `include_in_proposal`, `sort_order`, `uploaded_by` | ix (`project_id`, `sort_order`); ck tipo e tamanho |
+| `project_photos` | `project_id`, `object_key`, `thumb_key`, `file_name`, `mime`, `size_bytes`, `width`, `height`, `include_in_proposal`, `sort_order`, `uploaded_by` | ix (`organization_id`, `project_id`, `sort_order`); ck tipo, tamanho e dimensões |
 | `project_exports` | `project_id`, `tier` (`gold`/`premium`/`internal`), `format` (`pdf`/`xlsx`), `document_number`, `project_revision`, `created_by`, `created_at` | ix (`project_id`, `created_at desc`) |
 
 Colunas geradas (PostgreSQL):
@@ -236,7 +236,7 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 |---|---|---|
 | `GET /api/projects` ✅ | `projects:view` | `q`, `status`, `archived`, `limit`, `cursor` → resumo com `number` (`2026-001`), subtotais em centavos |
 | `POST /api/projects` ✅ | `projects:edit` | `{ name, customer: {...}, notes? }` → 201 com `number`, sem itens |
-| `GET /api/projects/{id}` ✅ | `projects:view` | Completo: itens agrupados e subtotais. Fotos (metadados) entram no B15 e exportações no B16 |
+| `GET /api/projects/{id}` ✅ | `projects:view` | Completo: itens agrupados e subtotais. `photos` traz os dados das fotos, na ordem. As exportações entram no B16 |
 | `PUT /api/projects/{id}` ✅ | `projects:edit` | `{ revision, name, customer: {...}, notes?, items: [{ productId, supplierOfferId?, quantity, unitPriceCents?, includedGold, includedPremium }] }`. Substitui a lista de itens, preservando os snapshots dos itens que continuam (RN-125) |
 | `GET /api/projects/product-search` ✅ | `projects:edit` | `q`, `categoryId`, `limit`, `cursor`: produtos ativos com ofertas ativas, indicando a mais barata |
 | `POST /api/projects/{id}/refresh-prices` ✅ | `projects:edit` | `{ revision }` → itens alterados e itens sem oferta ativa |
@@ -268,11 +268,19 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 ### 6.3 Fotos
 | Método e caminho | Escopo | Observações |
 |---|---|---|
-| `POST /api/projects/{id}/photos` | `projects:edit` | multipart, 1 arquivo; rate limit por usuário |
-| `PATCH /api/projects/{id}/photos/{photoId}` | `projects:edit` | `{ includeInProposal?, sortOrder? }` |
-| `PUT /api/projects/{id}/photos/order` | `projects:edit` | `{ photoIds: [...] }` |
-| `DELETE /api/projects/{id}/photos/{photoId}` | `projects:edit` | Remove os dois arquivos |
-| `GET /api/projects/{id}/photos/{photoId}` · `/thumb` | `projects:view` | Stream; `Cache-Control: private` |
+| `POST /api/projects/{id}/photos` ✅ | `projects:edit` | multipart, 1 arquivo no campo `file`; até 60 por minuto por usuário → 201 com os dados da foto |
+| `PATCH /api/projects/{id}/photos/{photoId}` ✅ | `projects:edit` | `{ includeInProposal?, sortOrder? }`; `sortOrder` é a nova posição, a partir de 0 |
+| `PUT /api/projects/{id}/photos/order` ✅ | `projects:edit` | `{ photoIds: [...] }` com exatamente as fotos do projeto (senão 422) → `{ items }` |
+| `DELETE /api/projects/{id}/photos/{photoId}` ✅ | `projects:edit` | Remove os dois arquivos |
+| `GET /api/projects/{id}/photos/{photoId}` · `/thumb` ✅ | `projects:view` | Stream; `Cache-Control: private, max-age=3600` e `Vary: Cookie` |
+
+**Regras detalhadas das fotos (B15):**
+- **Tipo e nome:** o tipo vem dos primeiros bytes; outro → 415. O nome gravado leva a extensão do tipo verdadeiro (um PNG chamado `sala.jpg` vira `sala.png`).
+- **Recusas (422):** foto ilegível ou cortada, acima de 50 megapixels, PNG acima de 10 MB depois de regravado (JPEG e WebP baixam a qualidade para caber), 201ª foto ou mais de 1 GB no projeto. A conferência dos limites trava o projeto, então envios simultâneos não os ultrapassam.
+- **Carga:** duas fotos tratadas por vez na API (acima de 20 megapixels, uma) e até 20 na espera; além disso, 503 com pedido de nova tentativa.
+- **Marcação e ordem:** a foto entra desmarcada e no fim da lista. As posições ficam sempre seguidas, a partir de 0, também depois de remover.
+- **Status e `revision`:** fotos mudam em rascunho, finalizado e arquivado (RN-129). Não mudam a `revision` nem a data de atualização do projeto.
+- **Falhas:** se o registro não for gravado, os arquivos são apagados. Se apagar um arquivo falhar depois da remoção, ele fica órfão e o erro vai para o log.
 
 ### 6.4 Exportação
 | Método e caminho | Escopo | Observações |
@@ -284,6 +292,8 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 Já gravadas (B12): as ações de `supplier`, `category`, `product` e `offer`. Desativar e reativar entram como `updated`. Mudar o preço grava `offer.price_changed`; mudar outro campo da oferta, `offer.updated`; os dois na mesma chamada, os dois eventos.
 
 Já gravadas (B13): `catalog.import_previewed` e `catalog.import_applied`, só com o fornecedor e contagens (na pré-visualização, linhas e erros; na aplicação, o que foi criado, alterado, reativado e desativado, e os erros), sem o conteúdo da planilha. As mudanças de cada oferta ficam no histórico de preços, com `source = import`, e não geram eventos próprios.
+
+Já gravadas (B15): `project.photo_uploaded` e `project.photo_deleted`, com o projeto, o nome, o tipo e o tamanho. Marcar para a proposta e reordenar não geram evento. `project.deleted` traz também quantas fotos havia.
 
 Já gravadas (B14): as ações de `project`, menos fotos e exportação. `project.updated` traz os campos alterados, os subtotais e quantos itens entraram, mudaram e saíram. Endereço, contato, atenção, e-mail e observações entram só pelo nome do campo, sem o valor. Cada preço editado na gravação gera um `project.item_price_overridden`.
 

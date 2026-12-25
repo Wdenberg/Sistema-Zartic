@@ -7,6 +7,7 @@ import {
   products,
   projectItems,
   projectNumberCounters,
+  projectPhotos,
   projects,
   supplierOffers,
   suppliers,
@@ -45,6 +46,23 @@ export interface ItemRecord extends ItemValues {
   id: string;
   totalGoldCents: number;
   totalPremiumCents: number;
+}
+
+export interface PhotoRecord {
+  id: string;
+  organizationId: string;
+  projectId: string;
+  objectKey: string;
+  thumbKey: string;
+  fileName: string;
+  mime: 'image/png' | 'image/jpeg' | 'image/webp';
+  sizeBytes: number;
+  width: number;
+  height: number;
+  includeInProposal: boolean;
+  sortOrder: number;
+  uploadedBy: string | null;
+  createdAt: Date;
 }
 
 export interface Subtotals {
@@ -96,6 +114,15 @@ export interface ProjectsRepository {
   /** A lista vira exatamente esta; o item de um produto que continua mantém o `id`. */
   replaceItems(organizationId: string, projectId: string, items: ItemValues[], at: Date): Promise<void>;
 
+  /** Por `sort_order`. Para mudar a lista, trave antes o projeto (`find` com `forUpdate`). */
+  listPhotos(organizationId: string, projectId: string): Promise<PhotoRecord[]>;
+  findPhoto(organizationId: string, projectId: string, photoId: string): Promise<PhotoRecord | null>;
+  insertPhoto(row: PhotoRecord): Promise<PhotoRecord>;
+  setPhotoInProposal(organizationId: string, projectId: string, photoId: string, includeInProposal: boolean): Promise<void>;
+  /** `sort_order` = posição na lista, a partir de 0. */
+  setPhotoOrder(organizationId: string, projectId: string, photoIds: string[]): Promise<void>;
+  deletePhoto(organizationId: string, projectId: string, photoId: string): Promise<void>;
+
   customerExists(organizationId: string, customerId: string): Promise<boolean>;
   /** Ofertas que podem entrar num projeto: oferta, produto e fornecedor ativos. */
   listAvailableOffers(organizationId: string, productIds: string[]): Promise<OfferSource[]>;
@@ -133,6 +160,9 @@ const projectColumns = {
   createdAt: projects.createdAt,
   updatedAt: projects.updatedAt,
 };
+
+const photosOf = (organizationId: string, projectId: string, photoId?: string) =>
+  and(eq(projectPhotos.organizationId, organizationId), eq(projectPhotos.projectId, projectId), photoId ? eq(projectPhotos.id, photoId) : undefined);
 
 const totalCents = (decimal: string) => decimalToCents(decimal, MAX_TOTAL_CENTS);
 
@@ -287,6 +317,36 @@ export class DrizzleProjectsRepository implements ProjectsRepository {
           updatedAt: sql`excluded.updated_at`,
         },
       });
+  }
+
+  async listPhotos(organizationId: string, projectId: string): Promise<PhotoRecord[]> {
+    return this.db.select().from(projectPhotos).where(photosOf(organizationId, projectId)).orderBy(asc(projectPhotos.sortOrder), asc(projectPhotos.id));
+  }
+
+  async findPhoto(organizationId: string, projectId: string, photoId: string): Promise<PhotoRecord | null> {
+    const [row] = await this.db.select().from(projectPhotos).where(photosOf(organizationId, projectId, photoId)).limit(1);
+    return row ?? null;
+  }
+
+  async insertPhoto(row: PhotoRecord): Promise<PhotoRecord> {
+    return first(await this.db.insert(projectPhotos).values(row).returning());
+  }
+
+  async setPhotoInProposal(organizationId: string, projectId: string, photoId: string, includeInProposal: boolean) {
+    await this.db.update(projectPhotos).set({ includeInProposal }).where(photosOf(organizationId, projectId, photoId));
+  }
+
+  async setPhotoOrder(organizationId: string, projectId: string, photoIds: string[]) {
+    const position = sql`(o.position - 1)::int`;
+    await this.db
+      .update(projectPhotos)
+      .set({ sortOrder: position })
+      .from(sql`jsonb_array_elements_text(${JSON.stringify(photoIds)}::jsonb) with ordinality as o(id, position)`)
+      .where(and(photosOf(organizationId, projectId), sql`${projectPhotos.id} = o.id::uuid`, sql`${projectPhotos.sortOrder} <> ${position}`));
+  }
+
+  async deletePhoto(organizationId: string, projectId: string, photoId: string) {
+    await this.db.delete(projectPhotos).where(photosOf(organizationId, projectId, photoId));
   }
 
   async customerExists(organizationId: string, customerId: string) {

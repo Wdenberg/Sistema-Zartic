@@ -170,6 +170,7 @@ describe('rotas × escopos (revisão de segurança)', () => {
     expect(byPrincipal).toEqual([
       'POST /api/catalog/imports/{importId}/apply 10/min',
       'POST /api/catalog/suppliers/{id}/imports 10/min',
+      'POST /api/projects/{id}/photos 60/min',
       'POST /api/recruitment/import 60/min',
       'POST /api/recruitment/questionnaires/import 10/min',
     ]);

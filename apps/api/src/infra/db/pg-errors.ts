@@ -40,6 +40,8 @@ const constraintMessages: Record<string, string> = {
   ck_report_notes__period: 'A data inicial deve ser anterior ou igual à final.',
   ck_process_files__size: 'Envie um arquivo de até 10 MB.',
   ck_article_files__size: 'Envie um arquivo de até 10 MB.',
+  ck_project_photos__size: 'Envie uma foto de até 10 MB.',
+  ck_project_photos__mime: 'Formato não aceito. Use JPG, PNG ou WebP.',
   ck_article_files__mime: 'Formato não aceito. Use PDF, JPG, PNG ou WebP.',
   ck_process_files__mime: 'Formato não aceito. Use PDF, JPG, PNG ou WebP.',
   // FKs compostas com organization_id: pai de outra organização = pai inexistente (não revela que ele existe).
@@ -64,6 +66,8 @@ const constraintMessages: Record<string, string> = {
   fk_projects__organization_id_customer_id: 'Cliente não encontrado.',
   fk_projects__organization_id_created_by: 'Usuário não encontrado.',
   fk_project_items__organization_id_project_id: 'Projeto não encontrado.',
+  fk_project_photos__organization_id_project_id: 'Projeto não encontrado.',
+  fk_project_photos__organization_id_uploaded_by: 'Usuário não encontrado.',
   fk_project_items__organization_id_product_id: 'Produto não encontrado.',
   fk_project_items__organization_id_supplier_offer_id: 'Oferta não encontrada.',
   fk_project_items__organization_id_supplier_id: 'Fornecedor não encontrado.',

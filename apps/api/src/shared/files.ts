@@ -31,10 +31,9 @@ export interface FileDownload {
  * só nesta resposta (o `produces` da rota valeria também para os erros, que são JSON).
  */
 const binary = { schema: { type: 'string', format: 'binary' } };
-export const fileContentSchema = z.custom<Readable>((value) => value instanceof Readable).meta({
-  description: 'Conteúdo do arquivo (PDF, PNG, JPEG ou WebP).',
-  content: Object.fromEntries(UPLOAD_MIMES.map((mime) => [mime, binary])),
-});
+export const fileContentOf = (mimes: readonly UploadMime[], description: string) =>
+  z.custom<Readable>((value) => value instanceof Readable).meta({ description, content: Object.fromEntries(mimes.map((mime) => [mime, binary])) });
+export const fileContentSchema = fileContentOf(UPLOAD_MIMES, 'Conteúdo do arquivo (PDF, PNG, JPEG ou WebP).');
 
 /** Limites da versão Sites. O corpo multipart aceita até 11 MB (SPEC §8.1) para caber o arquivo e o envelope. */
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;

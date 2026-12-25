@@ -7,6 +7,9 @@ import { cursorSchema, limitSchema } from '../../shared/pagination.js';
 /** RN-133. */
 export const MAX_ITEMS = 500;
 export const MAX_QUANTITY = 100_000;
+/** RN-140: por projeto, somando os arquivos gravados. */
+export const MAX_PHOTOS = 200;
+export const MAX_PHOTOS_BYTES = 1024 * 1024 * 1024;
 
 const tooLong = (max: number) => `Use no máximo ${max} caracteres.`;
 const required = (max: number) => z.string().trim().min(1, 'Preencha este campo.').max(max, tooLong(max));
@@ -16,8 +19,23 @@ const revisionSchema = z.number().int().min(1).max(2_147_483_647);
 const statusSchema = z.enum(['draft', 'finalized']);
 
 export const idParamsSchema = z.object({ id: z.uuid() });
+export const photoParamsSchema = z.object({ id: z.uuid(), photoId: z.uuid() });
 
 // ───────────────────────────── entrada ─────────────────────────────
+
+export const updatePhotoBodySchema = z
+  .strictObject({
+    includeInProposal: z.boolean().optional(),
+    /** Nova posição, a partir de 0; as outras fotos se ajustam. Além do fim = última. */
+    sortOrder: z.number().int().min(0).max(MAX_PHOTOS - 1).optional(),
+  })
+  .refine((v) => v.includeInProposal !== undefined || v.sortOrder !== undefined, 'Informe o que mudar.')
+  .meta({ id: 'UpdateProjectPhoto' });
+export type UpdatePhotoInput = z.infer<typeof updatePhotoBodySchema>;
+
+export const photoOrderBodySchema = z
+  .strictObject({ photoIds: z.array(z.uuid()).max(MAX_PHOTOS).refine((ids) => new Set(ids).size === ids.length, 'Há foto repetida na lista.') })
+  .meta({ id: 'ProjectPhotoOrder' });
 
 /** RN-132: ficam no projeto, mesmo que o cadastro do cliente mude. */
 const customerBodySchema = z
@@ -137,6 +155,25 @@ export const projectItemSchema = z
   .meta({ id: 'ProjectItem' });
 export type ProjectItemDto = z.infer<typeof projectItemSchema>;
 
+export const projectPhotoSchema = z
+  .object({
+    id: z.uuid(),
+    fileName: z.string(),
+    mime: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+    /** Do arquivo gravado, depois do tratamento. */
+    sizeBytes: z.number().int(),
+    width: z.number().int(),
+    height: z.number().int(),
+    includeInProposal: z.boolean(),
+    /** Posição na lista, a partir de 0. */
+    sortOrder: z.number().int(),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: 'ProjectPhoto' });
+export type ProjectPhotoDto = z.infer<typeof projectPhotoSchema>;
+export const projectPhotosSchema = z.object({ items: z.array(projectPhotoSchema) }).meta({ id: 'ProjectPhotos' });
+export type ProjectPhotosDto = z.infer<typeof projectPhotosSchema>;
+
 export const projectSchema = z
   .object({
     ...summaryFields,
@@ -152,6 +189,8 @@ export const projectSchema = z
     notes: z.string().nullable(),
     /** Itens pela categoria principal, na ordem das categorias. */
     groups: z.array(z.object({ categoryId: z.uuid(), categoryName: z.string(), items: z.array(projectItemSchema) })),
+    /** Na ordem definida (RF-141). */
+    photos: z.array(projectPhotoSchema),
   })
   .meta({ id: 'Project' });
 export type ProjectDto = z.infer<typeof projectSchema>;

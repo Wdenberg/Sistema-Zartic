@@ -85,6 +85,8 @@ export const ACTION_GROUPS: readonly { label: string; actions: readonly (readonl
       ['project.reopened', 'Projeto reaberto'],
       ['project.archived', 'Projeto arquivado'],
       ['project.deleted', 'Projeto apagado'],
+      ['project.photo_uploaded', 'Foto enviada'],
+      ['project.photo_deleted', 'Foto removida'],
     ],
   },
   {
@@ -139,6 +141,7 @@ const ENTITY_TYPES: Record<string, string> = {
   offer: 'Oferta',
   catalog_import: 'Importação',
   project: 'Projeto',
+  project_photo: 'Foto de projeto',
   customer: 'Cliente',
   operation: 'Atendimento',
   integration: 'Integração',

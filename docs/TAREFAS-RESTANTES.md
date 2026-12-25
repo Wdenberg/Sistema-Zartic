@@ -41,9 +41,9 @@ Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md)
 | Tarefa | Status | Depende de | Observação |
 |---|---|---|---|
 | B12 Catálogo: fornecedores, categorias, produtos e ofertas | ✅ | — | PR #68. Revisão independente feita por duas sessões ([primeira](reviews/2026-12-25-feat-catalog-base.md), [correção](reviews/2026-12-25-feat-catalog-base-correcao.md)), com todos os achados corrigidos. O [ADR-020](ADR/020-bibliotecas-planilhas-imagens-pdf.md) (bibliotecas de planilha, imagem e PDF) foi aceito em 2026-12-25 |
-| B13 Importação de planilha de preços | ✅ | B12 (ADR-020 ✅) | Branch `feat/catalog-import`. Testada só com planilhas sintéticas |
-| B14 Projetos: numeração, itens, congelamento e totais | ✅ | B12 | PR #71. O `GET` do projeto ganha as fotos no B15 e as exportações no B16; o `DELETE` do rascunho precisa apagar também os arquivos das fotos (B15) |
-| B15 Fotos do projeto | ⏳ | B14 (ADR-020 ✅) | |
+| B13 Importação de planilha de preços | ✅ | B12 (ADR-020 ✅) | PR #72. Testada só com planilhas sintéticas |
+| B14 Projetos: numeração, itens, congelamento e totais | ✅ | B12 | PR #71. O `GET` do projeto ganha as exportações no B16 |
+| B15 Fotos do projeto | ✅ | B14 (ADR-020 ✅) | Branch `feat/projects-photos` |
 | B16 Exportação: PDF Gold/Premium e Excel interno | ⏳ | B14, B15 (ADR-020 ✅) | |
 | F09 Telas do catálogo | ⏳ | B12 (F02 e F03 já concluídas) | |
 | F10 Tela de importação de planilha | ⏳ | B13, F09 | |
