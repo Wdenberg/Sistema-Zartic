@@ -16,6 +16,7 @@ function fakeUow() {
     existingUsers: [] as BootstrapUserRecord[],
     invitations: [] as InvitationRow[],
     articles: [] as Parameters<BootstrapRepository['insertArticles']>[0],
+    categories: [] as Parameters<BootstrapRepository['insertCategories']>[0],
     audit: [] as { actor: AuditActor; entry: AuditEntry }[],
   };
   let seq = 0;
@@ -27,6 +28,7 @@ function fakeUow() {
     },
     insertOwner: async (row) => (state.users.push(row), { id: `user-${++seq}` }),
     insertArticles: async (rows) => void state.articles.push(...rows),
+    insertCategories: async (rows) => void state.categories.push(...rows),
     insertInvitation: async (row) => (state.invitations.push({ ...row, revokedAt: null }), { id: `inv-${++seq}` }),
     findUserByEmail: async (email) => state.existingUsers.find((u) => u.email === email) ?? null,
     revokePendingInvitations: async (userId, at) => {
@@ -55,6 +57,8 @@ describe('BootstrapService.createOwner', () => {
     // RN-83: a organização nova começa com os artigos do content/articles.json.
     expect(state.articles).toHaveLength(8);
     expect(state.articles[0]).toMatchObject({ organizationId: result.organizationId, slug: 'acesso', active: true });
+    // RF-102: e com as categorias CFTV e INFRA.
+    expect(state.categories.map((c) => [c.organizationId, c.slug, c.sortOrder])).toEqual([[result.organizationId, 'cftv', 1], [result.organizationId, 'infra', 2]]);
     expect(state.users[0]).toMatchObject({ email: 'dona@empresa.invalid', name: 'Dona Teste', permissions: fullPermissions });
     expect(result.expiresAt).toEqual(new Date(clock().getTime() + 72 * 3_600_000));
     const token = /#token=(.+)$/.exec(result.invitationUrl)?.[1] ?? '';

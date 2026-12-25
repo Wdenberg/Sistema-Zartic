@@ -14,6 +14,8 @@ export const modules = [
   { id: 'records', label: 'Atendimentos', editable: true },
   { id: 'reports', label: 'Relatórios mensais', editable: true },
   { id: 'articles', label: 'Artigos 360', editable: true },
+  { id: 'catalog', label: 'Catálogo', editable: true, defaultNone: true },
+  { id: 'projects', label: 'Projetos', editable: true, defaultNone: true },
   { id: 'integrations', label: 'Integrações', editable: true },
   { id: 'admin', label: 'Administração', editable: true },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; editable: boolean; defaultNone?: boolean }>;
@@ -44,7 +46,7 @@ const levelSchema = z.enum(['none', 'view', 'edit']);
 
 /**
  * Valida a matriz recebida do cliente: chaves desconhecidas são rejeitadas, módulos somente
- * leitura não aceitam `edit` e os módulos restritos (DP, Processos, Recrutamento) assumem `none`.
+ * leitura não aceitam `edit` e os módulos restritos (DP, Processos, Recrutamento, Catálogo, Projetos) assumem `none`.
  */
 export const permissionMatrixSchema = z
   .record(z.string(), levelSchema)
@@ -96,10 +98,10 @@ export const presets: Record<'admin' | 'manager' | 'analyst' | 'viewer', Permiss
   manager: { ...fullPermissions, admin: 'view', integrations: 'view', peopleProcesses: 'none' },
   analyst: {
     recruitment: 'none', home: 'view', processes: 'none', peopleProcesses: 'none', customers: 'view',
-    records: 'edit', reports: 'edit', articles: 'view', integrations: 'none', admin: 'none',
+    records: 'edit', reports: 'edit', articles: 'view', catalog: 'none', projects: 'none', integrations: 'none', admin: 'none',
   },
   viewer: {
     recruitment: 'none', home: 'view', processes: 'none', peopleProcesses: 'none', customers: 'view',
-    records: 'view', reports: 'view', articles: 'view', integrations: 'none', admin: 'none',
+    records: 'view', reports: 'view', articles: 'view', catalog: 'none', projects: 'none', integrations: 'none', admin: 'none',
   },
 };

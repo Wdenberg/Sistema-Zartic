@@ -1,0 +1,353 @@
+import { z } from 'zod';
+import { constraintMessage } from '../../infra/db/pg-errors.js';
+import { Errors } from '../../shared/errors.js';
+import { centsToDecimal, decimalToCents } from '../../shared/money.js';
+import { decodeCursor, toPage, type Page } from '../../shared/pagination.js';
+import { slugify } from '../../shared/slug.js';
+import type { UserPrincipal } from '../access/principal.js';
+import { diff } from '../audit/audit.service.js';
+import type {
+  CatalogRepository,
+  CatalogTxScope,
+  CatalogUnitOfWork,
+  CategoryRecord,
+  CategoryValues,
+  OfferRecord,
+  OfferValues,
+  PriceChangeRecord,
+  ProductRecord,
+  ProductValues,
+  SupplierRecord,
+  SupplierValues,
+} from './catalog.repository.js';
+import {
+  MAX_CATEGORIES,
+  MAX_SORT_ORDER,
+  SLUG_MAX,
+  type CategoryDto,
+  type CreateCategoryInput,
+  type CreateOfferInput,
+  type CreateProductInput,
+  type CreateSupplierInput,
+  type ListProductsQuery,
+  type ListSuppliersQuery,
+  type OfferDto,
+  type PriceChangeDto,
+  type PriceHistoryQuery,
+  type ProductDto,
+  type SupplierDto,
+  type UpdateCategoryInput,
+  type UpdateOfferInput,
+  type UpdateProductInput,
+  type UpdateSupplierInput,
+} from './catalog.schemas.js';
+
+const SUPPLIER_NOT_FOUND = 'Fornecedor não encontrado.';
+const CATEGORY_NOT_FOUND = 'Categoria não encontrada.';
+const PRODUCT_NOT_FOUND = 'Produto não encontrado.';
+const OFFER_NOT_FOUND = 'Oferta não encontrada.';
+const INVALID_CURSOR = 'Cursor de paginação inválido. Recomece a listagem.';
+const PRIMARY_CATEGORY = 'A categoria principal precisa estar entre as categorias do produto.';
+
+const uuidSchema = z.uuid();
+const dateTimeSchema = z.iso.datetime();
+
+const recordDto = (r: { active: boolean; revision: number; createdAt: Date; updatedAt: Date }) => ({
+  active: r.active,
+  revision: r.revision,
+  createdAt: r.createdAt.toISOString(),
+  updatedAt: r.updatedAt.toISOString(),
+});
+
+const toSupplierDto = (s: SupplierRecord): SupplierDto => ({ id: s.id, name: s.name, document: s.document, ...recordDto(s) });
+
+const toCategoryDto = (c: CategoryRecord): CategoryDto => ({ id: c.id, name: c.name, slug: c.slug, sortOrder: c.sortOrder, ...recordDto(c) });
+
+const toOfferDto = (o: OfferRecord): OfferDto => ({
+  id: o.id,
+  productId: o.productId,
+  supplierId: o.supplierId,
+  supplierName: o.supplierName,
+  supplierCode: o.supplierCode,
+  priceCents: decimalToCents(o.price),
+  priceUpdatedAt: o.priceUpdatedAt.toISOString(),
+  ...recordDto(o),
+});
+
+const toProductDto = (p: ProductRecord, categoryIds: string[], offers: OfferRecord[]): ProductDto => ({
+  id: p.id,
+  name: p.name,
+  description: p.description,
+  brand: p.brand,
+  manufacturerCode: p.manufacturerCode,
+  ean: p.ean,
+  primaryCategoryId: p.primaryCategoryId,
+  categoryIds,
+  offers: offers.map(toOfferDto),
+  ...recordDto(p),
+});
+
+const toPriceChangeDto = (h: PriceChangeRecord): PriceChangeDto => ({
+  id: h.id,
+  oldPriceCents: h.oldPrice === null ? null : decimalToCents(h.oldPrice),
+  newPriceCents: decimalToCents(h.newPrice),
+  source: h.source,
+  changedByName: h.changedByName,
+  changedAt: h.changedAt.toISOString(),
+});
+
+// Só estes campos vão para a auditoria (o registro inteiro traria ids e datas).
+const supplierView = ({ name, document, active }: SupplierValues) => ({ name, document, active });
+const categoryView = ({ name, slug, sortOrder, active }: CategoryValues) => ({ name, slug, sortOrder, active });
+const productView = ({ name, description, brand, manufacturerCode, ean, primaryCategoryId, active }: ProductValues, categoryIds: string[]) => ({
+  name, description, brand, manufacturerCode, ean, primaryCategoryId, categoryIds: [...categoryIds].sort(), active,
+});
+const offerView = ({ supplierCode, active }: Pick<OfferValues, 'supplierCode' | 'active'>) => ({ supplierCode, active });
+
+/** Só os campos enviados: ausente no `PATCH` chega como `undefined` e não muda o gravado. */
+const sent = <T extends object>(fields: T) => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as { [K in keyof T]?: Exclude<T[K], undefined> };
+
+const isEmpty = (o: object) => Object.keys(o).length === 0;
+
+function decodeNameCursor(cursor: string | undefined): { name: string; id: string } | undefined {
+  if (!cursor) return undefined;
+  const [name, id] = decodeCursor(cursor, 2) as [string, string];
+  if (!uuidSchema.safeParse(id).success) throw Errors.validation(INVALID_CURSOR);
+  return { name, id };
+}
+
+/** Casos de uso do catálogo (docs/spec/catalogo-projetos.md, RF-101 a RF-106). */
+export class CatalogService {
+  constructor(
+    private readonly uow: CatalogUnitOfWork,
+    private readonly clock: () => Date = () => new Date(),
+  ) {}
+
+  // ───────────────────────────── fornecedores (RF-101) ─────────────────────────────
+
+  async listSuppliers(actor: UserPrincipal, query: ListSuppliersQuery): Promise<Page<SupplierDto>> {
+    const after = decodeNameCursor(query.cursor);
+    const rows = await this.uow.repo.listSuppliers(actor.organizationId, { q: query.q || undefined, active: query.active, take: query.limit + 1, after });
+    const page = toPage(rows, query.limit, (s) => [s.name, s.id]);
+    return { items: page.items.map(toSupplierDto), nextCursor: page.nextCursor };
+  }
+
+  async createSupplier(actor: UserPrincipal, input: CreateSupplierInput): Promise<SupplierDto> {
+    const at = this.clock();
+    return this.uow.run(async ({ repo, audit }) => {
+      const row = await repo.insertSupplier({ organizationId: actor.organizationId, name: input.name, document: input.document ?? null, active: input.active, at });
+      await audit(actor, { action: 'supplier.created', entityType: 'supplier', entityId: row.id, after: supplierView(row) });
+      return toSupplierDto(row);
+    });
+  }
+
+  async updateSupplier(actor: UserPrincipal, id: string, { revision, ...fields }: UpdateSupplierInput): Promise<SupplierDto> {
+    const at = this.clock();
+    return this.uow.run(async ({ repo, audit }) => {
+      const current = await repo.findSupplier(actor.organizationId, id);
+      if (!current) throw Errors.notFound(SUPPLIER_NOT_FOUND);
+      if (current.revision !== revision) throw Errors.revision();
+      const patch = sent(fields);
+      const changes = diff(supplierView(current), supplierView({ ...current, ...patch }));
+      if (isEmpty(changes.after)) return toSupplierDto(current);
+      const row = await repo.updateSupplier(actor.organizationId, id, revision, patch, at);
+      if (!row) throw Errors.revision();
+      await audit(actor, { action: 'supplier.updated', entityType: 'supplier', entityId: id, ...changes });
+      return toSupplierDto(row);
+    });
+  }
+
+  // ───────────────────────────── categorias (RF-102) ─────────────────────────────
+
+  async listCategories(actor: UserPrincipal): Promise<{ items: CategoryDto[] }> {
+    return { items: (await this.uow.repo.listCategories(actor.organizationId)).map(toCategoryDto) };
+  }
+
+  async createCategory(actor: UserPrincipal, input: CreateCategoryInput): Promise<CategoryDto> {
+    const at = this.clock();
+    const slug = input.slug ?? slugify(input.name, SLUG_MAX);
+    if (!slug) throw Errors.validation('Dados inválidos.', { fields: [{ field: 'body.name', message: 'Use ao menos uma letra ou número no nome.' }] });
+    return this.uow.run(async ({ repo, audit }) => {
+      const existing = await repo.listCategories(actor.organizationId);
+      if (existing.length >= MAX_CATEGORIES) throw Errors.unprocessable(`O limite é de ${MAX_CATEGORIES} categorias. Reaproveite uma categoria existente.`);
+      const last = existing.at(-1)?.sortOrder ?? 0;
+      const row = await repo.insertCategory({
+        organizationId: actor.organizationId,
+        name: input.name,
+        slug,
+        sortOrder: input.sortOrder ?? Math.min(last + 1, MAX_SORT_ORDER),
+        active: input.active,
+        at,
+      });
+      await audit(actor, { action: 'category.created', entityType: 'category', entityId: row.id, after: categoryView(row) });
+      return toCategoryDto(row);
+    });
+  }
+
+  async updateCategory(actor: UserPrincipal, id: string, { revision, ...fields }: UpdateCategoryInput): Promise<CategoryDto> {
+    const at = this.clock();
+    return this.uow.run(async ({ repo, audit }) => {
+      const current = (await repo.listCategories(actor.organizationId)).find((c) => c.id === id);
+      if (!current) throw Errors.notFound(CATEGORY_NOT_FOUND);
+      if (current.revision !== revision) throw Errors.revision();
+      const patch = sent(fields);
+      const changes = diff(categoryView(current), categoryView({ ...current, ...patch }));
+      if (isEmpty(changes.after)) return toCategoryDto(current);
+      const row = await repo.updateCategory(actor.organizationId, id, revision, patch, at);
+      if (!row) throw Errors.revision();
+      await audit(actor, { action: 'category.updated', entityType: 'category', entityId: id, ...changes });
+      return toCategoryDto(row);
+    });
+  }
+
+  // ───────────────────────────── produtos (RF-103, RF-104) ─────────────────────────────
+
+  async listProducts(actor: UserPrincipal, query: ListProductsQuery): Promise<Page<ProductDto>> {
+    const org = actor.organizationId;
+    const rows = await this.uow.repo.listProducts(org, {
+      q: query.q || undefined,
+      categoryId: query.categoryId,
+      supplierId: query.supplierId,
+      active: query.active,
+      take: query.limit + 1,
+      after: decodeNameCursor(query.cursor),
+    });
+    const page = toPage(rows, query.limit, (p) => [p.name, p.id]);
+    const ids = page.items.map((p) => p.id);
+    const [links, offers] = await Promise.all([this.uow.repo.listProductCategories(org, ids), this.uow.repo.listOffers(org, ids)]);
+    return {
+      items: page.items.map((p) =>
+        toProductDto(p, links.filter((l) => l.productId === p.id).map((l) => l.categoryId), offers.filter((o) => o.productId === p.id)),
+      ),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  async createProduct(actor: UserPrincipal, input: CreateProductInput): Promise<ProductDto> {
+    const at = this.clock();
+    const org = actor.organizationId;
+    return this.uow.run(async ({ repo, audit }) => {
+      const categoryIds = await this.checkCategories(repo, org, input.primaryCategoryId, input.categoryIds);
+      const row = await repo.insertProduct({
+        organizationId: org,
+        name: input.name,
+        description: input.description ?? null,
+        brand: input.brand ?? null,
+        manufacturerCode: input.manufacturerCode ?? null,
+        ean: input.ean ?? null,
+        primaryCategoryId: input.primaryCategoryId,
+        active: input.active,
+        at,
+      });
+      await repo.replaceProductCategories(org, row.id, categoryIds);
+      await audit(actor, { action: 'product.created', entityType: 'product', entityId: row.id, after: productView(row, categoryIds) });
+      return this.productDto(repo, row);
+    });
+  }
+
+  async updateProduct(actor: UserPrincipal, id: string, { revision, categoryIds, ...fields }: UpdateProductInput): Promise<ProductDto> {
+    const at = this.clock();
+    const org = actor.organizationId;
+    return this.uow.run(async ({ repo, audit }) => {
+      const current = await repo.findProduct(org, id);
+      if (!current) throw Errors.notFound(PRODUCT_NOT_FOUND);
+      if (current.revision !== revision) throw Errors.revision();
+      const currentIds = (await repo.listProductCategories(org, [id])).map((l) => l.categoryId);
+      const patch = sent(fields);
+      const next = { ...current, ...patch };
+      const nextIds = await this.checkCategories(repo, org, next.primaryCategoryId, categoryIds ?? currentIds);
+      const changes = diff(productView(current, currentIds), productView(next, nextIds));
+      if (isEmpty(changes.after)) return this.productDto(repo, current);
+      const row = await repo.updateProduct(org, id, revision, patch, at);
+      if (!row) throw Errors.revision();
+      if ('categoryIds' in changes.after) await repo.replaceProductCategories(org, id, nextIds);
+      await audit(actor, { action: 'product.updated', entityType: 'product', entityId: id, ...changes });
+      return this.productDto(repo, row);
+    });
+  }
+
+  // ───────────────────────────── ofertas (RF-105, RF-106) ─────────────────────────────
+
+  async createOffer(actor: UserPrincipal, productId: string, input: CreateOfferInput): Promise<OfferDto> {
+    const at = this.clock();
+    const org = actor.organizationId;
+    return this.uow.run(async (scope) => {
+      const { repo, audit } = scope;
+      if (!(await repo.findProduct(org, productId))) throw Errors.notFound(PRODUCT_NOT_FOUND);
+      if (!(await repo.findSupplier(org, input.supplierId))) throw Errors.conflict(constraintMessage('fk_supplier_offers__organization_id_supplier_id'));
+      const price = centsToDecimal(input.priceCents);
+      const { id } = await repo.insertOffer({ organizationId: org, productId, supplierId: input.supplierId, supplierCode: input.supplierCode, price, active: input.active, at });
+      await repo.insertPriceChange({ organizationId: org, offerId: id, oldPrice: null, newPrice: price, source: 'manual', changedBy: actor.userId, changedAt: at });
+      await audit(actor, {
+        action: 'offer.created',
+        entityType: 'offer',
+        entityId: id,
+        after: { productId, supplierId: input.supplierId, ...offerView(input), priceCents: input.priceCents },
+      });
+      return this.offerDto(scope, org, id);
+    });
+  }
+
+  /** RN-106: mudou o preço, o histórico e a auditoria próprios entram na mesma transação. */
+  async updateOffer(actor: UserPrincipal, id: string, { revision, priceCents, ...fields }: UpdateOfferInput): Promise<OfferDto> {
+    const at = this.clock();
+    const org = actor.organizationId;
+    return this.uow.run(async (scope) => {
+      const { repo, audit } = scope;
+      const current = await repo.findOffer(org, id);
+      if (!current) throw Errors.notFound(OFFER_NOT_FOUND);
+      if (current.revision !== revision) throw Errors.revision();
+      const patch = sent(fields);
+      const changes = diff(offerView(current), offerView({ ...current, ...patch }));
+      const oldCents = decimalToCents(current.price);
+      const priceChanged = priceCents !== undefined && priceCents !== oldCents;
+      if (isEmpty(changes.after) && !priceChanged) return toOfferDto(current);
+
+      const newPrice = priceChanged ? centsToDecimal(priceCents) : current.price;
+      const saved = await repo.updateOffer(org, id, revision, { ...patch, ...(priceChanged ? { price: newPrice, priceUpdatedAt: at } : {}) }, at);
+      if (!saved) throw Errors.revision();
+      if (priceChanged) {
+        await repo.insertPriceChange({ organizationId: org, offerId: id, oldPrice: current.price, newPrice, source: 'manual', changedBy: actor.userId, changedAt: at });
+        await audit(actor, { action: 'offer.price_changed', entityType: 'offer', entityId: id, before: { priceCents: oldCents }, after: { priceCents } });
+      }
+      if (!isEmpty(changes.after)) await audit(actor, { action: 'offer.updated', entityType: 'offer', entityId: id, ...changes });
+      return this.offerDto(scope, org, id);
+    });
+  }
+
+  async priceHistory(actor: UserPrincipal, offerId: string, query: PriceHistoryQuery): Promise<Page<PriceChangeDto>> {
+    let before: { at: Date; id: string } | undefined;
+    if (query.cursor) {
+      const [at, id] = decodeCursor(query.cursor, 2) as [string, string];
+      if (!dateTimeSchema.safeParse(at).success || !uuidSchema.safeParse(id).success) throw Errors.validation(INVALID_CURSOR);
+      before = { at: new Date(at), id };
+    }
+    if (!(await this.uow.repo.findOffer(actor.organizationId, offerId))) throw Errors.notFound(OFFER_NOT_FOUND);
+    const rows = await this.uow.repo.listPriceChanges(actor.organizationId, offerId, { take: query.limit + 1, before });
+    // `changed_at` vem do relógio da aplicação, com milissegundos: o ISO-8601 do cursor não perde precisão.
+    const page = toPage(rows, query.limit, (h) => [h.changedAt.toISOString(), h.id]);
+    return { items: page.items.map(toPriceChangeDto), nextCursor: page.nextCursor };
+  }
+
+  // ───────────────────────────── apoio ─────────────────────────────
+
+  /** RN-103 e isolamento: a principal está entre as categorias, e todas são da organização. Devolve sem repetição. */
+  private async checkCategories(repo: CatalogRepository, organizationId: string, primaryCategoryId: string, categoryIds: string[]): Promise<string[]> {
+    const ids = [...new Set(categoryIds)];
+    if (!ids.includes(primaryCategoryId)) throw Errors.validation(PRIMARY_CATEGORY, { fields: [{ field: 'body.primaryCategoryId', message: PRIMARY_CATEGORY }] });
+    const known = new Set((await repo.listCategories(organizationId)).map((c) => c.id));
+    if (!ids.every((id) => known.has(id))) throw Errors.conflict(constraintMessage('fk_product_categories__organization_id_category_id'));
+    return ids;
+  }
+
+  private async productDto(repo: CatalogRepository, row: ProductRecord): Promise<ProductDto> {
+    const links = await repo.listProductCategories(row.organizationId, [row.id]);
+    return toProductDto(row, links.map((l) => l.categoryId), await repo.listOffers(row.organizationId, [row.id]));
+  }
+
+  private async offerDto({ repo }: CatalogTxScope, organizationId: string, id: string): Promise<OfferDto> {
+    const row = await repo.findOffer(organizationId, id);
+    if (!row) throw Errors.notFound(OFFER_NOT_FOUND);
+    return toOfferDto(row);
+  }
+}

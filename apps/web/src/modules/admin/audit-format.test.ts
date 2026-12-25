@@ -74,6 +74,8 @@ describe('describeChanges', () => {
     expect(formatValue('x', null)).toBe('—');
     expect(formatValue('x', '')).toBe('—');
     expect(formatValue('x', 3)).toBe('3');
+    // Centavos (RN-105) em reais; o Intl separa o símbolo com espaço não separável.
+    expect(formatValue('priceCents', 123456)).toBe('R$\u00a01.234,56');
     expect(formatValue('reason', 'unknown_email')).toBe('E-mail não cadastrado');
     expect(describeChanges(null, { code: 'AUVO_UNAVAILABLE', testedAt: '2026-12-05T20:46:00.000Z' })).toEqual([
       { label: 'Código do erro', before: null, after: 'AUVO_UNAVAILABLE' },

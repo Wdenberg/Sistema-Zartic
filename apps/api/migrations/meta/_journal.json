@@ -78,6 +78,20 @@
       "when": 1798129900217,
       "tag": "0010_article_files",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798207689267,
+      "tag": "0011_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798207836678,
+      "tag": "0012_catalog_projects_permissions",
+      "breakpoints": true
     }
   ]
 }

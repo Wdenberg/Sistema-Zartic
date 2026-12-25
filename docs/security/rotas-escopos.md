@@ -34,6 +34,18 @@
 | GET | `/api/auth/me` | Usuário autenticado e escopos efetivos | usuário | qualquer usuário autenticado | não | — | global por IP |
 | POST | `/api/auth/password` | Trocar a própria senha | usuário | qualquer usuário autenticado | sim | 2 MiB (padrão) | 10/min por IP |
 | POST | `/api/auth/refresh` | Renovar a sessão (rotação do refresh token) | público | — | sim | 2 MiB (padrão) | 10/min por IP |
+| GET | `/api/catalog/categories` | Listar categorias | usuário | `catalog:view` | não | — | global por IP |
+| POST | `/api/catalog/categories` | Criar categoria | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| PATCH | `/api/catalog/categories/{id}` | Alterar, reordenar ou desativar categoria | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| PATCH | `/api/catalog/offers/{id}` | Alterar preço, código ou situação da oferta | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/catalog/offers/{id}/price-history` | Histórico de preços da oferta | usuário | `catalog:view` | não | — | global por IP |
+| GET | `/api/catalog/products` | Listar produtos com as ofertas | usuário | `catalog:view` | não | — | global por IP |
+| POST | `/api/catalog/products` | Cadastrar produto | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| PATCH | `/api/catalog/products/{id}` | Alterar ou desativar produto | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/catalog/products/{id}/offers` | Cadastrar oferta de um fornecedor | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/catalog/suppliers` | Listar fornecedores | usuário | `catalog:view` | não | — | global por IP |
+| POST | `/api/catalog/suppliers` | Cadastrar fornecedor | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| PATCH | `/api/catalog/suppliers/{id}` | Alterar ou desativar fornecedor | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/customers` | Listar clientes | usuário | qualquer um: `customers:view`, `reports:view` | não | — | global por IP |
 | POST | `/api/customers` | Cadastrar cliente manual | usuário | `customers:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/customers/import` | Importar clientes (CSV ou Auvo) | usuário | `customers:edit` | sim | 4 MiB | global por IP |

@@ -1,6 +1,7 @@
 import { articlesModule } from './articles/articles.module.js';
 import { auditModule } from './audit/audit.module.js';
 import { authModule } from './auth/auth.module.js';
+import { catalogModule } from './catalog/catalog.module.js';
 import { customersModule } from './customers/customers.module.js';
 import { auvoModule } from './integrations/auvo/auvo.module.js';
 import type { AppModule } from './module.js';
@@ -22,6 +23,7 @@ export const appModules: readonly AppModule[] = [
   auditModule,
   authModule,
   auvoModule,
+  catalogModule,
   customersModule,
   operationsModule,
   overviewModule,

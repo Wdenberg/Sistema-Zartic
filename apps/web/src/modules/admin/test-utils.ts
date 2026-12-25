@@ -15,6 +15,8 @@ export const VIEWER: PermissionMatrix = {
   records: 'view',
   reports: 'view',
   articles: 'view',
+  catalog: 'none',
+  projects: 'none',
   integrations: 'none',
   admin: 'none',
 };

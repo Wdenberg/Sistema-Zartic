@@ -3,7 +3,7 @@ import { allScopes, fullPermissions, permissionMatrixSchema, presets, satisfies,
 
 const none: PermissionMatrix = {
   recruitment: 'none', home: 'none', processes: 'none', peopleProcesses: 'none', customers: 'none',
-  records: 'none', reports: 'none', articles: 'none', integrations: 'none', admin: 'none',
+  records: 'none', reports: 'none', articles: 'none', catalog: 'none', projects: 'none', integrations: 'none', admin: 'none',
 };
 
 describe('scopesFromMatrix', () => {
@@ -28,7 +28,7 @@ describe('scopesFromMatrix', () => {
 
 describe('permissionMatrixSchema', () => {
   it('aceita matriz válida e preenche os módulos restritos com none', () => {
-    const { recruitment: _r, processes: _p, peopleProcesses: _pp, ...rest } = presets.viewer;
+    const { recruitment: _r, processes: _p, peopleProcesses: _pp, catalog: _ca, projects: _pj, ...rest } = presets.viewer;
     const parsed = permissionMatrixSchema.parse(rest);
     expect(parsed).toEqual(presets.viewer);
   });
