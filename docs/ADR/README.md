@@ -26,6 +26,7 @@ Cada arquivo registra **uma** decisão arquitetural: contexto, decisão, alterna
 | [017](017-registro-de-modulos.md) | Registro dos módulos da API por uma lista em `src/modules/index.ts` | Aceito | 2026-12-11 |
 | [018](018-csrf-refresh-logout-sem-sessao.md) | Exigir o CSRF em refresh e logout só quando há cookie de refresh (altera o ADR-005 §2.3) | Proposto | 2026-12-13 |
 | [019](019-artigos-no-banco.md) | Guardar os Artigos 360 no banco, por organização (altera o ADR-009 §2 nos artigos) | Aceito | 2026-12-24 |
+| [020](020-bibliotecas-planilhas-imagens-pdf.md) | Usar read-excel-file, write-excel-file, csv-parse, sharp e pdfmake para planilhas, imagens e PDF | Proposto | 2026-12-25 |
 
 ## Como propor um novo ADR
 

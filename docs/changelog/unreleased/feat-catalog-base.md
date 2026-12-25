@@ -1,0 +1,8 @@
+- Catálogo e Projetos (`docs/spec/catalogo-projetos.md`): especificação da feature nova (CFTV/INFRA), com RF-100 a RF-199 e RN-100 a RN-199, e primeira parte da API, em `/api/catalog`.
+  - Fornecedores, categorias, produtos e ofertas (RF-101 a RF-105): criar, alterar e desativar. Nada é apagado (RN-104).
+  - Histórico de preços por oferta (RF-106), gravado na mesma transação da mudança (RN-106). Preços em centavos inteiros na API (RN-105).
+  - Cada organização, nova ou existente, começa com as categorias CFTV e INFRA. O limite é de 100 categorias (RN-108).
+  - Importação de planilha, projetos, fotos e exportação ficam para as próximas tarefas (B13 a B16). As telas ficam para F09 a F12.
+- Permissões (`SPEC.md` §2.1): módulos novos `catalog` e `projects`. A migration grava `none` para todos os usuários existentes, então ninguém ganha acesso até o administrador conceder. O proprietário tem os dois. Aparecem na tela de usuários e nos perfis prontos: Administrador e Gestor com edição, os demais sem acesso.
+- Trilha de auditoria: rótulos em português para os eventos do catálogo.
+- ADR-020, **proposto**: bibliotecas para planilhas, imagens e PDF.
