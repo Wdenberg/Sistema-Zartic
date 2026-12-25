@@ -108,7 +108,7 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 | RN-111 | Colunas obrigatórias após a associação: código do fornecedor, nome e preço. Opcionais: marca, código do fabricante, EAN, categoria |
 | RN-112 | Preço aceita formato brasileiro (`1.234,56`, `R$ 1.234,56`) e internacional (`1234.56`). Preço vazio, negativo ou ilegível → linha com erro |
 | RN-113 | A **pré-visualização não grava nada**. Ela classifica cada linha em: oferta nova de produto já existente; produto novo; preço alterado (com o antigo e o novo); sem mudança; erro (com o motivo). Lista também as ofertas do fornecedor que não vieram na planilha |
-| RN-114 | Reconhecimento do produto, nesta ordem: (1) oferta já existente do mesmo fornecedor com o mesmo código; (2) EAN igual; (3) marca + código do fabricante iguais; (4) sem correspondência, e a pré-visualização sugere produtos por nome parecido, para o usuário escolher "vincular a um existente" ou "criar novo" |
+| RN-114 | Reconhecimento do produto, nesta ordem: (1) oferta já existente do mesmo fornecedor com o mesmo código; (2) EAN igual; (3) marca + código do fabricante iguais; (4) sem correspondência, e a pré-visualização sugere produtos por nome parecido, para o usuário escolher "vincular a um existente" ou "criar novo". Produto que já tem oferta do fornecedor, ativa ou não, não é sugerido, e a tela não deixa continuar com dois vínculos ao mesmo produto |
 | RN-115 | Ofertas do fornecedor ausentes na planilha: o usuário escolhe na aplicação entre **manter** ou **desativar**. Nunca são apagadas |
 | RN-116 | A aplicação é **atômica** (tudo ou nada), usa a pré-visualização informada (expira em 1 h) e recusa se o catálogo daquele fornecedor mudou depois da pré-visualização (409) |
 | RN-117 | A associação de colunas usada fica salva para o fornecedor e é sugerida na próxima importação |
@@ -325,7 +325,8 @@ Lista completa: `supplier.created/updated`, `category.created/updated`, `product
 
 Regras de tela:
 - **Próxima** e **Exportar** ficam desabilitados sem o projeto salvo ou com alterações pendentes (*dirty state*). Salvar com sucesso limpa o estado pendente.
-- Sair da tela com alterações pendentes pede confirmação: pelos links do app, pelo Voltar do navegador e ao fechar ou recarregar. A importação de planilha segue a mesma regra depois da pré-visualização.
+- Sair da tela com alterações pendentes pede confirmação: pelos links do app, pelo Voltar do navegador e ao fechar ou recarregar. A importação de planilha segue a mesma regra depois da pré-visualização, também ao voltar para as colunas com escolhas feitas.
+- Salvar congela o preço atual da oferta (RN-125). Se ele mudou desde que a tela o mostrou, a mensagem diz de quanto para quanto.
 - Projeto finalizado abre em somente leitura (dados e itens). Fotos continuam editáveis.
 - Valores exibidos em `pt-BR` (`R$ 1.000,00`) e calculados em centavos inteiros. O campo de preço aceita `1.234,56`, `1234,5` e `1.234`; ponto como decimal (`10.50`) é recusado.
 - Na grade, um item incluído sem Gold nem Premium mostra erro e bloqueia o Salvar (RN-123).

@@ -1,11 +1,11 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { Field } from '../../../components/Field.tsx';
 import { downloadText } from '../../../lib/download.ts';
 import { formatBrl } from '../../../lib/money.ts';
 import type { ApplyImport, Category, ImportPreview, ImportRow } from '../api.ts';
 import { CheckField } from '../components/parts.tsx';
 import { ProductPickerDialog } from './ProductPickerDialog.tsx';
-import { errorsCsv, undecided, variation, withoutCategory, type Decision, type Decisions, type Groups } from './review.ts';
+import { errorsCsv, repeatedLinks, undecided, variation, withoutCategory, type Decision, type Decisions, type Groups } from './review.ts';
 import { VirtualTable } from './VirtualTable.tsx';
 
 const price = (cents: number | null) => (cents === null ? '—' : formatBrl(cents));
@@ -77,7 +77,8 @@ export function ReviewStep({
   const active = categories.filter((category) => category.active);
   const waiting = undecided(groups, decisions);
   const uncategorized = withoutCategory(groups, decisions);
-  const blocked = waiting.length > 0 || (uncategorized > 0 && !defaultCategoryId);
+  const repeated = useMemo(() => repeatedLinks(preview, decisions), [preview, decisions]);
+  const blocked = waiting.length > 0 || repeated.size > 0 || (uncategorized > 0 && !defaultCategoryId);
 
   const decide = (line: number, decision: Decision | null) =>
     setDecisions((current) => {
@@ -91,12 +92,15 @@ export function ReviewStep({
 
   function choice(row: ImportRow) {
     const decision = decisions[row.line];
+    const problem = repeated.get(row.line);
     const links = row.suggestions.map(({ productId, name, brand }) => ({ id: productId, name: brand ? `${name} (${brand})` : name }));
     if (decision?.action === 'link' && !links.some((link) => link.id === decision.productId)) links.push({ id: decision.productId, name: decision.productName });
     return (
       <div className="import-choice">
         <select
           aria-label={`O que fazer com a linha ${row.line}, ${row.name}`}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? `${id}-repeated-${row.line}` : undefined}
           value={!decision ? '' : decision.action === 'link' ? decision.productId : decision.action}
           onChange={({ target: { value } }) => {
             const link = links.find((candidate) => candidate.id === value);
@@ -131,6 +135,11 @@ export function ReviewStep({
           <button type="button" className="button secondary" aria-label={`Buscar produto para a linha ${row.line}`} onClick={() => setPicking(row)}>
             Buscar
           </button>
+        )}
+        {problem && (
+          <small className="form-error" id={`${id}-repeated-${row.line}`}>
+            {problem}
+          </small>
         )}
       </div>
     );
@@ -263,7 +272,7 @@ export function ReviewStep({
 
       {blocked && (
         <p className="import-hint" id={`${id}-blocked`}>
-          Para continuar, {waiting.length > 0 ? 'escolha o que fazer com cada item sem correspondência' : 'escolha a categoria padrão'}.
+          Para continuar, {waiting.length > 0 ? 'escolha o que fazer com cada item sem correspondência' : repeated.size > 0 ? `troque o vínculo repetido ${repeated.size === 1 ? 'da linha' : 'das linhas'} ${[...repeated.keys()].slice(0, 10).join(', ')}${repeated.size > 10 ? '…' : ''}` : 'escolha a categoria padrão'}.
         </p>
       )}
       <div className="import-foot">

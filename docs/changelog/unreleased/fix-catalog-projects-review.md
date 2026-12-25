@@ -1,0 +1,6 @@
+- Correções da revisão independente de Catálogo e Projetos (B13 a B16 e F09 a F11):
+  - a importação não sugere mais produto que já tem oferta do fornecedor (RN-114), e a tela aponta o vínculo repetido antes de confirmar;
+  - texto cortado no meio de um emoji não recusa mais a planilha inteira;
+  - "Desativar todas" volta a "Manter" quando a lista de ofertas ausentes muda, e sair com escolhas feitas pede confirmação também no passo Colunas;
+  - salvar o projeto avisa quando o preço de um item novo mudou no catálogo;
+  - o CSV é lido fora da thread principal da API.

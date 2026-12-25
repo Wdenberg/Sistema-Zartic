@@ -1,6 +1,7 @@
 import type { SheetCell, SheetRow } from '../../../infra/spreadsheet/spreadsheet.js';
 import { MAX_CENTS } from '../../../shared/money.js';
 import { slugify } from '../../../shared/slug.js';
+import { cut, wholeCharacters } from '../../../shared/text.js';
 
 /** Regras puras da importação de planilha (docs/spec/catalogo-projetos.md, RN-110 a RN-117). */
 
@@ -106,7 +107,7 @@ export const cellText = (cell: SheetCell | undefined): string => {
 export function columnTitles(row: SheetRow): string[] {
   const used = new Set<string>();
   return row.cells.map((cell, i) => {
-    const base = cellText(cell).replace(/\s+/g, ' ').trim().slice(0, 100) || `Coluna ${i + 1}`;
+    const base = cut(cellText(cell).replace(/\s+/g, ' ').trim(), 100) || `Coluna ${i + 1}`;
     let title = base;
     for (let n = 2; used.has(title); n++) title = `${base} (${n})`;
     used.add(title);
@@ -219,7 +220,7 @@ export interface MissingOffer {
 
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]+/g;
-const clean = (cell: SheetCell | undefined) => cellText(cell).replace(CONTROL, ' ').replace(/\s+/g, ' ').trim();
+const clean = (cell: SheetCell | undefined) => wholeCharacters(cellText(cell)).replace(CONTROL, ' ').replace(/\s+/g, ' ').trim();
 /** Preenchimentos comuns de "não tem". */
 const optional = (text: string) => (/^(?:-+|n\/?a|n[aã]o tem|sem gtin|sem ean|0+)$/i.test(text) ? null : text || null);
 const pairKey = (brand: string | null, code: string | null) => (brand && code ? `${brand.toLowerCase()}\u0000${code.toLowerCase()}` : null);
@@ -248,12 +249,12 @@ export function classifyRows(rows: readonly SheetRow[], header: Header, catalog:
     const row: PreviewRow = {
       line: source.line,
       status: 'error',
-      supplierCode: text('supplierCode').slice(0, 80),
-      name: text('name').slice(0, 250),
-      brand: optional(text('brand').slice(0, 80)),
-      manufacturerCode: optional(text('manufacturerCode').slice(0, 80)),
+      supplierCode: cut(text('supplierCode'), 80),
+      name: cut(text('name'), 250),
+      brand: optional(cut(text('brand'), 80)),
+      manufacturerCode: optional(cut(text('manufacturerCode'), 80)),
       ean: optional(text('ean')),
-      category: optional(text('category').slice(0, 80)),
+      category: optional(cut(text('category'), 80)),
       categoryId: null, priceCents: null, oldPriceCents: null, offerId: null, productId: null, productName: null, matchedBy: null,
       reactivates: false, suggestions: [], error: null, warnings: [],
     };
@@ -371,10 +372,14 @@ export function createSuggester(products: readonly CatalogProduct[]): (name: str
   };
 }
 
-/** Preenche `suggestions` nas linhas sem correspondência, em partes: entre uma e outra, a API atende outras requisições. */
-export async function addSuggestions(rows: readonly PreviewRow[], products: readonly CatalogProduct[]): Promise<PreviewRow[]> {
+/**
+ * Preenche `suggestions` nas linhas sem correspondência, em partes: entre uma e outra, a API atende outras requisições.
+ * Produto com oferta do fornecedor, ativa ou não, fica de fora: a aplicação recusaria o vínculo (RN-101).
+ */
+export async function addSuggestions(rows: readonly PreviewRow[], { products, offers }: Pick<CatalogSnapshot, 'products' | 'offers'>): Promise<PreviewRow[]> {
   if (!rows.some((r) => r.status === 'new_product')) return [...rows];
-  const suggest = createSuggester(products);
+  const offered = new Set(offers.map((offer) => offer.productId));
+  const suggest = createSuggester(products.filter((product) => !offered.has(product.id)));
   const result: PreviewRow[] = [];
   for (const [i, row] of rows.entries()) {
     if (i % 50 === 49) await new Promise((resolve) => setImmediate(resolve));

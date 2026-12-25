@@ -105,6 +105,15 @@ describe('tipo pelo conteúdo', () => {
 });
 
 describe('leitura de .csv', () => {
+  it('lê fora da thread principal: a API segue atendendo durante um CSV pesado', async () => {
+    let turns = 0;
+    const timer = setInterval(() => turns++, 5);
+    const rows = await read(Buffer.from(`a${','.repeat(2_000_000)}`));
+    clearInterval(timer);
+    expect(rows).toEqual([{ line: 1, cells: ['a', null, null, null, null] }]);
+    expect(turns).toBeGreaterThan(3);
+  });
+
   it('Windows-1252 com ; e UTF-8 com BOM e vírgula', async () => {
     const expected = [{ line: 1, cells: ['Código', 'Descrição', 'Preço'] }, { line: 3, cells: ['1', 'Câmera; "dome"', '12,50'] }];
     expect(await read(Buffer.from('Código;Descrição;Preço\r\n;;\r\n1;"Câmera; ""dome""";12,50\r\n', 'latin1'))).toEqual(expected);

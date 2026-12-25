@@ -65,6 +65,24 @@ export const withoutCategory = (groups: Groups, decisions: Decisions): number =>
     return decision?.action === 'create' && !decision.categoryId && !row.categoryId;
   }).length;
 
+/** Vínculos que a API recusaria: um produto só tem uma oferta por fornecedor (RN-101). Por linha, com o motivo. */
+export function repeatedLinks({ rows, missingOffers }: Pick<ImportPreview, 'rows' | 'missingOffers'>, decisions: Decisions): ReadonlyMap<number, string> {
+  const offered = new Map<string, string>(missingOffers.map((offer) => [offer.productId, 'Este produto já tem oferta deste fornecedor.']));
+  for (const row of rows) {
+    const skipped = row.status === 'new_offer' && decisions[row.line]?.action === 'skip';
+    if (row.productId && row.status !== 'error' && !skipped) offered.set(row.productId, `Este produto já está na linha ${row.line}.`);
+  }
+  const repeated = new Map<number, string>();
+  for (const row of rows) {
+    const decision = decisions[row.line];
+    if (row.status !== 'new_product' || decision?.action !== 'link') continue;
+    const reason = offered.get(decision.productId);
+    if (reason) repeated.set(row.line, reason);
+    else offered.set(decision.productId, `Este produto já está na linha ${row.line}.`);
+  }
+  return repeated;
+}
+
 /** Corpo da aplicação, na ordem das linhas. */
 export function toApplyBody(rows: readonly ImportRow[], decisions: Decisions, missingOffers: ApplyImport['missingOffers'], defaultCategoryId: string): ApplyImport {
   return {

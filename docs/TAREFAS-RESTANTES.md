@@ -48,11 +48,11 @@ Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md)
 | F09 Telas do catálogo | ✅ | B12 (F02 e F03 já concluídas) | PR #75 |
 | F10 Tela de importação de planilha | ✅ | B13, F09 | PR #76 |
 | F11 Área de projetos e tela do projeto | ✅ | B14, F09 | PR #77 |
-| F12 Envio e organização das fotos | ✅ | B15, F11 | Branch `feat/web-project-photos`. Revisão independente feita por duas sessões ([primeira](reviews/2026-12-25-feat-web-project-photos.md), [correção](reviews/2026-12-25-feat-web-project-photos-correcao.md)), com todos os achados corrigidos |
+| F12 Envio e organização das fotos | ✅ | B15, F11 | PR #78. Revisão independente feita por duas sessões ([primeira](reviews/2026-12-25-feat-web-project-photos.md), [correção](reviews/2026-12-25-feat-web-project-photos-correcao.md)), com todos os achados corrigidos |
 
 **No fim da feature, antes de ir para a `main`** (decisões do mantenedor em 2026-12-25):
 - [ ] Testar a importação com uma planilha real de cada fornecedor (B13).
-- [ ] Revisão independente das tarefas B13 a B16 e F09 a F11, com atenção à leitura de arquivos enviados (planilhas e fotos). As do B12 e da F12 já foram feitas.
+- [x] Revisão independente das tarefas B13 a B16 e F09 a F11: [relatório](reviews/2026-12-25-catalogo-projetos-b13-b16-f09-f11.md), sem achado alto; o médio e os cinco baixos corrigidos na branch `fix/catalog-projects-review`. As do B12 e da F12 já foram feitas.
 
 ### Documentação
 | Tarefa | Status | Branch / commit | Observação |

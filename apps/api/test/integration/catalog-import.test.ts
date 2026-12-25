@@ -81,6 +81,7 @@ describe('importação de planilha (integração)', () => {
     await createProduct({ name: 'Câmera Dome VIP', ean: '7891234567895' });
     const cable = await createProduct({ name: 'Cabo UTP' });
     const gone = await createProduct({ name: 'Fora de linha' });
+    const similar = await createProduct({ name: 'Cabo UTP externo' });
     const cableOffer = await createOffer(cable, s.id, 'CB-1', 1000);
     await createOffer(gone, s.id, 'FL-1', 500);
     const file = await sheets.write('Tabela', [['Tabela de preços'], ['Emitida em dezembro'], ['Cód. Fornecedor', 'Descrição', 'Preço', 'EAN', 'Categoria'], ['CB-1', 'Cabo', 12.5, '', ''], ['CM-1', 'Câmera', 'R$ 1.234,56', '7891234567895', ''], ['NV-1', 'Cabo UTP novo', 1.005, '', 'cftv'], ['XX-1', 'Ruim', 'a consultar', '', '']], [10]);
@@ -89,7 +90,8 @@ describe('importação de planilha (integração)', () => {
     expect(p).toMatchObject({ headerLine: 3, mapping: { supplierCode: 'Cód. Fornecedor', name: 'Descrição', price: 'Preço', ean: 'EAN', category: 'Categoria' }, missingFields: [] });
     expect(p.summary).toEqual({ total: 4, newOffers: 1, newProducts: 1, priceChanged: 1, unchanged: 0, errors: 1, reactivated: 0, missingOffers: 1 });
     expect(p.rows.map((r) => [r.line, r.status, r.priceCents, r.oldPriceCents])).toEqual([[4, 'price_changed', 1250, 1000], [5, 'new_offer', 123_456, null], [6, 'new_product', 101, null], [7, 'error', null, null]]);
-    expect(p.rows[2]?.suggestions[0]?.productId).toBe(cable.id);
+    // O mais parecido é o "Cabo UTP", mas ele já tem oferta deste fornecedor: vincular seria recusado.
+    expect(p.rows[2]?.suggestions.map((s) => s.productId)).toEqual([similar.id]);
     expect(new Date(p.expiresAt).getTime() - ctx.clock().getTime()).toBe(3_600_000);
     expect(await offersOf(s.id)).toEqual(before);
 

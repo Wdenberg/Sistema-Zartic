@@ -51,7 +51,7 @@ export function ImportPage() {
   const [decisions, setDecisions] = useState<Decisions>({});
   const [missingOffers, setMissingOffers] = useState<ApplyImport['missingOffers']>('keep');
   const [defaultCategoryId, setDefaultCategoryId] = useState('');
-  const [redone, setRedone] = useState(false);
+  const [redone, setRedone] = useState<'kept' | 'reset' | null>(null);
   const groups = useMemo(() => groupRows(preview?.rows ?? []), [preview]);
 
   const read = useMutation({
@@ -80,12 +80,13 @@ export function ImportPage() {
     shown.current = position;
   }, [position]);
 
-  const unsaved = step >= 2 && !apply.isSuccess;
+  // Ao voltar para as colunas, as escolhas feitas ainda valem.
+  const unsaved = (step >= 2 || Object.keys(decisions).length > 0) && !apply.isSuccess;
 
   function go(next: number) {
     read.reset();
     apply.reset();
-    setRedone(false);
+    setRedone(null);
     setStep(next);
   }
 
@@ -108,7 +109,7 @@ export function ImportPage() {
     const same = Object.keys({ ...columns, ...preview.mapping }).every((key) => columns[key as keyof ImportMapping] === preview.mapping[key as keyof ImportMapping]);
     if (preview.importId && same) return go(2);
     // Outras colunas mudam o que cada linha é: as escolhas anteriores não valem.
-    read.mutate({ ...source, mapping: { columns, headerLine: preview.headerLine } }, { onSuccess: () => { setDecisions({}); go(2); } });
+    read.mutate({ ...source, mapping: { columns, headerLine: preview.headerLine } }, { onSuccess: () => { setDecisions({}); setMissingOffers('keep'); go(2); } });
   }
 
   function redo() {
@@ -118,8 +119,12 @@ export function ImportPage() {
       {
         onSuccess: (result) => {
           setDecisions((current) => keepDecisions(current, result.preview));
+          // "Desativar todas" foi escolhido para a lista de antes.
+          const offers = (list: ImportPreview) => list.missingOffers.map((offer) => offer.offerId).sort().join();
+          const reset = missingOffers === 'deactivate' && offers(preview) !== offers(result.preview);
+          if (reset) setMissingOffers('keep');
           go(2);
-          setRedone(true);
+          setRedone(reset ? 'reset' : 'kept');
         },
       },
     );
@@ -156,6 +161,7 @@ export function ImportPage() {
               onClick={() => {
                 setSource(null);
                 setPreview(null);
+                setDecisions({});
                 go(0);
               }}
             >
@@ -178,7 +184,7 @@ export function ImportPage() {
         <>
           {redone && (
             <div className="notice blue" role="status">
-              Conferência refeita com o catálogo atual. Suas escolhas foram mantidas onde ainda cabem. Revise antes de continuar.
+              Conferência refeita com o catálogo atual. Suas escolhas foram mantidas onde ainda cabem.{redone === 'reset' && ' A lista de ofertas que não vieram na planilha mudou: escolha de novo se quer desativá-las.'} Revise antes de continuar.
             </div>
           )}
           <ReviewStep

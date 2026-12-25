@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftOf, gridGroups, isDirty, itemErrors, newItem, parseQuantity, rebaseProject, subtotals, textErrors, toBody, type DraftItem, type ProjectDraft } from './draft.ts';
+import { draftOf, gridGroups, isDirty, itemErrors, newItem, parseQuantity, rebaseProject, repricedMessage, subtotals, textErrors, toBody, type DraftItem, type ProjectDraft } from './draft.ts';
 import { fakeFound, fakeItem, fakeProject, uuid } from './test-project.ts';
 
 const patchItem = (draft: ProjectDraft, n: number, patch: Partial<DraftItem>): ProjectDraft => ({ ...draft, items: draft.items.map((item) => (item.productId === uuid(n) ? { ...item, ...patch } : item)) });
@@ -118,4 +118,14 @@ describe('grade', () => {
     const items: DraftItem[] = [newItem(fakeFound(6, [1], infra)), newItem(fakeFound(7, [1], { categoryId: uuid(8003), categoryName: 'OUTRA' }))];
     expect(gridGroups(items, found, '').map((g) => g.categoryName)).toEqual(['CFTV', 'INFRA', 'OUTRA']);
   });
+});
+
+it('preço que mudou no catálogo entre a busca e o salvar: a mensagem diz de quanto para quanto', () => {
+  const sent = draftOf(fakeProject([fakeItem(1), fakeItem(2)]));
+  const item = sent.items[0]!;
+  const saved = { ...sent, items: [{ ...item, offer: { ...item.offer, priceCents: 2000 }, price: '20,00' }, sent.items[1]!] };
+  expect(repricedMessage(sent, sent)).toBe('');
+  expect(repricedMessage(sent, saved).replace(/\s/g, ' ')).toBe(' O preço mudou no catálogo e foi salvo o atual: Produto 1 (R$ 10,00 → R$ 20,00). Confira os subtotais.');
+  // Preço editado por quem salvou: é o dele que vale.
+  expect(repricedMessage({ ...sent, items: [{ ...item, price: '15,00' }] }, saved)).toBe('');
 });
