@@ -48,7 +48,7 @@ Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md)
 | F09 Telas do catálogo | ✅ | B12 (F02 e F03 já concluídas) | PR #75 |
 | F10 Tela de importação de planilha | ✅ | B13, F09 | PR #76 |
 | F11 Área de projetos e tela do projeto | ✅ | B14, F09 | PR #77 |
-| F12 Envio e organização das fotos | ✅ | B15, F11 | Branch `feat/web-project-photos`. Revisão independente feita por duas sessões ([primeira](reviews/2026-12-25-feat-web-project-photos.md), [correção](reviews/2026-12-25-feat-web-project-photos-correcao.md)), com todos os achados corrigidos |
+| F12 Envio e organização das fotos | ✅ | B15, F11 | PR #78. Revisão independente feita por duas sessões ([primeira](reviews/2026-12-25-feat-web-project-photos.md), [correção](reviews/2026-12-25-feat-web-project-photos-correcao.md)), com todos os achados corrigidos |
 
 **No fim da feature, antes de ir para a `main`** (decisões do mantenedor em 2026-12-25):
 - [ ] Testar a importação com uma planilha real de cada fornecedor (B13).
