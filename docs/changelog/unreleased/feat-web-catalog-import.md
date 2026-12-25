@@ -1,0 +1,5 @@
+- Tela de importação de planilha em `/catalog/importar` (F10, `docs/spec/catalogo-projetos.md` §7; RF-107 a RF-109), com `catalog:edit`: fornecedor e arquivo, associação de colunas, conferência em grupos e confirmação.
+  - Itens sem correspondência: criar, vincular ou ignorar, um a um ou todos os que faltam.
+  - Se a conferência expirar ou o catálogo mudar (409), ela é refeita com o mesmo arquivo, sem perder as escolhas.
+  - Lista de erros para baixar em CSV.
+- Correção: no celular, as tabelas com texto só para leitor de tela alargavam a página.

@@ -1,4 +1,4 @@
-import type { Category, Offer, Product, Supplier } from './api.ts';
+import type { Category, ImportRow, Offer, Product, Supplier } from './api.ts';
 
 /** Registros fictícios para os testes do Catálogo. */
 let seq = 0;
@@ -32,5 +32,27 @@ export const fakeProduct = (patch: Partial<Product> = {}): Product => ({
   primaryCategoryId: '',
   categoryIds: [],
   offers: [],
+  ...patch,
+});
+export const fakeRow = (patch: Partial<ImportRow> = {}): ImportRow => ({
+  line: 2,
+  status: 'unchanged',
+  supplierCode: 'COD',
+  name: 'Item Fictício',
+  brand: null,
+  manufacturerCode: null,
+  ean: null,
+  category: null,
+  categoryId: null,
+  priceCents: 1000,
+  oldPriceCents: null,
+  offerId: null,
+  productId: null,
+  productName: null,
+  matchedBy: null,
+  reactivates: false,
+  suggestions: [],
+  error: null,
+  warnings: [],
   ...patch,
 });

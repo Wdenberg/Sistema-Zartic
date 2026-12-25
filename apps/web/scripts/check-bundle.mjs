@@ -79,12 +79,22 @@ for (const [key, chunk] of Object.entries(manifest)) {
   if (!chunk.isEntry) continue;
   const base = closure(key);
   own.push(['shell', total([...base].filter((file) => !vendorFiles.has(file)))]);
-  const routes = [[key, base], ...(chunk.dynamicImports ?? []).map((d) => [d, closure(d, new Set(base))])];
-  for (const [route, files] of routes) {
+  const routes = [[key, base]];
+  // Também a tela que um módulo carrega sob demanda (a importação do Catálogo): medida além do que o módulo já trouxe.
+  const add = (parent, loaded) => {
+    for (const d of manifest[parent]?.dynamicImports ?? []) {
+      if (routes.some(([route]) => route === d)) continue;
+      const files = closure(d, new Set(loaded));
+      routes.push([d, files, loaded]);
+      add(d, files);
+    }
+  };
+  add(key, base);
+  for (const [route, files, loaded] of routes) {
     const bytes = total(files);
     console.log(`  ${kib(bytes)}  ${route}`);
     if (bytes > LIMITS.route) failures.push(`rota ${route} com ${kib(bytes).trim()}`);
-    if (route !== key) own.push([route, total([...files].filter((file) => !base.has(file)))]);
+    if (route !== key) own.push([route, total([...files].filter((file) => !loaded.has(file)))]);
   }
 }
 

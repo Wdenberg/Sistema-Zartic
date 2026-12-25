@@ -1,5 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import { api, unwrap } from '../../api/client.ts';
+import { api, request, unwrap } from '../../api/client.ts';
 import type { components } from '../../api/schema';
 
 /** Chamadas do Catálogo (`docs/spec/catalogo-projetos.md` §6.1, RF-101 a RF-106) e as chaves de consulta do módulo. */
@@ -9,6 +9,11 @@ export type Supplier = Schemas['Supplier'];
 export type Category = Schemas['CatalogCategory'];
 export type Product = Schemas['Product'];
 export type Offer = Schemas['Offer'];
+export type ImportPreview = Schemas['CatalogImportPreview'];
+export type ImportRow = Schemas['CatalogImportRow'];
+export type ImportMapping = ImportPreview['mapping'];
+export type ApplyImport = Schemas['ApplyCatalogImportRequest'];
+export type ImportResult = Schemas['CatalogImportResult'];
 export type PriceChange = Schemas['OfferPriceChange'];
 
 /** O OpenAPI descreve o texto opcional do corpo como `unknown` (a API o normaliza): aqui ele é texto ou `null`. */
@@ -88,3 +93,14 @@ export const createProduct = (body: Texts<Schemas['CreateProductRequest'], Produ
 export const updateProduct = (id: string, body: Texts<Schemas['UpdateProductRequest'], ProductText>) => unwrap(api.PATCH('/api/catalog/products/{id}', { params: { path: { id } }, body }));
 export const createOffer = (productId: string, body: Schemas['CreateOfferRequest']) => unwrap(api.POST('/api/catalog/products/{id}/offers', { params: { path: { id: productId } }, body }));
 export const updateOffer = (id: string, body: Schemas['UpdateOfferRequest']) => unwrap(api.PATCH('/api/catalog/offers/{id}', { params: { path: { id } }, body }));
+
+/** RF-107, etapa 1: multipart, com a associação de colunas em JSON. Não muda o catálogo (RN-113). */
+export async function previewImport(supplierId: string, file: File, mapping: { columns: ImportMapping; headerLine: number } | null): Promise<ImportPreview> {
+  const body = new FormData();
+  body.set('file', file);
+  if (mapping) body.set('mapping', JSON.stringify(mapping));
+  return (await request('POST', `/api/catalog/suppliers/${encodeURIComponent(supplierId)}/imports`, body)) as ImportPreview;
+}
+/** RF-107, etapa 2: tudo ou nada (RN-116). */
+export const applyImport = (importId: string, body: ApplyImport) => unwrap(api.POST('/api/catalog/imports/{importId}/apply', { params: { path: { importId } }, body }));
+export const downloadTemplate = () => unwrap(api.GET('/api/catalog/imports/template', { parseAs: 'blob' })) as Promise<Blob>;
