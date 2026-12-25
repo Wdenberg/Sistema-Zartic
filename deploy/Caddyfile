@@ -110,7 +110,7 @@
 
 		# Fallback de SPA só nas rotas do app (ADR-013 §2.6). Qualquer outro caminho é arquivo ou 404 do front, nunca um
 		# arquivo de /data/uploads, que não está aqui. A lista é conferida contra a do app por apps/web/tests/caddy-routes.test.ts.
-		@app path / /login /convite /customers /customers/* /records /records/* /reports /reports/* /processes /processes/* /recruitment /recruitment/* /articles /articles/* /integrations /integrations/* /admin /admin/*
+		@app path / /login /convite /customers /customers/* /records /records/* /reports /reports/* /processes /processes/* /recruitment /recruitment/* /articles /articles/* /catalog /catalog/* /integrations /integrations/* /admin /admin/*
 		rewrite @app /index.html
 
 		root * /srv/web

@@ -226,6 +226,12 @@ export class CatalogService {
     };
   }
 
+  async getProduct(actor: UserPrincipal, id: string): Promise<ProductDto> {
+    const product = await this.uow.repo.findProduct(actor.organizationId, id);
+    if (!product) throw Errors.notFound(PRODUCT_NOT_FOUND);
+    return this.productDto(this.uow.repo, product);
+  }
+
   async createProduct(actor: UserPrincipal, input: CreateProductInput): Promise<ProductDto> {
     const at = this.clock();
     const org = actor.organizationId;

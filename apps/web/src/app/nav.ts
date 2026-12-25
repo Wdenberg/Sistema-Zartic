@@ -16,6 +16,7 @@ export const NAV_ITEMS: readonly { id: NavId; label: string; icon: IconName }[] 
   { id: 'records', label: 'Atendimentos', icon: 'ticket' },
   { id: 'reports', label: 'Relatórios mensais', icon: 'calendar' },
   { id: 'articles', label: 'Artigos 360', icon: 'book' },
+  { id: 'catalog', label: 'Catálogo', icon: 'camera' },
   { id: 'integrations', label: 'Integrações', icon: 'grid' },
   { id: 'admin', label: 'Administração', icon: 'shield' },
 ];

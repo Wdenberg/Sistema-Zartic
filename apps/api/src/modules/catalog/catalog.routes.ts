@@ -150,6 +150,15 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
     async (request, reply) => reply.code(201).send(await catalog.createProduct(requireUser(request), request.body)),
   );
 
+  app.get(
+    '/products/:id',
+    {
+      config: view,
+      schema: { tags, summary: 'Consultar produto com as ofertas', params: idParamsSchema, response: { 200: productSchema, 404: errorResponseSchema, ...stdErrors } },
+    },
+    async (request) => catalog.getProduct(requireUser(request), request.params.id),
+  );
+
   app.patch(
     '/products/:id',
     {

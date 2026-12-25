@@ -151,3 +151,17 @@ a.stat:focus-visible,a.article-card:focus-visible{outline:2px solid #b4922a;outl
 .article-documents .button{white-space:normal;text-align:left}
 .article-image{display:block;max-width:100%;height:auto;border-radius:10px;margin:22px 0}
 .article-image-error{color:var(--muted);font-size:12px}
+
+/* Catálogo (F09) */
+.catalog-back{margin-bottom:14px}
+.catalog-link{color:#2c4464;font-size:12px;font-weight:600;text-decoration:none}
+.catalog-link:hover{text-decoration:underline}
+.catalog-actions{display:flex;justify-content:flex-end;gap:8px}
+.catalog-actions .button[aria-disabled]{opacity:.45;cursor:default}
+.catalog-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:0 0 24px;padding:20px 22px;font-size:12px}
+.catalog-details dt{color:var(--muted);font-size:11px}
+.catalog-details dd{margin:3px 0 0;overflow-wrap:anywhere;white-space:pre-line}
+.catalog-heading{font-size:15px;margin:0 0 12px}
+.catalog-check{display:flex;align-items:center;gap:9px;margin-top:14px;font-size:12px;color:#536780}
+.catalog-categories{border:1px solid var(--line);border-radius:10px;margin:18px 0 0;padding:4px 16px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 14px;max-height:210px;overflow-y:auto}
+.catalog-categories legend{font-size:11px;font-weight:600;color:#536780;padding:0 6px}

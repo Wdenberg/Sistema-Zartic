@@ -1,0 +1,3 @@
+- Telas do Catálogo em `/catalog` (F09, `docs/spec/catalogo-projetos.md` §7; RF-101 a RF-106): produtos com busca e filtros, página do produto com as ofertas e o histórico de preços, fornecedores e categorias reordenáveis pelo teclado. O menu mostra "Catálogo" com `catalog:view`; cadastrar e alterar pedem `catalog:edit`.
+- Rota nova `GET /api/catalog/products/{id}`: um produto, com as ofertas.
+- Proxy: `/catalog` e as sub-rotas entram nas rotas do app no `deploy/Caddyfile`.

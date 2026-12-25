@@ -189,6 +189,7 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 | `GET/POST /api/catalog/suppliers`, `PATCH /api/catalog/suppliers/{id}` ✅ | `catalog:view` / `:edit` | Lista paginada com `q`, `active`, `limit`, `cursor`. Desativar via `PATCH { active: false }` |
 | `GET/POST /api/catalog/categories`, `PATCH /api/catalog/categories/{id}` ✅ | `catalog:view` / `:edit` | Lista inteira, sem paginação (RN-108), na ordem de `sortOrder`. Reordenar via `sortOrder`; desativar via `active` |
 | `GET /api/catalog/products` ✅ | `catalog:view` | `q`, `categoryId`, `supplierId`, `active`, `limit`, `cursor`. Cada produto traz as ofertas |
+| `GET /api/catalog/products/{id}` ✅ | `catalog:view` | Um produto, com as ofertas. É o que a tela relê depois de um 409 |
 | `POST /api/catalog/products`, `PATCH /api/catalog/products/{id}` ✅ | `catalog:edit` | Com `primaryCategoryId` e `categoryIds` |
 | `POST /api/catalog/products/{id}/offers`, `PATCH /api/catalog/offers/{id}` ✅ | `catalog:edit` | `priceCents`; a mudança de preço gera histórico |
 | `GET /api/catalog/offers/{id}/price-history` ✅ | `catalog:view` | Paginado, do mais recente para o mais antigo |
@@ -315,8 +316,8 @@ Lista completa: `supplier.created/updated`, `category.created/updated`, `product
 
 | Tela | Conteúdo |
 |---|---|
-| **Catálogo › Produtos** | Busca e filtros; tabela com produto, marca, categoria principal, menor preço e nº de fornecedores; formulário com categorias e ofertas |
-| **Catálogo › Fornecedores / Categorias** | Lista + formulário. Categorias com reordenação |
+| **Catálogo › Produtos** ✅ | Busca e filtros; tabela com produto, marca, categoria principal, menor preço e nº de fornecedores (só oferta ativa de fornecedor ativo); formulário com categorias. Cada produto tem a própria página, com as ofertas e o histórico de preços |
+| **Catálogo › Fornecedores / Categorias** ✅ | Lista + formulário. Categorias com reordenação por botões, também pelo teclado |
 | **Catálogo › Importar planilha** | 1. Escolher fornecedor e arquivo. 2. Associar colunas (pré-preenchida pela associação salva). 3. Pré-visualização por grupo (novos, preços alterados, erros, sem correspondência com "vincular/criar", ausentes com "manter/desativar"). 4. Confirmar |
 | **Área de Projetos** | Busca; lista com número, nome, cliente, status, data e subtotais; ações por linha (Abrir, Apagar só em rascunho, Arquivar); botão "Iniciar projeto"; filtro "arquivados"; carregamento progressivo |
 | **Projeto** | Dados do cliente. Grade agrupada pela categoria principal, com: Incluir, Descrição, Fornecedor (seletor com preços), Quantidade, Valor unitário (editável, com o preço de catálogo ao lado quando diferente), Valor total, Gold, Premium. Busca de produtos e filtro "só incluídos". **Rodapé fixo com Subtotal Gold e Subtotal Premium.** Botões: Atualizar preços (rascunho), Salvar, Próxima, Exportar (PDF Gold, PDF Premium, Excel interno), Finalizar/Reabrir |
@@ -326,7 +327,7 @@ Regras de tela:
 - **Próxima** e **Exportar** ficam desabilitados sem o projeto salvo ou com alterações pendentes (*dirty state*). Salvar com sucesso limpa o estado pendente.
 - Sair da tela com alterações pendentes pede confirmação.
 - Projeto finalizado abre em somente leitura (dados e itens). Fotos continuam editáveis.
-- Valores exibidos em `pt-BR` (`R$ 1.000,00`) e calculados em centavos inteiros.
+- Valores exibidos em `pt-BR` (`R$ 1.000,00`) e calculados em centavos inteiros. O campo de preço aceita `1.234,56`, `1234,5` e `1.234`; ponto como decimal (`10.50`) é recusado.
 - Na grade, um item incluído sem Gold nem Premium mostra erro e bloqueia o Salvar (RN-123).
 
 ---
