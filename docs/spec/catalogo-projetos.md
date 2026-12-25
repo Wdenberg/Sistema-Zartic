@@ -239,7 +239,7 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 | `POST /api/projects` ✅ | `projects:edit` | `{ name, customer: {...}, notes? }` → 201 com `number`, sem itens |
 | `GET /api/projects/{id}` ✅ | `projects:view` | Completo: itens agrupados e subtotais. `photos` traz os dados das fotos, na ordem. `exports` traz as 20 últimas exportações |
 | `PUT /api/projects/{id}` ✅ | `projects:edit` | `{ revision, name, customer: {...}, notes?, items: [{ productId, supplierOfferId?, quantity, unitPriceCents?, includedGold, includedPremium }] }`. Substitui a lista de itens, preservando os snapshots dos itens que continuam (RN-125) |
-| `GET /api/projects/product-search` ✅ | `projects:edit` | `q`, `categoryId`, `limit`, `cursor`: produtos ativos com ofertas ativas, indicando a mais barata |
+| `GET /api/projects/product-search` ✅ | `projects:edit` | `q`, `categoryId`, `productIds`, `limit`, `cursor`: produtos ativos com ofertas ativas, indicando a mais barata |
 | `POST /api/projects/{id}/refresh-prices` ✅ | `projects:edit` | `{ revision }` → itens alterados e itens sem oferta ativa |
 | `POST /api/projects/{id}/finalize` · `/reopen` ✅ | `projects:edit` | `reopen` exige `{ revision, reason }` |
 | `POST /api/projects/{id}/archive` · `DELETE /api/projects/{id}` ✅ | `projects:edit` | `DELETE` só para `draft` (422 caso contrário) |
@@ -263,7 +263,7 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 - **Ordem:** `sortOrder` é a posição na lista enviada. No `GET`, as categorias seguem a ordem congelada no item, e os itens, o `sortOrder`.
 - **Status:** ação que não cabe no status atual → 422. Finalizar um projeto sem itens é permitido. Arquivar exige projeto finalizado e não arquivado. Reabrir um projeto arquivado também o desarquiva: é o caminho de volta.
 - **Lista:** `archived` ausente ou `false` esconde os arquivados; `true` mostra só eles. `q` acha parte do nome do projeto ou do cliente, sem maiúsculas nem acentos, e parte do número.
-- **Busca de produtos:** lista plana e paginada, na ordem da categoria principal e do nome; a tela agrupa por `categoryId`. `q` olha nome, marca, código do fabricante, EAN e código nas ofertas ativas. `categoryId` vale para qualquer categoria do produto.
+- **Busca de produtos:** lista plana e paginada, na ordem da categoria principal e do nome; a tela agrupa por `categoryId`. `q` olha nome, marca, código do fabricante, EAN e código nas ofertas ativas. `categoryId` vale para qualquer categoria do produto. `productIds`, até 100 ids separados por vírgula, traz só esses produtos: é como a tela lê as ofertas de hoje dos itens já salvos.
 - **Sem mudança real** no `PUT`, nada é gravado e a `revision` não muda.
 
 ### 6.3 Fotos
@@ -319,16 +319,21 @@ Lista completa: `supplier.created/updated`, `category.created/updated`, `product
 | **Catálogo › Produtos** ✅ | Busca e filtros; tabela com produto, marca, categoria principal, menor preço e nº de fornecedores (só oferta ativa de fornecedor ativo); formulário com categorias. Cada produto tem a própria página, com as ofertas e o histórico de preços |
 | **Catálogo › Fornecedores / Categorias** ✅ | Lista + formulário. Categorias com reordenação por botões, também pelo teclado |
 | **Catálogo › Importar planilha** ✅ | 1. Escolher fornecedor e arquivo. 2. Associar colunas (pré-preenchida pela associação salva). 3. Pré-visualização por grupo (novos, preços alterados, erros, sem correspondência com "vincular/criar", ausentes com "manter/desativar"). Os sem correspondência que faltam podem ser criados ou ignorados de uma vez, e os produtos novos sem categoria na planilha pedem uma categoria padrão. Linhas de preço alterado, oferta nova ou reativação podem ser ignoradas. 4. Resumo e confirmação. Em 409, a tela refaz a conferência com o mesmo arquivo e mantém as escolhas que ainda cabem. Em `/catalog/importar`, só com `catalog:edit` |
-| **Área de Projetos** | Busca; lista com número, nome, cliente, status, data e subtotais; ações por linha (Abrir, Apagar só em rascunho, Arquivar); botão "Iniciar projeto"; filtro "arquivados"; carregamento progressivo |
-| **Projeto** | Dados do cliente. Grade agrupada pela categoria principal, com: Incluir, Descrição, Fornecedor (seletor com preços), Quantidade, Valor unitário (editável, com o preço de catálogo ao lado quando diferente), Valor total, Gold, Premium. Busca de produtos e filtro "só incluídos". **Rodapé fixo com Subtotal Gold e Subtotal Premium.** Botões: Atualizar preços (rascunho), Salvar, Próxima, Exportar (PDF Gold, PDF Premium, Excel interno), Finalizar/Reabrir |
+| **Área de Projetos** ✅ | Busca; lista com número, nome, cliente, status, data e subtotais; ações por linha (Abrir, Apagar só em rascunho, Arquivar); botão "Iniciar projeto" (nome do projeto e do cliente; o resto na tela do projeto); filtros de status e "arquivados"; carregamento progressivo. Em `/projects` |
+| **Projeto** ✅ | Dados do cliente, com vínculo opcional a um cliente cadastrado (pede `customers:view` ou `reports:view`). Grade agrupada pela categoria principal, com: Incluir, Descrição, Fornecedor (seletor com preços), Quantidade, Valor unitário (editável, com o preço de catálogo ao lado quando diferente), Valor total, Gold, Premium. Busca de produtos e filtro "só incluídos". **Rodapé fixo com Subtotal Gold e Subtotal Premium.** Botões: Atualizar preços (rascunho), Salvar, Próxima, Exportar (PDF Gold, PDF Premium, Excel interno), Finalizar/Reabrir, Descartar. Lista das exportações feitas. Em `/projects/{id}`; **Próxima** leva a `/projects/{id}/fotos` |
 | **Fotos** | Envio múltiplo em fila (3 simultâneos, progresso, nova tentativa); grade de miniaturas com reordenar, remover e marcar "incluir na proposta"; contador "N de 200" e espaço usado |
 
 Regras de tela:
 - **Próxima** e **Exportar** ficam desabilitados sem o projeto salvo ou com alterações pendentes (*dirty state*). Salvar com sucesso limpa o estado pendente.
-- Sair da tela com alterações pendentes pede confirmação.
+- Sair da tela com alterações pendentes pede confirmação: pelos links do app, pelo Voltar do navegador e ao fechar ou recarregar. A importação de planilha segue a mesma regra depois da pré-visualização.
 - Projeto finalizado abre em somente leitura (dados e itens). Fotos continuam editáveis.
 - Valores exibidos em `pt-BR` (`R$ 1.000,00`) e calculados em centavos inteiros. O campo de preço aceita `1.234,56`, `1234,5` e `1.234`; ponto como decimal (`10.50`) é recusado.
 - Na grade, um item incluído sem Gold nem Premium mostra erro e bloqueia o Salvar (RN-123).
+- Marcar Gold ou Premium num produto que não está no projeto já o inclui, com quantidade 1. Marcar só "Incluir" deixa os pacotes para a pessoa escolher.
+- Com "Só incluídos" (marcado ao abrir um projeto que já tem itens), a grade segue a ordem do documento. Sem ele, junta os itens e os produtos do catálogo, por nome. O item desmarcado continua na grade, com o que foi digitado, até salvar.
+- Trocar o fornecedor troca o valor unitário pelo preço da oferta. Voltar ao fornecedor salvo traz de volta o preço congelado (RN-125); se o de hoje for outro, o seletor mostra os dois.
+- Finalizar, Atualizar preços e Exportar pedem o projeto sem alterações pendentes.
+- No 409, "Recarregar" traz a versão atual e mantém o que a pessoa mudou, item a item e campo a campo.
 
 ---
 

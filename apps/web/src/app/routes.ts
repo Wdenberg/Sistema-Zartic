@@ -13,6 +13,7 @@ export const MODULE_IDS = [
   'recruitment',
   'articles',
   'catalog',
+  'projects',
   'integrations',
   'admin',
 ] as const;

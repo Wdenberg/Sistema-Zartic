@@ -203,3 +203,63 @@ a.stat:focus-visible,a.article-card:focus-visible{outline:2px solid #b4922a;outl
 .import-picker{list-style:none;margin:0;padding:0}
 .import-picker li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line);font-size:12px}
 .import-picker small{display:block;color:var(--muted)}
+
+/* Projetos (F11) */
+.project-nowrap{white-space:nowrap}
+.project-archived .catalog-check{margin:0}
+.project-status{display:flex;align-items:center;gap:10px;margin:0 0 18px;font-size:12px;color:var(--muted)}
+.project-data{padding:20px 22px;margin-bottom:26px}
+.project-link{margin-bottom:16px}
+.project-link .search-wrap{border:1px solid #dce3ec;border-radius:7px;padding:4px 10px}
+@media(min-width:1000px){.project-data .form-grid{grid-template-columns:repeat(3,1fr)}.project-data .form-grid .full{grid-column:span 2}}
+.field .project-link{margin:0}
+.project-section{margin-bottom:26px}
+.project-hint{font-size:12px;color:var(--muted);margin:0}
+.project-refresh{padding:16px 20px;margin-bottom:18px;font-size:12px}
+.project-refresh ul{margin:8px 0;padding-left:18px;max-height:220px;overflow:auto}
+.project-group{margin-bottom:14px;overflow:hidden}
+.project-group summary{cursor:pointer;font-size:14px;font-weight:700;padding:14px 18px}
+.project-group .chip{margin-left:6px}
+.project-grid{table-layout:fixed;min-width:940px}
+.project-grid th,.project-grid td{padding:10px 8px;vertical-align:middle}
+.project-grid th:nth-child(1){width:66px;padding-left:18px}
+.project-grid td:nth-child(1){padding-left:18px}
+.project-grid th:nth-child(3){width:230px}
+.project-grid th:nth-child(4){width:92px}
+.project-grid th:nth-child(5){width:122px}
+.project-grid th:nth-child(6){width:120px}
+.project-grid th:nth-child(7){width:56px}
+.project-grid th:nth-child(8){width:80px}
+.project-grid.fixed{min-width:900px}
+.project-grid.fixed th:nth-child(1){width:auto}
+.project-grid.fixed th:nth-child(2){width:200px}
+.project-grid.fixed th:nth-child(3){width:120px}
+.project-grid.fixed th:nth-child(4){width:150px}
+.project-grid.fixed th:nth-child(5){width:140px}
+.project-grid.fixed th:nth-child(6),.project-grid.fixed th:nth-child(7){width:82px}
+.project-in{background:#fafcff}
+.project-grid td{overflow-wrap:anywhere}
+.project-grid select,.project-grid input:not([type=checkbox]){width:100%;border:1px solid #dce3ec;border-radius:7px;padding:8px;background:#fff;color:var(--ink);font-size:12px}
+.project-grid input[aria-invalid]{border-color:var(--red,#b3261e)}
+.project-grid input[type=checkbox]{width:18px;height:18px}
+.project-total{font-weight:600}
+.project-foot{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;flex-wrap:wrap;gap:10px 24px;background:#fff;border:1px solid var(--line);border-radius:10px 10px 0 0;padding:12px 20px;box-shadow:0 -6px 20px rgba(20,40,70,.08)}
+.project-foot dl{display:flex;gap:24px;margin:0}
+.project-foot dt{font-size:11px;color:var(--muted)}
+.project-foot dd{margin:0;font-size:16px;font-weight:700;white-space:nowrap}
+.project-foot>p{flex:1;min-width:180px;margin:0;font-size:12px}
+.project-foot-actions{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.project-export{position:relative}
+.project-export-menu{position:absolute;bottom:calc(100% + 8px);right:0;min-width:190px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 10px 30px rgba(20,40,70,.16)}
+.project-export-menu button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:9px 12px;font-size:12px;color:var(--ink);cursor:pointer}
+.project-export-menu button:hover,.project-export-menu button:focus-visible{background:#f3f6fa}
+.project-export-menu small{display:block;font-size:10px;color:var(--muted)}
+@media(max-width:760px){
+.project-foot{padding:10px 12px;gap:8px 14px}
+.project-foot dd{font-size:14px}
+.project-foot>p{flex-basis:100%;min-width:0}
+.project-foot>p:empty{display:none}
+.project-foot-actions{width:100%;margin:0}
+.project-foot-actions .button{padding:8px 11px;font-size:11px}
+.project-export-menu{right:auto;left:0}
+}

@@ -29,6 +29,7 @@ const SCREENS: { path: string; name: string; ready: (page: Page) => ReturnType<P
   { path: '/articles', name: 'Artigos 360', ready: (page) => page.locator('.article-card').first() },
   { path: '/catalog', name: 'Catálogo', ready: (page) => page.getByText('Produto acessível').or(page.getByText('O catálogo está vazio.')) },
   { path: '/catalog/categorias', name: 'Categorias', ready: (page) => page.getByRole('row').filter({ hasText: 'CFTV' }) },
+  { path: '/projects', name: 'Projetos', ready: (page) => page.getByText('Projeto acessível').or(page.getByText('Ainda não há projetos.')) },
   { path: '/integrations', name: 'Integrações', ready: (page) => page.getByText('Aguardando configuração') },
   { path: '/admin', name: 'Administração', ready: (page) => page.getByRole('article').first() },
   { path: '/admin/auditoria', name: 'Histórico', ready: (page) => page.getByRole('region', { name: 'Histórico de alterações' }).locator('summary').first() },
@@ -128,36 +129,82 @@ test('catálogo com dados: lista, fornecedores, produto, oferta, histórico e im
     for (const path of ['/catalog', '/catalog/fornecedores']) {
       await page.goto(path);
       await expect(page.getByRole('row').filter({ hasText: 'acessível' })).toBeVisible();
-      await check( `${path} em ${viewport.width} px`);
+      await check(`${path} em ${viewport.width} px`);
     }
     await page.goto(`/catalog/produtos/${product.id}`);
     await expect(page.getByRole('row').filter({ hasText: 'A11Y' })).toBeVisible();
-    await check( `produto em ${viewport.width} px`);
+    await check(`produto em ${viewport.width} px`);
     for (const [button, dialog] of [['Editar oferta de Fornecedor acessível', 'Editar oferta'], ['Histórico de preços de Fornecedor acessível', 'Histórico de preços']] as const) {
       await page.getByRole('button', { name: button }).click();
       await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();
       if (dialog === 'Histórico de preços') await expect(page.getByRole('dialog').getByText('Digitado na tela')).toBeVisible();
-      await check( `janela "${dialog}" em ${viewport.width} px`);
+      await check(`janela "${dialog}" em ${viewport.width} px`);
       await page.keyboard.press('Escape');
     }
 
     // Os passos da importação; nada é aplicado.
     await page.goto('/catalog/importar');
     await page.getByLabel('Fornecedor', { exact: true }).selectOption({ label: 'Fornecedor acessível' });
-    await check( `importação, arquivo, em ${viewport.width} px`);
+    await check(`importação, arquivo, em ${viewport.width} px`);
     const text = 'Código do fornecedor;Nome;Preço\r\nA11Y;Produto acessível;1500,00\r\nNOVO-1;Item novo;10,00\r\nRUIM;Item ruim;x';
     await page.getByLabel('Planilha de preços').setInputFiles({ name: 'precos.csv', mimeType: 'text/csv', buffer: Buffer.from(text, 'utf8') });
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByRole('heading', { name: 'Colunas' })).toBeFocused();
-    await check( `importação, colunas, em ${viewport.width} px`);
+    await check(`importação, colunas, em ${viewport.width} px`);
     await page.getByRole('button', { name: 'Conferir preços' }).click();
     await page.getByRole('button', { name: 'Criar as que faltam' }).click();
     await expect(page.getByLabel('Categoria padrão')).toBeVisible();
-    await check( `importação, conferência, em ${viewport.width} px`);
+    await check(`importação, conferência, em ${viewport.width} px`);
     await page.getByLabel('Categoria padrão').selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByRole('heading', { name: 'Confirmação' })).toBeFocused();
-    await check( `importação, confirmação, em ${viewport.width} px`);
+    await check(`importação, confirmação, em ${viewport.width} px`);
   }
+  await context.close();
+});
+
+test('projetos com dados: lista, criação, grade com erro, menu e finalizado, em 1280 e 390 px', async ({ browser }, testInfo) => {
+  test.setTimeout(60_000);
+  const context = await browser.newContext();
+  const page = await newPage(context, testInfo);
+  const check = async (where: string) => {
+    await expectAccessible(page, where);
+    expect.soft(await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth'), `largura em ${where}`).toBe(0);
+  };
+  await login(page, seed().owner);
+  const { items } = (await (await page.request.get('/api/catalog/categories')).json()) as { items: { id: string }[] };
+  const create = async (path: string, data: unknown) => (await apiWrite(page, 'POST', path, data)) as { id: string };
+  const supplier = await create('/api/catalog/suppliers', { name: 'Fornecedor de projeto acessível' });
+  const product = await create('/api/catalog/products', { name: 'Câmera de projeto acessível', brand: 'Marca Fictícia', manufacturerCode: 'MOD-1', primaryCategoryId: items[0]!.id, categoryIds: [items[0]!.id] });
+  await create(`/api/catalog/products/${product.id}/offers`, { supplierId: supplier.id, supplierCode: 'PA', priceCents: 123456 });
+  const customer = { name: 'Cliente acessível' };
+  const project = await create('/api/projects/', { name: 'Projeto acessível', customer });
+  await apiWrite(page, 'PUT', `/api/projects/${project.id}`, { revision: 1, name: 'Projeto acessível', customer, items: [{ productId: product.id, quantity: 2, unitPriceCents: 120000, includedGold: true, includedPremium: false }] });
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    const at = `em ${viewport.width} px`;
+    await page.goto('/projects');
+    await expect(page.getByRole('row').filter({ hasText: 'Projeto acessível' })).toBeVisible();
+    await check(`projetos ${at}`);
+    await page.getByRole('button', { name: 'Iniciar projeto' }).click();
+    await check(`janela "Iniciar projeto" ${at}`);
+    await page.keyboard.press('Escape');
+
+    await page.goto(`/projects/${project.id}`);
+    await expect(page.getByLabel('Quantidade de Câmera de projeto acessível')).toHaveValue('2');
+    await page.getByRole('button', { name: 'Exportar' }).click();
+    await check(`projeto com o menu aberto ${at}`);
+    await page.keyboard.press('Escape');
+    await page.getByLabel('Só incluídos').uncheck();
+    await page.getByLabel('Gold: Câmera de projeto acessível').uncheck();
+    await expect(page.getByText('Escolha Gold, Premium ou os dois.')).toBeVisible();
+    await check(`projeto com erro ${at}`);
+    await page.getByRole('button', { name: 'Descartar' }).click();
+    await page.getByRole('button', { name: 'Descartar alterações' }).click();
+  }
+  await apiWrite(page, 'POST', `/api/projects/${project.id}/finalize`, { revision: 2 });
+  await page.goto(`/projects/${project.id}`);
+  await expect(page.getByText('Finalizado: dados e itens só para leitura.')).toBeVisible();
+  await check('projeto finalizado em 390 px');
   await context.close();
 });

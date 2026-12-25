@@ -22,10 +22,12 @@ const BASELINE = {
   'src/modules/articles/ArticlesModule.tsx': 8.6,
   // 13,07 até os rótulos de auditoria do catálogo e dos projetos (B12 a B14), decisão do mantenedor em 2026-12-25.
   'src/modules/admin/AdminModule.tsx': 14.4,
-  // Módulo novo (F09), decisão do mantenedor em 2026-12-25.
-  'src/modules/catalog/CatalogModule.tsx': 11.8,
-  // Tela nova, carregada à parte (F10), decisão do mantenedor em 2026-12-25.
-  'src/modules/catalog/import/ImportPage.tsx': 7.4,
+  // 11,8 até dividir código com Projetos (F11), decisão do mantenedor em 2026-12-25.
+  'src/modules/catalog/CatalogModule.tsx': 13.0,
+  // Carregada à parte (F10). 7,4 até a confirmação ao sair (F11), decisão do mantenedor em 2026-12-25.
+  'src/modules/catalog/import/ImportPage.tsx': 8.2,
+  // Módulo novo (F11), decisão do mantenedor em 2026-12-25.
+  'src/modules/projects/ProjectsModule.tsx': 19.8,
   'src/modules/customers/CustomersModule.tsx': 7.93,
   'src/modules/operations/OperationsModule.tsx': 9.68,
   'src/modules/integrations/IntegrationsModule.tsx': 9.19,

@@ -13,7 +13,7 @@ export type OperationKind = Operation['kind'];
 /** Situação do chamado no filtro (RF-35): em aberto, atrasado ou concluído. Só chamados têm situação. */
 export type TicketSituation = 'open' | 'late' | 'closed';
 export type OperationPage = components['schemas']['OperationList'];
-export type CustomerOption = Pick<components['schemas']['Customer'], 'id' | 'name' | 'document' | 'sourceId'>;
+export type CustomerOption = Pick<components['schemas']['Customer'], 'id' | 'name' | 'document' | 'sourceId' | 'address' | 'city' | 'contact' | 'email' | 'phone'>;
 
 /**
  * Filtros da lista, todos enviados à API: tipo, período de dias inclusivos (`YYYY-MM-DD`), cliente e a busca (`q`:
@@ -92,7 +92,7 @@ export const CUSTOMER_OPTIONS = 8;
  */
 export function searchCustomers(q: string): Promise<CustomerOption[]> {
   return unwrap(api.GET('/api/customers', { params: { query: { q, limit: CUSTOMER_OPTIONS } } })).then((page) =>
-    page.items.map(({ id, name, document, sourceId }) => ({ id, name, document, sourceId })),
+    page.items.map(({ id, name, document, sourceId, address, city, contact, email, phone }) => ({ id, name, document, sourceId, address, city, contact, email, phone })),
   );
 }
 

@@ -5423,7 +5423,7 @@ export interface paths {
         };
         /**
          * Buscar produtos para o projeto
-         * @description Só produtos ativos com oferta ativa de fornecedor ativo, na ordem da categoria principal e do nome: os da mesma categoria vêm juntos. `cheapestOfferId` é a oferta sugerida. Não exige acesso ao catálogo. Paginação por cursor.
+         * @description Só produtos ativos com oferta ativa de fornecedor ativo, na ordem da categoria principal e do nome: os da mesma categoria vêm juntos. `cheapestOfferId` é a oferta sugerida. Não exige acesso ao catálogo. `productIds` (até 100, separados por vírgula) traz só esses produtos. Paginação por cursor.
          *
          *     **Escopos exigidos (todos):** `projects:edit`
          */
@@ -5432,6 +5432,7 @@ export interface paths {
                 query?: {
                     q?: string;
                     categoryId?: string;
+                    productIds?: string;
                     limit?: number;
                     cursor?: string;
                 };

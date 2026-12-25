@@ -1,0 +1,5 @@
+- Área de Projetos em `/projects` e tela do projeto (F11, `docs/spec/catalogo-projetos.md` §7; RF-120 a RF-127): dados do cliente, grade por categoria com fornecedor, quantidade, valor e pacotes Gold e Premium, subtotais no rodapé, atualização de preços, exportação dos PDFs e do Excel interno, finalizar e reabrir.
+  - Em 409, a versão atual entra sem perder o que foi digitado na grade.
+  - Sair com alterações pendentes pede confirmação, também pelo Voltar do navegador. A importação de planilha passou a usar a mesma proteção.
+- API: `GET /api/projects/product-search` aceita `productIds` (até 100), para ler as ofertas atuais dos itens de um projeto.
+- Proxy: `/projects` e `/projects/*` entraram na lista de rotas do app (`deploy/Caddyfile`).

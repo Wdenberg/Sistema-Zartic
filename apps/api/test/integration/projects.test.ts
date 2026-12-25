@@ -245,7 +245,7 @@ describe('projetos (integração)', () => {
   });
 
   it('busca de produtos: só o que está ativo, por categoria principal, com a oferta mais barata (RF-123)', async () => {
-    type Found = { name: string; categoryName: string; cheapestOfferId: string; offers: { offerId: string }[] };
+    type Found = { productId: string; name: string; categoryName: string; cheapestOfferId: string; offers: { offerId: string }[] };
     const search = (query = '') => ok<List<Found>>(send(editor, 'GET', `/product-search?${query}`));
     const all = await search();
     expect(all.items.map((p) => [p.categoryName, p.name, p.cheapestOfferId, p.offers.map((o) => o.offerId)])).toEqual([
@@ -255,6 +255,13 @@ describe('projetos (integração)', () => {
     const first = await search('limit=1');
     expect((await search(`limit=1&cursor=${first.nextCursor}`)).items.map((p) => p.name)).toEqual(['Cabo']);
     for (const q of ['optica', 'cam-1', 'B-1']) expect((await search(`q=${q}`)).items.map((p) => p.name), q).toEqual(['Câmera Óptica']);
+
+    // Só os produtos pedidos: as ofertas de hoje dos itens de um projeto.
+    const cable = all.items[1]!.productId;
+    expect((await search(`productIds=${cable}`)).items.map((p) => p.name)).toEqual(['Cabo']);
+    expect((await search(`productIds=${cable},${all.items[0]!.productId}`)).items).toHaveLength(2);
+    expect((await ok<List<Found>>(send(second, 'GET', `/product-search?productIds=${cable}`))).items).toEqual([]);
+    for (const ids of ['x', `${cable},`, Array(101).fill(cable).join(',')]) expect((await send(editor, 'GET', `/product-search?productIds=${ids}`)).statusCode, ids.slice(0, 40)).toBe(400);
 
     cameraB = await patchCatalog(`/offers/${cameraB.id}`, { revision: cameraB.revision, active: false });
     expect((await search('q=optica')).items).toMatchObject([{ cheapestOfferId: cameraA.id, offers: [{ offerId: cameraA.id }] }]);

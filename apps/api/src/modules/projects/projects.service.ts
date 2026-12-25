@@ -300,7 +300,7 @@ export class ProjectsService {
       after = { categorySort: Number(sort), categoryName, categoryId, name, productId };
     }
     const { repo } = this.uow;
-    const rows = await repo.searchProducts(org, { q: query.q || undefined, categoryId: query.categoryId, take: query.limit + 1, after });
+    const rows = await repo.searchProducts(org, { q: query.q || undefined, categoryId: query.categoryId, productIds: query.productIds, take: query.limit + 1, after });
     const page = toPage(rows, query.limit, (p) => [String(p.categorySort), p.categoryName, p.categoryId, p.name, p.productId]);
     const offers = await repo.listAvailableOffers(org, page.items.map((p) => p.productId));
     offers.sort((a, b) => a.priceCents - b.priceCents || a.supplierName.localeCompare(b.supplierName, 'pt-BR') || (a.offerId < b.offerId ? -1 : 1));

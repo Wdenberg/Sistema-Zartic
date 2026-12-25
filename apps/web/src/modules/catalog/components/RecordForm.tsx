@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { fieldErrors } from '../../../api/errors.ts';
 import { Dialog } from '../../../components/Dialog.tsx';
@@ -23,6 +23,8 @@ export type RecordFormOptions<R extends Saved, D extends object> = {
   /** Relê o registro depois do `409`. */
   reload: (id: string) => Promise<R>;
   onSaved: (record: R) => void;
+  /** O que reler depois de gravar; por padrão, o Catálogo inteiro. */
+  invalidate?: QueryKey;
 };
 
 /** O que a janela precisa do formulário, sem os tipos do registro. */
@@ -40,10 +42,10 @@ type FormState = {
 };
 
 /**
- * O que os quatro formulários do Catálogo têm em comum: rascunho, erros por campo (com foco no primeiro), `409` que
+ * O que os formulários do Catálogo e o de novo projeto têm em comum: rascunho, erros por campo (com foco no primeiro), `409` que
  * preserva o digitado e reaplica sobre a versão atual (ADR-013 §2.5), e a confirmação antes de descartar.
  */
-export function useRecordForm<R extends Saved, D extends object>({ record, empty, draftOf, parts, check, save: send, reload: fetchCurrent, onSaved }: RecordFormOptions<R, D>) {
+export function useRecordForm<R extends Saved, D extends object>({ record, empty, draftOf, parts, check, save: send, reload: fetchCurrent, onSaved, invalidate = catalogKeys.all }: RecordFormOptions<R, D>) {
   const queryClient = useQueryClient();
   const [opened, setOpened] = useState(() => ({ record, draft: record ? draftOf(record) : empty }));
   const [draft, setDraft] = useState<D>(opened.draft);
@@ -58,7 +60,7 @@ export function useRecordForm<R extends Saved, D extends object>({ record, empty
   const save = useMutation({
     mutationFn: (input: D) => send(input, opened.record),
     onSuccess: (saved) => {
-      void queryClient.invalidateQueries({ queryKey: catalogKeys.all });
+      void queryClient.invalidateQueries({ queryKey: invalidate });
       onSaved(saved);
     },
   });
@@ -70,7 +72,7 @@ export function useRecordForm<R extends Saved, D extends object>({ record, empty
       setDraft(result.draft);
       setOpened({ record: fresh, draft: draftOf(fresh) });
       setNotice(reloadedMessage(result));
-      void queryClient.invalidateQueries({ queryKey: catalogKeys.all });
+      void queryClient.invalidateQueries({ queryKey: invalidate });
     },
   });
 

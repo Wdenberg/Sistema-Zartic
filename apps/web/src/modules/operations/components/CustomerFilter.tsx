@@ -12,7 +12,7 @@ const SEARCH_MAX = 120;
  * Filtro por cliente (RF-35): a pessoa busca por nome, documento, cidade ou ID (na API, depois de 300 ms sem digitar) e escolhe
  * um da lista. O texto da busca fica só na tela; o que vai para a URL é o UUID do cliente escolhido, que não
  * identifica ninguém (ADR-013 §2.5). Com um cliente escolhido, o filtro mostra o nome e o botão para limpar.
- * Os textos mudam por tela (Relatórios usa a mesma busca para escolher o cliente do relatório).
+ * Os textos mudam por tela (Relatórios e Projetos usam a mesma busca para escolher o cliente).
  */
 export function CustomerFilter({
   selected,

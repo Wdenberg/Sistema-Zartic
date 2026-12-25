@@ -106,6 +106,7 @@ export type SearchKey = Pick<SearchedProduct, 'categorySort' | 'categoryName' | 
 export interface SearchProductsFilter {
   q?: string;
   categoryId?: string;
+  productIds?: string[];
   take: number;
   after?: SearchKey;
 }
@@ -438,6 +439,7 @@ export class DrizzleProjectsRepository implements ProjectsRepository {
           ),
       );
     const conditions: (SQL | undefined)[] = [eq(products.organizationId, organizationId), eq(products.active, true), activeOffer()];
+    if (filter.productIds) conditions.push(inArray(products.id, filter.productIds));
     if (filter.categoryId) {
       conditions.push(
         exists(
