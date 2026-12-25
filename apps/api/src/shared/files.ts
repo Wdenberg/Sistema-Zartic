@@ -31,7 +31,7 @@ export interface FileDownload {
  * só nesta resposta (o `produces` da rota valeria também para os erros, que são JSON).
  */
 const binary = { schema: { type: 'string', format: 'binary' } };
-export const fileContentOf = (mimes: readonly UploadMime[], description: string) =>
+export const fileContentOf = (mimes: readonly string[], description: string) =>
   z.custom<Readable>((value) => value instanceof Readable).meta({ description, content: Object.fromEntries(mimes.map((mime) => [mime, binary])) });
 export const fileContentSchema = fileContentOf(UPLOAD_MIMES, 'Conteúdo do arquivo (PDF, PNG, JPEG ou WebP).');
 

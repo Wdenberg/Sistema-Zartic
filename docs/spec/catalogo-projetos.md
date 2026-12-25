@@ -3,7 +3,7 @@
 > Parte da especificação do Zartic 360°. O [`SPEC.md`](../../SPEC.md) traz o que vale para todos os módulos: atores e escopos (§2), requisitos não funcionais (§4), auditoria (§6), modelo geral de dados (§7), convenções da API (§8.1 a §8.3) e o índice dos módulos.
 >
 > **Código:** `apps/api/src/modules/catalog` e `projects`. **IDs:** RF-100 a RF-199 e RN-100 a RN-199.
-> **Status:** RF-101 a RF-106 e RN-101 a RN-109 ✅ (B12); RF-107 a RF-109 e RN-110 a RN-117 ✅ (B13); RF-120 a RF-127 e RN-120 a RN-133 ✅ (B14); RF-140 a RF-142 e RN-140, RN-141 e RN-143 ✅ (B15); os demais 📋 especificados.
+> **Status:** RF-101 a RF-106 e RN-101 a RN-109 ✅ (B12); RF-107 a RF-109 e RN-110 a RN-117 ✅ (B13); RF-120 a RF-127 e RN-120 a RN-133 ✅ (B14); RF-140 a RF-142 e RN-140 a RN-143 ✅ (B15); RF-160 a RF-162 e RN-160 a RN-165 ✅ (B16). A API está completa; os demais 📋 especificados.
 
 ---
 
@@ -169,7 +169,7 @@ Convenções do `AGENTS.md` §4.3. Toda tabela tem `organization_id`, e toda FK 
 | `projects` | `number_year`, `number_seq`, `name`, `customer_id?`, `customer_name`, `customer_address?`, `customer_contact?`, `customer_attention?`, `customer_email?`, `apartments_count?`, `notes?`, `status` (`draft`/`finalized`), `archived_at?`, `revision`, `created_by` | uq (`organization_id`, `number_year`, `number_seq`); ix (`organization_id`, `updated_at`, `id`); ck status; ck arquivado só se finalizado (RN-130); ck `apartments_count` |
 | `project_items` | `project_id`, `product_id`, `supplier_offer_id?`, `supplier_id`, snapshots (`product_name`, `product_code`, `brand`, `category_id`, `category_name`, `category_sort`, `supplier_name`, `supplier_code`), `quantity`, `catalog_unit_price`, `unit_price`, `price_overridden`, `included_gold`, `included_premium`, `total_gold`, `total_premium` (geradas), `sort_order` | uq (`organization_id`, `project_id`, `product_id`); ck `quantity between 1 and 100000`; ck `included_gold or included_premium`; ck preços `>= 0`; ck `price_overridden` = preços diferentes |
 | `project_photos` | `project_id`, `object_key`, `thumb_key`, `file_name`, `mime`, `size_bytes`, `width`, `height`, `include_in_proposal`, `sort_order`, `uploaded_by` | ix (`organization_id`, `project_id`, `sort_order`); ck tipo, tamanho e dimensões |
-| `project_exports` | `project_id`, `tier` (`gold`/`premium`/`internal`), `format` (`pdf`/`xlsx`), `document_number`, `project_revision`, `created_by`, `created_at` | ix (`project_id`, `created_at desc`) |
+| `project_exports` | `project_id`, `tier` (`gold`/`premium`/`internal`), `format` (`pdf`/`xlsx`), `document_number`, `project_revision`, `created_by`, `created_at` | ix (`organization_id`, `project_id`, `created_at`, `id`); ck pacote e formato |
 
 Colunas geradas (PostgreSQL):
 ```sql
@@ -236,7 +236,7 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 |---|---|---|
 | `GET /api/projects` ✅ | `projects:view` | `q`, `status`, `archived`, `limit`, `cursor` → resumo com `number` (`2026-001`), subtotais em centavos |
 | `POST /api/projects` ✅ | `projects:edit` | `{ name, customer: {...}, notes? }` → 201 com `number`, sem itens |
-| `GET /api/projects/{id}` ✅ | `projects:view` | Completo: itens agrupados e subtotais. `photos` traz os dados das fotos, na ordem. As exportações entram no B16 |
+| `GET /api/projects/{id}` ✅ | `projects:view` | Completo: itens agrupados e subtotais. `photos` traz os dados das fotos, na ordem. `exports` traz as 20 últimas exportações |
 | `PUT /api/projects/{id}` ✅ | `projects:edit` | `{ revision, name, customer: {...}, notes?, items: [{ productId, supplierOfferId?, quantity, unitPriceCents?, includedGold, includedPremium }] }`. Substitui a lista de itens, preservando os snapshots dos itens que continuam (RN-125) |
 | `GET /api/projects/product-search` ✅ | `projects:edit` | `q`, `categoryId`, `limit`, `cursor`: produtos ativos com ofertas ativas, indicando a mais barata |
 | `POST /api/projects/{id}/refresh-prices` ✅ | `projects:edit` | `{ revision }` → itens alterados e itens sem oferta ativa |
@@ -285,13 +285,23 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 ### 6.4 Exportação
 | Método e caminho | Escopo | Observações |
 |---|---|---|
-| `POST /api/projects/{id}/exports` | `projects:edit` | `{ tier: 'gold'|'premium', format: 'pdf' }` ou `{ tier: 'internal', format: 'xlsx' }` → arquivo para download (`Content-Disposition` com o número do documento) |
-| `GET /api/projects/{id}/exports` | `projects:view` | Histórico |
+| `POST /api/projects/{id}/exports` ✅ | `projects:edit` | `{ tier: 'gold'|'premium', format: 'pdf' }` ou `{ tier: 'internal', format: 'xlsx' }` → arquivo para download (`Content-Disposition` com o número do documento); até 10 por minuto por usuário |
+| `GET /api/projects/{id}/exports` ✅ | `projects:view` | Histórico, da mais recente para a mais antiga; paginação por cursor |
+
+**Regras detalhadas da exportação (B16):**
+- **O arquivo não é guardado:** fica só o registro. Exportar de novo gera o documento com os dados do momento e o **mesmo número**; a `revision` e a data distinguem as versões no histórico.
+- **Fotos (P1):** com mais de 24 marcadas, a exportação do PDF é recusada (422), em vez de sair com fotos a menos. Foto sem arquivo ou ilegível também → 422, com o nome dela. O Excel não leva fotos.
+- **PDF:** a descrição é o nome do produto. Marca, código do fabricante e observações do projeto não saem. Rascunho e finalizado geram o mesmo documento.
+- **Excel:** pede ao menos um item no projeto, em qualquer pacote. Texto que começa com `=`, `+`, `-` ou `@` ganha um apóstrofo na frente. Os totais são valores, não fórmulas.
+- **Data do documento:** a da exportação, no fuso da empresa.
+- **Carga:** um PDF por vez, com até 20 s e 512 MB, numa thread à parte; até 10 na espera. Além disso, 503 com pedido de nova tentativa.
 
 ### 6.5 Auditoria
 Já gravadas (B12): as ações de `supplier`, `category`, `product` e `offer`. Desativar e reativar entram como `updated`. Mudar o preço grava `offer.price_changed`; mudar outro campo da oferta, `offer.updated`; os dois na mesma chamada, os dois eventos.
 
 Já gravadas (B13): `catalog.import_previewed` e `catalog.import_applied`, só com o fornecedor e contagens (na pré-visualização, linhas e erros; na aplicação, o que foi criado, alterado, reativado e desativado, e os erros), sem o conteúdo da planilha. As mudanças de cada oferta ficam no histórico de preços, com `source = import`, e não geram eventos próprios.
+
+Já gravadas (B16): `project.exported`, com o número do documento e a `revision`.
 
 Já gravadas (B15): `project.photo_uploaded` e `project.photo_deleted`, com o projeto, o nome, o tipo e o tamanho. Marcar para a proposta e reordenar não geram evento. `project.deleted` traz também quantas fotos havia.
 
@@ -327,7 +337,7 @@ Confirmadas pelo mantenedor em 2026-12-25.
 
 | # | Premissa | Impacto se mudar |
 |---|---|---|
-| P1 | Até 24 fotos marcadas "incluir na proposta" saem no PDF (2 por página) | Tamanho e layout do PDF |
+| P1 | Até 24 fotos marcadas "incluir na proposta" saem no PDF (2 por página). Acima disso, a exportação é recusada (decisão do mantenedor em 2026-12-25) | Tamanho e layout do PDF |
 | P2 | HEIC (padrão do iPhone) não é aceito na v1 | Conversão no servidor (biblioteca com suporte a HEIF) |
 | P3 | Exportar é permitido em rascunho e em finalizado; o registro guarda a `revision` exportada | Exigir finalizar antes de exportar |
 | P4 | O Excel é de **uso interno** e inclui o preço de catálogo e se o preço foi editado. O cabeçalho traz o aviso "Documento interno, não enviar ao cliente" (RN-162) | Retirar dados de margem/negociação do Excel |

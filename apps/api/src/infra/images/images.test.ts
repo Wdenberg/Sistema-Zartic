@@ -60,6 +60,14 @@ describe('tratamento de fotos (RN-141)', () => {
     [200, 80, 60].forEach((value, i) => expect(Math.abs((converted[i] ?? 0) - value)).toBeLessThanOrEqual(3));
   });
 
+  it('cópia para o PDF: JPEG reduzido, sem metadado e com a transparência em branco', async () => {
+    const clear = await sharp({ create: { width: 900, height: 300, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+    const jpeg = await images.toJpeg(clear, 300);
+    expect(await sharp(jpeg).metadata()).toMatchObject({ format: 'jpeg', width: 300, height: 100 });
+    expect(await pixel(jpeg, 150, 50)).toEqual([255, 255, 255]);
+    expect(await metadataIn(await images.toJpeg(await makePhoto({ gps: true, profile: 'p3', format: 'webp' }), 300))).toEqual([]);
+  });
+
   it('foto pequena não é ampliada na miniatura', async () => {
     const { thumb } = await images.process(await makePhoto(), 'image/jpeg');
     expect(await sharp(thumb).metadata()).toMatchObject({ width: 60, height: 40 });

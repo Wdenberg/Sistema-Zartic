@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { SpreadsheetError, type SheetRow, type SpreadsheetProblem, type Spreadsheets } from '../../../infra/spreadsheet/spreadsheet.js';
+import { SpreadsheetError, XLSX_MIME, type SheetRow, type SpreadsheetProblem, type Spreadsheets } from '../../../infra/spreadsheet/spreadsheet.js';
 import { Errors } from '../../../shared/errors.js';
 import { sanitizeFileName, type FileDownload, type UploadedFile } from '../../../shared/files.js';
 import type { UserPrincipal } from '../../access/principal.js';
 import type { CatalogImportUnitOfWork, NewOffer, NewProduct, PriceChange, StoredPreview } from './catalog-import.repository.js';
 import { addSuggestions, classifyRows, findHeader, HEADER_SEARCH_ROWS, missingFields, summarize, type CatalogSnapshot, type Mapping, type PreviewRow } from './catalog-import.rules.js';
-import { MAX_IMPORT_ROWS, sentMappingSchema, XLSX_MIME, type ApplyInput, type ApplyResultDto, type PreviewDto, type SavedMappingDto } from './catalog-import.schemas.js';
+import { MAX_IMPORT_ROWS, sentMappingSchema, type ApplyInput, type ApplyResultDto, type PreviewDto, type SavedMappingDto } from './catalog-import.schemas.js';
 
 /** RN-116. */
 const PREVIEW_TTL_MS = 60 * 60 * 1000;
@@ -26,7 +26,7 @@ const readError: Record<SpreadsheetProblem, () => Error> = {
 };
 
 const TEMPLATE_ROWS = [
-  ['Código do fornecedor', 'Nome', 'Preço', 'Marca', 'Código do fabricante', 'EAN', 'Categoria'],
+  ['Código do fornecedor', 'Nome', 'Preço', 'Marca', 'Código do fabricante', 'EAN', 'Categoria'].map((value) => ({ value, bold: true })),
   ['EXEMPLO-001', 'Produto de exemplo (apague esta linha)', 1234.56, 'Marca Exemplo', 'MOD-001', '', 'CFTV'],
 ];
 

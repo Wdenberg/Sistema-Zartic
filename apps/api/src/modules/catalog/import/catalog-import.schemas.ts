@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 import { z } from 'zod';
+import { XLSX_MIME } from '../../../infra/spreadsheet/spreadsheet.js';
 import { centsSchema } from '../../../shared/money.js';
 import { FIELDS, REQUIRED_FIELDS } from './catalog-import.rules.js';
 
@@ -8,7 +9,6 @@ import { FIELDS, REQUIRED_FIELDS } from './catalog-import.rules.js';
 /** RN-110. */
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 export const MAX_IMPORT_ROWS = 5000;
-export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export const importParamsSchema = z.object({ importId: z.uuid() });
 

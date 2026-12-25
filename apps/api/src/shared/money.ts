@@ -32,3 +32,7 @@ export function decimalToCents(decimal: string, max = MAX_CENTS): number {
   if (!isCents(cents, max)) throw new RangeError(`Valor decimal inválido: ${decimal}`);
   return cents;
 }
+
+const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+/** `123456` → `R$ 1.234,56`. Só para exibir. */
+export const formatBrl = (cents: number) => BRL.format(cents / 100);

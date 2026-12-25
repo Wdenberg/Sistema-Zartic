@@ -77,6 +77,8 @@
 | PUT | `/api/projects/{id}` | Salvar projeto e itens | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
 | DELETE | `/api/projects/{id}` | Apagar rascunho | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/projects/{id}/archive` | Arquivar projeto finalizado | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/projects/{id}/exports` | Listar exportações do projeto | usuário | `projects:view` | não | — | global por IP |
+| POST | `/api/projects/{id}/exports` | Exportar proposta em PDF ou Excel interno | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP; 10/min por principal |
 | POST | `/api/projects/{id}/finalize` | Finalizar projeto | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/projects/{id}/photos` | Enviar foto do projeto | usuário | `projects:edit` | sim | 11 MiB | global por IP; 60/min por principal |
 | GET | `/api/projects/{id}/photos/{photoId}` | Baixar foto | usuário | `projects:view` | não | — | global por IP |

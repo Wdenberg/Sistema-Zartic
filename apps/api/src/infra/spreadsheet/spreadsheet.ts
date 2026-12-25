@@ -1,7 +1,8 @@
 import { CsvError, parse } from 'csv-parse/sync';
 import writeXlsxFile from 'write-excel-file/node';
 import { sanitizeXlsx, UnsafeZipError, type ZipProblem } from './safe-zip.js';
-import { readXlsxInWorker, XlsxReadError, type WorkerLimits } from './xlsx-worker.js';
+import type { IsolatedLimits } from '../isolated.js';
+import { readXlsxInWorker, XlsxReadError } from './xlsx-worker.js';
 
 /** Porta de planilhas (ADR-020 §2): nenhuma biblioteca de planilha é importada fora desta pasta. */
 
@@ -12,6 +13,22 @@ export interface SheetRow {
   line: number;
   cells: SheetCell[];
 }
+
+export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+export type WriteCell =
+  | string
+  | number
+  | {
+      value: string | number;
+      bold?: boolean;
+      /** Número com separador de milhar e duas casas. */
+      money?: boolean;
+      /** Faixa de alerta. */
+      warning?: boolean;
+      /** Colunas ocupadas. */
+      span?: number;
+    };
 
 export interface ReadLimits {
   /** Linhas com algum conteúdo. */
@@ -41,8 +58,8 @@ export class SpreadsheetError extends Error {
 export interface Spreadsheets {
   /** Primeira planilha do `.xlsx`, ou o `.csv`, sem as linhas vazias. O tipo vem do conteúdo, nunca do nome. */
   read(bytes: Uint8Array, limits: ReadLimits): Promise<SheetRow[]>;
-  /** `.xlsx` de uma planilha com a primeira linha em negrito. Texto vai como texto, nunca como fórmula. */
-  write(sheet: string, rows: (string | number)[][], columnWidths: number[]): Promise<Buffer>;
+  /** `.xlsx` de uma planilha. Texto vai como texto, nunca como fórmula. */
+  write(sheet: string, rows: WriteCell[][], columnWidths: number[]): Promise<Buffer>;
 }
 
 const startsWith = (bytes: Uint8Array, signature: number[]) => signature.every((byte, i) => bytes[i] === byte);
@@ -97,13 +114,13 @@ function readCsv(bytes: Uint8Array, limits: ReadLimits): SheetRow[] {
   }
 }
 
-export const DEFAULT_WORKER_LIMITS: WorkerLimits = { memoryMb: 512, timeoutMs: 20_000 };
+export const DEFAULT_WORKER_LIMITS: IsolatedLimits = { memoryMb: 512, timeoutMs: 20_000 };
 
 export class FileSpreadsheets implements Spreadsheets {
   /** Uma leitura de `.xlsx` por vez: o pico de memória não se multiplica pelos envios simultâneos. */
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly workerLimits: WorkerLimits = DEFAULT_WORKER_LIMITS) {}
+  constructor(private readonly workerLimits: IsolatedLimits = DEFAULT_WORKER_LIMITS) {}
 
   async read(bytes: Uint8Array, limits: ReadLimits): Promise<SheetRow[]> {
     if (startsWith(bytes, OLE)) throw new SpreadsheetError('legacy_or_encrypted');
@@ -113,11 +130,18 @@ export class FileSpreadsheets implements Spreadsheets {
     return reading;
   }
 
-  async write(sheet: string, rows: (string | number)[][], columnWidths: number[]): Promise<Buffer> {
-    const data = rows.map((row, index) =>
-      row.map((value) => {
-        const style = index === 0 ? { fontWeight: 'bold' as const } : {};
-        return typeof value === 'number' ? { value, type: Number, ...style } : { value, type: String, ...style };
+  async write(sheet: string, rows: WriteCell[][], columnWidths: number[]): Promise<Buffer> {
+    const data = rows.map((row) =>
+      row.flatMap((cell) => {
+        const { value, bold, money, warning, span = 1 } = typeof cell === 'object' ? cell : { value: cell };
+        const style = {
+          ...(bold ? { fontWeight: 'bold' as const } : {}),
+          ...(warning ? { backgroundColor: '#C00000' as const, textColor: '#FFFFFF' as const, align: 'center' as const } : {}),
+          ...(span > 1 ? { columnSpan: span } : {}),
+        };
+        const written = typeof value === 'number' ? { value, type: Number, ...(money ? { format: '#,##0.00' } : {}), ...style } : { value, type: String, ...style };
+        // A biblioteca pede as células cobertas pela mesclagem, vazias.
+        return [written, ...Array.from({ length: span - 1 }, () => null)];
       }),
     );
     return writeXlsxFile(data, { sheet, stickyRowsCount: 1, columns: columnWidths.map((width) => ({ width })) }).toBuffer();

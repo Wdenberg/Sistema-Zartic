@@ -17,6 +17,8 @@ export interface ProcessedImage {
 
 export interface Images {
   process(bytes: Uint8Array, mime: ImageMime): Promise<ProcessedImage>;
+  /** Cópia reduzida em JPEG, para o PDF. Transparência vira branco. */
+  toJpeg(bytes: Uint8Array, maxSide: number): Promise<Uint8Array>;
 }
 
 export type ImageErrorCode = 'unreadable' | 'too_many_pixels' | 'busy';
@@ -47,13 +49,23 @@ export class SharpImages implements Images {
 
   constructor(private readonly opts: { concurrency: number; maxWaiting: number } = { concurrency: 2, maxWaiting: 20 }) {}
 
-  async process(bytes: Uint8Array, mime: ImageMime): Promise<ProcessedImage> {
+  process(bytes: Uint8Array, mime: ImageMime): Promise<ProcessedImage> {
+    return this.run(bytes, () => convert(bytes, mime));
+  }
+
+  toJpeg(bytes: Uint8Array, maxSide: number): Promise<Uint8Array> {
+    return this.run(bytes, () =>
+      upright(bytes).resize(maxSide, maxSide, { fit: 'inside', withoutEnlargement: true }).flatten({ background: '#ffffff' }).jpeg({ quality: 72 }).toBuffer(),
+    );
+  }
+
+  private async run<T>(bytes: Uint8Array, work: () => Promise<T>): Promise<T> {
     // Só o cabeçalho: barato, fora da fila.
     const pixels = await readPixels(bytes);
     const weight = pixels > LARGE_IMAGE_PIXELS ? this.opts.concurrency : 1;
     await this.acquire(weight);
     try {
-      return await convert(bytes, mime);
+      return await work();
     } catch (error) {
       throw toImageError(error);
     } finally {
@@ -84,6 +96,8 @@ export class SharpImages implements Images {
 // `failOn: 'error'`: recusa arquivo corrompido ou cortado, mas aceita os avisos comuns em JPEG de celular.
 const open = (bytes: Uint8Array) => sharp(bytes, { limitInputPixels: MAX_IMAGE_PIXELS, failOn: 'error' });
 
+const upright = (bytes: Uint8Array) => open(bytes).autoOrient().toColourspace('srgb').timeout({ seconds: TIMEOUT_SECONDS });
+
 async function readPixels(bytes: Uint8Array): Promise<number> {
   try {
     const { width, height } = await open(bytes).metadata();
@@ -95,10 +109,9 @@ async function readPixels(bytes: Uint8Array): Promise<number> {
 }
 
 async function convert(bytes: Uint8Array, mime: ImageMime): Promise<ProcessedImage> {
-  const upright = () => open(bytes).autoOrient().toColourspace('srgb').timeout({ seconds: TIMEOUT_SECONDS });
-  const thumb = await upright().resize(THUMB_SIDE, THUMB_SIDE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 75 }).toBuffer();
+  const thumb = await upright(bytes).resize(THUMB_SIDE, THUMB_SIDE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 75 }).toBuffer();
   const encode = (quality: number) => {
-    const image = upright();
+    const image = upright(bytes);
     const encoded = mime === 'image/jpeg' ? image.jpeg({ quality }) : mime === 'image/webp' ? image.webp({ quality }) : image.png();
     return encoded.toBuffer({ resolveWithObject: true });
   };

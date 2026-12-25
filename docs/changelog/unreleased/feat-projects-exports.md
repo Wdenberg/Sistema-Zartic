@@ -1,0 +1,7 @@
+- Exportação de projetos (`docs/spec/catalogo-projetos.md`, RF-160 a RF-162, RN-142 e RN-160 a RN-165), em `/api/projects/{id}/exports`. Os botões ficam para F11.
+  - PDF da proposta Gold ou Premium, sem fornecedor nem preço de catálogo, com até 24 fotos marcadas. Acima disso, a exportação é recusada.
+  - Excel interno, com fornecedor, preços e subtotais, e o aviso "Documento interno, não enviar ao cliente".
+  - Histórico com número do documento, `revision` exportada, autor e data.
+- Consulta do projeto: novo campo `exports`, com as 20 últimas.
+- Dependência nova na API: `pdfmake` (ADR-020).
+- Trilha de auditoria: rótulo em português para projeto exportado.
