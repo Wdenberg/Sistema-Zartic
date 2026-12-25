@@ -73,6 +73,19 @@ export const ACTION_GROUPS: readonly { label: string; actions: readonly (readonl
     ],
   },
   {
+    label: 'Projetos',
+    actions: [
+      ['project.created', 'Projeto criado'],
+      ['project.updated', 'Projeto alterado'],
+      ['project.item_price_overridden', 'Preço de item editado no projeto'],
+      ['project.prices_refreshed', 'Preços do projeto atualizados'],
+      ['project.finalized', 'Projeto finalizado'],
+      ['project.reopened', 'Projeto reaberto'],
+      ['project.archived', 'Projeto arquivado'],
+      ['project.deleted', 'Projeto apagado'],
+    ],
+  },
+  {
     label: 'Processos e recrutamento',
     actions: [
       ['process.created', 'Processo criado'],
@@ -122,6 +135,7 @@ const ENTITY_TYPES: Record<string, string> = {
   category: 'Categoria',
   product: 'Produto',
   offer: 'Oferta',
+  project: 'Projeto',
   customer: 'Cliente',
   operation: 'Atendimento',
   integration: 'Integração',
@@ -199,6 +213,21 @@ const FIELD_LABELS: Record<string, string> = {
   supplierId: 'Fornecedor (código)',
   supplierCode: 'Código no fornecedor',
   priceCents: 'Preço',
+  number: 'Número',
+  customerName: 'Cliente',
+  apartmentsCount: 'Apartamentos',
+  changedFields: 'Outros dados alterados',
+  productName: 'Produto',
+  catalogUnitPriceCents: 'Preço de catálogo',
+  unitPriceCents: 'Preço usado',
+  subtotalGoldCents: 'Subtotal Gold',
+  subtotalPremiumCents: 'Subtotal Premium',
+  items: 'Itens',
+  itemsAdded: 'Itens incluídos',
+  itemsChanged: 'Itens alterados',
+  itemsRemoved: 'Itens retirados',
+  itemsUnavailable: 'Itens sem oferta ativa',
+  archivedAt: 'Arquivado em',
   sector: 'Setor',
   assignee: 'Responsável',
   assigneeName: 'Responsável',
@@ -266,6 +295,8 @@ const STATUS_LABELS: Record<string, string> = {
   active: 'Ativo',
   suspended: 'Suspenso',
   revoked: 'Revogada',
+  draft: 'Rascunho',
+  finalized: 'Finalizado',
 };
 
 /** Valor de um campo como texto curto. Objeto ou lista vira JSON, cortado para não tomar a tela. */

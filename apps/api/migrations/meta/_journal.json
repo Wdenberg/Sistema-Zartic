@@ -92,6 +92,13 @@
       "when": 1798207836678,
       "tag": "0012_catalog_projects_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798210979807,
+      "tag": "0013_projects",
+      "breakpoints": true
     }
   ]
 }

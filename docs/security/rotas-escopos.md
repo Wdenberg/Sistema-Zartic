@@ -67,6 +67,16 @@
 | GET | `/api/processes/files/{fileId}` | Baixar documento | usuário | `processes:view` | não | — | global por IP |
 | DELETE | `/api/processes/files/{fileId}` | Remover documento | usuário | `processes:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/processes/summary` | Resumo dos processos | usuário | `processes:view` | não | — | global por IP |
+| GET | `/api/projects/` | Listar projetos | usuário | `projects:view` | não | — | global por IP |
+| POST | `/api/projects/` | Criar projeto | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/projects/{id}` | Consultar projeto | usuário | `projects:view` | não | — | global por IP |
+| PUT | `/api/projects/{id}` | Salvar projeto e itens | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
+| DELETE | `/api/projects/{id}` | Apagar rascunho | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/projects/{id}/archive` | Arquivar projeto finalizado | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/projects/{id}/finalize` | Finalizar projeto | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/projects/{id}/refresh-prices` | Atualizar preços pelo catálogo | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/projects/{id}/reopen` | Reabrir projeto finalizado | usuário | `projects:edit` | sim | 2 MiB (padrão) | global por IP |
+| GET | `/api/projects/product-search` | Buscar produtos para o projeto | usuário | `projects:edit` | não | — | global por IP |
 | GET | `/api/recruitment` | Listar itens do recrutamento | usuário | `recruitment:view` | não | — | global por IP |
 | GET | `/api/recruitment/assessments` | Avaliações por vaga | usuário | `recruitment:view` | não | — | global por IP |
 | GET | `/api/recruitment/assessments/{id}` | Consultar avaliação | usuário | `recruitment:view` | não | — | global por IP |

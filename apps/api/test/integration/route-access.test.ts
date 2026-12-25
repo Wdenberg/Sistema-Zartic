@@ -29,7 +29,9 @@ const WRITES_WITHOUT_EDIT_SCOPE: Record<string, string> = {
 /**
  * Leituras que exigem mais que `:view`, e por quê. Hoje nenhuma: leitura com escopo de edição seria privilégio a mais.
  */
-const READS_WITH_EDIT_SCOPE: Record<string, string> = {};
+const READS_WITH_EDIT_SCOPE: Record<string, string> = {
+  'GET /api/projects/product-search': 'catalogo-projetos.md §2: escolha de itens ao montar o projeto; mostra preços do catálogo a quem não tem acesso a ele.',
+};
 
 /** Escopos de outro módulo aceitos numa rota, como a especificação define (`∨` = qualquer um, `∧` = todos). */
 const CROSS_MODULE_GRANTS: Record<string, string> = {
@@ -144,6 +146,7 @@ describe('rotas × escopos (revisão de segurança)', () => {
       ['/api/articles', ['articles']],
       ['/api/overview', ['home']],
       ['/api/catalog', ['catalog']],
+      ['/api/projects', ['projects']],
     ];
     const offenders: string[] = [];
     for (const r of rows) {

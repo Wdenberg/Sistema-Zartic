@@ -1,0 +1,8 @@
+- Projetos (`docs/spec/catalogo-projetos.md`, RF-120 a RF-127, RN-120 a RN-133): API em `/api/projects`. As telas ficam para F11 e F12.
+  - Número anual por organização (`2026-001`), sem repetir nem reaproveitar.
+  - Dados do cliente e itens numa gravação só, com `revision`, até 500 itens. Totais Gold e Premium calculados pelo banco.
+  - Preço, nome, categoria e fornecedor congelados na inclusão: reajuste no catálogo não altera projeto salvo. Atualizar preços é uma ação à parte e mantém os preços editados.
+  - Busca de produtos para o projeto, com a oferta mais barata indicada, sem exigir acesso ao catálogo.
+  - Finalizar, reabrir com justificativa, arquivar e apagar rascunho.
+  - Fotos e exportação ficam para B15 e B16.
+- Trilha de auditoria: rótulos em português para os eventos de projetos.
