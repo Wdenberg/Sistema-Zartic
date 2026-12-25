@@ -1,0 +1,6 @@
+- Correções da revisão independente da B11 (endurecimento e release):
+  - RNF-09: `deploy/restore.sh` restaura banco e arquivos em produção, inclusive de um backup anterior a uma migration, e desfaz tudo se o banco falhar; o roteiro antigo deixava o banco incompleto nesse caso;
+  - RNF-09: o backup não falha mais por um arquivo enviado durante a cópia, confere o espaço antes, guarda sempre os 3 mais recentes e nunca apaga o histórico do destino externo;
+  - RNF-09: alerta quando o backup deixa de rodar, quando o Docker não responde e de novo quando o canal recusa o aviso;
+  - ADR-009: com o Redis parado ou travado, a API responde em até cerca de 2 s, e não mais em 27 s ou mais; revogações e invalidações que ele não recebeu são regravadas quando volta;
+  - a implantação recusa refazer uma versão com outro commit, e a API tem teto de memória (`API_MEMORY_LIMIT`, 2 GB).

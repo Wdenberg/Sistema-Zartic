@@ -137,7 +137,7 @@ export class OperationsService {
     });
     if (!saved) throw Errors.notFound(OPERATION_NOT_FOUND_MESSAGE);
     // A ficha alimenta os relatórios do cliente: o do período dela e os seguintes, que a leem como histórico.
-    await this.cache.set(CacheKeys.reportDataVersion(organizationId), randomUUID(), CacheTtl.reportDataVersion);
+    await this.cache.set(CacheKeys.reportDataVersion(organizationId), randomUUID(), CacheTtl.reportDataVersion, { retry: true });
     return toOperationDto(saved);
   }
 }

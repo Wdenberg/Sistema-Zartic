@@ -121,8 +121,8 @@ export function instrumentCache(cache: Cache, metrics: Pick<Metrics, 'cacheOpera
       count('get', value === undefined ? 'miss' : 'hit');
       return value;
     },
-    async set<T>(key: string, value: T, ttlSeconds: number) {
-      await cache.set(key, value, ttlSeconds);
+    async set<T>(key: string, value: T, ttlSeconds: number, opts?: { retry?: boolean }) {
+      await cache.set(key, value, ttlSeconds, opts);
       count('set', 'ok');
     },
     async del(...keys: string[]) {
