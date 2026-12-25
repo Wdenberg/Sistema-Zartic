@@ -5435,7 +5435,7 @@ export interface paths {
         };
         /**
          * Consultar projeto
-         * @description Dados, itens agrupados pela categoria principal, subtotais Gold e Premium e os dados das fotos, na ordem.
+         * @description Dados, itens agrupados pela categoria principal, subtotais Gold e Premium os dados das fotos, na ordem, e as 20 últimas exportações.
          *
          *     **Escopos exigidos (todos):** `projects:view`
          */
@@ -5622,7 +5622,7 @@ export interface paths {
         post?: never;
         /**
          * Apagar rascunho
-         * @description Definitivo, com os itens e as fotos. Projeto finalizado → 422. Sem corpo: envie sem `Content-Type`.
+         * @description Definitivo, com os itens, as fotos e o histórico de exportações. Projeto finalizado → 422. Sem corpo: envie sem `Content-Type`.
          *
          *     **Escopos exigidos (todos):** `projects:edit`
          */
@@ -6805,6 +6805,210 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar exportações do projeto
+         * @description Da mais recente para a mais antiga. O arquivo não é guardado: para tê-lo de novo, exporte outra vez. Paginação por cursor.
+         *
+         *     **Escopos exigidos (todos):** `projects:view`
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectExportList"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Exportar proposta em PDF ou Excel interno
+         * @description Responde o próprio arquivo, com o número do documento no nome, e registra a exportação com a `revision`. Usa só os dados gravados. O PDF Gold ou Premium não traz fornecedor nem preço de catálogo e leva as fotos marcadas para a proposta, até 24 (mais que isso → 422). O Excel é interno: não envie ao cliente. Pacote sem item → 422.
+         *
+         *     **Escopos exigidos (todos):** `projects:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectExportRequestInput"];
+                };
+            };
+            responses: {
+                /** @description O documento exportado. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -10298,6 +10502,17 @@ export interface components {
             notes?: string;
             reason?: string;
         };
+        ProjectExportRequestInput: {
+            /** @constant */
+            format: "pdf";
+            /** @enum {string} */
+            tier: "gold" | "premium";
+        } | {
+            /** @constant */
+            format: "xlsx";
+            /** @constant */
+            tier: "internal";
+        };
         UpdateProjectPhotoInput: {
             includeInProposal?: boolean;
             sortOrder?: number;
@@ -10404,6 +10619,23 @@ export interface components {
         ProjectPhotosInput: {
             items: components["schemas"]["ProjectPhotoInput"][];
         };
+        ProjectExportInput: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            tier: "gold" | "premium" | "internal";
+            /** @enum {string} */
+            format: "pdf" | "xlsx";
+            documentNumber: string;
+            projectRevision: number;
+            createdByName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ProjectExportListInput: {
+            items: components["schemas"]["ProjectExportInput"][];
+            nextCursor: string | null;
+        };
         ProjectInput: {
             /** Format: uuid */
             id: string;
@@ -10436,6 +10668,7 @@ export interface components {
                 items: components["schemas"]["ProjectItemInput"][];
             }[];
             photos: components["schemas"]["ProjectPhotoInput"][];
+            exports: components["schemas"]["ProjectExportInput"][];
         };
         ProjectPricesRefreshInput: {
             project: components["schemas"]["ProjectInput"];
@@ -12012,6 +12245,17 @@ export interface components {
             notes?: string;
             reason?: string;
         };
+        ProjectExportRequest: {
+            /** @constant */
+            format: "pdf";
+            /** @enum {string} */
+            tier: "gold" | "premium";
+        } | {
+            /** @constant */
+            format: "xlsx";
+            /** @constant */
+            tier: "internal";
+        };
         UpdateProjectPhoto: {
             includeInProposal?: boolean;
             sortOrder?: number;
@@ -12118,6 +12362,23 @@ export interface components {
         ProjectPhotos: {
             items: components["schemas"]["ProjectPhoto"][];
         };
+        ProjectExport: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            tier: "gold" | "premium" | "internal";
+            /** @enum {string} */
+            format: "pdf" | "xlsx";
+            documentNumber: string;
+            projectRevision: number;
+            createdByName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ProjectExportList: {
+            items: components["schemas"]["ProjectExport"][];
+            nextCursor: string | null;
+        };
         Project: {
             /** Format: uuid */
             id: string;
@@ -12150,6 +12411,7 @@ export interface components {
                 items: components["schemas"]["ProjectItem"][];
             }[];
             photos: components["schemas"]["ProjectPhoto"][];
+            exports: components["schemas"]["ProjectExport"][];
         };
         ProjectPricesRefresh: {
             project: components["schemas"]["Project"];

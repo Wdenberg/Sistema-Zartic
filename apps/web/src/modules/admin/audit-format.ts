@@ -85,6 +85,7 @@ export const ACTION_GROUPS: readonly { label: string; actions: readonly (readonl
       ['project.reopened', 'Projeto reaberto'],
       ['project.archived', 'Projeto arquivado'],
       ['project.deleted', 'Projeto apagado'],
+      ['project.exported', 'Projeto exportado'],
       ['project.photo_uploaded', 'Foto enviada'],
       ['project.photo_deleted', 'Foto removida'],
     ],

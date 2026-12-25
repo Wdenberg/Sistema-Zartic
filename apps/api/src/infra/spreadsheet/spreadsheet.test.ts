@@ -13,7 +13,7 @@ const row = `<row r="1">${inlineCell('A1', 'Código')}</row>`;
 
 describe('leitura de .xlsx', () => {
   it('o que a API escreve, ela lê; texto que parece fórmula continua texto', async () => {
-    const bytes = await sheets.write('Preços', [['Código', 'Preço'], ['=1+1', 12.5]], [10, 10]);
+    const bytes = await sheets.write('Preços', [['Código', { value: 'Preço', bold: true }], ['=1+1', { value: 12.5, money: true }]], [10, 10]);
     expect(await read(bytes)).toEqual([{ line: 1, cells: ['Código', 'Preço'] }, { line: 2, cells: ['=1+1', { number: '12.5' }] }]);
   });
 

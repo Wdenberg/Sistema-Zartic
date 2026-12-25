@@ -6,11 +6,13 @@ import {
   productCategories,
   products,
   projectItems,
+  projectExports,
   projectNumberCounters,
   projectPhotos,
   projects,
   supplierOffers,
   suppliers,
+  users,
   type ProjectStatus,
 } from '../../infra/db/schema/index.js';
 import { containsFolded, escapeLike } from '../../infra/db/search.js';
@@ -62,6 +64,18 @@ export interface PhotoRecord {
   includeInProposal: boolean;
   sortOrder: number;
   uploadedBy: string | null;
+  createdAt: Date;
+}
+
+export interface ExportRecord {
+  id: string;
+  organizationId: string;
+  projectId: string;
+  tier: 'gold' | 'premium' | 'internal';
+  format: 'pdf' | 'xlsx';
+  documentNumber: string;
+  projectRevision: number;
+  createdBy: string | null;
   createdAt: Date;
 }
 
@@ -122,6 +136,10 @@ export interface ProjectsRepository {
   /** `sort_order` = posição na lista, a partir de 0. */
   setPhotoOrder(organizationId: string, projectId: string, photoIds: string[]): Promise<void>;
   deletePhoto(organizationId: string, projectId: string, photoId: string): Promise<void>;
+
+  insertExport(row: ExportRecord): Promise<void>;
+  /** Da mais recente para a mais antiga. */
+  listExports(organizationId: string, projectId: string, page: { take: number; before?: { at: Date; id: string } }): Promise<(ExportRecord & { createdByName: string | null })[]>;
 
   customerExists(organizationId: string, customerId: string): Promise<boolean>;
   /** Ofertas que podem entrar num projeto: oferta, produto e fornecedor ativos. */
@@ -347,6 +365,27 @@ export class DrizzleProjectsRepository implements ProjectsRepository {
 
   async deletePhoto(organizationId: string, projectId: string, photoId: string) {
     await this.db.delete(projectPhotos).where(photosOf(organizationId, projectId, photoId));
+  }
+
+  async insertExport(row: ExportRecord) {
+    await this.db.insert(projectExports).values(row);
+  }
+
+  async listExports(organizationId: string, projectId: string, { take, before }: { take: number; before?: { at: Date; id: string } }) {
+    const rows = await this.db
+      .select({ record: projectExports, createdByName: users.name })
+      .from(projectExports)
+      .leftJoin(users, and(eq(users.organizationId, projectExports.organizationId), eq(users.id, projectExports.createdBy)))
+      .where(
+        and(
+          eq(projectExports.organizationId, organizationId),
+          eq(projectExports.projectId, projectId),
+          before ? sql`(${projectExports.createdAt}, ${projectExports.id}) < (${before.at.toISOString()}::timestamptz, ${before.id}::uuid)` : undefined,
+        ),
+      )
+      .orderBy(desc(projectExports.createdAt), desc(projectExports.id))
+      .limit(take);
+    return rows.map(({ record, createdByName }) => ({ ...record, createdByName }));
   }
 
   async customerExists(organizationId: string, customerId: string) {

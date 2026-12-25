@@ -190,3 +190,39 @@ export const projectPhotos = pgTable(
     check('ck_project_photos__dimensions', sql`${t.width} > 0 and ${t.height} > 0`),
   ],
 );
+
+/** Exportações feitas (RF-162). O arquivo não é guardado: só o registro. */
+export const projectExports = pgTable(
+  'project_exports',
+  {
+    id: id(),
+    organizationId: uuid().notNull(),
+    projectId: uuid().notNull(),
+    tier: varchar({ length: 16 }).$type<'gold' | 'premium' | 'internal'>().notNull(),
+    format: varchar({ length: 8 }).$type<'pdf' | 'xlsx'>().notNull(),
+    documentNumber: varchar({ length: 40 }).notNull(),
+    /** A `revision` do projeto exportada (RN-165). */
+    projectRevision: integer().notNull(),
+    createdBy: uuid(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    primaryKey({ name: 'pk_project_exports', columns: [t.id] }),
+    foreignKey({ name: 'fk_project_exports__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'fk_project_exports__organization_id_project_id',
+      columns: [t.organizationId, t.projectId],
+      foreignColumns: [projects.organizationId, projects.id],
+    }).onDelete('cascade'),
+    // SQL: ON DELETE SET NULL ("created_by").
+    foreignKey({
+      name: 'fk_project_exports__organization_id_created_by',
+      columns: [t.organizationId, t.createdBy],
+      foreignColumns: [users.organizationId, users.id],
+    }).onDelete('set null'),
+    // Lido de trás para a frente, serve o histórico (`created_at desc, id desc`).
+    index('ix_project_exports__organization_id_project_id_created_at_id').on(t.organizationId, t.projectId, t.createdAt, t.id),
+    index('ix_project_exports__organization_id_created_by').on(t.organizationId, t.createdBy),
+    check('ck_project_exports__tier_format', sql`(${t.tier} in ('gold','premium') and ${t.format} = 'pdf') or (${t.tier} = 'internal' and ${t.format} = 'xlsx')`),
+  ],
+);

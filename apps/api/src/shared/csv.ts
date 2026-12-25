@@ -5,11 +5,12 @@
 
 export type CsvCell = string | number | null | undefined;
 
-/** Aspas sempre; prefixo `'` contra fórmula (`=`, `+`, `-`, `@`, tab, CR) ao abrir em planilha. */
+/** Prefixo `'` contra fórmula (`=`, `+`, `-`, `@`, tab, CR) ao abrir em planilha. */
+export const neutralizeFormula = (text: string) => (/^\s*[=+@-]/.test(text) || /^[\t\r]/.test(text) ? `'${text}` : text);
+
+/** Aspas sempre, e sem fórmula. */
 export function csvCell(value: CsvCell): string {
-  let s = String(value ?? '');
-  if (/^\s*[=+@-]/.test(s) || /^[\t\r]/.test(s)) s = `'${s}`;
-  return `"${s.replace(/"/g, '""')}"`;
+  return `"${neutralizeFormula(String(value ?? '')).replace(/"/g, '""')}"`;
 }
 
 export const toCsv = (rows: CsvCell[][]) => `\uFEFF${rows.map((row) => row.map(csvCell).join(';')).join('\r\n')}`;

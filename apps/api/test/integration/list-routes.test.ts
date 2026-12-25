@@ -6,7 +6,7 @@ import { createTestContext, json, type TestContext } from './helpers.js';
  * Toda leitura (`GET`) em `/api` precisa estar classificada aqui: paginada por cursor ou limitada por natureza.
  * Rota nova sem classificação faz este teste falhar, de propósito.
  */
-const PAGINATED = ['/api/admin/users', '/api/admin/audit', '/api/customers', '/api/operations', '/api/processes/', '/api/recruitment', '/api/recruitment/candidates', '/api/recruitment/assessments', '/api/catalog/suppliers', '/api/catalog/products', '/api/catalog/offers/{id}/price-history', '/api/projects/', '/api/projects/product-search'];
+const PAGINATED = ['/api/admin/users', '/api/admin/audit', '/api/customers', '/api/operations', '/api/processes/', '/api/recruitment', '/api/recruitment/candidates', '/api/recruitment/assessments', '/api/catalog/suppliers', '/api/catalog/products', '/api/catalog/offers/{id}/price-history', '/api/projects/', '/api/projects/product-search', '/api/projects/{id}/exports'];
 
 /** Rotas sem paginação, e por que não podem crescer com a base. */
 const BOUNDED: Record<string, string> = {
@@ -21,7 +21,7 @@ const BOUNDED: Record<string, string> = {
   '/api/articles/{id}': 'Um artigo, com até 10 arquivos.',
   '/api/articles/{id}/files/{fileId}': 'Um arquivo, até 10 MB.',
   '/api/catalog/categories': 'Categorias da organização, com teto de 100 no cadastro (RN-108).',
-  '/api/projects/{id}': 'Um projeto, com até 500 itens (RN-133) e os dados de até 200 fotos (RN-140).',
+  '/api/projects/{id}': 'Um projeto, com até 500 itens (RN-133) e os dados de até 200 fotos (RN-140) e as 20 últimas exportações.',
   '/api/projects/{id}/photos/{photoId}': 'Uma foto, até 10 MB.',
   '/api/projects/{id}/photos/{photoId}/thumb': 'Uma miniatura, até 400 px.',
   '/api/catalog/imports/template': 'Um arquivo fixo, gerado pela API.',

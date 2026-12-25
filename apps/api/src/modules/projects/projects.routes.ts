@@ -82,7 +82,7 @@ export const projectsRoutes: FastifyPluginAsyncZod<ProjectsRoutesOptions> = asyn
     '/:id',
     {
       config: view,
-      schema: { tags, summary: 'Consultar projeto', description: 'Dados, itens agrupados pela categoria principal, subtotais Gold e Premium e os dados das fotos, na ordem.', params: idParamsSchema, response: { 200: projectSchema, ...notFound } },
+      schema: { tags, summary: 'Consultar projeto', description: 'Dados, itens agrupados pela categoria principal, subtotais Gold e Premium os dados das fotos, na ordem, e as 20 últimas exportações.', params: idParamsSchema, response: { 200: projectSchema, ...notFound } },
     },
     async (request) => projects.get(requireUser(request), request.params.id),
   );
@@ -163,7 +163,7 @@ export const projectsRoutes: FastifyPluginAsyncZod<ProjectsRoutesOptions> = asyn
       schema: {
         tags,
         summary: 'Apagar rascunho',
-        description: 'Definitivo, com os itens e as fotos. Projeto finalizado → 422. Sem corpo: envie sem `Content-Type`.',
+        description: 'Definitivo, com os itens, as fotos e o histórico de exportações. Projeto finalizado → 422. Sem corpo: envie sem `Content-Type`.',
         params: idParamsSchema,
         response: { 204: z.null().describe('Projeto apagado.'), 422: errorResponseSchema, ...notFound },
       },

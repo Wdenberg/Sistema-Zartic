@@ -43,6 +43,7 @@ export const AUDIT_ACTIONS = [
   'project.archived',
   'project.created',
   'project.deleted',
+  'project.exported',
   'project.finalized',
   'project.item_price_overridden',
   'project.photo_deleted',

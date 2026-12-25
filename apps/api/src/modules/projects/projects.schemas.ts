@@ -10,6 +10,10 @@ export const MAX_QUANTITY = 100_000;
 /** RN-140: por projeto, somando os arquivos gravados. */
 export const MAX_PHOTOS = 200;
 export const MAX_PHOTOS_BYTES = 1024 * 1024 * 1024;
+/** P1: fotos marcadas que cabem no PDF. */
+export const MAX_PROPOSAL_PHOTOS = 24;
+/** Exportações que vêm junto com o projeto; o resto, no histórico. */
+export const RECENT_EXPORTS = 20;
 
 const tooLong = (max: number) => `Use no máximo ${max} caracteres.`;
 const required = (max: number) => z.string().trim().min(1, 'Preencha este campo.').max(max, tooLong(max));
@@ -22,6 +26,17 @@ export const idParamsSchema = z.object({ id: z.uuid() });
 export const photoParamsSchema = z.object({ id: z.uuid(), photoId: z.uuid() });
 
 // ───────────────────────────── entrada ─────────────────────────────
+
+export const exportBodySchema = z
+  .discriminatedUnion('format', [
+    z.strictObject({ format: z.literal('pdf'), tier: z.enum(['gold', 'premium']) }),
+    z.strictObject({ format: z.literal('xlsx'), tier: z.literal('internal') }),
+  ])
+  .meta({ id: 'ProjectExportRequest' });
+export type ExportInput = z.infer<typeof exportBodySchema>;
+
+export const listExportsQuerySchema = z.object({ limit: limitSchema, cursor: cursorSchema.optional() });
+export type ListExportsQuery = z.infer<typeof listExportsQuerySchema>;
 
 export const updatePhotoBodySchema = z
   .strictObject({
@@ -174,6 +189,22 @@ export type ProjectPhotoDto = z.infer<typeof projectPhotoSchema>;
 export const projectPhotosSchema = z.object({ items: z.array(projectPhotoSchema) }).meta({ id: 'ProjectPhotos' });
 export type ProjectPhotosDto = z.infer<typeof projectPhotosSchema>;
 
+export const projectExportSchema = z
+  .object({
+    id: z.uuid(),
+    tier: z.enum(['gold', 'premium', 'internal']),
+    format: z.enum(['pdf', 'xlsx']),
+    documentNumber: z.string(),
+    /** A `revision` do projeto que foi exportada: menor que a atual = o projeto mudou depois. */
+    projectRevision: z.number().int(),
+    /** Nulo se o usuário foi apagado. */
+    createdByName: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: 'ProjectExport' });
+export type ProjectExportDto = z.infer<typeof projectExportSchema>;
+export const projectExportListSchema = z.object({ items: z.array(projectExportSchema), nextCursor: z.string().nullable() }).meta({ id: 'ProjectExportList' });
+
 export const projectSchema = z
   .object({
     ...summaryFields,
@@ -191,6 +222,8 @@ export const projectSchema = z
     groups: z.array(z.object({ categoryId: z.uuid(), categoryName: z.string(), items: z.array(projectItemSchema) })),
     /** Na ordem definida (RF-141). */
     photos: z.array(projectPhotoSchema),
+    /** As 20 últimas, da mais recente para a mais antiga. */
+    exports: z.array(projectExportSchema),
   })
   .meta({ id: 'Project' });
 export type ProjectDto = z.infer<typeof projectSchema>;

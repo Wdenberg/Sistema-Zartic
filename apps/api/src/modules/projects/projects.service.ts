@@ -5,19 +5,22 @@ import { zonedWallTime } from '../../shared/time-zone.js';
 import type { UserPrincipal } from '../access/principal.js';
 import { diff } from '../audit/audit.service.js';
 import type { ObjectStorage } from '../../infra/storage/object-storage.js';
+import { exportDto } from './project-exports.js';
 import { deletePhotoObjects, photoDto, type LoggerLike } from './project-photos.js';
 import type { ItemRecord, PhotoRecord, ProjectRecord, ProjectsRepository, ProjectsTxScope, ProjectsUnitOfWork, ProjectValues, Subtotals } from './projects.repository.js';
 import { fitsTotals, formatProjectNumber, groupByCategory, isOverridden, keepsSnapshot, planItems, refreshPrices, subtotals, type FieldError, type ItemValues } from './projects.rules.js';
-import type {
-  CreateProjectInput,
-  ListProjectsQuery,
-  ProductSearchDto,
-  ProductSearchQuery,
-  ProjectDto,
-  ProjectItemDto,
-  ProjectSummaryDto,
-  RefreshResultDto,
-  UpdateProjectInput,
+import {
+  RECENT_EXPORTS,
+  type CreateProjectInput,
+  type ListProjectsQuery,
+  type ProductSearchDto,
+  type ProductSearchQuery,
+  type ProjectDto,
+  type ProjectExportDto,
+  type ProjectItemDto,
+  type ProjectSummaryDto,
+  type RefreshResultDto,
+  type UpdateProjectInput,
 } from './projects.schemas.js';
 
 const PROJECT_NOT_FOUND = 'Projeto não encontrado.';
@@ -65,7 +68,7 @@ const itemDto = (i: ItemRecord): ProjectItemDto => ({
   sortOrder: i.sortOrder,
 });
 
-const projectDto = (p: ProjectRecord, items: ItemRecord[], photos: PhotoRecord[]): ProjectDto => ({
+const projectDto = (p: ProjectRecord, items: ItemRecord[], photos: PhotoRecord[], exports: ProjectExportDto[]): ProjectDto => ({
   ...summaryDto(p, {
     subtotalGoldCents: items.reduce((sum, i) => sum + i.totalGoldCents, 0),
     subtotalPremiumCents: items.reduce((sum, i) => sum + i.totalPremiumCents, 0),
@@ -82,6 +85,7 @@ const projectDto = (p: ProjectRecord, items: ItemRecord[], photos: PhotoRecord[]
   notes: p.notes,
   groups: groupByCategory(items).map((g) => ({ categoryId: g.categoryId, categoryName: g.categoryName, items: g.items.map(itemDto) })),
   photos: photos.map(photoDto),
+  exports,
 });
 
 const toValues = ({ name, customer, notes }: CreateProjectInput): ProjectValues => ({
@@ -146,7 +150,7 @@ export class ProjectsService {
       const numberSeq = await repo.nextNumber(org, numberYear);
       const project = await repo.insert({ ...values, organizationId: org, numberYear, numberSeq, createdBy: actor.userId, at });
       await audit(actor, { action: 'project.created', entityType: 'project', entityId: project.id, after: { number: numberOf(project), ...auditView(project) } });
-      return projectDto(project, [], []);
+      return projectDto(project, [], [], []);
     });
   }
 
@@ -351,6 +355,7 @@ export class ProjectsService {
 
   private async dto(repo: ProjectsRepository, project: ProjectRecord): Promise<ProjectDto> {
     const { organizationId, id } = project;
-    return projectDto(project, await repo.listItems(organizationId, id), await repo.listPhotos(organizationId, id));
+    const exports = await repo.listExports(organizationId, id, { take: RECENT_EXPORTS });
+    return projectDto(project, await repo.listItems(organizationId, id), await repo.listPhotos(organizationId, id), exports.map(exportDto));
   }
 }

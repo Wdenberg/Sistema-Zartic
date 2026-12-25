@@ -66,6 +66,8 @@ const constraintMessages: Record<string, string> = {
   fk_projects__organization_id_customer_id: 'Cliente não encontrado.',
   fk_projects__organization_id_created_by: 'Usuário não encontrado.',
   fk_project_items__organization_id_project_id: 'Projeto não encontrado.',
+  fk_project_exports__organization_id_project_id: 'Projeto não encontrado.',
+  fk_project_exports__organization_id_created_by: 'Usuário não encontrado.',
   fk_project_photos__organization_id_project_id: 'Projeto não encontrado.',
   fk_project_photos__organization_id_uploaded_by: 'Usuário não encontrado.',
   fk_project_items__organization_id_product_id: 'Produto não encontrado.',

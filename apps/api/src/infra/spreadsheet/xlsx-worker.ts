@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { Worker } from 'node:worker_threads';
+import { IsolatedError, runIsolated, type IsolatedLimits } from '../isolated.js';
 import type { ReadLimits, SheetRow } from './spreadsheet.js';
 
 /**
@@ -7,8 +7,7 @@ import type { ReadLimits, SheetRow } from './spreadsheet.js';
  * células: um arquivo minúsculo com uma célula na linha 9.999.999.999 a faria alocar sem fim. Na thread, isso derruba só a
  * leitura, e uma planilha grande não para as outras requisições.
  *
- * O código da thread é um texto para rodar igual em `tsx`, no Vitest e no `dist`. Ele só recebe os bytes já conferidos
- * por `sanitizeXlsx` e devolve texto: número vem como foi escrito no arquivo, sem passar por ponto flutuante.
+ * A thread só recebe os bytes já conferidos por `sanitizeXlsx` e devolve texto: número vem como foi escrito no arquivo, sem passar por ponto flutuante.
  */
 const WORKER_CODE = `
 const { parentPort, workerData } = require('node:worker_threads');
@@ -41,31 +40,11 @@ export class XlsxReadError extends Error {
   }
 }
 
-export interface WorkerLimits {
-  memoryMb: number;
-  timeoutMs: number;
-}
-
-export function readXlsxInWorker(bytes: Buffer, limits: ReadLimits, { memoryMb, timeoutMs }: WorkerLimits): Promise<{ rows: SheetRow[]; truncated: boolean }> {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(WORKER_CODE, {
-      eval: true,
-      // Nem o ambiente (segredos) nem as opções de linha de comando do processo chegam à thread.
-      env: {},
-      execArgv: [],
-      workerData: { bytes, library, limits },
-      resourceLimits: { maxOldGenerationSizeMb: memoryMb },
-    });
-    const finish = (action: () => void) => {
-      clearTimeout(timer);
-      void worker.terminate();
-      action();
-    };
-    const timer = setTimeout(() => finish(() => reject(new XlsxReadError('too_heavy'))), timeoutMs);
-    worker.once('message', (result: { rows: SheetRow[]; truncated: boolean }) => finish(() => resolve(result)));
-    worker.once('error', (error) =>
-      finish(() => reject(new XlsxReadError((error as { code?: string }).code === 'ERR_WORKER_OUT_OF_MEMORY' || error instanceof RangeError ? 'too_heavy' : 'unreadable', { cause: error }))),
-    );
-    worker.once('exit', () => finish(() => reject(new XlsxReadError('unreadable'))));
-  });
+export async function readXlsxInWorker(bytes: Buffer, limits: ReadLimits, workerLimits: IsolatedLimits): Promise<{ rows: SheetRow[]; truncated: boolean }> {
+  try {
+    return await runIsolated(WORKER_CODE, { bytes, library, limits }, workerLimits);
+  } catch (error) {
+    if (!(error instanceof IsolatedError)) throw error;
+    throw new XlsxReadError(error.problem === 'too_heavy' ? 'too_heavy' : 'unreadable', { cause: error });
+  }
 }
