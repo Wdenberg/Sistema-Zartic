@@ -10,9 +10,12 @@ export ZARTIC_ROOT
 
 if [ -f "$ZARTIC_ROOT/deploy/ops.env" ]; then
   # Só as variáveis que o ambiente ainda não definiu.
-  while IFS='=' read -r key value; do
+  # `|| [ -n "$key" ]`: a última linha vale mesmo sem quebra no fim do arquivo.
+  while IFS='=' read -r key value || [ -n "$key" ]; do
     case "$key" in '' | \#*) continue ;; esac
     key="${key%%[[:space:]]*}"
+    # Um nome inválido derrubaria o script antes de qualquer alerta.
+    if ! [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then printf 'deploy/ops.env: linha ignorada, nome inválido: %s\n' "$key" >&2; continue; fi
     value="${value%\"}"; value="${value#\"}"
     if [ -z "${!key+x}" ]; then export "$key=$value"; fi
   done < "$ZARTIC_ROOT/deploy/ops.env"
@@ -49,8 +52,11 @@ json_escape() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n'
 # notify <info|warning|critical> <mensagem>
 # Canal de alerta da empresa: webhook (ALERT_WEBHOOK_URL, corpo JSON com "text" e "content": Slack, Google Chat,
 # Mattermost, Teams e Discord aceitam) e/ou e-mail (ALERT_EMAIL, pelo comando `mail` do servidor). Sempre registra no
-# syslog/journald (`logger -t zartic360`), mesmo sem canal configurado.
+# syslog/journald (`logger -t zartic360`), mesmo sem canal configurado. Nunca derruba quem chama: NOTIFY_SENT=0 diz que
+# um canal configurado recusou o alerta, para quem puder tentar de novo.
+# shellcheck disable=SC2034 # NOTIFY_SENT é lida por quem chama (disk-alert.sh)
 notify() {
+  NOTIFY_SENT=1
   local level="$1"; shift
   local message host
   host="$(hostname)"
@@ -63,9 +69,11 @@ notify() {
     local body
     body="$(printf '{"text":"%s","content":"%s"}' "$(json_escape "$message")" "$(json_escape "$message")")"
     curl -fsS -m 15 -H 'Content-Type: application/json' --data "$body" "$ALERT_WEBHOOK_URL" >/dev/null \
-      || printf 'falha ao enviar o alerta ao webhook\n' >&2
+      || { NOTIFY_SENT=0; printf 'falha ao enviar o alerta ao webhook\n' >&2; }
   fi
-  if [ -n "${ALERT_EMAIL:-}" ] && command -v mail >/dev/null 2>&1; then
-    printf '%s\n' "$message" | mail -s "[zartic360] $level" "$ALERT_EMAIL" || printf 'falha ao enviar o alerta por e-mail\n' >&2
+  if [ -n "${ALERT_EMAIL:-}" ]; then
+    printf '%s\n' "$message" | mail -s "[zartic360] $level" "$ALERT_EMAIL" \
+      || { NOTIFY_SENT=0; printf 'falha ao enviar o alerta por e-mail\n' >&2; }
   fi
+  return 0
 }

@@ -1,12 +1,12 @@
 # Zartic 360° — infraestrutura (ADR-011).
 #
-# Este arquivo é a base SEGURA PARA PRODUÇÃO: PostgreSQL, Redis e SeaweedFS não publicam portas no host.
+# Este arquivo é a base da produção, que o deploy/compose.prod.yml completa: PostgreSQL, Redis e SeaweedFS não publicam portas no host.
 # Em desenvolvimento, o `docker-compose.override.yml` (carregado automaticamente) publica as portas em 127.0.0.1.
 #
 #   dev:       docker compose up -d postgres redis
 #   API local: docker compose up -d --build api            (profile "app")
 #   S3 local:  docker compose --profile s3 up -d seaweedfs seaweedfs-init   (opcional, só para o driver S3)
-#   produção:  docker compose -f docker-compose.yml --profile app up -d
+#   produção:  deploy/compose.sh <comando> (nunca só este arquivo: a API subiria como dona do banco; DEVELOPER.md §7.4)
 #
 # Arquivos (ADR-015): disco local por padrão. A API grava no volume `uploads-data`, montado em /data/uploads e
 # acessível SÓ pelo serviço `api`. Nunca monte esse volume no proxy nem o sirva por HTTP: o download é pela API.
@@ -17,8 +17,8 @@
 #   (portas publicadas em dev: POSTGRES_PORT, REDIS_PORT, S3_PORT — ver docker-compose.override.yml)
 name: zartic360
 
-# Logs em disco com rotação por TAMANHO (até 5 × 20 MB por container). A retenção de 30 dias do RNF-14
-# (por idade) é garantida no B11: coletor com retenção ou logrotate no servidor.
+# Logs em disco com rotação por TAMANHO (até 5 × 20 MB por container). Em produção, o
+# deploy/compose.prod.yml troca pelo journald, com retenção de 30 dias (RNF-14).
 x-logging: &logging
   logging:
     driver: local

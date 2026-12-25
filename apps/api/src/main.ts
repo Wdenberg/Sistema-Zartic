@@ -1,8 +1,8 @@
-import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import { createApp } from './app.js';
 import { EnvValidationError, loadEnv, type Env } from './config/env.js';
 import { MemoryCache, RedisCache, type Cache } from './infra/cache/cache.js';
+import { createRedis } from './infra/cache/redis.js';
 import { createDatabase } from './infra/db/client.js';
 import { loggerOptions } from './infra/observability/logger.js';
 import { createObjectStorage } from './infra/storage/storage-factory.js';
@@ -29,8 +29,7 @@ async function main() {
   const log = pino(loggerOptions(env));
 
   const database = createDatabase(env);
-  const redis = env.REDIS_URL ? new Redis(env.REDIS_URL, { lazyConnect: false, maxRetriesPerRequest: 2, enableOfflineQueue: true }) : null;
-  redis?.on('error', (err) => log.warn({ err }, 'redis_error'));
+  const redis = env.REDIS_URL ? createRedis(env.REDIS_URL, log) : null;
   const cache: Cache = redis ? new RedisCache(redis, log) : new MemoryCache();
   if (!redis) log.warn('redis_not_configured_using_memory_cache');
 

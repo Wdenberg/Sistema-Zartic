@@ -36,6 +36,12 @@ services:
   api:
     <<: *journald
     image: zartic360-api:${API_VERSION:?defina API_VERSION no .env da raiz}
+    build:
+      labels:
+        # O deploy.sh recusa refazer a mesma versão com outro commit.
+        zartic360.commit: ${ZARTIC_COMMIT:-}
+    # Fotos, planilhas e PDF usam memória em picos. Com teto, é a API que cai e reinicia, e não o PostgreSQL.
+    mem_limit: ${API_MEMORY_LIMIT:-2g}
     environment:
       # A API usa o papel de aplicação: sem UPDATE/DELETE na auditoria, sem DDL (deploy/db/app-role.sql).
       DATABASE_URL: postgres://zartic_app:${POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-zartic360}

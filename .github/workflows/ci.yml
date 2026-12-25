@@ -217,4 +217,7 @@ jobs:
           ! grep -nE '^[^#]*(/data/uploads|uploads-data)' deploy/Caddyfile
 
       - name: shellcheck dos scripts de operação
-        run: shellcheck -x --source-path=SCRIPTDIR deploy/*.sh deploy/db/*.sh deploy/lib/*.sh
+        run: shellcheck -x --source-path=SCRIPTDIR deploy/*.sh deploy/db/*.sh deploy/lib/*.sh deploy/test/*.sh
+
+      - name: testes dos scripts de operação
+        run: deploy/test/ops-scripts.test.sh

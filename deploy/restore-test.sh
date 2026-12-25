@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Teste de restauração mensal (RNF-09, ADR-015): restaura o dump E o volume de uploads juntos, num ambiente separado,
-# sobe a API e confere que todo object_key de process_files, article_files e project_photos (e a miniatura) existe no volume restaurado.
+# sobe a API e confere que há dados e que todo object_key de process_files, article_files e project_photos (e a miniatura) existe no
+# volume restaurado, com o tamanho registrado no banco.
 #
 #   deploy/restore-test.sh <pasta do backup>      ex.: deploy/restore-test.sh /var/backups/zartic360/20261211T031500Z
 #
@@ -9,7 +10,7 @@
 # também é seguro (nada da produção é tocado). Tudo é removido no fim.
 # A API sobe com segredos descartáveis: as credenciais do Auvo restauradas não abrem (esperado), e nenhum convite vale.
 #
-# Saída: 0 = restaurado, API pronta e nenhum arquivo faltando; 1 = falhou. O resumo vai para o stdout: registre-o na
+# Saída: 0 = restaurado, API pronta e dados no banco e nenhum arquivo faltando; 1 = falhou. O resumo vai para o stdout: registre-o na
 # tabela "Testes de restauração" do DEVELOPER.md §7.7.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
@@ -39,7 +40,7 @@ pg_password="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 keys_file="$(mktemp)"
 cleanup() {
   rm -f "$keys_file"
-  docker rm -f "$id-api" "$id-pg" "$id-redis" >/dev/null 2>&1 || true
+  docker rm -f -v "$id-api" "$id-pg" "$id-redis" >/dev/null 2>&1 || true
   docker volume rm "$id-pg" "$id-uploads" >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null 2>&1 || true
 }
@@ -88,15 +89,21 @@ psql() { docker exec -i "$id-pg" psql --username zartic --dbname zartic360 -tA -
 counts="$(psql -c "select 'organizations=' || (select count(*) from organizations) || ' users=' || (select count(*) from users) || ' customers=' || (select count(*) from customers) || ' operations=' || (select count(*) from operations) || ' process_files=' || (select count(*) from process_files) || ' audit_log=' || (select count(*) from audit_log)")"
 # article_files não existe num backup anterior à migration 0010; project_photos, à 0015.
 : > "$keys_file"
-for source in process_files:object_key article_files:object_key project_photos:object_key project_photos:thumb_key; do
-  table="${source%%:*}" column="${source##*:}"
+# A miniatura não tem o tamanho no banco (0 = não comparar).
+for source in process_files:object_key:size_bytes article_files:object_key:size_bytes project_photos:object_key:size_bytes project_photos:thumb_key:0; do
+  IFS=: read -r table column size <<< "$source"
   if [ "$(psql -c "select to_regclass('public.$table') is not null")" = "t" ]; then
-    psql -c "select $column from $table order by $column" >> "$keys_file"
+    psql -c "select $size || ' ' || $column from $table order by $column" >> "$keys_file"
   fi
 done
 total="$(grep -c . "$keys_file" || true)"
 missing="$(docker run --rm -i --network none --user 0:0 -v "$id-uploads:/data/uploads:ro" "$HELPER_IMAGE" \
-  sh -c 'n=0; while IFS= read -r k; do [ -z "$k" ] && continue; [ -f "/data/uploads/$k" ] || { echo "faltando: $k" >&2; n=$((n+1)); }; done; echo $n' < "$keys_file")"
+  sh -c 'n=0; while read -r size k; do
+      [ -z "$k" ] && continue
+      f="/data/uploads/$k"
+      if [ ! -s "$f" ]; then echo "faltando ou vazio: $k" >&2; n=$((n+1))
+      elif [ "$size" != 0 ] && [ "$(stat -c %s "$f")" != "$size" ]; then echo "tamanho diferente: $k" >&2; n=$((n+1)); fi
+    done; echo $n' < "$keys_file")"
 perms="$(docker run --rm --network none --user 0:0 -v "$id-uploads:/data/uploads:ro" "$HELPER_IMAGE" \
   sh -c 'stat -c "%u:%g %a" /data/uploads; f=$(find /data/uploads -type f | head -1); [ -n "$f" ] && stat -c "%u:%g %a" "$f" || echo "sem arquivos"')"
 
@@ -104,6 +111,8 @@ elapsed=$(( $(date -u +%s) - started ))
 ok=1
 case "$ready" in 200*) ;; *) ok=0 ;; esac
 [ "$missing" = "0" ] || ok=0
+# Um dump vazio, ou do banco errado, restaura sem erro: sem organização e usuário não é o backup da produção.
+case "$counts" in *organizations=0* | *users=0*) ok=0 ;; esac
 
 cat <<RESUMO
 
@@ -112,13 +121,13 @@ Teste de restauração — $(date -u +%Y-%m-%d)
   imagem da API: $API_IMAGE
   /health/ready: ${ready:-sem resposta}
   contagens:     $counts
-  anexos:        $total arquivos de process_files, article_files e project_photos, $missing sem arquivo no volume
+  anexos:        $total arquivos de process_files, article_files e project_photos, $missing faltando ou com tamanho diferente
   permissões:    $(echo "$perms" | tr '\n' ' ')(raiz e um arquivo; esperado 1000:1000 700 e 1000:1000 600)
   duração:       ${elapsed}s
   resultado:     $([ "$ok" = 1 ] && echo "OK" || echo "FALHOU")
 RESUMO
 
 if [ "$ok" != 1 ]; then
-  notify critical "teste de restauração do backup $(basename "$src") FALHOU (ready: ${ready:-sem resposta}; anexos sem arquivo: $missing)"
+  notify critical "teste de restauração do backup $(basename "$src") FALHOU (ready: ${ready:-sem resposta}; $counts; arquivos com problema: $missing)"
   exit 1
 fi
