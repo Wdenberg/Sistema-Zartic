@@ -2,8 +2,8 @@
 
 > Parte da especificação do Zartic 360°. O [`SPEC.md`](../../SPEC.md) traz o que vale para todos os módulos: atores e escopos (§2), requisitos não funcionais (§4), auditoria (§6), modelo geral de dados (§7), convenções da API (§8.1 a §8.3) e o índice dos módulos.
 >
-> **Código:** `apps/api/src/modules/catalog` e `projects` (a partir do B14). **IDs:** RF-100 a RF-199 e RN-100 a RN-199.
-> **Status:** RF-101 a RF-106 e RN-101 a RN-109 ✅ (B12); os demais 📋 especificados.
+> **Código:** `apps/api/src/modules/catalog` e `projects`. **IDs:** RF-100 a RF-199 e RN-100 a RN-199.
+> **Status:** RF-101 a RF-106 e RN-101 a RN-109 ✅ (B12); RF-120 a RF-127 e RN-120 a RN-133 ✅ (B14), menos fotos e exportações; os demais 📋 especificados.
 
 ---
 
@@ -129,6 +129,7 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 | RN-130 | Apagar: só projetos em `draft`, removendo itens, fotos (inclusive os arquivos) e exportações. Projetos `finalized` só podem ser **arquivados** (somem da lista padrão, filtro "arquivados") |
 | RN-131 | Edição com `revision`: divergência → 409 `REVISION_CONFLICT` |
 | RN-132 | Dados do cliente: nome obrigatório (1–180); endereço, contato, atenção e e-mail opcionais; quantidade de apartamentos, inteiro de 0 a 100.000. `customer_id` opcional vincula a um cliente cadastrado; os dados digitados ficam no projeto, mesmo que o cadastro do cliente mude |
+| RN-133 | Limite de **500 itens** por projeto |
 
 ### 4.4 Fotos
 | ID | Regra |
@@ -165,8 +166,8 @@ Convenções do `AGENTS.md` §4.3. Toda tabela tem `organization_id`, e toda FK 
 | `supplier_import_mappings` | `supplier_id`, `mapping jsonb` | PK (`organization_id`, `supplier_id`) |
 | `catalog_imports` | `supplier_id`, `status` (`previewed`/`applied`/`expired`), `file_name`, `preview jsonb`, `catalog_version`, `expires_at`, `applied_at?`, `created_by`, contagens | ix (`organization_id`, `created_at desc`) |
 | `project_number_counters` | `year`, `last_seq` | PK (`organization_id`, `year`) |
-| `projects` | `number_year`, `number_seq`, `name`, `customer_id?`, `customer_name`, `customer_address?`, `customer_contact?`, `customer_attention?`, `customer_email?`, `apartments_count?`, `notes?`, `status` (`draft`/`finalized`), `archived_at?`, `revision`, `created_by` | uq (`organization_id`, `number_year`, `number_seq`); ix (`organization_id`, `updated_at desc`); ck status |
-| `project_items` | `project_id`, `product_id`, `supplier_offer_id?`, `supplier_id`, snapshots (`product_name`, `product_code`, `brand`, `category_id`, `category_name`, `category_sort`, `supplier_name`, `supplier_code`), `quantity`, `catalog_unit_price`, `unit_price`, `price_overridden`, `included_gold`, `included_premium`, `total_gold`, `total_premium` (geradas), `sort_order` | uq (`organization_id`, `project_id`, `product_id`); ck `quantity between 1 and 100000`; ck `included_gold or included_premium`; ck preços `>= 0` |
+| `projects` | `number_year`, `number_seq`, `name`, `customer_id?`, `customer_name`, `customer_address?`, `customer_contact?`, `customer_attention?`, `customer_email?`, `apartments_count?`, `notes?`, `status` (`draft`/`finalized`), `archived_at?`, `revision`, `created_by` | uq (`organization_id`, `number_year`, `number_seq`); ix (`organization_id`, `updated_at`, `id`); ck status; ck arquivado só se finalizado (RN-130); ck `apartments_count` |
+| `project_items` | `project_id`, `product_id`, `supplier_offer_id?`, `supplier_id`, snapshots (`product_name`, `product_code`, `brand`, `category_id`, `category_name`, `category_sort`, `supplier_name`, `supplier_code`), `quantity`, `catalog_unit_price`, `unit_price`, `price_overridden`, `included_gold`, `included_premium`, `total_gold`, `total_premium` (geradas), `sort_order` | uq (`organization_id`, `project_id`, `product_id`); ck `quantity between 1 and 100000`; ck `included_gold or included_premium`; ck preços `>= 0`; ck `price_overridden` = preços diferentes |
 | `project_photos` | `project_id`, `object_key`, `thumb_key`, `file_name`, `mime`, `size_bytes`, `width`, `height`, `include_in_proposal`, `sort_order`, `uploaded_by` | ix (`project_id`, `sort_order`); ck tipo e tamanho |
 | `project_exports` | `project_id`, `tier` (`gold`/`premium`/`internal`), `format` (`pdf`/`xlsx`), `document_number`, `project_revision`, `created_by`, `created_at` | ix (`project_id`, `created_at desc`) |
 
@@ -218,14 +219,36 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 ### 6.2 Projetos
 | Método e caminho | Escopo | Observações |
 |---|---|---|
-| `GET /api/projects` | `projects:view` | `q`, `status`, `archived`, `limit`, `cursor` → resumo com `number` (`2026-001`), subtotais em centavos |
-| `POST /api/projects` | `projects:edit` | Dados do cliente → 201 com `number` |
-| `GET /api/projects/{id}` | `projects:view` | Completo: itens agrupados, subtotais, fotos (metadados), exportações |
-| `PUT /api/projects/{id}` | `projects:edit` | `{ revision, customer: {...}, items: [{ productId, supplierOfferId, quantity, unitPriceCents?, includedGold, includedPremium }] }`. Substitui a lista de itens, preservando os snapshots dos itens que continuam (RN-125) |
-| `GET /api/projects/product-search` | `projects:edit` | `q`, `categoryId`, `limit`, `cursor`: produtos ativos com ofertas ativas, indicando a mais barata |
-| `POST /api/projects/{id}/refresh-prices` | `projects:edit` | `{ revision }` → itens alterados e itens sem oferta ativa |
-| `POST /api/projects/{id}/finalize` · `/reopen` | `projects:edit` | `reopen` exige `{ revision, reason }` |
-| `POST /api/projects/{id}/archive` · `DELETE /api/projects/{id}` | `projects:edit` | `DELETE` só para `draft` (422 caso contrário) |
+| `GET /api/projects` ✅ | `projects:view` | `q`, `status`, `archived`, `limit`, `cursor` → resumo com `number` (`2026-001`), subtotais em centavos |
+| `POST /api/projects` ✅ | `projects:edit` | `{ name, customer: {...}, notes? }` → 201 com `number`, sem itens |
+| `GET /api/projects/{id}` ✅ | `projects:view` | Completo: itens agrupados e subtotais. Fotos (metadados) entram no B15 e exportações no B16 |
+| `PUT /api/projects/{id}` ✅ | `projects:edit` | `{ revision, name, customer: {...}, notes?, items: [{ productId, supplierOfferId?, quantity, unitPriceCents?, includedGold, includedPremium }] }`. Substitui a lista de itens, preservando os snapshots dos itens que continuam (RN-125) |
+| `GET /api/projects/product-search` ✅ | `projects:edit` | `q`, `categoryId`, `limit`, `cursor`: produtos ativos com ofertas ativas, indicando a mais barata |
+| `POST /api/projects/{id}/refresh-prices` ✅ | `projects:edit` | `{ revision }` → itens alterados e itens sem oferta ativa |
+| `POST /api/projects/{id}/finalize` · `/reopen` ✅ | `projects:edit` | `reopen` exige `{ revision, reason }` |
+| `POST /api/projects/{id}/archive` · `DELETE /api/projects/{id}` ✅ | `projects:edit` | `DELETE` só para `draft` (422 caso contrário) |
+
+**Contratos dos projetos (B14):**
+- `ProjectSummary` = `{ id, number, name, customerName, status, archivedAt, subtotalGoldCents, subtotalPremiumCents, revision, createdAt, updatedAt }`.
+- `Project` = os campos do resumo, sem `customerName`, mais `customer: { customerId, name, address, contact, attention, email, apartmentsCount }`, `notes` e `groups: [{ categoryId, categoryName, items: ProjectItem[] }]`.
+- `ProjectItem` = `{ id, productId, productName, productCode, brand, supplierOfferId, supplierId, supplierName, supplierCode, quantity, catalogUnitPriceCents, unitPriceCents, priceOverridden, includedGold, includedPremium, totalGoldCents, totalPremiumCents, sortOrder }`.
+- `refresh-prices` → `{ project, changed: [{ productId, productName, oldCatalogUnitPriceCents, catalogUnitPriceCents, oldUnitPriceCents, unitPriceCents }], unavailable: [{ productId, productName, supplierName }] }`.
+- `product-search` → `{ items: [{ productId, name, brand, manufacturerCode, categoryId, categoryName, cheapestOfferId, offers: [{ offerId, supplierId, supplierName, supplierCode, priceCents }] }], nextCursor }`.
+- As outras escritas respondem o `Project` completo; `DELETE`, 204.
+
+**Regras detalhadas dos projetos (B14):**
+- **Limites:** `name` do projeto e do cliente de 1 a 180; `address` ≤ 300; `contact` e `attention` ≤ 120; `email` ≤ 254, em formato válido; `notes` ≤ 2000. Campo desconhecido → 400, inclusive total enviado pelo cliente. Texto opcional ausente ou vazio vira `null`, também no `PUT`, que substitui tudo.
+- **Número:** o ano é o do fuso da empresa (`AUVO_TIMEZONE`), não o UTC. O contador avança na transação da criação: se ela falha, o número não se perde.
+- **Item que continua:** mesmo produto, com a mesma oferta ou sem `supplierOfferId`. Mantém a cópia congelada, mesmo que a oferta, o produto ou o fornecedor tenham sido desativados. Mudam só quantidade, pacotes, preço usado e posição.
+- **Inclusão:** produto novo ou troca de fornecedor. Exige oferta, produto e fornecedor ativos; senão, 400 em `body.items.N.productId` (produto sem nenhuma oferta disponível) ou `body.items.N.supplierOfferId`. Categoria desativada não impede. `productCode` é o código do fabricante.
+- **Preço:** `unitPriceCents` ausente = o preço de catálogo congelado do item. Para manter um preço editado, ele precisa ser enviado. `priceOverridden` é sempre "preço usado diferente do de catálogo", conferido também pelo banco.
+- **Atualizar preços:** muda só preços, nunca nomes, categoria ou fornecedor. Um preço editado que fica igual ao novo preço de catálogo deixa de contar como editado. Item sem oferta ativa não muda. Sem nenhuma mudança, nada é gravado.
+- **Total acima de R$ 999.999.999.999,99** em um pacote → 400 no `PUT` e 422 na atualização de preços.
+- **Ordem:** `sortOrder` é a posição na lista enviada. No `GET`, as categorias seguem a ordem congelada no item, e os itens, o `sortOrder`.
+- **Status:** ação que não cabe no status atual → 422. Finalizar um projeto sem itens é permitido. Arquivar exige projeto finalizado e não arquivado. Reabrir um projeto arquivado também o desarquiva: é o caminho de volta.
+- **Lista:** `archived` ausente ou `false` esconde os arquivados; `true` mostra só eles. `q` acha parte do nome do projeto ou do cliente, sem maiúsculas nem acentos, e parte do número.
+- **Busca de produtos:** lista plana e paginada, na ordem da categoria principal e do nome; a tela agrupa por `categoryId`. `q` olha nome, marca, código do fabricante, EAN e código nas ofertas ativas. `categoryId` vale para qualquer categoria do produto.
+- **Sem mudança real** no `PUT`, nada é gravado e a `revision` não muda.
 
 ### 6.3 Fotos
 | Método e caminho | Escopo | Observações |
@@ -244,6 +267,8 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 
 ### 6.5 Auditoria
 Já gravadas (B12): as ações de `supplier`, `category`, `product` e `offer`. Desativar e reativar entram como `updated`. Mudar o preço grava `offer.price_changed`; mudar outro campo da oferta, `offer.updated`; os dois na mesma chamada, os dois eventos.
+
+Já gravadas (B14): as ações de `project`, menos fotos e exportação. `project.updated` traz os campos alterados, os subtotais e quantos itens entraram, mudaram e saíram. Endereço, contato, atenção, e-mail e observações entram só pelo nome do campo, sem o valor. Cada preço editado na gravação gera um `project.item_price_overridden`.
 
 Lista completa: `supplier.created/updated`, `category.created/updated`, `product.created/updated`, `offer.created/updated`, `offer.price_changed`, `catalog.import_previewed`, `catalog.import_applied`, `project.created`, `project.updated`, `project.item_price_overridden`, `project.prices_refreshed`, `project.finalized`, `project.reopened`, `project.archived`, `project.deleted`, `project.photo_uploaded`, `project.photo_deleted`, `project.exported`.
 

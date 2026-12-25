@@ -1,0 +1,196 @@
+import { z } from 'zod';
+import { centsSchema, totalCentsSchema } from '../../shared/money.js';
+import { cursorSchema, limitSchema } from '../../shared/pagination.js';
+
+/** Projetos (docs/spec/catalogo-projetos.md, §6.2). */
+
+/** RN-133. */
+export const MAX_ITEMS = 500;
+export const MAX_QUANTITY = 100_000;
+
+const tooLong = (max: number) => `Use no máximo ${max} caracteres.`;
+const required = (max: number) => z.string().trim().min(1, 'Preencha este campo.').max(max, tooLong(max));
+/** Texto opcional: ausente, `null` ou vazio = sem valor. */
+const optional = (max: number) => z.string().trim().max(max, tooLong(max)).nullish().transform((v) => v || null);
+const revisionSchema = z.number().int().min(1).max(2_147_483_647);
+const statusSchema = z.enum(['draft', 'finalized']);
+
+export const idParamsSchema = z.object({ id: z.uuid() });
+
+// ───────────────────────────── entrada ─────────────────────────────
+
+/** RN-132: ficam no projeto, mesmo que o cadastro do cliente mude. */
+const customerBodySchema = z
+  .strictObject({
+    /** Vínculo opcional com um cliente cadastrado. */
+    customerId: z.uuid().nullish().transform((v) => v ?? null),
+    name: required(180),
+    address: optional(300),
+    contact: optional(120),
+    attention: optional(120),
+    email: optional(254).refine((v) => v === null || z.email().safeParse(v).success, 'Informe um e-mail válido.'),
+    apartmentsCount: z.number().int().min(0).max(100_000).nullish().transform((v) => v ?? null),
+  })
+  .meta({ id: 'ProjectCustomerRequest' });
+
+const projectFields = { name: required(180), customer: customerBodySchema, notes: optional(2000) };
+
+export const createProjectBodySchema = z.strictObject(projectFields).meta({ id: 'CreateProjectRequest' });
+export type CreateProjectInput = z.output<typeof createProjectBodySchema>;
+
+const itemBodySchema = z
+  .strictObject({
+    productId: z.uuid(),
+    /** Ausente: mantém a do item, ou, em item novo, usa a ativa mais barata. */
+    supplierOfferId: z.uuid().optional(),
+    quantity: z.number().int('Use uma quantidade inteira.').min(1, 'A quantidade mínima é 1.').max(MAX_QUANTITY, 'A quantidade máxima é 100.000.'),
+    /** Ausente: o preço de catálogo do item. */
+    unitPriceCents: centsSchema.optional(),
+    includedGold: z.boolean(),
+    includedPremium: z.boolean(),
+  })
+  .refine((item) => item.includedGold || item.includedPremium, { path: ['includedGold'], message: 'Escolha Gold, Premium ou os dois.' })
+  .meta({ id: 'ProjectItemRequest' });
+
+export const updateProjectBodySchema = z
+  .strictObject({ revision: revisionSchema, ...projectFields, items: z.array(itemBodySchema).max(MAX_ITEMS, `Use no máximo ${MAX_ITEMS} itens por projeto.`) })
+  .superRefine((body, ctx) => {
+    const seen = new Set<string>();
+    body.items.forEach((item, index) => {
+      if (seen.has(item.productId)) ctx.addIssue({ code: 'custom', path: ['items', index, 'productId'], message: 'Um produto aparece no máximo uma vez no projeto.' });
+      seen.add(item.productId);
+    });
+  })
+  .meta({ id: 'UpdateProjectRequest' });
+export type UpdateProjectInput = z.output<typeof updateProjectBodySchema>;
+
+export const revisionBodySchema = z.strictObject({ revision: revisionSchema }).meta({ id: 'ProjectRevisionRequest' });
+export const reopenBodySchema = z
+  .strictObject({ revision: revisionSchema, reason: z.string().trim().min(10, 'Explique o motivo em ao menos 10 caracteres.').max(500, tooLong(500)) })
+  .meta({ id: 'ReopenProjectRequest' });
+
+const searchQuery = z.string().trim().max(120, tooLong(120)).optional();
+
+export const listProjectsQuerySchema = z.object({
+  /** Parte do nome, do cliente (sem diferenciar maiúsculas nem acentos) ou do número (`2026-001`). */
+  q: searchQuery,
+  status: statusSchema.optional(),
+  /** `true`: só os arquivados. Padrão: só os não arquivados. */
+  archived: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  limit: limitSchema,
+  cursor: cursorSchema.optional(),
+});
+export type ListProjectsQuery = z.output<typeof listProjectsQuerySchema>;
+
+export const productSearchQuerySchema = z.object({
+  /** Parte do nome, da marca, do código do fabricante, do EAN ou do código no fornecedor. */
+  q: searchQuery,
+  /** Qualquer categoria do produto, não só a principal. */
+  categoryId: z.uuid().optional(),
+  limit: limitSchema,
+  cursor: cursorSchema.optional(),
+});
+export type ProductSearchQuery = z.output<typeof productSearchQuerySchema>;
+
+// ───────────────────────────── saída ─────────────────────────────
+
+const summaryFields = {
+  id: z.uuid(),
+  /** `2026-001` (RN-120). */
+  number: z.string(),
+  name: z.string(),
+  status: statusSchema,
+  archivedAt: z.iso.datetime().nullable(),
+  subtotalGoldCents: totalCentsSchema,
+  subtotalPremiumCents: totalCentsSchema,
+  revision: z.number().int(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+};
+
+export const projectSummarySchema = z.object({ ...summaryFields, customerName: z.string() }).meta({ id: 'ProjectSummary' });
+export type ProjectSummaryDto = z.infer<typeof projectSummarySchema>;
+export const projectListSchema = z.object({ items: z.array(projectSummarySchema), nextCursor: z.string().nullable() }).meta({ id: 'ProjectList' });
+
+export const projectItemSchema = z
+  .object({
+    id: z.uuid(),
+    productId: z.uuid(),
+    productName: z.string(),
+    productCode: z.string().nullable(),
+    brand: z.string().nullable(),
+    supplierOfferId: z.uuid().nullable(),
+    supplierId: z.uuid(),
+    supplierName: z.string(),
+    supplierCode: z.string(),
+    quantity: z.number().int(),
+    /** Preço da oferta quando o item foi incluído ou os preços foram atualizados (RN-125). */
+    catalogUnitPriceCents: centsSchema,
+    unitPriceCents: centsSchema,
+    priceOverridden: z.boolean(),
+    includedGold: z.boolean(),
+    includedPremium: z.boolean(),
+    totalGoldCents: totalCentsSchema,
+    totalPremiumCents: totalCentsSchema,
+    sortOrder: z.number().int(),
+  })
+  .meta({ id: 'ProjectItem' });
+export type ProjectItemDto = z.infer<typeof projectItemSchema>;
+
+export const projectSchema = z
+  .object({
+    ...summaryFields,
+    customer: z.object({
+      customerId: z.uuid().nullable(),
+      name: z.string(),
+      address: z.string().nullable(),
+      contact: z.string().nullable(),
+      attention: z.string().nullable(),
+      email: z.string().nullable(),
+      apartmentsCount: z.number().int().nullable(),
+    }),
+    notes: z.string().nullable(),
+    /** Itens pela categoria principal, na ordem das categorias. */
+    groups: z.array(z.object({ categoryId: z.uuid(), categoryName: z.string(), items: z.array(projectItemSchema) })),
+  })
+  .meta({ id: 'Project' });
+export type ProjectDto = z.infer<typeof projectSchema>;
+
+export const refreshResultSchema = z
+  .object({
+    project: projectSchema,
+    changed: z.array(
+      z.object({
+        productId: z.uuid(),
+        productName: z.string(),
+        oldCatalogUnitPriceCents: centsSchema,
+        catalogUnitPriceCents: centsSchema,
+        oldUnitPriceCents: centsSchema,
+        unitPriceCents: centsSchema,
+      }),
+    ),
+    /** Sem oferta ativa: o preço ficou como estava. */
+    unavailable: z.array(z.object({ productId: z.uuid(), productName: z.string(), supplierName: z.string() })),
+  })
+  .meta({ id: 'ProjectPricesRefresh' });
+export type RefreshResultDto = z.infer<typeof refreshResultSchema>;
+
+export const productSearchSchema = z
+  .object({
+    items: z.array(
+      z.object({
+        productId: z.uuid(),
+        name: z.string(),
+        brand: z.string().nullable(),
+        manufacturerCode: z.string().nullable(),
+        categoryId: z.uuid(),
+        categoryName: z.string(),
+        cheapestOfferId: z.uuid(),
+        /** Só as ativas, da mais barata para a mais cara. */
+        offers: z.array(z.object({ offerId: z.uuid(), supplierId: z.uuid(), supplierName: z.string(), supplierCode: z.string(), priceCents: centsSchema })),
+      }),
+    ),
+    nextCursor: z.string().nullable(),
+  })
+  .meta({ id: 'ProjectProductSearch' });
+export type ProductSearchDto = z.infer<typeof productSearchSchema>;

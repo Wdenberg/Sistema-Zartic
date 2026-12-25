@@ -4752,6 +4752,1027 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar projetos
+         * @description Do atualizado por último para o mais antigo. `q` busca parte do nome, do cliente ou do número. Os arquivados só vêm com `archived=true`. Valores em centavos. Paginação por cursor.
+         *
+         *     **Escopos exigidos (todos):** `projects:view`
+         */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    status?: "draft" | "finalized";
+                    archived?: "true" | "false";
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectList"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Criar projeto
+         * @description Nasce em rascunho e sem itens, com o próximo número do ano (`2026-001`). O número nunca é reutilizado.
+         *
+         *     **Escopos exigidos (todos):** `projects:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateProjectRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/product-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar produtos para o projeto
+         * @description Só produtos ativos com oferta ativa de fornecedor ativo, na ordem da categoria principal e do nome: os da mesma categoria vêm juntos. `cheapestOfferId` é a oferta sugerida. Não exige acesso ao catálogo. Paginação por cursor.
+         *
+         *     **Escopos exigidos (todos):** `projects:edit`
+         */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    categoryId?: string;
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectProductSearch"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar projeto
+         * @description Dados, itens agrupados pela categoria principal e subtotais Gold e Premium.
+         *
+         *     **Escopos exigidos (todos):** `projects:view`
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /**
+         * Salvar projeto e itens
+         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só em rascunho (422). Substitui os dados e a lista de itens, na ordem enviada; campo opcional ausente fica vazio. O item que continua mantém os dados e o preço de catálogo da inclusão. Item novo, ou com outro fornecedor, copia a oferta escolhida ou a ativa mais barata. Os totais são calculados pelo servidor.
+         *
+         *     **Escopos exigidos (todos):** `projects:edit`
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateProjectRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Apagar rascunho
+         * @description Definitivo, com os itens. Projeto finalizado → 422. Sem corpo: envie sem `Content-Type`.
+         *
+         *     **Escopos exigidos (todos):** `projects:edit`
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Projeto apagado. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/refresh-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Atualizar preços pelo catálogo
+         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só em rascunho (422). Preço editado é mantido. Item sem oferta ativa não muda e volta em `unavailable`.
+         *
+         *     **Escopos exigidos (todos):** `projects:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectRevisionRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectPricesRefresh"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finalizar projeto
+         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Dados e itens ficam somente leitura.
+         *
+         *     **Escopos exigidos (todos):** `projects:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectRevisionRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reabrir projeto finalizado
+         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Exige justificativa, que vai para a auditoria. Projeto arquivado volta para a lista.
+         *
+         *     **Escopos exigidos (todos):** `projects:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReopenProjectRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Arquivar projeto finalizado
+         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Sai da lista padrão. Para trazer de volta, reabra.
+         *
+         *     **Escopos exigidos (todos):** `projects:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProjectRevisionRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recruitment": {
         parameters: {
             query?: never;
@@ -8138,6 +9159,162 @@ export interface components {
             notes?: string;
             reason?: string;
         };
+        ProjectCustomerRequestInput: {
+            customerId?: string | null;
+            name: string;
+            address?: string | null;
+            contact?: string | null;
+            attention?: string | null;
+            email?: string | null;
+            apartmentsCount?: number | null;
+        };
+        CreateProjectRequestInput: {
+            name: string;
+            customer: components["schemas"]["ProjectCustomerRequestInput"];
+            notes?: string | null;
+        };
+        ProjectItemRequestInput: {
+            /** Format: uuid */
+            productId: string;
+            /** Format: uuid */
+            supplierOfferId?: string;
+            quantity: number;
+            unitPriceCents?: number;
+            includedGold: boolean;
+            includedPremium: boolean;
+        };
+        UpdateProjectRequestInput: {
+            revision: number;
+            name: string;
+            customer: components["schemas"]["ProjectCustomerRequestInput"];
+            notes?: string | null;
+            items: components["schemas"]["ProjectItemRequestInput"][];
+        };
+        ProjectRevisionRequestInput: {
+            revision: number;
+        };
+        ReopenProjectRequestInput: {
+            revision: number;
+            reason: string;
+        };
+        ProjectSummaryInput: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            name: string;
+            /** @enum {string} */
+            status: "draft" | "finalized";
+            archivedAt: string | null;
+            subtotalGoldCents: number;
+            subtotalPremiumCents: number;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            customerName: string;
+        };
+        ProjectListInput: {
+            items: components["schemas"]["ProjectSummaryInput"][];
+            nextCursor: string | null;
+        };
+        ProjectItemInput: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            productId: string;
+            productName: string;
+            productCode: string | null;
+            brand: string | null;
+            supplierOfferId: string | null;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            supplierCode: string;
+            quantity: number;
+            catalogUnitPriceCents: number;
+            unitPriceCents: number;
+            priceOverridden: boolean;
+            includedGold: boolean;
+            includedPremium: boolean;
+            totalGoldCents: number;
+            totalPremiumCents: number;
+            sortOrder: number;
+        };
+        ProjectInput: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            name: string;
+            /** @enum {string} */
+            status: "draft" | "finalized";
+            archivedAt: string | null;
+            subtotalGoldCents: number;
+            subtotalPremiumCents: number;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            customer: {
+                customerId: string | null;
+                name: string;
+                address: string | null;
+                contact: string | null;
+                attention: string | null;
+                email: string | null;
+                apartmentsCount: number | null;
+            };
+            notes: string | null;
+            groups: {
+                /** Format: uuid */
+                categoryId: string;
+                categoryName: string;
+                items: components["schemas"]["ProjectItemInput"][];
+            }[];
+        };
+        ProjectPricesRefreshInput: {
+            project: components["schemas"]["ProjectInput"];
+            changed: {
+                /** Format: uuid */
+                productId: string;
+                productName: string;
+                oldCatalogUnitPriceCents: number;
+                catalogUnitPriceCents: number;
+                oldUnitPriceCents: number;
+                unitPriceCents: number;
+            }[];
+            unavailable: {
+                /** Format: uuid */
+                productId: string;
+                productName: string;
+                supplierName: string;
+            }[];
+        };
+        ProjectProductSearchInput: {
+            items: {
+                /** Format: uuid */
+                productId: string;
+                name: string;
+                brand: string | null;
+                manufacturerCode: string | null;
+                /** Format: uuid */
+                categoryId: string;
+                categoryName: string;
+                /** Format: uuid */
+                cheapestOfferId: string;
+                offers: {
+                    /** Format: uuid */
+                    offerId: string;
+                    /** Format: uuid */
+                    supplierId: string;
+                    supplierName: string;
+                    supplierCode: string;
+                    priceCents: number;
+                }[];
+            }[];
+            nextCursor: string | null;
+        };
         QuestionnaireSummaryInput: {
             id: string;
             title: string;
@@ -9569,6 +10746,162 @@ export interface components {
             hours?: number;
             notes?: string;
             reason?: string;
+        };
+        ProjectCustomerRequest: {
+            customerId: unknown;
+            name: string;
+            address: unknown;
+            contact: unknown;
+            attention: unknown;
+            email: unknown;
+            apartmentsCount: unknown;
+        };
+        CreateProjectRequest: {
+            name: string;
+            customer: components["schemas"]["ProjectCustomerRequest"];
+            notes: unknown;
+        };
+        ProjectItemRequest: {
+            /** Format: uuid */
+            productId: string;
+            /** Format: uuid */
+            supplierOfferId?: string;
+            quantity: number;
+            unitPriceCents?: number;
+            includedGold: boolean;
+            includedPremium: boolean;
+        };
+        UpdateProjectRequest: {
+            revision: number;
+            name: string;
+            customer: components["schemas"]["ProjectCustomerRequest"];
+            notes: unknown;
+            items: components["schemas"]["ProjectItemRequest"][];
+        };
+        ProjectRevisionRequest: {
+            revision: number;
+        };
+        ReopenProjectRequest: {
+            revision: number;
+            reason: string;
+        };
+        ProjectSummary: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            name: string;
+            /** @enum {string} */
+            status: "draft" | "finalized";
+            archivedAt: string | null;
+            subtotalGoldCents: number;
+            subtotalPremiumCents: number;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            customerName: string;
+        };
+        ProjectList: {
+            items: components["schemas"]["ProjectSummary"][];
+            nextCursor: string | null;
+        };
+        ProjectItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            productId: string;
+            productName: string;
+            productCode: string | null;
+            brand: string | null;
+            supplierOfferId: string | null;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            supplierCode: string;
+            quantity: number;
+            catalogUnitPriceCents: number;
+            unitPriceCents: number;
+            priceOverridden: boolean;
+            includedGold: boolean;
+            includedPremium: boolean;
+            totalGoldCents: number;
+            totalPremiumCents: number;
+            sortOrder: number;
+        };
+        Project: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            name: string;
+            /** @enum {string} */
+            status: "draft" | "finalized";
+            archivedAt: string | null;
+            subtotalGoldCents: number;
+            subtotalPremiumCents: number;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            customer: {
+                customerId: string | null;
+                name: string;
+                address: string | null;
+                contact: string | null;
+                attention: string | null;
+                email: string | null;
+                apartmentsCount: number | null;
+            };
+            notes: string | null;
+            groups: {
+                /** Format: uuid */
+                categoryId: string;
+                categoryName: string;
+                items: components["schemas"]["ProjectItem"][];
+            }[];
+        };
+        ProjectPricesRefresh: {
+            project: components["schemas"]["Project"];
+            changed: {
+                /** Format: uuid */
+                productId: string;
+                productName: string;
+                oldCatalogUnitPriceCents: number;
+                catalogUnitPriceCents: number;
+                oldUnitPriceCents: number;
+                unitPriceCents: number;
+            }[];
+            unavailable: {
+                /** Format: uuid */
+                productId: string;
+                productName: string;
+                supplierName: string;
+            }[];
+        };
+        ProjectProductSearch: {
+            items: {
+                /** Format: uuid */
+                productId: string;
+                name: string;
+                brand: string | null;
+                manufacturerCode: string | null;
+                /** Format: uuid */
+                categoryId: string;
+                categoryName: string;
+                /** Format: uuid */
+                cheapestOfferId: string;
+                offers: {
+                    /** Format: uuid */
+                    offerId: string;
+                    /** Format: uuid */
+                    supplierId: string;
+                    supplierName: string;
+                    supplierCode: string;
+                    priceCents: number;
+                }[];
+            }[];
+            nextCursor: string | null;
         };
         QuestionnaireSummary: {
             id: string;

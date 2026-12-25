@@ -8,6 +8,7 @@ import type { AppModule } from './module.js';
 import { operationsModule } from './operations/operations.module.js';
 import { overviewModule } from './overview/overview.module.js';
 import { processesModule } from './processes/processes.module.js';
+import { projectsModule } from './projects/projects.module.js';
 import { recruitmentModule } from './recruitment/recruitment.module.js';
 import { reportsModule } from './reports/reports.module.js';
 import { serviceAccountsModule } from './service-accounts/service-accounts.module.js';
@@ -28,6 +29,7 @@ export const appModules: readonly AppModule[] = [
   operationsModule,
   overviewModule,
   processesModule,
+  projectsModule,
   recruitmentModule,
   reportsModule,
   serviceAccountsModule,

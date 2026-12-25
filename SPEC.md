@@ -23,7 +23,7 @@ A especificação tem dois níveis. Este arquivo traz o que vale para todos os m
 | Processos e anexos | [processos.md](docs/spec/processos.md) | `processes` | RF-50 a RF-59 | RN-40 a RN-49 |
 | Recrutamento | [recrutamento.md](docs/spec/recrutamento.md) | `recruitment` | RF-60 a RF-69 | RN-50 a RN-59 |
 | Artigos e visão geral | [artigos-visao-geral.md](docs/spec/artigos-visao-geral.md) | `articles`, `overview` | RF-70 a RF-79 | RN-80 a RN-89 |
-| Catálogo e Projetos | [catalogo-projetos.md](docs/spec/catalogo-projetos.md) | `catalog`; `projects` (a partir do B14) | RF-100 a RF-199 | RN-100 a RN-199 |
+| Catálogo e Projetos | [catalogo-projetos.md](docs/spec/catalogo-projetos.md) | `catalog`, `projects` | RF-100 a RF-199 | RN-100 a RN-199 |
 | Plataforma (este arquivo, §3.7 e §4) | — | `app.ts`, `infra/` | RF-90 a RF-99 | RNF-01 em diante |
 
 - **IDs novos:** o próximo número livre da faixa do módulo. IDs nunca são reutilizados. Faixa esgotada: reserve outra faixa livre nesta tabela, no mesmo PR. RNF ficam sempre neste arquivo.
@@ -235,6 +235,12 @@ erDiagram
   products ||--o{ supplier_offers : "ofertado por"
   suppliers ||--o{ supplier_offers : oferece
   supplier_offers ||--o{ offer_price_history : "histórico de preço"
+  organizations ||--o{ projects : monta
+  organizations ||--o{ project_number_counters : numera
+  customers |o--o{ projects : "vínculo opcional"
+  projects ||--o{ project_items : itens
+  products ||--o{ project_items : "incluído em"
+  supplier_offers |o--o{ project_items : "preço congelado de"
 ```
 
 As tabelas de cada módulo, com colunas, restrições e origem no D1, ficam no arquivo dele, na seção **Modelo de dados** (antes, §7.1 Identidade e §7.2 Negócio).
