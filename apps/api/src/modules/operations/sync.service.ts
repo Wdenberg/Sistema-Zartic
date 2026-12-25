@@ -143,6 +143,6 @@ export class SyncService {
    * lê o histórico do cliente antes do período, então uma competência antiga também muda os relatórios seguintes.
    */
   private async bumpReportData(organizationId: string) {
-    await this.cache.set(CacheKeys.reportDataVersion(organizationId), randomUUID(), CacheTtl.reportDataVersion);
+    await this.cache.set(CacheKeys.reportDataVersion(organizationId), randomUUID(), CacheTtl.reportDataVersion, { retry: true });
   }
 }

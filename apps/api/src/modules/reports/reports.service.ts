@@ -132,7 +132,7 @@ export class ReportsService {
   }
 
   private async bumpCustomerVersion(org: string, customerId: string) {
-    await this.cache.set(CacheKeys.reportCustomerVersion(org, customerId), randomUUID(), CacheTtl.reportCustomerVersion);
+    await this.cache.set(CacheKeys.reportCustomerVersion(org, customerId), randomUUID(), CacheTtl.reportCustomerVersion, { retry: true });
   }
 
   private async build(org: string, customerId: string, query: ReportQuery, months: string[]): Promise<ReportDto> {

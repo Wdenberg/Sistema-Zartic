@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getOrSet, MemoryCache } from './cache.js';
+import type { Redis } from 'ioredis';
+import { getOrSet, MemoryCache, RedisCache } from './cache.js';
 
 describe('MemoryCache', () => {
   it('expira pelo TTL usando o relógio injetado', async () => {
@@ -38,5 +39,55 @@ describe('getOrSet', () => {
     await getOrSet(cache, 'k', 60, load);
     await getOrSet(cache, 'k', 60, load);
     expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('RedisCache com o Redis fora do ar', () => {
+  function setup() {
+    const store = new Map<string, string>();
+    const state = { down: false, now: 0 };
+    const run = <T>(fn: () => T) => (state.down ? Promise.reject(new Error('down')) : Promise.resolve(fn()));
+    const redis = {
+      get: (k: string) => run(() => store.get(k) ?? null),
+      set: (k: string, v: string) => run(() => void store.set(k, v)),
+      del: (...keys: string[]) => run(() => keys.forEach((k) => store.delete(k))),
+      ping: () => run(() => 'PONG'),
+    } as unknown as Redis;
+    return { store, state, cache: new RedisCache(redis, { warn: () => {} }, '', () => state.now) };
+  }
+
+  it('a revogação vale na hora e chega ao Redis quando ele volta', async () => {
+    const { store, state, cache } = setup();
+    state.down = true;
+    await cache.set('revogada', true, 900, { retry: true });
+    expect(await cache.get('revogada')).toBe(true);
+    state.down = false;
+    await cache.get('outra');
+    await vi.waitFor(() => expect(store.get('revogada')).toBe('true'));
+  });
+
+  it('a invalidação não deixa o valor antigo voltar', async () => {
+    const { store, state, cache } = setup();
+    await cache.set('principal', 'antigo', 60);
+    state.down = true;
+    await cache.del('principal');
+    state.down = false;
+    expect(await cache.get('principal')).toBeUndefined();
+    await cache.set('principal', 'novo', 60);
+    expect(await cache.get('principal')).toBe('novo');
+    expect(store.get('principal')).toBe('"novo"');
+  });
+
+  it('valor comum não é guardado, e a marca vencida não vale nem é gravada', async () => {
+    const { store, state, cache } = setup();
+    state.down = true;
+    await cache.set('relatorio', 'x', 60);
+    await cache.set('revogada', true, 900, { retry: true });
+    state.now = 900_001;
+    state.down = false;
+    expect(await cache.get('relatorio')).toBeUndefined();
+    expect(await cache.get('revogada')).toBeUndefined();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(store.size).toBe(0);
   });
 });

@@ -56,6 +56,13 @@ fi
 helper="${BACKUP_HELPER_IMAGE:-node:22-slim}"
 docker image inspect "$helper" >/dev/null 2>&1 || docker pull "$helper"
 
+# O front no ar pode ter sido reprovado por engano (ex.: faltou CURL_OPTS=-k). Se agora passa, é um bom dist.previous.
+unapproved="$ZARTIC_ROOT/apps/web/dist/.nao-aprovado"
+if [ -e "$unapproved" ] && "$ZARTIC_ROOT/deploy/smoke-test.sh" ${SMOKE_URL:+"$SMOKE_URL"} >/dev/null 2>&1; then
+  log "o front atual, antes reprovado, passou no smoke test"
+  rm -f "$unapproved"
+fi
+
 log "implantação da versão $version"
 
 compose --profile app build api

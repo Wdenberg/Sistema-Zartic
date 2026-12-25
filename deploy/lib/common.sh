@@ -53,27 +53,29 @@ json_escape() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr '\n'
 # Canal de alerta da empresa: webhook (ALERT_WEBHOOK_URL, corpo JSON com "text" e "content": Slack, Google Chat,
 # Mattermost, Teams e Discord aceitam) e/ou e-mail (ALERT_EMAIL, pelo comando `mail` do servidor). Sempre registra no
 # syslog/journald (`logger -t zartic360`), mesmo sem canal configurado. Nunca derruba quem chama: NOTIFY_SENT=0 diz que
-# um canal configurado recusou o alerta, para quem puder tentar de novo.
+# há canal configurado e nenhum aceitou o alerta, para quem puder tentar de novo.
 # shellcheck disable=SC2034 # NOTIFY_SENT é lida por quem chama (disk-alert.sh)
 notify() {
-  NOTIFY_SENT=1
   local level="$1"; shift
+  local accepted=0
   local message host
   host="$(hostname)"
   message="[zartic360] [$level] $host: $*"
   local priority=user.info
   case "$level" in warning) priority=user.warning ;; critical) priority=user.crit ;; esac
   if command -v logger >/dev/null 2>&1; then logger -t zartic360 -p "$priority" -- "$message" || true; fi
-  printf '%s\n' "$message" >&2
+  printf '%s\n' "$message" >&2 || true
   if [ -n "${ALERT_WEBHOOK_URL:-}" ]; then
     local body
     body="$(printf '{"text":"%s","content":"%s"}' "$(json_escape "$message")" "$(json_escape "$message")")"
     curl -fsS -m 15 -H 'Content-Type: application/json' --data "$body" "$ALERT_WEBHOOK_URL" >/dev/null \
-      || { NOTIFY_SENT=0; printf 'falha ao enviar o alerta ao webhook\n' >&2; }
+      && accepted=1 || printf 'falha ao enviar o alerta ao webhook\n' >&2
   fi
   if [ -n "${ALERT_EMAIL:-}" ]; then
     printf '%s\n' "$message" | mail -s "[zartic360] $level" "$ALERT_EMAIL" \
-      || { NOTIFY_SENT=0; printf 'falha ao enviar o alerta por e-mail\n' >&2; }
+      && accepted=1 || printf 'falha ao enviar o alerta por e-mail\n' >&2
   fi
+  NOTIFY_SENT=1
+  if [ "$accepted" = 0 ] && [ -n "${ALERT_WEBHOOK_URL:-}${ALERT_EMAIL:-}" ]; then NOTIFY_SENT=0; fi
   return 0
 }

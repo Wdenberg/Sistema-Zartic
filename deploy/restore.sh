@@ -53,8 +53,37 @@ if [ "${RESTORE_CONFIRM:-}" != "$name" ]; then
 fi
 
 stage="preparação"
+# shellcheck disable=SC2016 # as variáveis são do contêiner
+psql_owner() { compose exec -T postgres sh -c 'psql -X -q -t -A -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"'; }
+
 # EXIT, e não ERR: o ERR não dispara quando a falha acontece dentro de uma função (compose).
-trap '[ $? = 0 ] || notify critical "restauração do backup $name PAROU em: $stage. Confira se a API está no ar e veja o DEVELOPER.md §7.7"' EXIT
+on_exit() {
+  local code=$?
+  trap - EXIT
+  trap '' HUP INT TERM
+  [ "$code" = 0 ] && return
+  # O terminal pode ter caído: nada aqui pode impedir o aviso.
+  set +e
+  if [ "$stage" = banco ]; then
+    # Interrompido aqui, o psql segue vivo no contêiner e ainda faria o COMMIT. Encerra e vê o que ficou: o banco
+    # restaurado ainda não tem os privilégios do zartic_app.
+    local swapped
+    swapped="$(psql_owner <<< "SELECT pg_terminate_backend(pid, 10000) FROM pg_stat_activity WHERE application_name = 'zartic-restore' \\g /dev/null
+      SELECT CASE WHEN to_regclass('public.users') IS NOT NULL AND has_table_privilege('zartic_app', 'public.users', 'SELECT') THEN 'nao' ELSE 'sim' END;" 2>/dev/null)"
+    case "$swapped" in
+      nao) stage="banco (nada foi alterado)" ;;
+      sim) stage="banco (JÁ TROCADO: não suba a API; rode de novo com RESTORE_SKIP_COPY=1)" ;;
+      *) stage="banco (não foi possível conferir se mudou: não suba a API; rode de novo com RESTORE_SKIP_COPY=1)" ;;
+    esac
+  fi
+  notify critical "restauração do backup $name PAROU em: $stage. Veja o DEVELOPER.md §7.7"
+  exit "$code"
+}
+trap on_exit EXIT
+# Ctrl+C, queda do SSH e kill também passam pelo aviso: sem isto, o $? do EXIT vale 0 numa saída por sinal.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 compose up -d --wait postgres redis
 compose --profile app stop api
@@ -67,7 +96,7 @@ else
   BACKUP_LOCAL_ONLY=1 "$ZARTIC_ROOT/deploy/backup.sh"
 fi
 
-stage="banco (nada foi alterado: a transação foi desfeita)"
+stage="banco"
 log "banco"
 # O COMMIT só sai se o pg_restore terminou bem, e "restaurado" só depois do COMMIT. A saída do psql não basta: com o
 # pg_restore interrompido no meio de uma tabela, ele desfaz tudo e termina com 0.
@@ -75,7 +104,7 @@ log "banco"
 result="$(compose exec -T postgres sh -c '
   { echo "SET client_min_messages = warning; BEGIN; DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION pg_database_owner;"
     if pg_restore --no-owner --no-privileges --file=-; then echo "COMMIT;"; printf "%s\n" "\\echo restaurado"; fi
-  } | psql -X -q -o /dev/null -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"' < "$src/db.dump")"
+  } | PGAPPNAME=zartic-restore psql -X -q -o /dev/null -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"' < "$src/db.dump")"
 [ "$result" = restaurado ] || die "o banco não foi restaurado"
 
 stage="arquivos (o banco já foi restaurado: rode de novo com RESTORE_SKIP_COPY=1)"
@@ -91,9 +120,7 @@ compose run --rm migrate
 stage="sessões e cache (banco e arquivos já foram restaurados)"
 log "sessões e cache"
 # O backup traz de volta sessões encerradas depois dele.
-# shellcheck disable=SC2016
-compose exec -T postgres sh -c 'psql -X -q -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"' \
-  <<< "UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'restored' WHERE revoked_at IS NULL;"
+psql_owner <<< "UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'restored' WHERE revoked_at IS NULL;"
 # Relatórios e permissões guardados são do banco de antes. Ficam só as marcas de sessão revogada e o limite de requisições.
 compose exec -T redis sh -c 'redis-cli --scan --pattern "zartic360:*" | grep -v -e ":session-revoked:" -e ":rl:" | xargs -r -n 200 redis-cli DEL >/dev/null'
 

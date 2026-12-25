@@ -42,13 +42,19 @@ fail() { reason="$*"; exit 1; }
 on_exit() {
   local code=$?
   trap - EXIT
+  trap '' HUP INT TERM
   [ "$code" = 0 ] && return
+  set +e
   notify critical "backup $stamp FALHOU: $reason"
   rm -rf "$partial"
   prune || true
   exit 1
 }
 trap on_exit EXIT
+# Ctrl+C, queda do SSH e kill também passam pelo aviso: sem isto, o $? do EXIT vale 0 numa saída por sinal.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
@@ -88,7 +94,7 @@ log "backup $stamp: $(du -sh "$BACKUP_DIR/$stamp" | cut -f1) em $BACKUP_DIR/$sta
 
 if [ "${BACKUP_LOCAL_ONLY:-}" = 1 ]; then exit 0; fi
 # Daqui em diante o backup local está pronto: cada falha tem o próprio aviso.
-trap - EXIT
+trap - EXIT HUP INT TERM
 prune || notify warning "backup $stamp feito, mas a limpeza dos antigos falhou"
 
 if [ -z "${BACKUP_REMOTE:-}" ]; then
@@ -112,18 +118,17 @@ at_destination() {
     sh -s -- "$@"
   fi
 }
-# shellcheck disable=SC2016 # os $1 e $2 são do sh do destino
-copy_out() {
-  at_destination "$remote_path" <<< '[ -f "$1/.zartic360-backups" ] || { echo "falta o arquivo $1/.zartic360-backups: NAS desmontado, ou destino ainda não preparado" >&2; exit 1; }' || return 1
-  rsync -a "$BACKUP_DIR/$stamp/" "${remote_host:+$remote_host:}$remote_path/.parcial-$stamp/" || return 1
-  at_destination "$remote_path" "$stamp" <<< 'mv "$1/.parcial-$2" "$1/$2"' || return 1
-}
-log "backup $stamp: cópia para $BACKUP_REMOTE"
-if ! copy_out; then
+copy_failed() {
   notify critical "backup $stamp feito, mas a cópia para fora do servidor FALHOU ($BACKUP_REMOTE)"
   exit 1
-fi
-if ! at_destination "$remote_path" "$RETENTION_DAYS" "$MIN_KEEP" < "$ZARTIC_ROOT/deploy/lib/prune-backups.sh"; then
-  notify warning "backup $stamp copiado, mas a limpeza dos antigos em $BACKUP_REMOTE falhou"
-fi
+}
+log "backup $stamp: cópia para $BACKUP_REMOTE"
+# shellcheck disable=SC2016 # o $1 é do sh do destino
+at_destination "$remote_path" <<< '[ -f "$1/.zartic360-backups" ] || { echo "falta o arquivo $1/.zartic360-backups: NAS desmontado, ou destino ainda não preparado" >&2; exit 1; }' || copy_failed
+# Antes da cópia: é a limpeza que abre espaço num destino cheio.
+at_destination "$remote_path" "$RETENTION_DAYS" "$MIN_KEEP" < "$ZARTIC_ROOT/deploy/lib/prune-backups.sh" \
+  || notify warning "a limpeza dos backups antigos em $BACKUP_REMOTE falhou"
+rsync -a "$BACKUP_DIR/$stamp/" "${remote_host:+$remote_host:}$remote_path/.parcial-$stamp/" || copy_failed
+# shellcheck disable=SC2016
+at_destination "$remote_path" "$stamp" <<< 'mv "$1/.parcial-$2" "$1/$2"' || copy_failed
 log "backup $stamp: concluído"

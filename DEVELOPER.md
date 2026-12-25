@@ -439,7 +439,9 @@ A versão Sites nunca foi usada (confirmado pelo mantenedor em 2026-12-23): não
 3. O banco é restaurado numa transação só: se falhar, fica como estava. Depois vêm os arquivos, as migrations, o papel `zartic_app`, a limpeza do cache e o encerramento das sessões. Quem estava no sistema precisa entrar de novo em até 15 min.
 4. No fim, confira o que ele lista: usuários suspensos e permissões mudadas depois do backup voltam ao que eram. Se a `API_VERSION` voltou, volte também o front (§7.4, Rollback).
 
-Se parar no meio, a mensagem diz em que etapa. Em "cópia do estado atual" ou "banco", nada foi alterado: `deploy/compose.sh --profile app up -d api` põe a API de volta. Nas etapas seguintes, corrija a causa e rode de novo com `RESTORE_SKIP_COPY=1`. Use essa opção também com o disco cheio ou o banco já perdido.
+Se parar no meio (falha, Ctrl+C ou queda do SSH), a mensagem diz em que etapa. **Só se ela disser "nada foi alterado"**, `deploy/compose.sh --profile app up -d api` põe a API de volta. Nos outros casos, não suba a API: corrija a causa e rode de novo com `RESTORE_SKIP_COPY=1`. Use essa opção também com o disco cheio ou o banco já perdido.
+
+**Servidor novo:** instale antes com `deploy/deploy.sh --first-install` (cria a imagem e o volume) e depois restaure. Os dois `.env` **não entram no backup**: guarde uma cópia em lugar seguro, fora do servidor. Sem a `INTEGRATION_VAULT_KEY` original, as credenciais do Auvo restauradas não abrem e precisam ser cadastradas de novo. Evite restaurar às 03:15, horário do backup.
 
 **Não use `pg_restore --clean`** (o roteiro que estava aqui até 2026-12-25): com um backup anterior a uma migration, ele falha no meio e deixa o banco incompleto.
 

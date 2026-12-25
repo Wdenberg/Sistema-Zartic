@@ -14,8 +14,8 @@ rm -f "$tmp/app/deploy/ops.env"
 cat > "$tmp/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
 case "$*" in
-  *pg_dump*) echo dump; exit "${FAKE_DUMP:-0}" ;;
-  "version"*) exit "${FAKE_DAEMON:-0}" ;;
+  *pg_dump*) if [ -n "${FAKE_SLOW:-}" ]; then sleep 2; fi; echo dump; exit "${FAKE_DUMP:-0}" ;;
+  "version"*) if [ -n "${FAKE_HANG:-}" ]; then exec sleep 60; fi; exit "${FAKE_DAEMON:-0}" ;;
   "volume inspect"*) exit 0 ;;
   *"tar --numeric-owner"*)
     for arg in "$@"; do case "$arg" in *:/backup) echo fotos > "${arg%:/backup}/uploads.tar.gz" ;; esac; done
@@ -34,7 +34,9 @@ shift
 exec sh -c "$*"
 FAKE
 chmod +x "$tmp"/bin/*
-export PATH="$tmp/bin:$PATH" ALERT_WEBHOOK_URL=http://alerta.invalid ALERT_EMAIL="" DISK_WARN_PERCENT=101 DISK_CRIT_PERCENT=102 BACKUP_FREE_MARGIN_MB=1 RETENTION_DAYS=14
+printf '#!/bin/sh\nshift 3; exec "%s" 1 "$@"\n' "$(command -v timeout)" > "$tmp/bin/timeout"
+chmod +x "$tmp/bin/timeout"
+export STATE_FALLBACK_DIR="$tmp/run" PATH="$tmp/bin:$PATH" ALERT_WEBHOOK_URL=http://alerta.invalid ALERT_EMAIL="" DISK_WARN_PERCENT=101 DISK_CRIT_PERCENT=102 BACKUP_FREE_MARGIN_MB=1 RETENTION_DAYS=14
 
 failures=0
 ok() { if "${@:2}"; then echo "ok    $1"; else echo "FALHA $1"; failures=$((failures + 1)); fi; }
@@ -42,7 +44,7 @@ ok() { if "${@:2}"; then echo "ok    $1"; else echo "FALHA $1"; failures=$((fail
 run() { local want="$1" got=0; shift; "$@" >"$tmp/out" 2>&1 || got=$?; [ "$got" = "$want" ] || { sed 's/^/      /' "$tmp/out"; echo "      saída $got, esperada $want"; return 1; }; }
 alerts() { if [ -f "$tmp/webhook.log" ]; then grep -c "$1" "$tmp/webhook.log" || true; else echo 0; fi; }
 count() { find "$1" -mindepth 1 -maxdepth 1 -name "${2:-20*Z}" | wc -l; }
-fresh() { rm -rf "$tmp/backups" "$tmp/out-of-server" "$tmp/state" "$tmp/webhook.log"; mkdir -p "$tmp/backups" "$tmp/out-of-server"; export BACKUP_DIR="$tmp/backups" STATE_DIR="$tmp/state"; unset BACKUP_REMOTE; }
+fresh() { chmod -R u+w "$tmp/state" 2>/dev/null || true; rm -rf "${tmp:?}/run" "$tmp/backups" "$tmp/out-of-server" "$tmp/state" "$tmp/webhook.log"; mkdir -p "$tmp/backups" "$tmp/out-of-server"; export BACKUP_DIR="$tmp/backups" STATE_DIR="$tmp/state"; unset BACKUP_REMOTE; }
 old() { mkdir -p "$1/$2"; echo x > "$1/$2/db.dump"; touch -d "$3 days ago" "$1/$2"; }
 backup="$tmp/app/deploy/backup.sh"
 alert="$tmp/app/deploy/disk-alert.sh"
@@ -85,11 +87,40 @@ for remote in "$tmp/out-of-server" "backup@nas.invalid:$tmp/out-of-server/"; do
 done
 
 fresh
+export BACKUP_REMOTE="$tmp/out-of-server"
+touch "$tmp/out-of-server/.zartic360-backups"
+for i in 1 2 3 4 5; do old "$tmp/out-of-server" "2020010${i}T000000Z" $((60 - i)); done
+printf '#!/bin/sh\nexit 11\n' > "$tmp/bin/rsync"; chmod +x "$tmp/bin/rsync"
+ok "destino cheio: a cópia falha" run 1 "$backup"
+rm "$tmp/bin/rsync"
+ok "  mas os vencidos de lá saem, e os 3 mais recentes ficam" test "$(count "$tmp/out-of-server")" = 3
+
+fresh
+FAKE_SLOW=1 "$backup" >/dev/null 2>&1 & pid=$!
+sleep 1; kill -TERM "$pid"; got=0; wait "$pid" || got=$?
+ok "backup interrompido: falha com alerta, sem parcial" test "$got/$(alerts critical)/$(count "$BACKUP_DIR" '.parcial-*')" = 1/1/0
+
+fresh
 ok "alerta: tudo certo" run 0 "$alert"
 ok "  em silêncio" test "$(alerts zartic360)" = 0
 ok "docker run falha: crítico" run 2 env FAKE_RUN=125 "$alert"
 ok "  avisado" test "$(alerts 'não foi possível medir')" = 1
 ok "Docker parado: crítico" run 2 env FAKE_DAEMON=1 "$alert"
+
+fresh
+old "$BACKUP_DIR" 20200101T000000Z 2
+ok "Docker travado: crítico, sem prender o script" run 2 env FAKE_HANG=1 "$alert"
+ok "  e o backup atrasado também é avisado" test "$(alerts 'o Docker não responde')/$(alerts 'nenhum backup completo')" = 1/1
+
+fresh
+printf '#!/bin/sh\nexit 1\n' > "$tmp/bin/mail"; chmod +x "$tmp/bin/mail"
+for _ in 1 2; do ok "um canal quebrado e outro bom: crítico" run 2 env ALERT_EMAIL=ti@empresa.invalid FAKE_DAEMON=1 "$alert"; done
+ok "  o canal bom não recebe repetido" test "$(alerts 'o Docker não responde')" = 1
+
+fresh
+mkdir -p "$STATE_DIR"; touch "$STATE_DIR/first-run"; chmod 500 "$STATE_DIR"
+for _ in 1 2; do ok "sem poder gravar o estado: crítico" run 2 env FAKE_DAEMON=1 "$alert"; done
+ok "  o estado vai para a memória, sem repetir" test "$(alerts 'o Docker não responde')" = 1
 
 fresh
 ok "disco cheio com o webhook fora: crítico" run 2 env FAKE_CURL=1 DISK_WARN_PERCENT=0 DISK_CRIT_PERCENT=0 "$alert"

@@ -125,7 +125,7 @@ export class CustomersService {
     });
     await this.cache.del(CacheKeys.overview(actor.organizationId));
     // A importação pode trocar o nome de um cliente, e o relatório pronto mostra o nome.
-    await this.cache.set(CacheKeys.reportDataVersion(actor.organizationId), randomUUID(), CacheTtl.reportDataVersion);
+    await this.cache.set(CacheKeys.reportDataVersion(actor.organizationId), randomUUID(), CacheTtl.reportDataVersion, { retry: true });
     return result;
   }
 }

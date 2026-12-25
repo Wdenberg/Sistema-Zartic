@@ -22,6 +22,8 @@ MAX_AGE_HOURS="${BACKUP_MAX_AGE_HOURS:-26}"
 STATE_DIR="${STATE_DIR:-/var/lib/zartic360-ops}"
 # Sem espaço, não dá para gravar o estado, mas o alerta sai assim mesmo.
 mkdir -p "$STATE_DIR" || true
+# Com o disco em 100%, o estado vai para a memória (/run); sem ele, o mesmo alerta sairia a cada rodada.
+STATE_FALLBACK_DIR="${STATE_FALLBACK_DIR:-/run/zartic360-ops}"
 
 HELPER_IMAGE="${BACKUP_HELPER_IMAGE:-node:22-slim}"
 today="$(date -u +%Y-%m-%d)"
@@ -33,10 +35,12 @@ report() {
   local key="$1" level="$2" message="$3" code=0
   case "$level" in warning) code=1 ;; critical) code=2 ;; esac
   if [ "$code" -gt "$worst" ]; then worst=$code; fi
-  local state previous last now
-  state="$STATE_DIR/disk-$(printf '%s' "$key" | tr -c 'A-Za-z0-9_-' '_').state"
-  previous="$(cut -d' ' -f1 "$state" 2>/dev/null || echo ok)"
-  last="$(cut -d' ' -f2 "$state" 2>/dev/null || echo 0)"
+  local state fallback previous="" last="" now
+  state="disk-$(printf '%s' "$key" | tr -c 'A-Za-z0-9_-' '_').state"
+  fallback="$STATE_FALLBACK_DIR/$state"
+  state="$STATE_DIR/$state"
+  read -r previous last 2>/dev/null < <(cat "$fallback" 2>/dev/null || cat "$state" 2>/dev/null) || true
+  previous="${previous:-ok}"; last="${last:-0}"
   now="$(date -u +%s)"
   if [ "$level" != "$previous" ]; then
     if [ "$level" = ok ]; then notify info "$message: voltou ao normal"; else notify "$level" "$message"; fi
@@ -47,7 +51,12 @@ report() {
   fi
   # Alerta recusado pelo canal: o nível não é gravado, e a próxima rodada tenta de novo. Falta de espaço para gravar
   # também não pode calar os outros alertas.
-  if [ "$NOTIFY_SENT" = 1 ]; then echo "$level $now" > "$state" || true; fi
+  [ "$NOTIFY_SENT" = 1 ] || return 0
+  if { echo "$level $now" > "$state"; } 2>/dev/null; then
+    rm -f "$fallback"
+  else
+    { mkdir -p "$STATE_FALLBACK_DIR" && echo "$level $now" > "$fallback"; } 2>/dev/null || true
+  fi
 }
 
 # Compara o uso de um disco com os limites. key = sistema de arquivos.
@@ -75,15 +84,16 @@ done
 volumes=(); mounts=()
 for v in uploads-data postgres-data; do
   name="${COMPOSE_PROJECT_NAME}_$v"
-  if docker volume inspect "$name" >/dev/null 2>&1; then volumes+=("$v"); mounts+=(-v "$name:/vol/$v:ro"); fi
+  if timeout -k 5 30 docker volume inspect "$name" >/dev/null 2>&1; then volumes+=("$v"); mounts+=(-v "$name:/vol/$v:ro"); fi
 done
 declare -A vol_kib=()
 docker_fs=""
-if ! docker version >/dev/null 2>&1; then
+# timeout: um Docker travado não responde nem dá erro, e prenderia o script antes do alerta.
+if ! timeout -k 5 30 docker version >/dev/null 2>&1; then
   report docker-measure critical "o Docker não responde: o sistema pode estar fora do ar"
 elif [ "${#volumes[@]}" -gt 0 ]; then
   # Uma linha "df <fs> <total> <usado> <pct>" do disco dos volumes e uma "du <volume> <KiB>" por volume.
-  if measures="$(docker run --rm --network none --user 0:0 "${mounts[@]}" "$HELPER_IMAGE" sh -c '
+  if measures="$(timeout -k 5 300 docker run --rm --network none --user 0:0 "${mounts[@]}" "$HELPER_IMAGE" sh -c '
     df -Pk "/vol/$1" | awk "NR==2 {print \"df\", \$1, \$2, \$3, \$5}"
     for v in "$@"; do echo "du $v $(du -sk "/vol/$v" | cut -f1)"; done' sh "${volumes[@]}")"; then
     report docker-measure ok "medição dos volumes Docker"
