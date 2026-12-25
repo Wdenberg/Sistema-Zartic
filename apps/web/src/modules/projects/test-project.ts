@@ -1,4 +1,4 @@
-import type { FoundProduct, Project } from './api.ts';
+import type { FoundProduct, Photo, Project } from './api.ts';
 
 /** Projetos fictícios para os testes. */
 export const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -53,3 +53,16 @@ export const fakeFound = (n: number, prices: number[] = [1000], patch: Partial<F
   const cheapest = [...offers].sort((a, b) => a.priceCents - b.priceCents)[0]!;
   return { productId: uuid(n), name: `Produto ${n}`, brand: null, manufacturerCode: null, categoryId: uuid(8001), categoryName: 'CFTV', cheapestOfferId: cheapest.offerId, offers, ...patch };
 };
+
+export const fakePhoto = (n: number, patch: Partial<Photo> = {}): Photo => ({
+  id: uuid(n + 7000),
+  fileName: `foto-${n}.jpg`,
+  mime: 'image/jpeg',
+  sizeBytes: 1024 * 1024,
+  width: 800,
+  height: 600,
+  includeInProposal: false,
+  sortOrder: n - 1,
+  createdAt: '2026-12-01T12:00:00.000Z',
+  ...patch,
+});

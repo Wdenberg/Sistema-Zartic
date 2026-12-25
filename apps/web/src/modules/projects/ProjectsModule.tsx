@@ -1,9 +1,13 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { useShell } from '../../app/shell-context.ts';
 import { hasScope } from '../../auth/session.ts';
-import { PhotosPage } from './pages/PhotosPage.tsx';
+import { LoadingState } from '../../components/States.tsx';
 import { ProjectPage } from './pages/ProjectPage.tsx';
 import { ProjectsPage } from './pages/ProjectsPage.tsx';
+
+// O passo seguinte do projeto: não pesa na lista nem na grade.
+const PhotosPage = lazy(() => import('./photos/PhotosPage.tsx').then((module) => ({ default: module.PhotosPage })));
 
 /** Projetos (`/projects`, F11; `docs/spec/catalogo-projetos.md` §7). A rota já conferiu `projects:view`; as ações dependem de `projects:edit`. */
 export function ProjectsModule() {
@@ -17,7 +21,11 @@ export function ProjectsModule() {
     <Routes>
       <Route index element={<ProjectsPage {...access} />} />
       <Route path=":id" element={<ProjectPage {...access} />} />
-      <Route path=":id/fotos" element={<PhotosPage />} />
+      <Route path=":id/fotos" element={
+          <Suspense fallback={<LoadingState label="Carregando…" />}>
+            <PhotosPage canEdit={access.canEdit} />
+          </Suspense>
+        } />
       <Route path="*" element={<Navigate to="/projects" replace />} />
     </Routes>
   );

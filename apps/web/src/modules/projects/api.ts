@@ -1,5 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
-import { api, unwrap } from '../../api/client.ts';
+import { api, unwrap, upload } from '../../api/client.ts';
 import type { components } from '../../api/schema';
 
 /** Chamadas de Projetos (`docs/spec/catalogo-projetos.md` §6.2 e §6.4) e as chaves de consulta do módulo. */
@@ -7,6 +7,7 @@ import type { components } from '../../api/schema';
 type Schemas = components['schemas'];
 export type Project = Schemas['Project'];
 export type ProjectSummary = Schemas['ProjectSummary'];
+export type Photo = Schemas['ProjectPhoto'];
 export type ProjectExport = Schemas['ProjectExport'];
 export type PricesRefresh = Schemas['ProjectPricesRefresh'];
 export type FoundProduct = Schemas['ProjectProductSearch']['items'][number];
@@ -97,3 +98,11 @@ export async function exportProject(id: string, body: ExportTarget): Promise<{ f
   const header = result.response.headers.get('content-disposition') ?? '';
   return { fileName: /filename="([^"]+)"/.exec(header)?.[1] ?? `projeto-${body.tier}.${body.format}`, blob };
 }
+
+/** RF-140: uma foto por requisição. */
+export const uploadPhoto = (id: string, file: File, options: Parameters<typeof upload>[2]) => upload(`/api/projects/${encodeURIComponent(id)}/photos`, file, options) as Promise<Photo>;
+const photoPath = (id: string, photoId: string) => ({ params: { path: { id, photoId } } });
+export const updatePhoto = (id: string, photoId: string, body: Schemas['UpdateProjectPhoto']): Promise<Photo> => unwrap(api.PATCH('/api/projects/{id}/photos/{photoId}', { ...photoPath(id, photoId), body }));
+export const deletePhoto = (id: string, photoId: string) => unwrap(api.DELETE('/api/projects/{id}/photos/{photoId}', photoPath(id, photoId)));
+export const downloadPhoto = (id: string, photoId: string) => unwrap(api.GET('/api/projects/{id}/photos/{photoId}', { ...photoPath(id, photoId), parseAs: 'blob' })) as Promise<Blob>;
+export const thumbUrl = (id: string, photoId: string) => `/api/projects/${id}/photos/${photoId}/thumb`;

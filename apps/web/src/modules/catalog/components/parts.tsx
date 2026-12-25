@@ -61,11 +61,15 @@ export function CatalogTable({ caption, head, children }: { caption: string; hea
   );
 }
 
-export function CheckField({ label, checked, disabled = false, onChange }: { label: ReactNode; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
+/** `describe`: a que registro a caixa se refere, só para o leitor de tela, quando o rótulo se repete na lista. */
+export function CheckField({ label, describe, checked, disabled = false, onChange }: { label: ReactNode; describe?: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className="catalog-check">
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
-      <span>{label}</span>
+      <span>
+        {label}
+        {describe && <span className="sr-only">: {describe}</span>}
+      </span>
     </label>
   );
 }

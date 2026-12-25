@@ -321,7 +321,7 @@ Lista completa: `supplier.created/updated`, `category.created/updated`, `product
 | **Catálogo › Importar planilha** ✅ | 1. Escolher fornecedor e arquivo. 2. Associar colunas (pré-preenchida pela associação salva). 3. Pré-visualização por grupo (novos, preços alterados, erros, sem correspondência com "vincular/criar", ausentes com "manter/desativar"). Os sem correspondência que faltam podem ser criados ou ignorados de uma vez, e os produtos novos sem categoria na planilha pedem uma categoria padrão. Linhas de preço alterado, oferta nova ou reativação podem ser ignoradas. 4. Resumo e confirmação. Em 409, a tela refaz a conferência com o mesmo arquivo e mantém as escolhas que ainda cabem. Em `/catalog/importar`, só com `catalog:edit` |
 | **Área de Projetos** ✅ | Busca; lista com número, nome, cliente, status, data e subtotais; ações por linha (Abrir, Apagar só em rascunho, Arquivar); botão "Iniciar projeto" (nome do projeto e do cliente; o resto na tela do projeto); filtros de status e "arquivados"; carregamento progressivo. Em `/projects` |
 | **Projeto** ✅ | Dados do cliente, com vínculo opcional a um cliente cadastrado (pede `customers:view` ou `reports:view`). Grade agrupada pela categoria principal, com: Incluir, Descrição, Fornecedor (seletor com preços), Quantidade, Valor unitário (editável, com o preço de catálogo ao lado quando diferente), Valor total, Gold, Premium. Busca de produtos e filtro "só incluídos". **Rodapé fixo com Subtotal Gold e Subtotal Premium.** Botões: Atualizar preços (rascunho), Salvar, Próxima, Exportar (PDF Gold, PDF Premium, Excel interno), Finalizar/Reabrir, Descartar. Lista das exportações feitas. Em `/projects/{id}`; **Próxima** leva a `/projects/{id}/fotos` |
-| **Fotos** | Envio múltiplo em fila (3 simultâneos, progresso, nova tentativa); grade de miniaturas com reordenar, remover e marcar "incluir na proposta"; contador "N de 200" e espaço usado |
+| **Fotos** ✅ | Envio múltiplo em fila (3 simultâneos, progresso, nova tentativa, cancelamento), pelo seletor ou arrastando para a página; grade de miniaturas com reordenar (arrastando ou pelas setas), baixar, remover e marcar "incluir na proposta"; contador "N de 200", espaço usado e quantas das 24 da proposta (P1). Em `/projects/{id}/fotos` |
 
 Regras de tela:
 - **Próxima** e **Exportar** ficam desabilitados sem o projeto salvo ou com alterações pendentes (*dirty state*). Salvar com sucesso limpa o estado pendente.
@@ -333,6 +333,11 @@ Regras de tela:
 - Com "Só incluídos" (marcado ao abrir um projeto que já tem itens), a grade segue a ordem do documento. Sem ele, junta os itens e os produtos do catálogo, por nome. O item desmarcado continua na grade, com o que foi digitado, até salvar.
 - Trocar o fornecedor troca o valor unitário pelo preço da oferta. Voltar ao fornecedor salvo traz de volta o preço congelado (RN-125); se o de hoje for outro, o seletor mostra os dois.
 - Finalizar, Atualizar preços e Exportar pedem o projeto sem alterações pendentes.
+- Fotos: HEIC, outro tipo, arquivo vazio, acima de 10 MB e sem vaga são recusados na tela, com o motivo, e o resto do lote segue.
+- Fotos: falha de rede ou servidor ocupado tenta de novo sozinho até 3 vezes (1, 3 e 9 s). Ao passar de 60 envios por minuto, a fila inteira espera 15 s e continua. Foto recusada pela API não é repetida.
+- Fotos: quando a resposta se perde, a tela procura a foto no projeto pelo nome antes de enviar de novo. Se a API ainda estiver gravando, ou se outra de mesmo nome estiver no ar ou já tiver ficado sem resposta, envia de novo: pode repetir, e a cópia aparece na grade.
+- Fotos: cancelar com o arquivo já entregue apaga a foto assim que a API responde. Se a sessão terminar, a fila para.
+- Fotos: o lote fica na ordem em que foi escolhido, mesmo que os envios terminem fora dela. Sair com envios pendentes pede confirmação; as já enviadas ficam.
 - No 409, "Recarregar" traz a versão atual e mantém o que a pessoa mudou, item a item e campo a campo.
 
 ---

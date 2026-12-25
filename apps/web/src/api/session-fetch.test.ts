@@ -483,3 +483,38 @@ describe('cookie CSRF e X-Request-Id', () => {
     for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9._:-]{8,64}$/);
   });
 });
+
+describe('envio com transporte próprio', () => {
+  const photo = () => new Request(`${BASE}/api/x`, { method: 'POST', body: 'foto' });
+
+  it('o CSRF é o do cookie depois de ler o corpo, mesmo se outra aba renovar durante a leitura', async () => {
+    const { sessionFetch, setCookie } = setup(() => json(500, {}));
+    const request = photo();
+    const reading = deferred<Blob>();
+    vi.spyOn(request, 'blob').mockReturnValue(reading.promise);
+    const transport = vi.fn(async (_: { headers: Headers; body: Blob }) => json(201, {}));
+    const response = sessionFetch(request, transport);
+    await turn();
+    expect(transport).not.toHaveBeenCalled();
+    setCookie('csrf-da-outra-aba');
+    reading.resolve(new Blob(['foto']));
+    expect((await response).status).toBe(201);
+    expect(transport.mock.calls[0]![0].headers.get('x-csrf-token')).toBe('csrf-da-outra-aba');
+  });
+
+  it('401: renova pelo fetch e repete pelo transporte, com o corpo inteiro e o CSRF novo', async () => {
+    const { sessionFetch, sent, setCookie } = setup(() => {
+      setCookie('csrf-novo');
+      return session();
+    });
+    const got: string[] = [];
+    const answers = [apiError(401, 'UNAUTHENTICATED'), json(201, {})];
+    const response = await sessionFetch(photo(), async ({ headers, body }) => {
+      got.push(`${headers.get('x-csrf-token')} ${await body.text()}`);
+      return answers.shift()!;
+    });
+    expect(response.status).toBe(201);
+    expect(got).toEqual(['csrf-cookie foto', 'csrf-novo foto']);
+    expect(sent.map((s) => s.path)).toEqual([REFRESH]);
+  });
+});
