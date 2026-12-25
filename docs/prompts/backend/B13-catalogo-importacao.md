@@ -12,7 +12,7 @@
    - `.xlsx` (primeira planilha) e `.csv` com detecção de codificação (UTF-8/Windows-1252) e separador;
    - limites de 5 MB e 5.000 linhas (RN-110), com mensagens em PT-BR;
    - detecção do tipo por *magic bytes*, não pela extensão;
-   - **proteção:** nunca avaliar fórmulas, ignorar macros e links externos, e limitar células e colunas lidas, para evitar arquivo malicioso ou "bomba de zip" no `.xlsx`.
+   - **proteção:** nunca avaliar fórmulas, ignorar macros e links externos, e limitar células e colunas lidas, para evitar arquivo malicioso ou "bomba de zip" no `.xlsx`. Antes da leitura, inspecionar o índice do zip e recusar acima de 50 MB descompactados, de 1.000 entradas ou de 100:1 de compressão em alguma entrada (ADR-020 §2), com teste de cada limite e de índice que declara tamanho menor que o real.
 3. **Associação de colunas:** detectar os cabeçalhos; aceitar a associação enviada ou a salva para o fornecedor (RN-117); validar as obrigatórias (RN-111).
 4. **Normalização de preço** (RN-112) em função pura, com testes de: `1.234,56`, `R$ 1.234,56`, `1234.56`, `1,234.56`, `12,5`, vazio, negativo e texto.
 5. **Pré-visualização** (`POST /api/catalog/suppliers/{id}/imports`):

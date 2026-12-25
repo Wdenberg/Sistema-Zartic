@@ -1912,7 +1912,7 @@ export interface paths {
         put?: never;
         /**
          * Cadastrar fornecedor
-         * @description CNPJ opcional, com ou sem pontuação. CNPJ já cadastrado → 409.
+         * @description CNPJ opcional, com ou sem pontuação, com os dígitos verificadores conferidos (400). CNPJ já cadastrado → 409.
          *
          *     **Escopos exigidos (todos):** `catalog:edit`
          */
@@ -2486,7 +2486,7 @@ export interface paths {
         put?: never;
         /**
          * Cadastrar produto
-         * @description `primaryCategoryId` precisa estar em `categoryIds` (400). EAN repetido, ou marca e código do fabricante repetidos → 409. As ofertas são cadastradas à parte.
+         * @description `primaryCategoryId` precisa estar em `categoryIds`, e todas precisam existir (400). EAN repetido, ou marca e código do fabricante repetidos → 409. As ofertas são cadastradas à parte.
          *
          *     **Escopos exigidos (todos):** `catalog:edit`
          */
@@ -2589,7 +2589,7 @@ export interface paths {
         head?: never;
         /**
          * Alterar ou desativar produto
-         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só os campos enviados mudam; `active: false` desativa (nada é apagado). `categoryIds` substitui a lista, e a categoria principal precisa continuar nela (400).
+         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só os campos enviados mudam; `active: false` desativa (nada é apagado). `categoryIds` substitui a lista, e a categoria principal precisa continuar nela (400). Categoria inexistente → 400.
          *
          *     **Escopos exigidos (todos):** `catalog:edit`
          */
@@ -2695,7 +2695,7 @@ export interface paths {
         put?: never;
         /**
          * Cadastrar oferta de um fornecedor
-         * @description Preço em centavos inteiros (`1999` = R$ 19,99). Código repetido no fornecedor, ou segunda oferta do mesmo fornecedor no produto → 409.
+         * @description Preço em centavos inteiros (`1999` = R$ 19,99). Fornecedor inexistente → 400. Código repetido no fornecedor, ou segunda oferta do mesmo fornecedor no produto → 409.
          *
          *     **Escopos exigidos (todos):** `catalog:edit`
          */

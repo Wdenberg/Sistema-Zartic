@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { constraintMessage } from '../../infra/db/pg-errors.js';
 import { Errors } from '../../shared/errors.js';
 import { centsToDecimal, decimalToCents } from '../../shared/money.js';
 import { decodeCursor, toPage, type Page } from '../../shared/pagination.js';
@@ -48,6 +47,9 @@ const PRODUCT_NOT_FOUND = 'Produto não encontrado.';
 const OFFER_NOT_FOUND = 'Oferta não encontrada.';
 const INVALID_CURSOR = 'Cursor de paginação inválido. Recomece a listagem.';
 const PRIMARY_CATEGORY = 'A categoria principal precisa estar entre as categorias do produto.';
+
+/** 400 com o campo do corpo em `details` (RN-109: também para id inexistente ou de outra organização). */
+const invalidField = (field: string, message: string) => Errors.validation(message, { fields: [{ field: `body.${field}`, message }] });
 
 const uuidSchema = z.uuid();
 const dateTimeSchema = z.iso.datetime();
@@ -166,7 +168,7 @@ export class CatalogService {
   async createCategory(actor: UserPrincipal, input: CreateCategoryInput): Promise<CategoryDto> {
     const at = this.clock();
     const slug = input.slug ?? slugify(input.name, SLUG_MAX);
-    if (!slug) throw Errors.validation('Dados inválidos.', { fields: [{ field: 'body.name', message: 'Use ao menos uma letra ou número no nome.' }] });
+    if (!slug) throw invalidField('name', 'Use ao menos uma letra ou número no nome.');
     return this.uow.run(async ({ repo, audit }) => {
       const existing = await repo.listCategories(actor.organizationId);
       if (existing.length >= MAX_CATEGORIES) throw Errors.unprocessable(`O limite é de ${MAX_CATEGORIES} categorias. Reaproveite uma categoria existente.`);
@@ -274,7 +276,7 @@ export class CatalogService {
     return this.uow.run(async (scope) => {
       const { repo, audit } = scope;
       if (!(await repo.findProduct(org, productId))) throw Errors.notFound(PRODUCT_NOT_FOUND);
-      if (!(await repo.findSupplier(org, input.supplierId))) throw Errors.conflict(constraintMessage('fk_supplier_offers__organization_id_supplier_id'));
+      if (!(await repo.findSupplier(org, input.supplierId))) throw invalidField('supplierId', SUPPLIER_NOT_FOUND);
       const price = centsToDecimal(input.priceCents);
       const { id } = await repo.insertOffer({ organizationId: org, productId, supplierId: input.supplierId, supplierCode: input.supplierCode, price, active: input.active, at });
       await repo.insertPriceChange({ organizationId: org, offerId: id, oldPrice: null, newPrice: price, source: 'manual', changedBy: actor.userId, changedAt: at });
@@ -331,12 +333,12 @@ export class CatalogService {
 
   // ───────────────────────────── apoio ─────────────────────────────
 
-  /** RN-103 e isolamento: a principal está entre as categorias, e todas são da organização. Devolve sem repetição. */
+  /** RN-103 e RN-109: a principal está entre as categorias, e todas são da organização. Devolve sem repetição. */
   private async checkCategories(repo: CatalogRepository, organizationId: string, primaryCategoryId: string, categoryIds: string[]): Promise<string[]> {
     const ids = [...new Set(categoryIds)];
-    if (!ids.includes(primaryCategoryId)) throw Errors.validation(PRIMARY_CATEGORY, { fields: [{ field: 'body.primaryCategoryId', message: PRIMARY_CATEGORY }] });
+    if (!ids.includes(primaryCategoryId)) throw invalidField('primaryCategoryId', PRIMARY_CATEGORY);
     const known = new Set((await repo.listCategories(organizationId)).map((c) => c.id));
-    if (!ids.every((id) => known.has(id))) throw Errors.conflict(constraintMessage('fk_product_categories__organization_id_category_id'));
+    if (!ids.every((id) => known.has(id))) throw invalidField('categoryIds', CATEGORY_NOT_FOUND);
     return ids;
   }
 

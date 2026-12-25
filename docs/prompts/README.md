@@ -42,7 +42,7 @@ flowchart LR
   B11 & F06 & F07 --> F08[F08 Corte]
 ```
 
-Feature "Catálogo e Projetos" ([especificação](../spec/catalogo-projetos.md)). O ADR-020 (bibliotecas de planilha, imagem e PDF) sai do B12 como proposto e precisa ser aceito pelo mantenedor antes de B13, B15 e B16:
+Feature "Catálogo e Projetos" ([especificação](../spec/catalogo-projetos.md)). O ADR-020 (bibliotecas de planilha, imagem e PDF), aceito em 2026-12-25, saiu do B12 e vale para B13, B15 e B16:
 
 ```mermaid
 flowchart LR

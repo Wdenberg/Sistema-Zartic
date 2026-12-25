@@ -95,7 +95,7 @@ export function satisfies(granted: ReadonlySet<Scope>, requirement: ScopeRequire
 /** Perfis iniciais da tela de administração (podem ser ajustados depois na matriz). */
 export const presets: Record<'admin' | 'manager' | 'analyst' | 'viewer', PermissionMatrix> = {
   admin: fullPermissions,
-  manager: { ...fullPermissions, admin: 'view', integrations: 'view', peopleProcesses: 'none' },
+  manager: { ...fullPermissions, admin: 'view', integrations: 'view', peopleProcesses: 'none', catalog: 'view' },
   analyst: {
     recruitment: 'none', home: 'view', processes: 'none', peopleProcesses: 'none', customers: 'view',
     records: 'edit', reports: 'edit', articles: 'view', catalog: 'none', projects: 'none', integrations: 'none', admin: 'none',

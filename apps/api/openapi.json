@@ -16848,7 +16848,7 @@
         "tags": [
           "Catálogo"
         ],
-        "description": "CNPJ opcional, com ou sem pontuação. CNPJ já cadastrado → 409.\n\n**Escopos exigidos (todos):** `catalog:edit`",
+        "description": "CNPJ opcional, com ou sem pontuação, com os dígitos verificadores conferidos (400). CNPJ já cadastrado → 409.\n\n**Escopos exigidos (todos):** `catalog:edit`",
         "requestBody": {
           "required": true,
           "content": {
@@ -17586,7 +17586,7 @@
         "tags": [
           "Catálogo"
         ],
-        "description": "`primaryCategoryId` precisa estar em `categoryIds` (400). EAN repetido, ou marca e código do fabricante repetidos → 409. As ofertas são cadastradas à parte.\n\n**Escopos exigidos (todos):** `catalog:edit`",
+        "description": "`primaryCategoryId` precisa estar em `categoryIds`, e todas precisam existir (400). EAN repetido, ou marca e código do fabricante repetidos → 409. As ofertas são cadastradas à parte.\n\n**Escopos exigidos (todos):** `catalog:edit`",
         "requestBody": {
           "required": true,
           "content": {
@@ -17697,7 +17697,7 @@
         "tags": [
           "Catálogo"
         ],
-        "description": "Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só os campos enviados mudam; `active: false` desativa (nada é apagado). `categoryIds` substitui a lista, e a categoria principal precisa continuar nela (400).\n\n**Escopos exigidos (todos):** `catalog:edit`",
+        "description": "Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só os campos enviados mudam; `active: false` desativa (nada é apagado). `categoryIds` substitui a lista, e a categoria principal precisa continuar nela (400). Categoria inexistente → 400.\n\n**Escopos exigidos (todos):** `catalog:edit`",
         "requestBody": {
           "required": true,
           "content": {
@@ -17830,7 +17830,7 @@
         "tags": [
           "Catálogo"
         ],
-        "description": "Preço em centavos inteiros (`1999` = R$ 19,99). Código repetido no fornecedor, ou segunda oferta do mesmo fornecedor no produto → 409.\n\n**Escopos exigidos (todos):** `catalog:edit`",
+        "description": "Preço em centavos inteiros (`1999` = R$ 19,99). Fornecedor inexistente → 400. Código repetido no fornecedor, ou segunda oferta do mesmo fornecedor no produto → 409.\n\n**Escopos exigidos (todos):** `catalog:edit`",
         "requestBody": {
           "required": true,
           "content": {

@@ -98,7 +98,7 @@ const FULL: PermissionMatrix = Object.fromEntries(
 
 export const PRESETS: readonly { id: PresetId; label: string; matrix: PermissionMatrix }[] = [
   { id: 'admin', label: 'Administrador', matrix: FULL },
-  { id: 'manager', label: 'Gestor', matrix: { ...FULL, admin: 'view', integrations: 'view', peopleProcesses: 'none' } },
+  { id: 'manager', label: 'Gestor', matrix: { ...FULL, admin: 'view', integrations: 'view', peopleProcesses: 'none', catalog: 'view' } },
   {
     id: 'analyst',
     label: 'Analista de relatórios',

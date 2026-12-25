@@ -54,6 +54,11 @@ describe('permissionMatrixSchema', () => {
     expect(permissionMatrixSchema.parse({ ...fullPermissions, processes: 'edit', peopleProcesses: 'view' }).peopleProcesses).toBe('view');
   });
 
+  it('catálogo e projetos nos perfis: só o Administrador edita o catálogo', () => {
+    const levels = Object.entries(presets).map(([id, m]) => [id, m.catalog, m.projects]);
+    expect(levels).toEqual([['admin', 'edit', 'edit'], ['manager', 'view', 'edit'], ['analyst', 'none', 'none'], ['viewer', 'none', 'none']]);
+  });
+
   it('todos os presets são matrizes válidas', () => {
     for (const preset of Object.values(presets)) expect(permissionMatrixSchema.parse(preset)).toEqual(preset);
   });

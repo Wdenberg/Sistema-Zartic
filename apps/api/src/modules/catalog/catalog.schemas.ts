@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidCnpj, normalizeCnpj } from '../../shared/cnpj.js';
 import { centsSchema } from '../../shared/money.js';
 import { cursorSchema, limitSchema } from '../../shared/pagination.js';
 
@@ -15,14 +16,14 @@ const required = (max: number) => z.string().trim().min(1, 'Preencha este campo.
 /** Texto opcional: `null` ou vazio = sem valor. */
 const optional = (max: number) => z.string().trim().max(max, tooLong(max)).nullable().transform((v) => v || null);
 
-/** CNPJ com ou sem pontuação, inclusive o alfanumérico. Gravado sem pontuação; os dígitos verificadores não são conferidos. */
+/** CNPJ com ou sem pontuação, inclusive o alfanumérico, com os dígitos verificadores conferidos. Gravado sem pontuação. */
 const documentSchema = z
   .string()
   .trim()
   .max(20, tooLong(20))
   .nullable()
-  .transform((v) => v?.replace(/[.\-/\s]/g, '').toUpperCase() || null)
-  .refine((v) => v === null || /^[0-9A-Z]{12}[0-9]{2}$/.test(v), 'Informe um CNPJ com 14 caracteres.');
+  .transform((v) => (v && normalizeCnpj(v)) || null)
+  .refine((v) => v === null || isValidCnpj(v), 'CNPJ inválido. Confira os 14 caracteres.');
 
 const eanSchema = z
   .string()

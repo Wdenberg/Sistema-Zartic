@@ -61,7 +61,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
       schema: {
         tags,
         summary: 'Cadastrar fornecedor',
-        description: 'CNPJ opcional, com ou sem pontuação. CNPJ já cadastrado → 409.',
+        description: 'CNPJ opcional, com ou sem pontuação, com os dígitos verificadores conferidos (400). CNPJ já cadastrado → 409.',
         body: createSupplierBodySchema,
         response: { 201: supplierSchema, 409: errorResponseSchema, ...stdErrors },
       },
@@ -142,7 +142,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
       schema: {
         tags,
         summary: 'Cadastrar produto',
-        description: '`primaryCategoryId` precisa estar em `categoryIds` (400). EAN repetido, ou marca e código do fabricante repetidos → 409. As ofertas são cadastradas à parte.',
+        description: '`primaryCategoryId` precisa estar em `categoryIds`, e todas precisam existir (400). EAN repetido, ou marca e código do fabricante repetidos → 409. As ofertas são cadastradas à parte.',
         body: createProductBodySchema,
         response: { 201: productSchema, 409: errorResponseSchema, ...stdErrors },
       },
@@ -157,7 +157,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
       schema: {
         tags,
         summary: 'Alterar ou desativar produto',
-        description: `${PATCH_RULE} \`categoryIds\` substitui a lista, e a categoria principal precisa continuar nela (400).`,
+        description: `${PATCH_RULE} \`categoryIds\` substitui a lista, e a categoria principal precisa continuar nela (400). Categoria inexistente → 400.`,
         params: idParamsSchema,
         body: updateProductBodySchema,
         response: { 200: productSchema, ...errors404and409 },
@@ -173,7 +173,7 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
       schema: {
         tags,
         summary: 'Cadastrar oferta de um fornecedor',
-        description: `${CENTS} Código repetido no fornecedor, ou segunda oferta do mesmo fornecedor no produto → 409.`,
+        description: `${CENTS} Fornecedor inexistente → 400. Código repetido no fornecedor, ou segunda oferta do mesmo fornecedor no produto → 409.`,
         params: idParamsSchema,
         body: createOfferBodySchema,
         response: { 201: offerSchema, ...errors404and409 },

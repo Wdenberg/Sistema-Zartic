@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Proposto |
+| **Status** | Aceito |
 | **Data** | 2026-12-25 |
 | **Decisores** | Proprietário Zartic |
 | **Relacionados** | [ADR-011](011-implantacao-servidor-empresa.md) · [ADR-015](015-armazenamento-disco-local.md) · `docs/spec/catalogo-projetos.md` (RN-110, RN-140 a RN-143, RN-160 a RN-164) · tarefas B13, B15 e B16 |
@@ -26,23 +26,31 @@ Nada foi instalado para escrever este ADR. Os dados saíram, em 2026-12-25, do r
 ## 2. Decisão
 **Usamos `read-excel-file` e `write-excel-file` para `.xlsx`, `csv-parse` para `.csv`, `sharp` para imagens e `pdfmake` para PDF.**
 
-| Uso | Biblioteca | Versão avaliada | Licença | Tarefa |
-|---|---|---|---|---|
-| Ler `.xlsx` | `read-excel-file` | 9.3.32 (2026-12-22) | MIT | B13 |
-| Escrever `.xlsx` | `write-excel-file` | 4.1.23 (2026-12-22) | MIT | B13, B16 |
-| Ler `.csv` | `csv-parse` | 7.0.3 (2026-09-25) | MIT | B13 |
-| Imagens | `sharp` | 0.35.6 (2026-11-28) | Apache-2.0; a `libvips` que vem junto é LGPL-3.0 | B15, B16 |
-| PDF | `pdfmake` | 0.3.16 (2026-12-04) | MIT | B16 |
+| Uso | Biblioteca | Última versão (data) | Licença | `pnpm audit --prod` | Tarefa |
+|---|---|---|---|---|---|
+| Ler `.xlsx` | `read-excel-file` | 9.3.32 (2026-12-22) | MIT | sem falhas | B13 |
+| Escrever `.xlsx` | `write-excel-file` | 4.1.23 (2026-12-22) | MIT | sem falhas | B13, B16 |
+| Ler `.csv` | `csv-parse` | 7.0.3 (2026-09-25) | MIT | sem falhas | B13 |
+| Imagens | `sharp` | 0.35.6 (2026-11-28) | Apache-2.0; a `libvips` que vem junto é LGPL-3.0 | sem falhas | B15, B16 |
+| PDF | `pdfmake` | 0.3.16 (2026-12-04) | MIT | sem falhas | B16 |
+
+O `pnpm audit` rodou em 2026-12-25 sobre as cinco juntas, com as dependências delas (93 pacotes, só o lockfile, sem instalar): nenhuma vulnerabilidade. Todas tiveram versão nos últimos 12 meses.
 
 Regras de uso:
 
 - Cada biblioteca fica atrás de uma porta em `infra/` (planilha, imagem e PDF). O service não a importa, e trocar uma delas não mexe em regra de negócio.
 - Cada uma entra na tarefa que a usa, não antes.
-- **`.xlsx` recebido:** `read-excel-file` descompacta tudo na memória. Antes de chamá-la, o B13 confere o tamanho descompactado e o número de entradas do ZIP e recusa o que passar do teto, para que um arquivo pequeno não esgote a memória. Preço lido como número vira centavos por arredondamento explícito, nunca por conta em `float`.
+- **`.xlsx` recebido (B13), com qualquer biblioteca de leitura:** antes de abrir o arquivo, a API inspeciona o índice do zip e o recusa se:
+  - o total descompactado passar de **50 MB**;
+  - houver mais de **1.000 entradas**;
+  - a taxa de compressão de alguma entrada passar de **100:1**.
+- O índice é escrito por quem fez o arquivo e pode mentir. O B13 testa também um arquivo que declara menos do que descompacta, e a leitura precisa parar no mesmo teto de 50 MB.
+- **Preço lido como número** vira centavos por arredondamento explícito, nunca por conta em `float`.
 - **`.csv`:** a codificação é resolvida com o `TextDecoder` do Node (UTF-8 estrito e, se falhar, `windows-1252`), sem `iconv-lite`. As colunas são tratadas por posição, sem a opção `columns`, que já teve falha de segurança (GHSA-8cw4-87c7-c6xx, corrigida na 7.0.2).
 - **`.xlsx` gerado:** texto vai como texto, nunca como fórmula.
 - **Fotos:** `autoOrient()` e regravação. O sharp remove os metadados por padrão, então nenhum `keep*`/`with*Metadata` é usado. `limitInputPixels` tem teto explícito, e só JPEG, PNG e WebP chegam a ele (RN-140).
-- **PDF:** pdfmake e pdfkit só aceitam JPEG e PNG. As fotos da proposta são reduzidas para JPEG pelo sharp na hora da exportação, o que também limita o tamanho do arquivo.
+- **`sharp` fixado e atualizado:** versão exata no `package.json` (sem `^` nem `~`), com o Dependabot ativo no repositório para as dependências de produção. O processamento tem concorrência limitada (ex.: 2 simultâneos, B15).
+- **Fotos no PDF (B16):** o pdfmake só embute JPEG e PNG. Na exportação, o sharp gera um JPEG de qualidade média de cada foto marcada "incluir na proposta". A miniatura WebP é só para a tela.
 - **PDF sem acesso externo:** `setUrlAccessPolicy` e `setLocalAccessPolicy` negam tudo, menos as fontes do próprio pacote (o pdfmake já teve falha de SSRF, corrigida na 0.3.6).
 - **Fonte:** Roboto em TTF, que vem no pacote do pdfmake e é embutida no PDF. Um teste do B16 confere os acentos e o "R$".
 
@@ -92,13 +100,13 @@ No `exceljs`, a leitura comum usa `jszip`, e o `unzipper` só aparece na leitura
 **Riscos e mitigação**
 | Risco | Probabilidade | Impacto | Mitigação |
 |---|---|---|---|
-| Nova falha na `libvips` | Alta | Alto | `audit` na CI, atualização rápida do `sharp`, só três formatos aceitos, limite de pixels |
-| Planilha pequena que descompacta enorme | Baixa | Alto | Teto do tamanho descompactado antes da leitura (§2) |
+| Nova falha na `libvips` | Alta | Alto | Versão fixada, Dependabot e `audit` na CI; só três formatos aceitos, limite de pixels e de concorrência |
+| Planilha pequena que descompacta enorme | Baixa | Alto | Limites do zip antes da leitura (§2) |
 | Planilha real de fornecedor que `read-excel-file` não lê bem | Média | Médio | Testar no B13 com arquivos sintéticos nos formatos dos fornecedores; `.csv` como saída; a porta permite trocar |
 | Exportação lenta ou com muita memória | Média | Médio | Fotos reduzidas antes do PDF, até 24, e medição no B16 |
 
 ## 5. Implementação e verificação
-- **B13:** portas de leitura e escrita de planilha e `csv-parse`. Medir 5.000 linhas. Testar ZIP que descompacta além do teto.
+- **B13:** portas de leitura e escrita de planilha e `csv-parse`. Medir 5.000 linhas. Testar cada limite do zip e o índice com tamanho falso (§2).
 - **B15:** porta de imagem. Medir tempo e memória de uma foto de 10 MB e de uma fila de 200 fotos com 3 envios simultâneos (como o front fará). Testar que EXIF e GPS somem e que a rotação é aplicada.
 - **B16:** porta de PDF. Medir a proposta com 24 fotos. Testar acentos no texto extraído do PDF.
 - Em cada uma: `pnpm audit` limpo e build da imagem Docker, com o tamanho anotado no PR.

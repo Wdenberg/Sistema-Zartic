@@ -205,7 +205,7 @@ Retenção: indefinida na v1. Consulta somente com `admin:view`.
 ## 7. Modelo de dados
 
 PostgreSQL 16. Convenções em `AGENTS.md §4.3`. Fonte executável: `apps/api/src/infra/db/schema/*.ts` → `apps/api/migrations/*.sql`.
-Toda coluna `organization_id` tem FK `fk_<tabela>__organization_id` para `organizations`. Toda FK entre tabelas com `organization_id` é composta, `(organization_id, <coluna>) → pai(organization_id, id)`: o banco recusa o filho que aponta para um pai de outra organização. Isso responde `409 CONFLICT` com uma mensagem de "não encontrado", sem revelar o registro. As duas regras são conferidas por teste de integração sobre as migrations.
+Toda coluna `organization_id` tem FK `fk_<tabela>__organization_id` para `organizations`. Toda FK entre tabelas com `organization_id` é composta, `(organization_id, <coluna>) → pai(organization_id, id)`: o banco recusa o filho que aponta para um pai de outra organização. Isso responde `409 CONFLICT` com uma mensagem de "não encontrado", sem revelar o registro. No catálogo e nos projetos, o service confere o id antes de gravar e responde 400 com o campo (RN-109). As duas regras são conferidas por teste de integração sobre as migrations.
 
 ```mermaid
 erDiagram

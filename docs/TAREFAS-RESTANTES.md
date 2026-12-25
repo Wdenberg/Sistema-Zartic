@@ -40,11 +40,11 @@ Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md)
 
 | Tarefa | Status | Depende de | Observação |
 |---|---|---|---|
-| B12 Catálogo: fornecedores, categorias, produtos e ofertas | ✅ | — | Branch `feat/catalog-base`, ainda sem PR: falta a revisão independente (`DEVELOPER.md` §7.3, toca autorização). O [ADR-020](ADR/020-bibliotecas-planilhas-imagens-pdf.md) (bibliotecas de planilha, imagem e PDF) está **proposto** e precisa da sua aprovação |
-| B13 Importação de planilha de preços | ⏳ | B12, ADR-020 aceito | |
+| B12 Catálogo: fornecedores, categorias, produtos e ofertas | ✅ | — | Branch `feat/catalog-base`, ainda sem PR: falta a revisão independente (`DEVELOPER.md` §7.3, toca autorização). O [ADR-020](ADR/020-bibliotecas-planilhas-imagens-pdf.md) (bibliotecas de planilha, imagem e PDF) foi aceito em 2026-12-25 |
+| B13 Importação de planilha de preços | ⏳ | B12 (ADR-020 ✅) | |
 | B14 Projetos: numeração, itens, congelamento e totais | ⏳ | B12 | Não usa as bibliotecas do ADR-020 |
-| B15 Fotos do projeto | ⏳ | B14, ADR-020 aceito | |
-| B16 Exportação: PDF Gold/Premium e Excel interno | ⏳ | B14, B15, ADR-020 aceito | |
+| B15 Fotos do projeto | ⏳ | B14 (ADR-020 ✅) | |
+| B16 Exportação: PDF Gold/Premium e Excel interno | ⏳ | B14, B15 (ADR-020 ✅) | |
 | F09 Telas do catálogo | ⏳ | B12 (F02 e F03 já concluídas) | |
 | F10 Tela de importação de planilha | ⏳ | B13, F09 | |
 | F11 Área de projetos e tela do projeto | ⏳ | B14, F09 | O menu Exportar precisa também do B16 |
@@ -147,6 +147,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [x] **OS sem chamado mostrava "Chamado vinculado 0":** o 0 do Auvo virou vazio, e a lista de Atendimentos ganhou o total do filtro (PR #62).
 
 ### Futuro (sem tarefa definida)
+- [ ] **Índice de trigramas na busca de produtos (`pg_trgm`), adiado pelo mantenedor em 2026-12-25:** a busca por nome usa `ILIKE` e percorre os produtos da organização. Reavaliar quando o catálogo passar de dezenas de milhares de itens ou a busca ficar lenta. A extensão exige aprovação e uma migration.
 - [ ] **API sem cookie de refresh, [ADR-018](ADR/018-csrf-refresh-logout-sem-sessao.md) (proposto, prioridade baixa):**
   - a proposta: `POST /api/auth/refresh` responderia `401 UNAUTHENTICATED` e `POST /api/auth/logout` responderia `204`, em vez de `403 CSRF_INVALID`. Com cookie de refresh, o CSRF continua obrigatório;
   - conflita com o ADR-005 §2.3, por isso espera a sua aprovação do ADR antes de qualquer código;

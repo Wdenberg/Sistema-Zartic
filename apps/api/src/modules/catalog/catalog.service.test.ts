@@ -16,12 +16,15 @@ import { CatalogService } from './catalog.service.js';
 
 const ORG_A = '00000000-0000-4000-8000-00000000000a';
 const ORG_B = '00000000-0000-4000-8000-00000000000b';
+const GHOST = '00000000-0000-4000-8000-0000000000ff';
 const USER = '00000000-0000-4000-8000-000000000001';
 const principal = (organizationId: string): UserPrincipal => ({
   kind: 'user', userId: USER, organizationId, name: 'Pessoa', email: 'pessoa@empresa.invalid', role: 'member', scopes: new Set(['catalog:view', 'catalog:edit']), sessionId: 's1',
 });
 const editor = principal(ORG_A);
 const other = principal(ORG_B);
+const fieldOf = (p: Promise<unknown>) => p.then(() => null, (e: unknown) => [(e as AppError).code, (e as AppError).details]);
+const invalid = (field: string, message: string) => ['VALIDATION_ERROR', { fields: [{ field: `body.${field}`, message }] }];
 const errorOf = (p: Promise<unknown>) => p.then(() => null, (e: unknown) => (e as AppError).code);
 
 describe('CatalogService', () => {
@@ -72,10 +75,10 @@ describe('CatalogService', () => {
   describe('fornecedores (RF-101, RN-104)', () => {
     it('CNPJ é normalizado, inclusive o alfanumérico; formato errado é recusado', () => {
       const document = (value: unknown) => createSupplierBodySchema.safeParse({ name: 'X', document: value }).data?.document;
-      expect(document('12.345.678/0001-90')).toBe('12345678000190');
+      expect(document('12.345.678/0001-95')).toBe('12345678000195');
       expect(document('12.abc.345/01de-35')).toBe('12ABC34501DE35');
       expect([document(''), document(null)]).toEqual([null, null]);
-      for (const bad of ['123', '12.345.678/0001-9X', '1234567800019000']) expect(createSupplierBodySchema.safeParse({ name: 'X', document: bad }).success, bad).toBe(false);
+      for (const bad of ['123', '12.345.678/0001-90', '12.abc.345/01de-36', '12.345.678/0001-9X', '1234567800019500']) expect(createSupplierBodySchema.safeParse({ name: 'X', document: bad }).success, bad).toBe(false);
     });
 
     it('desativa por PATCH e audita', async () => {
@@ -100,11 +103,18 @@ describe('CatalogService', () => {
       expect(await errorOf(service.updateProduct(editor, created.id, { revision: 2, primaryCategoryId: cftv.id }))).toBe('VALIDATION_ERROR');
     });
 
-    it('categoria de outra organização → 409, como inexistente', async () => {
+    it('categoria inexistente ou de outra organização → 400 com o campo, sem gravar (RN-109)', async () => {
       const foreign = await category('Da B', other);
-      expect(await errorOf(product({ categoryIds: [cftv.id, foreign.id] }))).toBe('CONFLICT');
-      expect(await errorOf(product({ primaryCategoryId: foreign.id, categoryIds: [foreign.id] }))).toBe('CONFLICT');
-      expect(uow.products).toEqual([]);
+      uow.audit.length = 0;
+      const expected = invalid('categoryIds', 'Categoria não encontrada.');
+      for (const id of [foreign.id, GHOST]) {
+        expect(await fieldOf(product({ categoryIds: [cftv.id, id] }))).toEqual(expected);
+        expect(await fieldOf(product({ primaryCategoryId: id, categoryIds: [id] }))).toEqual(expected);
+      }
+      expect([uow.products, uow.audit]).toEqual([[], []]);
+      const created = await product();
+      expect(await fieldOf(service.updateProduct(editor, created.id, { revision: 1, categoryIds: [cftv.id, foreign.id] }))).toEqual(expected);
+      expect(uow.products[0]).toMatchObject({ revision: 1 });
     });
 
     it('sem mudança real (mesmas categorias em outra ordem) nada é gravado; texto vazio limpa o campo', async () => {
@@ -164,14 +174,17 @@ describe('CatalogService', () => {
       expect(uow.priceChanges).toHaveLength(2);
     });
 
-    it('revisão antiga → 409; fornecedor de outra organização → 409; produto ou oferta de outra organização → 404', async () => {
+    it('revisão antiga → 409; fornecedor inexistente ou de outra organização → 400 (RN-109); produto ou oferta de outra organização → 404', async () => {
       const created = await offer();
       expect(await errorOf(service.updateOffer(editor, created.id, { revision: 9, priceCents: 1 }))).toBe('REVISION_CONFLICT');
       expect(await errorOf(service.updateOffer(other, created.id, { revision: 1, priceCents: 1 }))).toBe('NOT_FOUND');
       expect(await errorOf(service.priceHistory(other, created.id, { limit: 50 }))).toBe('NOT_FOUND');
       const foreign = await supplier('Da B', other);
       const input = { supplierId: foreign.id, supplierCode: 'X', priceCents: 1, active: true };
-      expect(await errorOf(service.createOffer(editor, created.productId, input))).toBe('CONFLICT');
+      for (const supplierId of [foreign.id, GHOST]) {
+        expect(await fieldOf(service.createOffer(editor, created.productId, { ...input, supplierId }))).toEqual(invalid('supplierId', 'Fornecedor não encontrado.'));
+      }
+      expect([uow.offers.length, uow.priceChanges.length]).toEqual([1, 1]);
       expect(await errorOf(service.createOffer(other, created.productId, input))).toBe('NOT_FOUND');
     });
 

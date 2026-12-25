@@ -3,7 +3,7 @@
 > Parte da especificação do Zartic 360°. O [`SPEC.md`](../../SPEC.md) traz o que vale para todos os módulos: atores e escopos (§2), requisitos não funcionais (§4), auditoria (§6), modelo geral de dados (§7), convenções da API (§8.1 a §8.3) e o índice dos módulos.
 >
 > **Código:** `apps/api/src/modules/catalog` e `projects` (a partir do B14). **IDs:** RF-100 a RF-199 e RN-100 a RN-199.
-> **Status:** RF-101 a RF-106 e RN-101 a RN-108 ✅ (B12); os demais 📋 especificados.
+> **Status:** RF-101 a RF-106 e RN-101 a RN-109 ✅ (B12); os demais 📋 especificados.
 
 ---
 
@@ -38,7 +38,7 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 - `projects:edit` cria e edita projetos, envia fotos e exporta.
 - Editar um projeto exige ler o catálogo: `projects:edit` implica a leitura das ofertas **dentro do fluxo do projeto** (o endpoint de busca de produtos para o projeto aceita `projects:edit`), sem dar acesso às telas de catálogo.
 - A migration que adiciona os módulos grava `none` para todos os usuários existentes: nenhum acesso novo implícito. O proprietário tem todos os escopos pelo papel (RN-03), não pela matriz gravada.
-- Perfis iniciais (atalhos da tela, `SPEC.md` §2.1): Administrador e Gestor sugerem edição nos dois módulos; Analista de relatórios e Somente consulta, `none`.
+- Perfis iniciais (atalhos da tela, `SPEC.md` §2.1): Administrador sugere edição nos dois módulos; Gestor, `catalog:view` e `projects:edit`; Analista de relatórios e Somente consulta, `none`.
 
 ---
 
@@ -98,11 +98,12 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 | RN-106 | Toda mudança de preço de oferta (manual ou por importação) grava uma linha no histórico (preço anterior, novo, origem, quem, quando) |
 | RN-107 | Reajustes no catálogo **não alteram** projetos já existentes (ver RN-125) |
 | RN-108 | Até 100 categorias por organização, contando as desativadas. Acima disso, criar → 422 |
+| RN-109 | **Id no corpo da requisição** (categoria, fornecedor e qualquer outro) inexistente ou de outra organização → `400 VALIDATION_ERROR`, com o campo em `details.fields` e a mesma mensagem nos dois casos. A checagem vem antes de gravar; a FK composta continua como última barreira. Vale para todas as rotas do catálogo e dos projetos. Id no caminho → 404 |
 
 ### 4.2 Importação de planilha (por fornecedor)
 | ID | Regra |
 |---|---|
-| RN-110 | Formatos: `.xlsx` (primeira planilha) e `.csv` (UTF-8 ou Windows-1252, separador `;` ou `,` detectado). Até 5 MB e 5.000 linhas de dados |
+| RN-110 | Formatos: `.xlsx` (primeira planilha) e `.csv` (UTF-8 ou Windows-1252, separador `;` ou `,` detectado). Até 5 MB e 5.000 linhas de dados. Antes da leitura, o `.xlsx` é recusado se passar de 50 MB descompactados, de 1.000 entradas no zip ou de 100:1 de compressão em alguma entrada (ADR-020 §2) |
 | RN-111 | Colunas obrigatórias após a associação: código do fornecedor, nome e preço. Opcionais: marca, código do fabricante, EAN, categoria |
 | RN-112 | Preço aceita formato brasileiro (`1.234,56`, `R$ 1.234,56`) e internacional (`1234.56`). Preço vazio, negativo ou ilegível → linha com erro |
 | RN-113 | A **pré-visualização não grava nada**. Ela classifica cada linha em: oferta nova de produto já existente; produto novo; preço alterado (com o antigo e o novo); sem mudança; erro (com o motivo). Lista também as ofertas do fornecedor que não vieram na planilha |
@@ -203,12 +204,12 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 
 **Regras detalhadas do catálogo (B12):**
 - **Limites:** nome de fornecedor ≤ 180, de categoria ≤ 80 e de produto ≤ 250; `description` ≤ 1000; `brand` e `manufacturerCode` ≤ 80; `supplierCode` ≤ 80; `slug` ≤ 60 (`a-z`, `0-9`, hífen); `sortOrder` de 0 a 10.000; até 20 categorias por produto; `priceCents` de 0 a 999.999.999.999 (o que cabe em `numeric(12,2)`). Campo desconhecido → 400. Texto opcional vazio vira `null`.
-- **CNPJ do fornecedor:** opcional, com ou sem pontuação, gravado sem ela. Aceita o CNPJ alfanumérico (12 letras ou números e 2 dígitos). O formato é conferido; os dígitos verificadores, não.
+- **CNPJ do fornecedor:** opcional, com ou sem pontuação, gravado sem ela. Aceita o CNPJ alfanumérico (12 letras ou números e 2 dígitos). O formato e os dígitos verificadores são conferidos nos dois formatos (400). Um só caractere repetido não vale.
 - **EAN:** 8, 12, 13 ou 14 dígitos, sem conferir o dígito verificador.
 - **Categoria:** sem `slug`, ele sai do nome (sem acento, em minúsculas, com hífen); sem `sortOrder`, ela vai para o fim. Slug repetido → 409. Mudar o nome não muda o slug.
 - **Alterar:** exige `revision` (409 `REVISION_CONFLICT`). Só mudam os campos enviados, e `categoryIds` substitui a lista. Sem mudança real, nada é gravado e a `revision` não muda.
 - **Categoria principal fora de `categoryIds`** (RN-103) → 400. No `PATCH`, vale a combinação do enviado com o gravado.
-- **Categoria ou fornecedor inexistente ou de outra organização** → 409 com "não encontrado" (`SPEC.md` §7). Produto ou oferta no caminho → 404.
+- **Categoria ou fornecedor inexistente ou de outra organização** (RN-109) → 400 com "não encontrado", no campo `body.categoryIds` ou `body.supplierId`. Produto ou oferta no caminho → 404.
 - **Oferta:** o fornecedor e o produto de uma oferta não mudam. Uma oferta por fornecedor em cada produto. O cadastro já grava a primeira linha do histórico, com `oldPriceCents` nulo.
 - **Busca de produtos:** `q` acha parte do nome ou da marca, sem maiúsculas nem acentos, e parte do código do fabricante, do EAN ou do código em um fornecedor. `categoryId` vale para qualquer categoria do produto, e `supplierId`, para qualquer oferta, ativa ou não. As ofertas vêm todas, com `active`, na ordem do nome do fornecedor.
 - Desativar um fornecedor ou uma categoria não desativa as ofertas nem os produtos dele. Quem monta projetos (RF-123) considera ativa só a oferta ativa de produto e fornecedor ativos.

@@ -17,7 +17,7 @@
    - cabeçalho com os dados do cliente e **GOLD** ou **PREMIUM** em destaque; número `2026-001-G`/`-P`; data;
    - tabela agrupada pela categoria principal, com descrição, quantidade, valor unitário e total; total geral do pacote;
    - **nenhuma menção ao fornecedor nem ao preço de catálogo**;
-   - fotos marcadas ao final, em miniatura de qualidade média, até o limite da premissa P1;
+   - fotos marcadas ao final, até o limite da premissa P1, cada uma como JPEG de qualidade média gerado pelo sharp na exportação (o pdfmake não aceita WebP; a miniatura WebP é só para a tela, ADR-020 §2);
    - fontes com acentuação embutidas; valores em `pt-BR`.
    - Prepare o layout como template isolado (`export/pdf/proposal-template.ts`), para receber logo e textos da empresa depois.
 4. **Excel interno** (RN-162): aviso "Documento interno, não enviar ao cliente" no cabeçalho, colunas do RN-162, subtotais, número `<projeto>-INT`. Proteção contra injeção de fórmula em textos (prefixar `=`, `+`, `-`, `@`).

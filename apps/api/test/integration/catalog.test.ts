@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestContext, json, ORIGIN, seedOwner, storeCookies, type CookieJar, type TestContext } from './helpers.js';
 
 type Session = { jar: CookieJar; csrf: string };
-type ErrorBody = { error: { code: string; message: string } };
+type ErrorBody = { error: { code: string; message: string; details?: { fields?: { field: string; message: string }[] } } };
 type Item = { id: string; name: string; revision: number };
 type Category = Item & { slug: string; sortOrder: number };
 type Product = Item & { offers: Offer[]; categoryIds: string[] };
@@ -111,6 +111,7 @@ describe('catálogo (integração)', () => {
     const bad: ['POST' | 'PATCH', string, Record<string, unknown>][] = [
       ['POST', '/suppliers', { name: ' ' }],
       ['POST', '/suppliers', { name: 'X', document: '123' }],
+      ['POST', '/suppliers', { name: 'X', document: '12.345.678/0001-90' }],
       ['POST', '/suppliers', { name: 'X', organizationId: GHOST }],
       ['PATCH', `/suppliers/${GHOST}`, { revision: 1 }],
       ['PATCH', '/suppliers/nao-uuid', { revision: 1, name: 'X' }],
@@ -128,10 +129,10 @@ describe('catálogo (integração)', () => {
   });
 
   it('fornecedores: cria, busca, pagina, altera, desativa; CNPJ repetido → 409', async () => {
-    const a = await create<Item>(editor, '/suppliers', { name: 'Zeta Distribuição', document: '12.345.678/0001-90' });
-    expect(a).toMatchObject({ document: '12345678000190', active: true, revision: 1 });
+    const a = await create<Item>(editor, '/suppliers', { name: 'Zeta Distribuição', document: '12.345.678/0001-95' });
+    expect(a).toMatchObject({ document: '12345678000195', active: true, revision: 1 });
     await create(editor, '/suppliers', { name: 'Zeta Atacado' });
-    const dup = await send(editor, 'POST', '/suppliers', { name: 'Outro', document: '12345678000190' });
+    const dup = await send(editor, 'POST', '/suppliers', { name: 'Outro', document: '12345678000195' });
     expect(dup.statusCode).toBe(409);
     expect(json<ErrorBody>(dup).error.message).toBe('Já existe um fornecedor com este CNPJ.');
 
@@ -215,7 +216,7 @@ describe('catálogo (integração)', () => {
   });
 
   it('isolamento: a organização B não lê nem altera nada da A, nem associa categoria ou fornecedor dela', async () => {
-    const supplier = await create<Item>(editor, '/suppliers', { name: 'Só da A', document: '99.999.999/0001-99' });
+    const supplier = await create<Item>(editor, '/suppliers', { name: 'Só da A', document: '99.999.999/0001-91' });
     const product = await newProduct({ name: 'Produto só da A', ean: '55555555' });
     const offer = await create<Offer>(editor, `/products/${product.id}/offers`, { supplierId: supplier.id, supplierCode: 'ISO', priceCents: 500 });
 
@@ -233,17 +234,20 @@ describe('catálogo (integração)', () => {
     for (const [method, path, payload] of attempts) expect((await send(second, method, path, payload)).statusCode, path).toBe(404);
 
     // Mesmo CNPJ e mesmo EAN valem na B.
-    await create(second, '/suppliers', { name: 'Da B', document: '99999999000199' });
+    await create(second, '/suppliers', { name: 'Da B', document: '99999999000191' });
     const [own] = (await categoriesOf(second)) as [Category];
     const mine = await create<Product>(second, '/products', { name: 'Da B', ean: '55555555', primaryCategoryId: own.id, categoryIds: [own.id] });
-    const foreign: ['POST' | 'PATCH', string, Record<string, unknown>, string][] = [
-      ['POST', '/products', { name: 'X', primaryCategoryId: cftv.id, categoryIds: [cftv.id] }, 'Categoria não encontrada.'],
-      ['PATCH', `/products/${mine.id}`, { revision: 1, categoryIds: [own.id, cftv.id] }, 'Categoria não encontrada.'],
-      ['POST', `/products/${mine.id}/offers`, { supplierId: supplier.id, supplierCode: 'X', priceCents: 1 }, 'Fornecedor não encontrado.'],
+    // RN-109: id do corpo, inexistente ou de outra organização, tem a mesma resposta, com o campo.
+    const foreign: ['POST' | 'PATCH', string, Record<string, unknown>, string, string][] = [
+      ['POST', '/products', { name: 'X', primaryCategoryId: cftv.id, categoryIds: [cftv.id] }, 'categoryIds', 'Categoria não encontrada.'],
+      ['POST', '/products', { name: 'X', primaryCategoryId: GHOST, categoryIds: [GHOST] }, 'categoryIds', 'Categoria não encontrada.'],
+      ['PATCH', `/products/${mine.id}`, { revision: 1, categoryIds: [own.id, cftv.id] }, 'categoryIds', 'Categoria não encontrada.'],
+      ['POST', `/products/${mine.id}/offers`, { supplierId: supplier.id, supplierCode: 'X', priceCents: 1 }, 'supplierId', 'Fornecedor não encontrado.'],
+      ['POST', `/products/${mine.id}/offers`, { supplierId: GHOST, supplierCode: 'X', priceCents: 1 }, 'supplierId', 'Fornecedor não encontrado.'],
     ];
-    for (const [method, path, payload, message] of foreign) {
+    for (const [method, path, payload, field, message] of foreign) {
       const res = await send(second, method, path, payload);
-      expect([res.statusCode, json<ErrorBody>(res).error.message], path).toEqual([409, message]);
+      expect([res.statusCode, json<ErrorBody>(res).error], path).toMatchObject([400, { code: 'VALIDATION_ERROR', details: { fields: [{ field: `body.${field}`, message }] } }]);
     }
     expect(json<List<Product>>(await send(reader, 'GET', '/products?q=55555555')).items).toMatchObject([{ name: 'Produto só da A', revision: 1, offers: [{ priceCents: 500 }] }]);
   });
