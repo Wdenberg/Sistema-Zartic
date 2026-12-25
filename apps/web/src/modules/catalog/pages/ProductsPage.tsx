@@ -56,9 +56,14 @@ export function ProductsPage({ canEdit }: { canEdit: boolean }) {
         subtitle="Produtos e o preço de cada fornecedor, usados para montar os projetos."
         actions={
           canEdit && (
-            <button type="button" className="button primary" disabled={!categories.data} onClick={() => setCreating(true)}>
-              <Icon name="plus" size={15} /> Novo produto
-            </button>
+            <>
+              <Link className="button secondary" to="/catalog/importar">
+                Importar planilha
+              </Link>
+              <button type="button" className="button primary" disabled={!categories.data} onClick={() => setCreating(true)}>
+                <Icon name="plus" size={15} /> Novo produto
+              </button>
+            </>
           )
         }
       />

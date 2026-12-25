@@ -109,9 +109,14 @@ test('janelas de formulário e área sem permissão', async ({ browser }, testIn
   await memberContext.close();
 });
 
-test('catálogo com dados: lista, fornecedores, produto, oferta e histórico, em 1280 e 390 px', async ({ browser }, testInfo) => {
+test('catálogo com dados: lista, fornecedores, produto, oferta, histórico e importação, em 1280 e 390 px', async ({ browser }, testInfo) => {
   test.setTimeout(60_000);
   const context = await browser.newContext();
+  /** Acessível, e sem rolar a página para o lado: só as tabelas rolam. */
+  const check = async (where: string) => {
+    await expectAccessible(page, where);
+    expect.soft(await page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth'), `largura em ${where}`).toBe(0);
+  };
   const page = await newPage(context, testInfo);
   await login(page, seed().owner);
   const { items } = (await (await page.request.get('/api/catalog/categories')).json()) as { items: { id: string }[] };
@@ -123,18 +128,36 @@ test('catálogo com dados: lista, fornecedores, produto, oferta e histórico, em
     for (const path of ['/catalog', '/catalog/fornecedores']) {
       await page.goto(path);
       await expect(page.getByRole('row').filter({ hasText: 'acessível' })).toBeVisible();
-      await expectAccessible(page, `${path} em ${viewport.width} px`);
+      await check( `${path} em ${viewport.width} px`);
     }
     await page.goto(`/catalog/produtos/${product.id}`);
     await expect(page.getByRole('row').filter({ hasText: 'A11Y' })).toBeVisible();
-    await expectAccessible(page, `produto em ${viewport.width} px`);
+    await check( `produto em ${viewport.width} px`);
     for (const [button, dialog] of [['Editar oferta de Fornecedor acessível', 'Editar oferta'], ['Histórico de preços de Fornecedor acessível', 'Histórico de preços']] as const) {
       await page.getByRole('button', { name: button }).click();
       await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();
       if (dialog === 'Histórico de preços') await expect(page.getByRole('dialog').getByText('Digitado na tela')).toBeVisible();
-      await expectAccessible(page, `janela "${dialog}" em ${viewport.width} px`);
+      await check( `janela "${dialog}" em ${viewport.width} px`);
       await page.keyboard.press('Escape');
     }
+
+    // Os passos da importação; nada é aplicado.
+    await page.goto('/catalog/importar');
+    await page.getByLabel('Fornecedor', { exact: true }).selectOption({ label: 'Fornecedor acessível' });
+    await check( `importação, arquivo, em ${viewport.width} px`);
+    const text = 'Código do fornecedor;Nome;Preço\r\nA11Y;Produto acessível;1500,00\r\nNOVO-1;Item novo;10,00\r\nRUIM;Item ruim;x';
+    await page.getByLabel('Planilha de preços').setInputFiles({ name: 'precos.csv', mimeType: 'text/csv', buffer: Buffer.from(text, 'utf8') });
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByRole('heading', { name: 'Colunas' })).toBeFocused();
+    await check( `importação, colunas, em ${viewport.width} px`);
+    await page.getByRole('button', { name: 'Conferir preços' }).click();
+    await page.getByRole('button', { name: 'Criar as que faltam' }).click();
+    await expect(page.getByLabel('Categoria padrão')).toBeVisible();
+    await check( `importação, conferência, em ${viewport.width} px`);
+    await page.getByLabel('Categoria padrão').selectOption({ index: 1 });
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByRole('heading', { name: 'Confirmação' })).toBeFocused();
+    await check( `importação, confirmação, em ${viewport.width} px`);
   }
   await context.close();
 });

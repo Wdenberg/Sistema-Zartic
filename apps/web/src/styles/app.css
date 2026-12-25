@@ -153,6 +153,8 @@ a.stat:focus-visible,a.article-card:focus-visible{outline:2px solid #b4922a;outl
 .article-image-error{color:var(--muted);font-size:12px}
 
 /* Catálogo (F09) */
+/* O texto só para leitor de tela é posicionado: sem isto, ele alarga a página quando a tabela rola para o lado. */
+.table-overflow{position:relative}
 .catalog-back{margin-bottom:14px}
 .catalog-link{color:#2c4464;font-size:12px;font-weight:600;text-decoration:none}
 .catalog-link:hover{text-decoration:underline}
@@ -165,3 +167,39 @@ a.stat:focus-visible,a.article-card:focus-visible{outline:2px solid #b4922a;outl
 .catalog-check{display:flex;align-items:center;gap:9px;margin-top:14px;font-size:12px;color:#536780}
 .catalog-categories{border:1px solid var(--line);border-radius:10px;margin:18px 0 0;padding:4px 16px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 14px;max-height:210px;overflow-y:auto}
 .catalog-categories legend{font-size:11px;font-weight:600;color:#536780;padding:0 6px}
+
+/* Importação de planilha (F10). As alturas de .import-row e .import-scroll são as do VirtualTable. */
+.import-steps{list-style:none;display:flex;flex-wrap:wrap;gap:8px 20px;margin:18px 0;padding:0;font-size:12px;color:var(--muted)}
+.import-steps [aria-current]{color:var(--ink);font-weight:700}
+.import-steps .done{color:var(--green)}
+.catalog-heading:focus{outline:none}
+.import-panel{padding:22px}
+.import-panel .form-grid{margin-top:14px}
+.import-panel .catalog-details{padding:0;margin:18px 0}
+.import-foot{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:20px}
+.import-expiry{font-size:12px;color:var(--muted);margin:6px 0 16px}
+.import-expiry.late{color:var(--amber);font-weight:600}
+.import-group{padding:16px 20px;margin-bottom:16px}
+.import-group summary{cursor:pointer;font-size:14px;font-weight:700}
+.import-group summary .chip{margin-left:6px}
+.import-group .import-hint .link-button{display:inline;padding:0;text-decoration:underline}
+.import-group>.field{max-width:360px;margin-top:12px}
+.import-bulk{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px;font-size:12px}
+.import-missing{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:0 24px}
+.import-scroll{position:relative;max-height:420px;overflow:auto;margin-top:14px;border:1px solid var(--line);border-radius:8px;overflow-anchor:none}
+.import-scroll .client-table{min-width:720px;border-collapse:separate;border-spacing:0}
+.import-scroll.narrow .client-table{min-width:0}
+.import-scroll th{position:sticky;top:0;z-index:1;padding:10px 14px}
+.import-scroll .client-table td{padding:0 14px;border-bottom:1px solid #eef1f5}
+.import-scroll .client-table td.import-spacer{padding:0;border:0}
+.import-row{height:83px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.import-row>strong{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.import-row small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
+.import-row .import-warning{color:var(--amber)}
+.import-row .catalog-check{margin:0}
+.import-choice{display:flex;gap:8px;align-items:center}
+.import-choice select{border:1px solid #dce3ec;border-radius:7px;padding:8px;background:#fff;color:var(--ink);font-size:12px;width:210px}
+.import-choice select+select{width:150px}
+.import-picker{list-style:none;margin:0;padding:0}
+.import-picker li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line);font-size:12px}
+.import-picker small{display:block;color:var(--muted)}

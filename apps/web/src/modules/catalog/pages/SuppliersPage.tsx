@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
+import { Link } from 'react-router';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../../components/States.tsx';
@@ -31,9 +32,14 @@ export function SuppliersPage({ canEdit }: { canEdit: boolean }) {
         subtitle="Quem vende os produtos. Um fornecedor desativado fica no histórico e sai dos projetos novos."
         actions={
           canEdit && (
-            <button type="button" className="button primary" onClick={() => show(null)}>
-              <Icon name="plus" size={15} /> Novo fornecedor
-            </button>
+            <>
+              <Link className="button secondary" to="/catalog/importar">
+                Importar planilha
+              </Link>
+              <button type="button" className="button primary" onClick={() => show(null)}>
+                <Icon name="plus" size={15} /> Novo fornecedor
+              </button>
+            </>
           )
         }
       />
