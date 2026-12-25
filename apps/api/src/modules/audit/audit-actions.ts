@@ -23,6 +23,8 @@ export const AUDIT_ACTIONS = [
   'auvo.sync_failed',
   'auvo.sync_finished',
   'auvo.sync_started',
+  'catalog.import_applied',
+  'catalog.import_previewed',
   'category.created',
   'category.updated',
   'customer.created',
@@ -73,6 +75,7 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export const AUDIT_ENTITY_TYPES = [
   'article',
   'article_file',
+  'catalog_import',
   'category',
   'customer',
   'integration',

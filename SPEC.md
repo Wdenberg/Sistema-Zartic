@@ -235,6 +235,9 @@ erDiagram
   products ||--o{ supplier_offers : "ofertado por"
   suppliers ||--o{ supplier_offers : oferece
   supplier_offers ||--o{ offer_price_history : "histórico de preço"
+  suppliers ||--o{ catalog_imports : "planilhas importadas"
+  suppliers ||--o| supplier_import_mappings : "colunas da planilha"
+  catalog_imports |o--o{ offer_price_history : "origem do preço"
   organizations ||--o{ projects : monta
   organizations ||--o{ project_number_counters : numera
   customers |o--o{ projects : "vínculo opcional"

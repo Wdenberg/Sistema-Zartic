@@ -20,7 +20,8 @@ const BASELINE = {
   'src/modules/overview/pages/OverviewPage.tsx': 3.3,
   // 2,33 até a tela de edição (RF-72 a RF-74), decisão do mantenedor em 2026-12-24.
   'src/modules/articles/ArticlesModule.tsx': 8.6,
-  'src/modules/admin/AdminModule.tsx': 13.07,
+  // 13,07 até os rótulos de auditoria do catálogo e dos projetos (B12 a B14), decisão do mantenedor em 2026-12-25.
+  'src/modules/admin/AdminModule.tsx': 14.4,
   'src/modules/customers/CustomersModule.tsx': 7.93,
   'src/modules/operations/OperationsModule.tsx': 9.68,
   'src/modules/integrations/IntegrationsModule.tsx': 9.19,

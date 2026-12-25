@@ -3004,6 +3004,423 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/catalog/imports/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Baixar modelo de planilha
+         * @description `.xlsx` com os cabeçalhos reconhecidos e uma linha de exemplo.
+         *
+         *     **Escopos exigidos (todos):** `catalog:view`
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Modelo de planilha. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/suppliers/{id}/import-mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar a associação de colunas do fornecedor
+         * @description A da última importação aplicada; `columns` nulo se nunca houve.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierImportMapping"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/suppliers/{id}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pré-visualizar planilha de preços
+         * @description Corpo `multipart/form-data` com a planilha no campo `file` (`.xlsx` ou `.csv`, até 5 MB e 5.000 linhas) e, opcional, `mapping` em JSON: `{ "columns": { "supplierCode": "Título", "name": "…", "price": "…", "brand"?, "manufacturerCode"?, "ean"?, "category"? }, "headerLine"? }`. Sem `mapping`, usa a associação salva ou detecta pelos títulos; se faltar coluna obrigatória, responde com `importId` nulo e `missingFields`. O catálogo não muda. A pré-visualização vale 1 hora. Limite de 10 por minuto por usuário.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CatalogImportPreview"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/imports/{importId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aplicar importação
+         * @description Tudo ou nada. Linhas sem produto correspondente (`new_product`) exigem decisão: `link` com `productId`, `create` ou `skip`. As demais só aceitam `skip`; `new_offer` aceita `link` com outro produto. Linhas com erro nunca são gravadas. 409 se a pré-visualização expirou, já foi aplicada, ou se o catálogo do fornecedor mudou. Limite de 10 por minuto por usuário.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    importId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApplyCatalogImportRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CatalogImportResult"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers": {
         parameters: {
             query?: never;
@@ -8808,6 +9225,107 @@ export interface components {
             categoryIds?: string[];
             active?: boolean;
         };
+        SupplierImportMappingInput: {
+            columns: {
+                supplierCode?: string;
+                name?: string;
+                price?: string;
+                brand?: string;
+                manufacturerCode?: string;
+                ean?: string;
+                category?: string;
+            } | null;
+            updatedAt: string | null;
+        };
+        CatalogImportRowInput: {
+            line: number;
+            /** @enum {string} */
+            status: "new_offer" | "new_product" | "price_changed" | "unchanged" | "error";
+            supplierCode: string;
+            name: string;
+            brand: string | null;
+            manufacturerCode: string | null;
+            ean: string | null;
+            category: string | null;
+            categoryId: string | null;
+            priceCents: number | null;
+            oldPriceCents: number | null;
+            offerId: string | null;
+            productId: string | null;
+            productName: string | null;
+            matchedBy: ("supplierCode" | "ean" | "manufacturerCode") | null;
+            reactivates: boolean;
+            suggestions: {
+                /** Format: uuid */
+                productId: string;
+                name: string;
+                brand: string | null;
+            }[];
+            error: string | null;
+            warnings: string[];
+        };
+        CatalogImportPreviewInput: {
+            importId: string | null;
+            expiresAt: string | null;
+            fileName: string;
+            headerLine: number;
+            detectedColumns: string[];
+            mapping: {
+                supplierCode?: string;
+                name?: string;
+                price?: string;
+                brand?: string;
+                manufacturerCode?: string;
+                ean?: string;
+                category?: string;
+            };
+            missingFields: ("supplierCode" | "name" | "price")[];
+            summary: {
+                total: number;
+                newOffers: number;
+                newProducts: number;
+                priceChanged: number;
+                unchanged: number;
+                errors: number;
+                reactivated: number;
+                missingOffers: number;
+            };
+            rows: components["schemas"]["CatalogImportRowInput"][];
+            missingOffers: {
+                /** Format: uuid */
+                offerId: string;
+                /** Format: uuid */
+                productId: string;
+                productName: string;
+                supplierCode: string;
+                priceCents: number;
+            }[];
+        };
+        ApplyCatalogImportRequestInput: {
+            decisions: {
+                row: number;
+                /** @enum {string} */
+                action: "link" | "create" | "skip";
+                /** Format: uuid */
+                productId?: string;
+                /** Format: uuid */
+                categoryId?: string;
+            }[];
+            /** @enum {string} */
+            missingOffers: "keep" | "deactivate";
+            /** Format: uuid */
+            defaultCategoryId?: string;
+        };
+        CatalogImportResultInput: {
+            productsCreated: number;
+            offersCreated: number;
+            pricesChanged: number;
+            offersReactivated: number;
+            offersDeactivated: number;
+            unchanged: number;
+            skipped: number;
+            errors: number;
+        };
         CreateCustomerRequestInput: {
             name: string;
             document?: string;
@@ -10395,6 +10913,107 @@ export interface components {
             primaryCategoryId?: string;
             categoryIds?: string[];
             active?: boolean;
+        };
+        SupplierImportMapping: {
+            columns: {
+                supplierCode?: string;
+                name?: string;
+                price?: string;
+                brand?: string;
+                manufacturerCode?: string;
+                ean?: string;
+                category?: string;
+            } | null;
+            updatedAt: string | null;
+        };
+        CatalogImportRow: {
+            line: number;
+            /** @enum {string} */
+            status: "new_offer" | "new_product" | "price_changed" | "unchanged" | "error";
+            supplierCode: string;
+            name: string;
+            brand: string | null;
+            manufacturerCode: string | null;
+            ean: string | null;
+            category: string | null;
+            categoryId: string | null;
+            priceCents: number | null;
+            oldPriceCents: number | null;
+            offerId: string | null;
+            productId: string | null;
+            productName: string | null;
+            matchedBy: ("supplierCode" | "ean" | "manufacturerCode") | null;
+            reactivates: boolean;
+            suggestions: {
+                /** Format: uuid */
+                productId: string;
+                name: string;
+                brand: string | null;
+            }[];
+            error: string | null;
+            warnings: string[];
+        };
+        CatalogImportPreview: {
+            importId: string | null;
+            expiresAt: string | null;
+            fileName: string;
+            headerLine: number;
+            detectedColumns: string[];
+            mapping: {
+                supplierCode?: string;
+                name?: string;
+                price?: string;
+                brand?: string;
+                manufacturerCode?: string;
+                ean?: string;
+                category?: string;
+            };
+            missingFields: ("supplierCode" | "name" | "price")[];
+            summary: {
+                total: number;
+                newOffers: number;
+                newProducts: number;
+                priceChanged: number;
+                unchanged: number;
+                errors: number;
+                reactivated: number;
+                missingOffers: number;
+            };
+            rows: components["schemas"]["CatalogImportRow"][];
+            missingOffers: {
+                /** Format: uuid */
+                offerId: string;
+                /** Format: uuid */
+                productId: string;
+                productName: string;
+                supplierCode: string;
+                priceCents: number;
+            }[];
+        };
+        ApplyCatalogImportRequest: {
+            decisions: {
+                row: number;
+                /** @enum {string} */
+                action: "link" | "create" | "skip";
+                /** Format: uuid */
+                productId?: string;
+                /** Format: uuid */
+                categoryId?: string;
+            }[];
+            /** @enum {string} */
+            missingOffers: "keep" | "deactivate";
+            /** Format: uuid */
+            defaultCategoryId?: string;
+        };
+        CatalogImportResult: {
+            productsCreated: number;
+            offersCreated: number;
+            pricesChanged: number;
+            offersReactivated: number;
+            offersDeactivated: number;
+            unchanged: number;
+            skipped: number;
+            errors: number;
         };
         CreateCustomerRequest: {
             name: string;

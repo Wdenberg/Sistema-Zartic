@@ -30,6 +30,7 @@ const WRITES_WITHOUT_EDIT_SCOPE: Record<string, string> = {
  * Leituras que exigem mais que `:view`, e por quê. Hoje nenhuma: leitura com escopo de edição seria privilégio a mais.
  */
 const READS_WITH_EDIT_SCOPE: Record<string, string> = {
+  'GET /api/catalog/suppliers/{id}/import-mapping': 'catalogo-projetos.md §6.1: só serve para importar.',
   'GET /api/projects/product-search': 'catalogo-projetos.md §2: escolha de itens ao montar o projeto; mostra preços do catálogo a quem não tem acesso a ele.',
 };
 
@@ -166,7 +167,12 @@ describe('rotas × escopos (revisão de segurança)', () => {
 
   it('as rotas de lote têm limite por principal, e health/metrics ficam fora do rate limit', () => {
     const byPrincipal = rows.filter((r) => r.access.principalRateLimit).map((r) => `${r.method} ${r.path} ${window(r.access.principalRateLimit!)}`);
-    expect(byPrincipal).toEqual(['POST /api/recruitment/import 60/min', 'POST /api/recruitment/questionnaires/import 10/min']);
+    expect(byPrincipal).toEqual([
+      'POST /api/catalog/imports/{importId}/apply 10/min',
+      'POST /api/catalog/suppliers/{id}/imports 10/min',
+      'POST /api/recruitment/import 60/min',
+      'POST /api/recruitment/questionnaires/import 10/min',
+    ]);
     const exempt = rows.filter((r) => r.access.rateLimit === false).map((r) => r.path);
     expect(exempt.sort()).toEqual(['/health/live', '/health/ready', '/metrics']);
   });

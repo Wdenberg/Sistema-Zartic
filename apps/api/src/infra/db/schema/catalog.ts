@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, index, integer, numeric, pgTable, primaryKey, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, check, foreignKey, index, integer, jsonb, numeric, pgTable, primaryKey, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { id, revision, timestamps, tstz } from './_columns.js';
 import { organizations, users } from './identity.js';
 
@@ -145,6 +145,71 @@ export const supplierOffers = pgTable(
   ],
 );
 
+/** Associação de colunas da última importação aplicada de cada fornecedor (RN-117). */
+export const supplierImportMappings = pgTable(
+  'supplier_import_mappings',
+  {
+    organizationId: uuid().notNull(),
+    supplierId: uuid().notNull(),
+    /** Campo → título da coluna. */
+    mapping: jsonb().$type<Record<string, string>>().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ name: 'pk_supplier_import_mappings', columns: [t.organizationId, t.supplierId] }),
+    foreignKey({ name: 'fk_supplier_import_mappings__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'fk_supplier_import_mappings__organization_id_supplier_id',
+      columns: [t.organizationId, t.supplierId],
+      foreignColumns: [suppliers.organizationId, suppliers.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+/** Importação de planilha: a pré-visualização e, depois, o registro do que foi aplicado (RN-113, RN-116). */
+export const catalogImports = pgTable(
+  'catalog_imports',
+  {
+    id: id(),
+    organizationId: uuid().notNull(),
+    supplierId: uuid().notNull(),
+    status: varchar({ length: 16 }).$type<'previewed' | 'applied' | 'expired'>().notNull().default('previewed'),
+    fileName: varchar({ length: 180 }).notNull(),
+    /** Linhas classificadas e a associação usada. Apagado quando a importação é aplicada ou expira. */
+    preview: jsonb(),
+    /** Contagens da pré-visualização e, depois de aplicada, do resultado. */
+    summary: jsonb().$type<Record<string, number>>().notNull(),
+    /** Estado das ofertas do fornecedor na leitura: se mudar, a aplicação é recusada. */
+    catalogVersion: varchar({ length: 60 }).notNull(),
+    expiresAt: tstz().notNull(),
+    appliedAt: tstz(),
+    createdBy: uuid(),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ name: 'pk_catalog_imports', columns: [t.id] }),
+    foreignKey({ name: 'fk_catalog_imports__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'fk_catalog_imports__organization_id_supplier_id',
+      columns: [t.organizationId, t.supplierId],
+      foreignColumns: [suppliers.organizationId, suppliers.id],
+    }).onDelete('restrict'),
+    // SQL: ON DELETE SET NULL ("created_by").
+    foreignKey({
+      name: 'fk_catalog_imports__organization_id_created_by',
+      columns: [t.organizationId, t.createdBy],
+      foreignColumns: [users.organizationId, users.id],
+    }).onDelete('set null'),
+    unique('uq_catalog_imports__organization_id_id').on(t.organizationId, t.id),
+    index('ix_catalog_imports__organization_id_created_at').on(t.organizationId, t.createdAt),
+    index('ix_catalog_imports__organization_id_supplier_id').on(t.organizationId, t.supplierId),
+    index('ix_catalog_imports__organization_id_created_by').on(t.organizationId, t.createdBy),
+    check('ck_catalog_imports__status', sql`${t.status} in ('previewed','applied','expired')`),
+    check('ck_catalog_imports__preview', sql`(${t.status} = 'previewed') = (${t.preview} is not null)`),
+    check('ck_catalog_imports__applied_at', sql`(${t.status} = 'applied') = (${t.appliedAt} is not null)`),
+  ],
+);
+
 /** Toda mudança de preço, manual ou por importação (RN-106). Só recebe inserções. */
 export const offerPriceHistory = pgTable(
   'offer_price_history',
@@ -156,6 +221,7 @@ export const offerPriceHistory = pgTable(
     oldPrice: numeric({ precision: 12, scale: 2 }),
     newPrice: numeric({ precision: 12, scale: 2 }).notNull(),
     source: varchar({ length: 16 }).$type<'manual' | 'import'>().notNull(),
+    importId: uuid(),
     changedBy: uuid(),
     changedAt: tstz().notNull(),
   },
@@ -173,6 +239,13 @@ export const offerPriceHistory = pgTable(
       columns: [t.organizationId, t.changedBy],
       foreignColumns: [users.organizationId, users.id],
     }).onDelete('set null'),
+    foreignKey({
+      name: 'fk_offer_price_history__organization_id_import_id',
+      columns: [t.organizationId, t.importId],
+      foreignColumns: [catalogImports.organizationId, catalogImports.id],
+    }).onDelete('restrict'),
+    index('ix_offer_price_history__organization_id_import_id').on(t.organizationId, t.importId),
+    check('ck_offer_price_history__import', sql`(${t.source} = 'import') = (${t.importId} is not null)`),
     index('ix_offer_price_history__organization_id_offer_id_changed_at_id').on(t.organizationId, t.offerId, t.changedAt, t.id),
     index('ix_offer_price_history__organization_id_changed_by').on(t.organizationId, t.changedBy),
     check('ck_offer_price_history__source', sql`${t.source} in ('manual','import')`),

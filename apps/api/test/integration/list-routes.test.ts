@@ -22,6 +22,8 @@ const BOUNDED: Record<string, string> = {
   '/api/articles/{id}/files/{fileId}': 'Um arquivo, até 10 MB.',
   '/api/catalog/categories': 'Categorias da organização, com teto de 100 no cadastro (RN-108).',
   '/api/projects/{id}': 'Um projeto, com até 500 itens (RN-133).',
+  '/api/catalog/imports/template': 'Um arquivo fixo, gerado pela API.',
+  '/api/catalog/suppliers/{id}/import-mapping': 'Um registro: a associação de colunas do fornecedor.',
   '/api/processes/summary': 'Só agregados.',
   '/api/processes/catalog': 'Catálogo de processos versionado com a API.',
   '/api/processes/assignees': 'Responsáveis elegíveis (usuários ativos e o proprietário), com teto de 500 no código.',

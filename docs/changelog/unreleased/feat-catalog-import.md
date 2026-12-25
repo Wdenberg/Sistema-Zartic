@@ -1,0 +1,8 @@
+- Importação de planilha de preços por fornecedor (`docs/spec/catalogo-projetos.md`, RF-107 a RF-109, RN-110 a RN-117), em `/api/catalog`. A tela fica para F10.
+  - Lê `.xlsx` e `.csv` (UTF-8 ou Windows-1252), até 5 MB e 5.000 linhas, com o cabeçalho em qualquer das primeiras linhas.
+  - Pré-visualização sem gravar no catálogo: ofertas novas, produtos novos com sugestões por nome, preços alterados, erros e ofertas ausentes.
+  - Aplicação tudo ou nada, com histórico de preço e associação de colunas salva por fornecedor. Recusa se a pré-visualização expirou (1 h) ou se o catálogo do fornecedor mudou.
+  - Modelo de planilha para baixar.
+  - Proteção contra arquivo malicioso: limites de tamanho, entradas e compressão conferidos de verdade, e leitura isolada com teto de memória e tempo (ADR-020).
+- Dependências novas na API: `read-excel-file`, `write-excel-file` e `csv-parse` (ADR-020).
+- Trilha de auditoria: rótulos em português para os eventos de importação.
