@@ -78,6 +78,22 @@ describe('RedisCache com o Redis fora do ar', () => {
     expect(store.get('principal')).toBe('"novo"');
   });
 
+  it('invalidação que falha durante uma gravação continua pendente, mesmo com outra já na fila', async () => {
+    const { store, state, cache } = setup();
+    state.down = true;
+    await cache.del('principal');
+    state.down = false;
+    const saving = cache.set('principal', 'antigo', 60);
+    state.down = true;
+    const invalidating = cache.del('principal');
+    // Fora do ar de novo só para o DEL: a gravação já tinha saído.
+    await Promise.all([saving, invalidating]);
+    expect(await cache.get('principal')).toBeUndefined();
+    state.down = false;
+    await cache.get('outra');
+    await vi.waitFor(() => expect(store.has('principal')).toBe(false));
+  });
+
   it('valor comum não é guardado, e a marca vencida não vale nem é gravada', async () => {
     const { store, state, cache } = setup();
     state.down = true;

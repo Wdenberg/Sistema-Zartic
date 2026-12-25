@@ -247,3 +247,71 @@ O marcador `.nao-aprovado` só sai quando o smoke test passa **dentro** do `depl
 | 6 | Sinais tratados no `backup.sh` |
 | 7 | O deploy seguinte refaz o smoke test do front reprovado e, se passar, o guarda como `dist.previous` |
 | Notas 1, 2 e 4 | No manual (§7.7) |
+
+## Conferência do commit f057c69
+
+**Diff:** `git diff 82ecbc5..f057c69`. Feita pela mesma sessão revisora, que não escreveu o código.
+
+**Veredito: aprovado.** Os sete achados estão corrigidos. Restam quatro achados baixos, que podem ser corrigidos ou justificados (`DEVELOPER.md` §7.3).
+
+### Achados
+
+**A. A etapa "preparação" manda pular a cópia que ainda não foi feita (baixa, reproduzido).** `deploy/restore.sh:55` e `DEVELOPER.md` §7.7.
+- Com Ctrl+C durante a parada da API, o aviso sai como "PAROU em: preparação", sem "nada foi alterado".
+- O manual diz que, nesse caso, é para rodar de novo com `RESTORE_SKIP_COPY=1`. Mas a cópia do estado atual ainda não existe. Quem seguir o texto restaura sem volta.
+- **Sugestão:** `stage="preparação (nada foi alterado)"`. É uma linha, e vale fazer antes do merge.
+
+**B. Com `| tee`, o Ctrl+C ainda impede o alerta no webhook (baixa, reproduzido).** `deploy/restore.sh` e `deploy/backup.sh`, `on_exit`.
+- Em `restore.sh … 2>&1 | tee log`, o `tee` morre junto. A primeira escrita do `notify` recebe SIGPIPE e encerra o script antes do `curl`.
+- Com a saída em arquivo, o webhook recebeu o alerta; com `tee`, não. O journald vem antes dessa escrita, então recebe (por leitura). O `psql` já tinha sido encerrado, e o banco ficou intacto.
+- **Sugestão:** incluir `PIPE` no `trap ''` do `on_exit`.
+
+**C. Uma invalidação pode se perder se já havia outra pendente (baixa, reproduzido com Redis simulado).** `apps/api/src/infra/cache/cache.ts`, `set`.
+- O código compara a pendência de antes e de depois da gravação para não apagar uma invalidação nova. Isso funciona com objetos, mas `'deleted'` é um texto: a antiga e a nova são iguais.
+- Sequência: invalidação pendente, gravação do valor antigo em andamento, segunda invalidação que falha. O valor antigo fica no cache.
+- O efeito dura até 60 s (TTL do principal e da visão geral) e exige o Redis oscilando nesse instante. A revogação de sessão não é afetada.
+- **Sugestão:** usar um objeto novo por invalidação (`{ deleted: true }`).
+
+**D. A especificação não descreve o novo comportamento (baixa, conferido).** O `SPEC.md` (linha 348) diz que falhas de cache são "logadas e ignoradas", e o fragmento do changelog não cita as pendências. Agora revogações e invalidações são guardadas e regravadas, e se perdem se a API reiniciar antes. Vale uma frase nos dois. O ADR-009 não precisa mudar: a decisão é a mesma.
+
+### A mensagem "nada foi alterado" mente em algum caso?
+
+**Não encontrei nenhum.** Foram 21 interrupções na etapa do banco, com o PostgreSQL real:
+
+| Dump | Interrupções | Resultado |
+|---|---|---|
+| 54 MB | SIGINT e SIGHUP, de 0 a 2,6 s (7) | "nada foi alterado", e o banco estava intacto |
+| 54 MB | SIGHUP em 2,8 s | A etapa já era "arquivos", e a mensagem disse que o banco foi restaurado |
+| 54 MB | SIGTERM só no script | "JÁ TROCADO: não suba a API", e o banco tinha sido trocado |
+| 108 KB | SIGINT, de 0 a 0,26 s (12) | "nada foi alterado", e o banco estava intacto |
+
+- Os casos de 2,4 e 2,6 s são os que antes trocavam o banco em silêncio.
+- Depois de um banco trocado, repetir o `restore.sh` consertou nas duas vezes.
+- **Resposta do autor a ajustar:** ela diz que com `TERM` o banco fica intacto. Quando só o script recebe o sinal, o bash espera a restauração terminar, e o banco é trocado. A mensagem acerta nos dois casos.
+- **Janela teórica (deduzida):** um sinal antes de o `psql` se conectar não teria sessão para encerrar. Não consegui provocá-la.
+
+### O que conferi e está certo
+
+- **`RedisCache`:** a revogação pendente vale na hora, é regravada com o tempo que resta e não vale depois de vencida. Uma gravação comum que falha não vira pendência. O teto de 10 mil limita a memória. As métricas repassam a opção nova.
+- **Valor antigo gravado por um leitor atrasado:** existe, mas também acontece com o Redis sempre no ar. Já era assim, limitado a 60 s.
+- **`backup.sh`:** a limpeza do destino só roda depois do marcador e mantém os 3 mais recentes.
+- **`disk-alert.sh`:** `timeout` nos três comandos do Docker, estado em `/run` quando o disco não aceita, e volta ao normal limpa os dois.
+- **`common.sh`:** um canal que aceita basta; sem canal, nada muda.
+- **`deploy.sh`:** o front reprovado por engano é testado de novo antes do build (por leitura). Se faltar o `-k` outra vez, vale o comportamento anterior.
+- **Manual:** coerente com os scripts, salvo o achado A. As notas 1, 2 e 4 entraram.
+
+**Nota:** depois que o backup local fica pronto, um sinal durante a cópia externa ainda encerra o script sem alerta, e o aviso de 26 h não cobre esse caso. Sem efeito enquanto não houver `BACKUP_REMOTE`.
+
+### Verificações
+
+| Verificação | Resultado |
+|---|---|
+| `ops-scripts.test.sh` e `shellcheck` | OK |
+| `typecheck`, `lint` e suíte inteira da API | OK: 96 arquivos, 1173 testes, 8 pulados |
+| `deploy.sh --first-install` e `restore.sh` num projeto temporário (`zrev6`) | Como descrito |
+
+**Fora:** queda real de SSH (simulada por sinal), Redis real nas pendências (só simulado) e o novo passo do `deploy.sh` em execução. Contêineres, volumes, imagem e pasta temporários foram removidos; nada de `zartic360-*` foi tocado.
+
+### Resposta do autor à conferência (2026-12-25)
+
+A, B, C e D corrigidos; C com teste. Ajuste na resposta anterior: com `TERM` só no script, sem o grupo de processos, o banco é trocado, e a mensagem diz isso ("JÁ TROCADO").

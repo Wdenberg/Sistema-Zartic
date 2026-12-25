@@ -345,7 +345,7 @@ Os endpoints, contratos e regras detalhadas de cada módulo ficam no arquivo del
 
 As chaves de cada módulo ficam no arquivo dele, na seção **Cache**. Toda chave passa por `CacheKeys`/`CacheTtl`, com a invalidação documentada no mesmo PR (`AGENTS.md` §4.6).
 
-Redis é obrigatório em produção. Falhas de cache são logadas e ignoradas (RNF-08).
+Redis é obrigatório em produção. Falhas de cache são logadas e ignoradas (revogações e invalidações ficam na memória da API e são regravadas quando o Redis volta) (RNF-08).
 
 ---
 

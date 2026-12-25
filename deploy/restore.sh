@@ -52,7 +52,7 @@ if [ "${RESTORE_CONFIRM:-}" != "$name" ]; then
   [ "$answer" = "$name" ] || die "cancelado: nada foi alterado"
 fi
 
-stage="preparação"
+stage="preparação (nada foi alterado)"
 # shellcheck disable=SC2016 # as variáveis são do contêiner
 psql_owner() { compose exec -T postgres sh -c 'psql -X -q -t -A -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"'; }
 
@@ -60,7 +60,7 @@ psql_owner() { compose exec -T postgres sh -c 'psql -X -q -t -A -v ON_ERROR_STOP
 on_exit() {
   local code=$?
   trap - EXIT
-  trap '' HUP INT TERM
+  trap '' HUP INT TERM PIPE
   [ "$code" = 0 ] && return
   # O terminal pode ter caído: nada aqui pode impedir o aviso.
   set +e

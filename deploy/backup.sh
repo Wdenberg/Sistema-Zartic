@@ -42,7 +42,7 @@ fail() { reason="$*"; exit 1; }
 on_exit() {
   local code=$?
   trap - EXIT
-  trap '' HUP INT TERM
+  trap '' HUP INT TERM PIPE
   [ "$code" = 0 ] && return
   set +e
   notify critical "backup $stamp FALHOU: $reason"

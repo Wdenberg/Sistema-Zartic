@@ -60,7 +60,8 @@ export const CacheTtl = {
 
 type LoggerLike = { warn: (obj: object, msg: string) => void };
 
-type PendingWrite = { raw: string; expiresAt: number } | 'deleted';
+/** `raw: null` = invalidação. Sempre um objeto novo: a identidade distingue uma pendência da seguinte. */
+type PendingWrite = { raw: string | null; expiresAt: number };
 const MAX_PENDING_WRITES = 10_000;
 
 export class RedisCache implements Cache {
@@ -80,7 +81,7 @@ export class RedisCache implements Cache {
 
   async get<T>(key: string): Promise<T | undefined> {
     const waiting = this.pending.get(key);
-    if (waiting === 'deleted') return undefined;
+    if (waiting?.raw === null) return undefined;
     if (waiting && waiting.expiresAt > this.now()) return JSON.parse(waiting.raw) as T;
     try {
       const raw = await this.redis.get(this.namespace + key);
@@ -113,7 +114,7 @@ export class RedisCache implements Cache {
       for (const key of keys) this.pending.delete(key);
       this.flushPending();
     } catch (err) {
-      for (const key of keys) this.keep(key, 'deleted');
+      for (const key of keys) this.keep(key, { raw: null, expiresAt: 0 });
       this.log.warn({ err, keys }, 'cache_invalidation_failed');
     }
   }
@@ -138,8 +139,8 @@ export class RedisCache implements Cache {
       try {
         for (const [key, write] of [...this.pending]) {
           if (this.pending.get(key) !== write) continue;
-          const ttlMs = write === 'deleted' ? 0 : write.expiresAt - this.now();
-          if (write === 'deleted') await this.redis.del(this.namespace + key);
+          const ttlMs = write.expiresAt - this.now();
+          if (write.raw === null) await this.redis.del(this.namespace + key);
           else if (ttlMs > 0) await this.redis.set(this.namespace + key, write.raw, 'PX', ttlMs);
           if (this.pending.get(key) === write) this.pending.delete(key);
         }
