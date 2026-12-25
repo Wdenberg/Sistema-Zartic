@@ -59,6 +59,20 @@ export const ACTION_GROUPS: readonly { label: string; actions: readonly (readonl
     ],
   },
   {
+    label: 'Catálogo',
+    actions: [
+      ['supplier.created', 'Fornecedor cadastrado'],
+      ['supplier.updated', 'Fornecedor alterado'],
+      ['category.created', 'Categoria criada'],
+      ['category.updated', 'Categoria alterada'],
+      ['product.created', 'Produto cadastrado'],
+      ['product.updated', 'Produto alterado'],
+      ['offer.created', 'Oferta cadastrada'],
+      ['offer.updated', 'Oferta alterada'],
+      ['offer.price_changed', 'Preço de oferta alterado'],
+    ],
+  },
+  {
     label: 'Processos e recrutamento',
     actions: [
       ['process.created', 'Processo criado'],
@@ -104,6 +118,10 @@ const ENTITY_TYPES: Record<string, string> = {
   organization: 'Organização',
   article: 'Artigo',
   article_file: 'Arquivo de artigo',
+  supplier: 'Fornecedor',
+  category: 'Categoria',
+  product: 'Produto',
+  offer: 'Oferta',
   customer: 'Cliente',
   operation: 'Atendimento',
   integration: 'Integração',
@@ -169,6 +187,18 @@ const FIELD_LABELS: Record<string, string> = {
   textChanged: 'Texto alterado',
   articleId: 'Artigo (código)',
   files: 'Arquivos',
+  description: 'Descrição',
+  slug: 'Endereço (slug)',
+  sortOrder: 'Ordem',
+  brand: 'Marca',
+  manufacturerCode: 'Código do fabricante',
+  ean: 'EAN',
+  primaryCategoryId: 'Categoria principal (código)',
+  categoryIds: 'Categorias (códigos)',
+  productId: 'Produto (código)',
+  supplierId: 'Fornecedor (código)',
+  supplierCode: 'Código no fornecedor',
+  priceCents: 'Preço',
   sector: 'Setor',
   assignee: 'Responsável',
   assigneeName: 'Responsável',
@@ -248,6 +278,8 @@ export function formatValue(key: string, value: unknown): string {
   // Datas (`…At`, ISO-8601 UTC na API) no fuso da empresa, como no resto da tela.
   if (key.endsWith('At') && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) return formatDateTime(value);
   if (typeof value === 'string') return value;
+  // Centavos inteiros na API (RN-105).
+  if (key.endsWith('Cents') && typeof value === 'number') return (value / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   if (typeof value === 'number') return String(value);
   if (Array.isArray(value) && value.every((item) => typeof item === 'string')) return value.join(', ');
   const text = JSON.stringify(value) ?? '';

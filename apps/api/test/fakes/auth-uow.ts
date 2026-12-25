@@ -162,7 +162,7 @@ export class FakeAuthUnitOfWork implements AuthUnitOfWork {
       status: 'active' as const,
       permissions: {
         recruitment: 'none', home: 'view', processes: 'none', peopleProcesses: 'none', customers: 'view',
-        records: 'edit', reports: 'edit', articles: 'view', integrations: 'none', admin: 'none',
+        records: 'edit', reports: 'edit', articles: 'view', catalog: 'none', projects: 'none', integrations: 'none', admin: 'none',
       } as AuthUserRecord['permissions'],
       permissionVersion: 1,
       failedLoginCount: 0,

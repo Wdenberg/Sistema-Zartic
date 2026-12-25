@@ -1826,6 +1826,1184 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/catalog/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar fornecedores
+         * @description Por nome. `q` busca parte do nome, sem diferenciar maiúsculas nem acentos, ou do CNPJ. Paginação por cursor.
+         *
+         *     **Escopos exigidos (todos):** `catalog:view`
+         */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    active?: "true" | "false";
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierList"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Cadastrar fornecedor
+         * @description CNPJ opcional, com ou sem pontuação, com os dígitos verificadores conferidos (400). CNPJ já cadastrado → 409.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateSupplierRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Supplier"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/suppliers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Alterar ou desativar fornecedor
+         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só os campos enviados mudam; `active: false` desativa (nada é apagado).
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateSupplierRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Supplier"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/catalog/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar categorias
+         * @description Todas (até 100), ativas ou não, na ordem de `sortOrder`.
+         *
+         *     **Escopos exigidos (todos):** `catalog:view`
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CatalogCategoryList"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Criar categoria
+         * @description Sem `slug`, ele sai do nome; sem `sortOrder`, a categoria vai para o fim. Slug repetido → 409. Até 100 categorias por organização (acima, 422).
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateCatalogCategoryRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CatalogCategory"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Alterar, reordenar ou desativar categoria
+         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só os campos enviados mudam; `active: false` desativa (nada é apagado). Reordene por `sortOrder`.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateCatalogCategoryRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CatalogCategory"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/catalog/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar produtos com as ofertas
+         * @description Por nome. `q` busca parte do nome, da marca, do código do fabricante, do EAN ou do código em um fornecedor. `categoryId` vale para qualquer categoria do produto e `supplierId` para qualquer oferta. Paginação por cursor.
+         *
+         *     **Escopos exigidos (todos):** `catalog:view`
+         */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    categoryId?: string;
+                    supplierId?: string;
+                    active?: "true" | "false";
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductList"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Cadastrar produto
+         * @description `primaryCategoryId` precisa estar em `categoryIds`, e todas precisam existir (400). EAN repetido, ou marca e código do fabricante repetidos → 409. As ofertas são cadastradas à parte.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateProductRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Product"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Alterar ou desativar produto
+         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só os campos enviados mudam; `active: false` desativa (nada é apagado). `categoryIds` substitui a lista, e a categoria principal precisa continuar nela (400). Categoria inexistente → 400.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateProductRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Product"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/catalog/products/{id}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cadastrar oferta de um fornecedor
+         * @description Preço em centavos inteiros (`1999` = R$ 19,99). Fornecedor inexistente → 400. Código repetido no fornecedor, ou segunda oferta do mesmo fornecedor no produto → 409.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateOfferRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Offer"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/offers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Alterar preço, código ou situação da oferta
+         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só os campos enviados mudam; `active: false` desativa (nada é apagado). Preço em centavos inteiros (`1999` = R$ 19,99). Mudança de preço entra no histórico.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateOfferRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Offer"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/catalog/offers/{id}/price-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Histórico de preços da oferta
+         * @description Do mais recente para o mais antigo. Preço em centavos inteiros (`1999` = R$ 19,99). Paginação por cursor.
+         *
+         *     **Escopos exigidos (todos):** `catalog:view`
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OfferPriceHistory"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers": {
         parameters: {
             query?: never;
@@ -6456,6 +7634,159 @@ export interface components {
             };
             scopes: string[];
         };
+        SupplierInput: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            document: string | null;
+            active: boolean;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SupplierListInput: {
+            items: components["schemas"]["SupplierInput"][];
+            nextCursor: string | null;
+        };
+        CreateSupplierRequestInput: {
+            name: string;
+            document?: string | null;
+            /** @default true */
+            active: boolean;
+        };
+        UpdateSupplierRequestInput: {
+            revision: number;
+            name?: string;
+            document?: string | null;
+            active?: boolean;
+        };
+        CatalogCategoryInput: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            sortOrder: number;
+            active: boolean;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CatalogCategoryListInput: {
+            items: components["schemas"]["CatalogCategoryInput"][];
+        };
+        CreateCatalogCategoryRequestInput: {
+            name: string;
+            slug?: string;
+            sortOrder?: number;
+            /** @default true */
+            active: boolean;
+        };
+        UpdateCatalogCategoryRequestInput: {
+            revision: number;
+            name?: string;
+            slug?: string;
+            sortOrder?: number;
+            active?: boolean;
+        };
+        OfferInput: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            productId: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            supplierCode: string;
+            priceCents: number;
+            /** Format: date-time */
+            priceUpdatedAt: string;
+            active: boolean;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateOfferRequestInput: {
+            /** Format: uuid */
+            supplierId: string;
+            supplierCode: string;
+            priceCents: number;
+            /** @default true */
+            active: boolean;
+        };
+        UpdateOfferRequestInput: {
+            revision: number;
+            supplierCode?: string;
+            priceCents?: number;
+            active?: boolean;
+        };
+        OfferPriceChangeInput: {
+            /** Format: uuid */
+            id: string;
+            oldPriceCents: number | null;
+            newPriceCents: number;
+            /** @enum {string} */
+            source: "manual" | "import";
+            changedByName: string | null;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        OfferPriceHistoryInput: {
+            items: components["schemas"]["OfferPriceChangeInput"][];
+            nextCursor: string | null;
+        };
+        ProductInput: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            brand: string | null;
+            manufacturerCode: string | null;
+            ean: string | null;
+            /** Format: uuid */
+            primaryCategoryId: string;
+            categoryIds: string[];
+            offers: components["schemas"]["OfferInput"][];
+            active: boolean;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ProductListInput: {
+            items: components["schemas"]["ProductInput"][];
+            nextCursor: string | null;
+        };
+        CreateProductRequestInput: {
+            name: string;
+            description?: string | null;
+            brand?: string | null;
+            manufacturerCode?: string | null;
+            ean?: string | null;
+            /** Format: uuid */
+            primaryCategoryId: string;
+            categoryIds: string[];
+            /** @default true */
+            active: boolean;
+        };
+        UpdateProductRequestInput: {
+            revision: number;
+            name?: string;
+            description?: string | null;
+            brand?: string | null;
+            manufacturerCode?: string | null;
+            ean?: string | null;
+            /** Format: uuid */
+            primaryCategoryId?: string;
+            categoryIds?: string[];
+            active?: boolean;
+        };
         CreateCustomerRequestInput: {
             name: string;
             document?: string;
@@ -7519,7 +8850,7 @@ export interface components {
         };
         CreateServiceAccountRequestInput: {
             name: string;
-            scopes: ("recruitment:view" | "recruitment:edit" | "home:view" | "processes:view" | "processes:edit" | "peopleProcesses:view" | "peopleProcesses:edit" | "customers:view" | "customers:edit" | "records:view" | "records:edit" | "reports:view" | "reports:edit" | "articles:view" | "articles:edit" | "integrations:view" | "integrations:edit" | "admin:view" | "admin:edit" | "recruitment:import")[];
+            scopes: ("recruitment:view" | "recruitment:edit" | "home:view" | "processes:view" | "processes:edit" | "peopleProcesses:view" | "peopleProcesses:edit" | "customers:view" | "customers:edit" | "records:view" | "records:edit" | "reports:view" | "reports:edit" | "articles:view" | "articles:edit" | "catalog:view" | "catalog:edit" | "projects:view" | "projects:edit" | "integrations:view" | "integrations:edit" | "admin:view" | "admin:edit" | "recruitment:import")[];
             /** Format: date-time */
             expiresAt?: string;
         };
@@ -7734,6 +9065,159 @@ export interface components {
                 role: "owner" | "member";
             };
             scopes: string[];
+        };
+        Supplier: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            document: string | null;
+            active: boolean;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SupplierList: {
+            items: components["schemas"]["Supplier"][];
+            nextCursor: string | null;
+        };
+        CreateSupplierRequest: {
+            name: string;
+            document?: unknown;
+            /** @default true */
+            active: boolean;
+        };
+        UpdateSupplierRequest: {
+            revision: number;
+            name?: string;
+            document?: unknown;
+            active?: boolean;
+        };
+        CatalogCategory: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            sortOrder: number;
+            active: boolean;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CatalogCategoryList: {
+            items: components["schemas"]["CatalogCategory"][];
+        };
+        CreateCatalogCategoryRequest: {
+            name: string;
+            slug?: string;
+            sortOrder?: number;
+            /** @default true */
+            active: boolean;
+        };
+        UpdateCatalogCategoryRequest: {
+            revision: number;
+            name?: string;
+            slug?: string;
+            sortOrder?: number;
+            active?: boolean;
+        };
+        Offer: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            productId: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            supplierCode: string;
+            priceCents: number;
+            /** Format: date-time */
+            priceUpdatedAt: string;
+            active: boolean;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateOfferRequest: {
+            /** Format: uuid */
+            supplierId: string;
+            supplierCode: string;
+            priceCents: number;
+            /** @default true */
+            active: boolean;
+        };
+        UpdateOfferRequest: {
+            revision: number;
+            supplierCode?: string;
+            priceCents?: number;
+            active?: boolean;
+        };
+        OfferPriceChange: {
+            /** Format: uuid */
+            id: string;
+            oldPriceCents: number | null;
+            newPriceCents: number;
+            /** @enum {string} */
+            source: "manual" | "import";
+            changedByName: string | null;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        OfferPriceHistory: {
+            items: components["schemas"]["OfferPriceChange"][];
+            nextCursor: string | null;
+        };
+        Product: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            brand: string | null;
+            manufacturerCode: string | null;
+            ean: string | null;
+            /** Format: uuid */
+            primaryCategoryId: string;
+            categoryIds: string[];
+            offers: components["schemas"]["Offer"][];
+            active: boolean;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ProductList: {
+            items: components["schemas"]["Product"][];
+            nextCursor: string | null;
+        };
+        CreateProductRequest: {
+            name: string;
+            description?: unknown;
+            brand?: unknown;
+            manufacturerCode?: unknown;
+            ean?: unknown;
+            /** Format: uuid */
+            primaryCategoryId: string;
+            categoryIds: string[];
+            /** @default true */
+            active: boolean;
+        };
+        UpdateProductRequest: {
+            revision: number;
+            name?: string;
+            description?: unknown;
+            brand?: unknown;
+            manufacturerCode?: unknown;
+            ean?: unknown;
+            /** Format: uuid */
+            primaryCategoryId?: string;
+            categoryIds?: string[];
+            active?: boolean;
         };
         CreateCustomerRequest: {
             name: string;
@@ -8798,7 +10282,7 @@ export interface components {
         };
         CreateServiceAccountRequest: {
             name: string;
-            scopes: ("recruitment:view" | "recruitment:edit" | "home:view" | "processes:view" | "processes:edit" | "peopleProcesses:view" | "peopleProcesses:edit" | "customers:view" | "customers:edit" | "records:view" | "records:edit" | "reports:view" | "reports:edit" | "articles:view" | "articles:edit" | "integrations:view" | "integrations:edit" | "admin:view" | "admin:edit" | "recruitment:import")[];
+            scopes: ("recruitment:view" | "recruitment:edit" | "home:view" | "processes:view" | "processes:edit" | "peopleProcesses:view" | "peopleProcesses:edit" | "customers:view" | "customers:edit" | "records:view" | "records:edit" | "reports:view" | "reports:edit" | "articles:view" | "articles:edit" | "catalog:view" | "catalog:edit" | "projects:view" | "projects:edit" | "integrations:view" | "integrations:edit" | "admin:view" | "admin:edit" | "recruitment:import")[];
             /** Format: date-time */
             expiresAt?: string;
         };

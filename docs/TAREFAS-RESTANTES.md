@@ -35,6 +35,21 @@
 | B10 Migração D1 → PostgreSQL | ✅ | PR #10 | Na `main`, SPEC 0.13.0. CLI `import:d1` testado com um export fictício. **Não será executada:** a versão Sites nunca foi usada, então não há dados a migrar (mantenedor, 2026-12-23). O código continua no repositório (D14, seção 4) |
 | B11 Endurecimento e release | ✅ | PR #11 | Na `main`, SPEC 0.13.0 (entrou na `Developer` em `3725791`, 2026-12-11). **Mesclado sem a revisão independente** do `DEVELOPER.md` §7.3, que ainda pode ser feita sobre `git diff dd33c28..3725791`. Revisão de segurança (`docs/security/`), rate limit antes do guard e por principal, papel `zartic_app`, `deploy/` (Caddy, Compose de produção, backup, restauração, alerta de disco, journald), CI e teste de carga (`docs/perf/`). Ensaio de ponta a ponta local e instalação de teste no servidor em 2026-12-23 (seção 5). 807 testes verdes |
 
+### Catálogo e Projetos (CFTV/INFRA)
+Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md); prompts em `docs/prompts/`. Premissas P1 a P4 confirmadas pelo mantenedor em 2026-12-25.
+
+| Tarefa | Status | Depende de | Observação |
+|---|---|---|---|
+| B12 Catálogo: fornecedores, categorias, produtos e ofertas | ✅ | — | Branch `feat/catalog-base`. Revisão independente feita por duas sessões ([primeira](reviews/2026-12-25-feat-catalog-base.md), [correção](reviews/2026-12-25-feat-catalog-base-correcao.md)), com todos os achados corrigidos. O [ADR-020](ADR/020-bibliotecas-planilhas-imagens-pdf.md) (bibliotecas de planilha, imagem e PDF) foi aceito em 2026-12-25 |
+| B13 Importação de planilha de preços | ⏳ | B12 (ADR-020 ✅) | |
+| B14 Projetos: numeração, itens, congelamento e totais | ⏳ | B12 | Não usa as bibliotecas do ADR-020 |
+| B15 Fotos do projeto | ⏳ | B14 (ADR-020 ✅) | |
+| B16 Exportação: PDF Gold/Premium e Excel interno | ⏳ | B14, B15 (ADR-020 ✅) | |
+| F09 Telas do catálogo | ⏳ | B12 (F02 e F03 já concluídas) | |
+| F10 Tela de importação de planilha | ⏳ | B13, F09 | |
+| F11 Área de projetos e tela do projeto | ⏳ | B14, F09 | O menu Exportar precisa também do B16 |
+| F12 Envio e organização das fotos | ⏳ | B15, F11 | |
+
 ### Documentação
 | Tarefa | Status | Branch / commit | Observação |
 |---|---|---|---|
@@ -132,6 +147,8 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
 - [x] **OS sem chamado mostrava "Chamado vinculado 0":** o 0 do Auvo virou vazio, e a lista de Atendimentos ganhou o total do filtro (PR #62).
 
 ### Futuro (sem tarefa definida)
+- [ ] **Caractere nulo (`\u0000`) em texto ou busca dá 500 em vez de 400** (nota da revisão do B12): acontece no catálogo e já acontecia em `/api/customers`. Recusar na validação ou tratar em `pg-errors.ts`, para todos os módulos.
+- [ ] **Índice de trigramas na busca de produtos (`pg_trgm`), adiado pelo mantenedor em 2026-12-25:** a busca por nome usa `ILIKE` e percorre os produtos da organização. Reavaliar quando o catálogo passar de dezenas de milhares de itens ou a busca ficar lenta. A extensão exige aprovação e uma migration.
 - [ ] **API sem cookie de refresh, [ADR-018](ADR/018-csrf-refresh-logout-sem-sessao.md) (proposto, prioridade baixa):**
   - a proposta: `POST /api/auth/refresh` responderia `401 UNAUTHENTICATED` e `POST /api/auth/logout` responderia `204`, em vez de `403 CSRF_INVALID`. Com cookie de refresh, o CSRF continua obrigatório;
   - conflita com o ADR-005 §2.3, por isso espera a sua aprovação do ADR antes de qualquer código;

@@ -2,6 +2,7 @@ import { Errors } from '../../shared/errors.js';
 import { parseOrThrow } from '../../shared/zod.js';
 import { fullPermissions } from '../access/permissions.js';
 import { initialArticles } from '../articles/articles.content.js';
+import { initialCategories } from '../catalog/catalog.content.js';
 import type { AuditActor } from '../audit/audit.service.js';
 import { invitationUrl, newInvitation } from '../users/users.invitations.js';
 import { createOwnerInputSchema, reissueAccessInputSchema, type CreateOwnerInput, type ReissueAccessInput } from './bootstrap.schemas.js';
@@ -55,6 +56,7 @@ export class BootstrapService {
     const ids = await this.uow.run(async ({ repo, audit }) => {
       const org = await repo.insertOrganization({ name: data.organizationName, at: now });
       await repo.insertArticles(initialArticles(org.id, now));
+      await repo.insertCategories(initialCategories(org.id, now));
       const user = await repo.insertOwner({ organizationId: org.id, name: data.name, email: data.email, permissions: fullPermissions, at: now });
       await repo.insertInvitation({ userId: user.id, tokenHash, expiresAt, at: now });
       await audit(actor, { action: 'organization.created', entityType: 'organization', entityId: org.id, organizationId: org.id, after: { name: data.organizationName } });

@@ -1,0 +1,281 @@
+# SPEC — Catálogo de produtos e Projetos (CFTV / INFRA)
+
+> Parte da especificação do Zartic 360°. O [`SPEC.md`](../../SPEC.md) traz o que vale para todos os módulos: atores e escopos (§2), requisitos não funcionais (§4), auditoria (§6), modelo geral de dados (§7), convenções da API (§8.1 a §8.3) e o índice dos módulos.
+>
+> **Código:** `apps/api/src/modules/catalog` e `projects` (a partir do B14). **IDs:** RF-100 a RF-199 e RN-100 a RN-199.
+> **Status:** RF-101 a RF-106 e RN-101 a RN-109 ✅ (B12); os demais 📋 especificados.
+
+---
+
+## 1. Objetivo e escopo
+
+Gerenciar o **catálogo de produtos** de vários fornecedores (com preços que chegam por planilha) e montar **projetos** para clientes, cada um com duas propostas comerciais independentes (**Gold** e **Premium**), fotos do local e exportação em PDF (para o cliente) e Excel (uso interno).
+
+### 1.1 Dentro do escopo (v1)
+- Cadastro de fornecedores, categorias e produtos; ofertas de preço por fornecedor.
+- Importação de planilha de preços por fornecedor (`.xlsx`/`.csv`), com associação de colunas, pré-visualização e histórico de preços.
+- Projetos: dados do cliente, itens com quantidade, fornecedor e preço congelado, marcação Gold/Premium, numeração anual.
+- Fotos do projeto (até 200), com marcação "incluir na proposta".
+- Exportação: PDF da proposta Gold ou Premium (sem fornecedor) e Excel do projeto (com fornecedor).
+
+### 1.2 Fora do escopo (v1), com o modelo preparado para o futuro
+- Validade da proposta, condições de pagamento, descontos e itens de serviço/mão de obra.
+- Envio da proposta por e-mail pelo sistema.
+- Aprovação da proposta pelo cliente e pipeline comercial (enviado, aprovado, recusado).
+
+---
+
+## 2. Permissões
+
+Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
+
+| Módulo | Escopos | Padrão nos usuários existentes |
+|---|---|---|
+| `catalog` — Catálogo | `catalog:view`, `catalog:edit` | `none` |
+| `projects` — Projetos | `projects:view`, `projects:edit` | `none` |
+
+- `catalog:edit` cadastra produtos, fornecedores, categorias e importa planilhas.
+- `projects:edit` cria e edita projetos, envia fotos e exporta.
+- Editar um projeto exige ler o catálogo: `projects:edit` implica a leitura das ofertas **dentro do fluxo do projeto** (o endpoint de busca de produtos para o projeto aceita `projects:edit`), sem dar acesso às telas de catálogo.
+- A migration que adiciona os módulos grava `none` para todos os usuários existentes: nenhum acesso novo implícito. O proprietário tem todos os escopos pelo papel (RN-03), não pela matriz gravada.
+- Matriz gravada sem um módulo (por outra versão da API) é lida com `none` nele; módulo desconhecido é ignorado.
+- Perfis iniciais (atalhos da tela, `SPEC.md` §2.1): Administrador sugere edição nos dois módulos; Gestor, `catalog:view` e `projects:edit`; Analista de relatórios e Somente consulta, `none`.
+
+---
+
+## 3. Requisitos funcionais
+
+### 3.1 Catálogo
+| ID | Requisito |
+|---|---|
+| RF-101 | Listar, criar, editar e desativar **fornecedores** (nome, CNPJ opcional, ativo) |
+| RF-102 | Listar, criar, editar, reordenar e desativar **categorias** (nome, slug, ordem, ativa). Seed inicial: CFTV, INFRA |
+| RF-103 | Listar produtos com busca (nome, marca, modelo, EAN, código do fornecedor), filtro por categoria, fornecedor e ativo; paginação por cursor |
+| RF-104 | Criar e editar **produtos**: nome, descrição, marca, código do fabricante (modelo), EAN, categoria principal, demais categorias, ativo |
+| RF-105 | Criar, editar e desativar **ofertas** de um produto: fornecedor, código do fornecedor, preço |
+| RF-106 | Consultar o **histórico de preços** de uma oferta |
+| RF-107 | **Importar planilha de um fornecedor** em duas etapas: (1) enviar arquivo e receber a pré-visualização; (2) aplicar com as decisões do usuário |
+| RF-108 | Salvar e reaproveitar a **associação de colunas** por fornecedor |
+| RF-109 | Baixar o **modelo padrão** de planilha |
+
+### 3.2 Projetos
+| ID | Requisito |
+|---|---|
+| RF-120 | Listar projetos ordenados pela última atualização, com busca por nome, número ou cliente, mostrando número, nome, cliente, status, data e subtotais; paginação por cursor |
+| RF-121 | Criar projeto (status `draft`), com número anual atribuído na criação |
+| RF-122 | Editar dados do cliente e os itens do projeto em uma única gravação (projeto + itens), com `revision` |
+| RF-123 | Buscar produtos para incluir no projeto, já agrupados pela categoria principal e com as ofertas ativas de cada fornecedor |
+| RF-124 | Atualizar os preços de um rascunho a partir do catálogo (ação explícita) |
+| RF-125 | Finalizar projeto (`draft` → `finalized`) e reabrir com justificativa |
+| RF-126 | Apagar projeto em rascunho (com confirmação no front); arquivar projeto finalizado |
+| RF-127 | Consultar o projeto completo: dados, itens, subtotais Gold e Premium, fotos e exportações feitas |
+
+### 3.3 Fotos
+| ID | Requisito |
+|---|---|
+| RF-140 | Enviar fotos para um projeto, uma por requisição (o front envia em fila) |
+| RF-141 | Listar fotos com miniatura, reordenar, remover e marcar/desmarcar "incluir na proposta" |
+| RF-142 | Baixar a foto original e a miniatura |
+
+### 3.4 Exportação
+| ID | Requisito |
+|---|---|
+| RF-160 | Exportar **PDF da proposta Gold** ou **PDF da proposta Premium** |
+| RF-161 | Exportar **Excel do projeto** (uso interno), com os dois pacotes e o fornecedor de cada item |
+| RF-162 | Registrar cada exportação (pacote, formato, número do documento, revisão do projeto, quem, quando) e listá-las no projeto |
+
+---
+
+## 4. Regras de negócio
+
+### 4.1 Catálogo e fornecedores
+| ID | Regra |
+|---|---|
+| RN-101 | **Produto** é o item em si; **oferta** é o preço desse produto em um fornecedor. Um produto pode ter ofertas de vários fornecedores, com preços diferentes |
+| RN-102 | Código do fornecedor é único por fornecedor (`organization_id`, `supplier_id`, `supplier_code`) |
+| RN-103 | Todo produto tem exatamente **uma categoria principal**, que define onde ele aparece na grade do projeto e nas exportações. As demais categorias servem para busca e filtro. A categoria principal está sempre entre as categorias do produto |
+| RN-104 | Fornecedor, produto, oferta e categoria em uso **não são apagados**, só desativados. Itens inativos não aparecem para novos projetos, mas continuam nos projetos existentes |
+| RN-105 | Preço: valor monetário com 2 casas, maior ou igual a zero. Na API, todo valor monetário trafega como **inteiro em centavos** (`…Cents`). Proibido `float` para dinheiro |
+| RN-106 | Toda mudança de preço de oferta (manual ou por importação) grava uma linha no histórico (preço anterior, novo, origem, quem, quando) |
+| RN-107 | Reajustes no catálogo **não alteram** projetos já existentes (ver RN-125) |
+| RN-108 | Até 100 categorias por organização, contando as desativadas. Acima disso, criar → 422 |
+| RN-109 | **Id no corpo da requisição** (categoria, fornecedor e qualquer outro) inexistente ou de outra organização → `400 VALIDATION_ERROR`, com o campo em `details.fields` e a mesma mensagem nos dois casos. A checagem vem antes de gravar; a FK composta continua como última barreira. Vale para todas as rotas do catálogo e dos projetos. Id no caminho → 404 |
+
+### 4.2 Importação de planilha (por fornecedor)
+| ID | Regra |
+|---|---|
+| RN-110 | Formatos: `.xlsx` (primeira planilha) e `.csv` (UTF-8 ou Windows-1252, separador `;` ou `,` detectado). Até 5 MB e 5.000 linhas de dados. Antes da leitura, o `.xlsx` é recusado se passar de 50 MB descompactados, de 1.000 entradas no zip ou de 100:1 de compressão em alguma entrada (ADR-020 §2) |
+| RN-111 | Colunas obrigatórias após a associação: código do fornecedor, nome e preço. Opcionais: marca, código do fabricante, EAN, categoria |
+| RN-112 | Preço aceita formato brasileiro (`1.234,56`, `R$ 1.234,56`) e internacional (`1234.56`). Preço vazio, negativo ou ilegível → linha com erro |
+| RN-113 | A **pré-visualização não grava nada**. Ela classifica cada linha em: oferta nova de produto já existente; produto novo; preço alterado (com o antigo e o novo); sem mudança; erro (com o motivo). Lista também as ofertas do fornecedor que não vieram na planilha |
+| RN-114 | Reconhecimento do produto, nesta ordem: (1) oferta já existente do mesmo fornecedor com o mesmo código; (2) EAN igual; (3) marca + código do fabricante iguais; (4) sem correspondência, e a pré-visualização sugere produtos por nome parecido, para o usuário escolher "vincular a um existente" ou "criar novo" |
+| RN-115 | Ofertas do fornecedor ausentes na planilha: o usuário escolhe na aplicação entre **manter** ou **desativar**. Nunca são apagadas |
+| RN-116 | A aplicação é **atômica** (tudo ou nada), usa a pré-visualização informada (expira em 1 h) e recusa se o catálogo daquele fornecedor mudou depois da pré-visualização (409) |
+| RN-117 | A associação de colunas usada fica salva para o fornecedor e é sugerida na próxima importação |
+
+### 4.3 Projetos e itens
+| ID | Regra |
+|---|---|
+| RN-120 | Número do projeto: `AAAA-NNN` por organização e ano (`2026-001`), reiniciando a cada ano; acima de 999 continua `2026-1000`. Atribuído na criação, por contador com bloqueio na transação. Nunca reutilizado, mesmo se o projeto for apagado |
+| RN-121 | Só itens **incluídos** são gravados. O checkbox "Incluir" da grade é estado da tela |
+| RN-122 | Quantidade: inteiro de 1 a 100.000. Zero, negativo, decimal ou vazio bloqueiam a gravação |
+| RN-123 | Todo item gravado está em pelo menos um pacote: Gold, Premium ou os dois. **Gold e Premium são propostas independentes**: o Premium não contém o Gold automaticamente |
+| RN-124 | Cada item tem um fornecedor (oferta) escolhido. Ao incluir, o sistema sugere a oferta ativa **mais barata**; o usuário pode trocar. Um produto aparece no máximo uma vez por projeto |
+| RN-125 | **Congelamento:** ao incluir o item, copiam-se do catálogo o preço da oferta (`catalog_unit_price`), o código e o nome do produto, a marca, a categoria principal e o fornecedor. Esses valores **não mudam** nas gravações seguintes |
+| RN-126 | **Preço editado:** em rascunho, o usuário pode alterar o `unit_price` do item. O preço do catálogo congelado continua guardado para comparação, e a alteração é auditada |
+| RN-127 | **Atualizar preços (RF-124):** só em rascunho; recalcula `catalog_unit_price` de todos os itens a partir das ofertas atuais e também o `unit_price` dos itens **sem** preço editado. Itens com preço editado mantêm o preço editado. Itens cuja oferta foi desativada são listados no resultado. Auditado |
+| RN-128 | Totais: `total do item no pacote = quantidade × unit_price` se o item estiver no pacote, senão 0. `Subtotal Gold = Σ total Gold`, `Subtotal Premium = Σ total Premium`. Calculados pelo servidor (colunas geradas no banco). O cliente nunca envia totais |
+| RN-129 | Status: `draft` (editável) → `finalized` (somente leitura). Reabrir exige justificativa (10–500 caracteres) e é auditado. Fotos e marcação "incluir na proposta" continuam editáveis em projeto finalizado |
+| RN-130 | Apagar: só projetos em `draft`, removendo itens, fotos (inclusive os arquivos) e exportações. Projetos `finalized` só podem ser **arquivados** (somem da lista padrão, filtro "arquivados") |
+| RN-131 | Edição com `revision`: divergência → 409 `REVISION_CONFLICT` |
+| RN-132 | Dados do cliente: nome obrigatório (1–180); endereço, contato, atenção e e-mail opcionais; quantidade de apartamentos, inteiro de 0 a 100.000. `customer_id` opcional vincula a um cliente cadastrado; os dados digitados ficam no projeto, mesmo que o cadastro do cliente mude |
+
+### 4.4 Fotos
+| ID | Regra |
+|---|---|
+| RN-140 | Até **200 fotos** por projeto, até 10 MB cada e até 1 GB somados por projeto. Tipos detectados por *magic bytes*: JPEG, PNG, WebP. HEIC fica fora da v1 (o front orienta o usuário a converter ou enviar como JPEG) |
+| RN-141 | No envio, o servidor **aplica a rotação EXIF e remove todos os metadados** (inclusive a localização GPS) antes de gravar, e gera uma miniatura WebP de até 400 px no maior lado |
+| RN-142 | Só as fotos marcadas "incluir na proposta" saem no PDF, na ordem definida |
+| RN-143 | Chaves no storage: `projects/<org>/<project>/<photoId>` e `…/<photoId>.thumb.webp`. A pasta nunca é servida pelo proxy; o download passa pela API |
+
+### 4.5 Exportação
+| ID | Regra |
+|---|---|
+| RN-160 | **PDF Gold / PDF Premium:** cabeçalho com os dados do cliente e o tipo **GOLD** ou **PREMIUM**; tabela com os itens daquele pacote, agrupados pela categoria principal (na ordem das categorias), com descrição, quantidade, valor unitário e valor total; total geral do pacote; fotos marcadas ao final |
+| RN-161 | **O PDF nunca mostra o fornecedor**, nem o preço de catálogo quando o preço foi editado |
+| RN-162 | **Excel (uso interno):** traz fornecedor, preço de catálogo e preço negociado, então não vai para o cliente. O cabeçalho da planilha mostra, em destaque, o aviso **"Documento interno, não enviar ao cliente"**. Conteúdo: dados do cliente; uma linha por item com categoria, produto, marca, fornecedor, código do fornecedor, quantidade, preço de catálogo, preço usado, se foi editado, total Gold e total Premium; subtotais. Sem fotos |
+| RN-163 | Número do documento: `<número do projeto>-G` ou `-P` (ex.: `2026-001-G`). O Excel usa `<número>-INT` |
+| RN-164 | A exportação usa **sempre os dados gravados**. Pacote sem nenhum item → 422 |
+| RN-165 | Cada exportação é registrada (RF-162) e auditada, com a `revision` do projeto exportada |
+
+---
+
+## 5. Modelo de dados
+
+Convenções do `AGENTS.md` §4.3. Toda tabela tem `organization_id`, e toda FK de tabela filha é **composta com `organization_id`**. Dinheiro em `numeric(12,2)`; totais em `numeric(14,2)`.
+
+| Tabela | Colunas principais | Restrições e índices |
+|---|---|---|
+| `suppliers` | `name`, `document?`, `active`, `revision` | uq (`organization_id`, `document`) quando não nulo; ix (`organization_id`, `name`) |
+| `categories` | `name`, `slug`, `sort_order`, `active`, `revision` | uq (`organization_id`, `slug`) |
+| `products` | `name`, `description?`, `brand?`, `manufacturer_code?`, `ean?`, `primary_category_id`, `active`, `revision` | uq (`organization_id`, `ean`) parcial; uq (`organization_id`, lower(`brand`), lower(`manufacturer_code`)) parcial; FK composta da categoria principal; ix (`organization_id`, `name`). Busca com `ILIKE` dentro da organização; o índice de trigramas em `name` só entra se a extensão `pg_trgm` for aprovada |
+| `product_categories` | `product_id`, `category_id` | PK (`organization_id`, `product_id`, `category_id`); ck: a categoria principal precisa existir aqui (garantido no service + teste) |
+| `supplier_offers` | `product_id`, `supplier_id`, `supplier_code`, `price numeric(12,2)`, `price_updated_at`, `active`, `revision` | uq (`organization_id`, `supplier_id`, `supplier_code`); uq (`organization_id`, `supplier_id`, `product_id`); ck `price >= 0` |
+| `offer_price_history` | `offer_id`, `old_price?`, `new_price`, `source` (`manual`/`import`), `import_id?` (entra no B13, com a FK para `catalog_imports`), `changed_by?`, `changed_at` | ix (`organization_id`, `offer_id`, `changed_at`, `id`); ck `source`; ck preços `>= 0` |
+| `supplier_import_mappings` | `supplier_id`, `mapping jsonb` | PK (`organization_id`, `supplier_id`) |
+| `catalog_imports` | `supplier_id`, `status` (`previewed`/`applied`/`expired`), `file_name`, `preview jsonb`, `catalog_version`, `expires_at`, `applied_at?`, `created_by`, contagens | ix (`organization_id`, `created_at desc`) |
+| `project_number_counters` | `year`, `last_seq` | PK (`organization_id`, `year`) |
+| `projects` | `number_year`, `number_seq`, `name`, `customer_id?`, `customer_name`, `customer_address?`, `customer_contact?`, `customer_attention?`, `customer_email?`, `apartments_count?`, `notes?`, `status` (`draft`/`finalized`), `archived_at?`, `revision`, `created_by` | uq (`organization_id`, `number_year`, `number_seq`); ix (`organization_id`, `updated_at desc`); ck status |
+| `project_items` | `project_id`, `product_id`, `supplier_offer_id?`, `supplier_id`, snapshots (`product_name`, `product_code`, `brand`, `category_id`, `category_name`, `category_sort`, `supplier_name`, `supplier_code`), `quantity`, `catalog_unit_price`, `unit_price`, `price_overridden`, `included_gold`, `included_premium`, `total_gold`, `total_premium` (geradas), `sort_order` | uq (`organization_id`, `project_id`, `product_id`); ck `quantity between 1 and 100000`; ck `included_gold or included_premium`; ck preços `>= 0` |
+| `project_photos` | `project_id`, `object_key`, `thumb_key`, `file_name`, `mime`, `size_bytes`, `width`, `height`, `include_in_proposal`, `sort_order`, `uploaded_by` | ix (`project_id`, `sort_order`); ck tipo e tamanho |
+| `project_exports` | `project_id`, `tier` (`gold`/`premium`/`internal`), `format` (`pdf`/`xlsx`), `document_number`, `project_revision`, `created_by`, `created_at` | ix (`project_id`, `created_at desc`) |
+
+Colunas geradas (PostgreSQL):
+```sql
+total_gold    numeric(14,2) generated always as (case when included_gold    then quantity * unit_price else 0 end) stored
+total_premium numeric(14,2) generated always as (case when included_premium then quantity * unit_price else 0 end) stored
+```
+
+---
+
+## 6. Contratos de API
+
+Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores monetários em **centavos inteiros**.
+
+### 6.1 Catálogo
+| Método e caminho | Escopo | Observações |
+|---|---|---|
+| `GET/POST /api/catalog/suppliers`, `PATCH /api/catalog/suppliers/{id}` ✅ | `catalog:view` / `:edit` | Lista paginada com `q`, `active`, `limit`, `cursor`. Desativar via `PATCH { active: false }` |
+| `GET/POST /api/catalog/categories`, `PATCH /api/catalog/categories/{id}` ✅ | `catalog:view` / `:edit` | Lista inteira, sem paginação (RN-108), na ordem de `sortOrder`. Reordenar via `sortOrder`; desativar via `active` |
+| `GET /api/catalog/products` ✅ | `catalog:view` | `q`, `categoryId`, `supplierId`, `active`, `limit`, `cursor`. Cada produto traz as ofertas |
+| `POST /api/catalog/products`, `PATCH /api/catalog/products/{id}` ✅ | `catalog:edit` | Com `primaryCategoryId` e `categoryIds` |
+| `POST /api/catalog/products/{id}/offers`, `PATCH /api/catalog/offers/{id}` ✅ | `catalog:edit` | `priceCents`; a mudança de preço gera histórico |
+| `GET /api/catalog/offers/{id}/price-history` ✅ | `catalog:view` | Paginado, do mais recente para o mais antigo |
+| `GET /api/catalog/imports/template` | `catalog:view` | Modelo `.xlsx` |
+| `GET /api/catalog/suppliers/{id}/import-mapping` | `catalog:edit` | Associação salva |
+| `POST /api/catalog/suppliers/{id}/imports` | `catalog:edit` | multipart (`file` + `mapping` opcional) → `{ importId, expiresAt, detectedColumns, mapping, summary, rows[], missingOffers[] }` |
+| `POST /api/catalog/imports/{importId}/apply` | `catalog:edit` | `{ decisions: [{ row, action: 'link'|'create'|'skip', productId? }], missingOffers: 'keep'|'deactivate' }` → contagens |
+
+**Contratos do catálogo (B12):**
+- `Supplier` = `{ id, name, document, active, revision, createdAt, updatedAt }`.
+- `CatalogCategory` = `{ id, name, slug, sortOrder, active, revision, createdAt, updatedAt }`.
+- `Product` = `{ id, name, description, brand, manufacturerCode, ean, primaryCategoryId, categoryIds, active, offers: Offer[], revision, createdAt, updatedAt }`.
+- `Offer` = `{ id, productId, supplierId, supplierName, supplierCode, priceCents, priceUpdatedAt, active, revision, createdAt, updatedAt }`.
+- `OfferPriceChange` = `{ id, oldPriceCents | null, newPriceCents, source, changedByName | null, changedAt }`.
+
+**Regras detalhadas do catálogo (B12):**
+- **Limites:** nome de fornecedor ≤ 180, de categoria ≤ 80 e de produto ≤ 250; `description` ≤ 1000; `brand` e `manufacturerCode` ≤ 80; `supplierCode` ≤ 80; `slug` ≤ 60 (`a-z`, `0-9`, hífen); `sortOrder` de 0 a 10.000; até 20 categorias por produto; `priceCents` de 0 a 999.999.999.999 (o que cabe em `numeric(12,2)`). Campo desconhecido → 400. Texto opcional vazio vira `null`.
+- **CNPJ do fornecedor:** opcional, com ou sem pontuação, gravado sem ela. Aceita o CNPJ alfanumérico (12 letras ou números e 2 dígitos). O formato e os dígitos verificadores são conferidos nos dois formatos (400). Um só caractere repetido não vale.
+- **EAN:** 8, 12, 13 ou 14 dígitos, sem conferir o dígito verificador.
+- **Categoria:** sem `slug`, ele sai do nome (sem acento, em minúsculas, com hífen); sem `sortOrder`, ela vai para o fim. Slug repetido → 409. Mudar o nome não muda o slug.
+- **Alterar:** exige `revision` (409 `REVISION_CONFLICT`). Só mudam os campos enviados, e `categoryIds` substitui a lista. Sem mudança real, nada é gravado e a `revision` não muda.
+- **Categoria principal fora de `categoryIds`** (RN-103) → 400. No `PATCH`, vale a combinação do enviado com o gravado.
+- **Categoria ou fornecedor inexistente ou de outra organização** (RN-109) → 400 com "não encontrado", no campo `body.categoryIds` ou `body.supplierId`. Produto ou oferta no caminho → 404.
+- **Oferta:** o fornecedor e o produto de uma oferta não mudam. Uma oferta por fornecedor em cada produto. O cadastro já grava a primeira linha do histórico, com `oldPriceCents` nulo.
+- **Busca de produtos:** `q` acha parte do nome ou da marca, sem maiúsculas nem acentos, e parte do código do fabricante, do EAN ou do código em um fornecedor. `categoryId` vale para qualquer categoria do produto, e `supplierId`, para qualquer oferta, ativa ou não. As ofertas vêm todas, com `active`, na ordem do nome do fornecedor.
+- Desativar um fornecedor ou uma categoria não desativa as ofertas nem os produtos dele. Quem monta projetos (RF-123) considera ativa só a oferta ativa de produto e fornecedor ativos.
+
+### 6.2 Projetos
+| Método e caminho | Escopo | Observações |
+|---|---|---|
+| `GET /api/projects` | `projects:view` | `q`, `status`, `archived`, `limit`, `cursor` → resumo com `number` (`2026-001`), subtotais em centavos |
+| `POST /api/projects` | `projects:edit` | Dados do cliente → 201 com `number` |
+| `GET /api/projects/{id}` | `projects:view` | Completo: itens agrupados, subtotais, fotos (metadados), exportações |
+| `PUT /api/projects/{id}` | `projects:edit` | `{ revision, customer: {...}, items: [{ productId, supplierOfferId, quantity, unitPriceCents?, includedGold, includedPremium }] }`. Substitui a lista de itens, preservando os snapshots dos itens que continuam (RN-125) |
+| `GET /api/projects/product-search` | `projects:edit` | `q`, `categoryId`, `limit`, `cursor`: produtos ativos com ofertas ativas, indicando a mais barata |
+| `POST /api/projects/{id}/refresh-prices` | `projects:edit` | `{ revision }` → itens alterados e itens sem oferta ativa |
+| `POST /api/projects/{id}/finalize` · `/reopen` | `projects:edit` | `reopen` exige `{ revision, reason }` |
+| `POST /api/projects/{id}/archive` · `DELETE /api/projects/{id}` | `projects:edit` | `DELETE` só para `draft` (422 caso contrário) |
+
+### 6.3 Fotos
+| Método e caminho | Escopo | Observações |
+|---|---|---|
+| `POST /api/projects/{id}/photos` | `projects:edit` | multipart, 1 arquivo; rate limit por usuário |
+| `PATCH /api/projects/{id}/photos/{photoId}` | `projects:edit` | `{ includeInProposal?, sortOrder? }` |
+| `PUT /api/projects/{id}/photos/order` | `projects:edit` | `{ photoIds: [...] }` |
+| `DELETE /api/projects/{id}/photos/{photoId}` | `projects:edit` | Remove os dois arquivos |
+| `GET /api/projects/{id}/photos/{photoId}` · `/thumb` | `projects:view` | Stream; `Cache-Control: private` |
+
+### 6.4 Exportação
+| Método e caminho | Escopo | Observações |
+|---|---|---|
+| `POST /api/projects/{id}/exports` | `projects:edit` | `{ tier: 'gold'|'premium', format: 'pdf' }` ou `{ tier: 'internal', format: 'xlsx' }` → arquivo para download (`Content-Disposition` com o número do documento) |
+| `GET /api/projects/{id}/exports` | `projects:view` | Histórico |
+
+### 6.5 Auditoria
+Já gravadas (B12): as ações de `supplier`, `category`, `product` e `offer`. Desativar e reativar entram como `updated`. Mudar o preço grava `offer.price_changed`; mudar outro campo da oferta, `offer.updated`; os dois na mesma chamada, os dois eventos.
+
+Lista completa: `supplier.created/updated`, `category.created/updated`, `product.created/updated`, `offer.created/updated`, `offer.price_changed`, `catalog.import_previewed`, `catalog.import_applied`, `project.created`, `project.updated`, `project.item_price_overridden`, `project.prices_refreshed`, `project.finalized`, `project.reopened`, `project.archived`, `project.deleted`, `project.photo_uploaded`, `project.photo_deleted`, `project.exported`.
+
+---
+
+## 7. Telas (front)
+
+| Tela | Conteúdo |
+|---|---|
+| **Catálogo › Produtos** | Busca e filtros; tabela com produto, marca, categoria principal, menor preço e nº de fornecedores; formulário com categorias e ofertas |
+| **Catálogo › Fornecedores / Categorias** | Lista + formulário. Categorias com reordenação |
+| **Catálogo › Importar planilha** | 1. Escolher fornecedor e arquivo. 2. Associar colunas (pré-preenchida pela associação salva). 3. Pré-visualização por grupo (novos, preços alterados, erros, sem correspondência com "vincular/criar", ausentes com "manter/desativar"). 4. Confirmar |
+| **Área de Projetos** | Busca; lista com número, nome, cliente, status, data e subtotais; ações por linha (Abrir, Apagar só em rascunho, Arquivar); botão "Iniciar projeto"; filtro "arquivados"; carregamento progressivo |
+| **Projeto** | Dados do cliente. Grade agrupada pela categoria principal, com: Incluir, Descrição, Fornecedor (seletor com preços), Quantidade, Valor unitário (editável, com o preço de catálogo ao lado quando diferente), Valor total, Gold, Premium. Busca de produtos e filtro "só incluídos". **Rodapé fixo com Subtotal Gold e Subtotal Premium.** Botões: Atualizar preços (rascunho), Salvar, Próxima, Exportar (PDF Gold, PDF Premium, Excel interno), Finalizar/Reabrir |
+| **Fotos** | Envio múltiplo em fila (3 simultâneos, progresso, nova tentativa); grade de miniaturas com reordenar, remover e marcar "incluir na proposta"; contador "N de 200" e espaço usado |
+
+Regras de tela:
+- **Próxima** e **Exportar** ficam desabilitados sem o projeto salvo ou com alterações pendentes (*dirty state*). Salvar com sucesso limpa o estado pendente.
+- Sair da tela com alterações pendentes pede confirmação.
+- Projeto finalizado abre em somente leitura (dados e itens). Fotos continuam editáveis.
+- Valores exibidos em `pt-BR` (`R$ 1.000,00`) e calculados em centavos inteiros.
+- Na grade, um item incluído sem Gold nem Premium mostra erro e bloqueia o Salvar (RN-123).
+
+---
+
+## 8. Premissas confirmadas
+
+Confirmadas pelo mantenedor em 2026-12-25.
+
+| # | Premissa | Impacto se mudar |
+|---|---|---|
+| P1 | Até 24 fotos marcadas "incluir na proposta" saem no PDF (2 por página) | Tamanho e layout do PDF |
+| P2 | HEIC (padrão do iPhone) não é aceito na v1 | Conversão no servidor (biblioteca com suporte a HEIF) |
+| P3 | Exportar é permitido em rascunho e em finalizado; o registro guarda a `revision` exportada | Exigir finalizar antes de exportar |
+| P4 | O Excel é de **uso interno** e inclui o preço de catálogo e se o preço foi editado. O cabeçalho traz o aviso "Documento interno, não enviar ao cliente" (RN-162) | Retirar dados de margem/negociação do Excel |

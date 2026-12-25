@@ -42,6 +42,22 @@ flowchart LR
   B11 & F06 & F07 --> F08[F08 Corte]
 ```
 
+Feature "Catálogo e Projetos" ([especificação](../spec/catalogo-projetos.md)). O ADR-020 (bibliotecas de planilha, imagem e PDF), aceito em 2026-12-25, saiu do B12 e vale para B13, B15 e B16:
+
+```mermaid
+flowchart LR
+  B12[B12 Catálogo base] --> ADR{{ADR-020 aceito}}
+  B12 --> B14[B14 Projetos]
+  ADR --> B13[B13 Importação]
+  ADR & B14 --> B15[B15 Fotos]
+  B14 & B15 & ADR --> B16[B16 Exportação]
+  B12 --> F09[F09 Telas do catálogo]
+  B13 & F09 --> F10[F10 Tela de importação]
+  B14 & F09 --> F11[F11 Telas de projetos]
+  B16 -. menu Exportar .-> F11
+  B15 & F11 --> F12[F12 Tela de fotos]
+```
+
 Backend e front andam em paralelo a partir do B00. Cada execução do **F04** depende do módulo de backend correspondente. A ordem dos módulos no front está no ADR-013 §2.10 (`admin` é o piloto):
 
 | F04 / F06 — módulo | Depende de |
@@ -71,6 +87,11 @@ Backend e front andam em paralelo a partir do B00. Cada execução do **F04** de
 | [B09](backend/B09-artigos-visao-geral.md) | Artigos e visão geral agregada |
 | [B10](backend/B10-migracao-d1.md) | Migração de dados D1 → PostgreSQL |
 | [B11](backend/B11-endurecimento-e-release.md) | Segurança, carga, backup, Caddy, CI, release |
+| [B12](backend/B12-catalogo-base.md) | Catálogo: fornecedores, categorias, produtos e ofertas; ADR de bibliotecas |
+| [B13](backend/B13-catalogo-importacao.md) | Importação de planilha de preços por fornecedor |
+| [B14](backend/B14-projetos.md) | Projetos: numeração, itens, congelamento e totais |
+| [B15](backend/B15-projetos-fotos.md) | Fotos do projeto |
+| [B16](backend/B16-projetos-exportacao.md) | Exportação: PDF Gold/Premium e Excel interno |
 
 ### Front-end
 | Tarefa | Entrega |
@@ -84,6 +105,10 @@ Backend e front andam em paralelo a partir do B00. Cada execução do **F04** de
 | [F06](frontend/F06-modularizacao-typescript.md) | Acabamento: acessibilidade, testes e bundle (por módulo) |
 | [F07](frontend/F07-testes-e2e-e-acessibilidade.md) | Playwright E2E + axe |
 | [F08](frontend/F08-corte-e-desligamento.md) | Runbook de entrada em produção e rollback |
+| [F09](frontend/F09-catalogo-telas.md) | Telas do catálogo (produtos, fornecedores, categorias) |
+| [F10](frontend/F10-catalogo-importacao.md) | Tela de importação de planilha |
+| [F11](frontend/F11-projetos-telas.md) | Área de projetos e tela do projeto |
+| [F12](frontend/F12-projetos-fotos.md) | Envio e organização das fotos |
 
 ## Boas práticas ao revisar a entrega do agente
 

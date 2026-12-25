@@ -2,7 +2,7 @@ import { and, eq, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
 import { refreshTokens, serviceAccounts, userInvitations, users, type UserRole, type UserStatus } from '../../infra/db/schema/index.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
-import type { PermissionMatrix } from '../access/permissions.js';
+import { withStoredPermissions, type PermissionMatrix } from '../access/permissions.js';
 
 export interface AuthUserRecord {
   id: string;
@@ -132,12 +132,12 @@ export class DrizzleAuthRepository implements AuthRepository {
 
   async findUserByEmail(email: string) {
     const [row] = await this.db.select(userColumns).from(users).where(eq(users.email, email)).limit(1);
-    return row ?? null;
+    return row ? withStoredPermissions(row) : null;
   }
 
   async findUserById(id: string) {
     const [row] = await this.db.select(userColumns).from(users).where(eq(users.id, id)).limit(1);
-    return row ?? null;
+    return row ? withStoredPermissions(row) : null;
   }
 
   async registerLoginSuccess(userId: string, at: Date, rehashedPassword?: string) {

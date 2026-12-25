@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { allScopes, fullPermissions, permissionMatrixSchema, presets, satisfies, scopesFromMatrix, type PermissionMatrix, type Scope } from './permissions.js';
+import { allScopes, fullPermissions, storedPermissions, permissionMatrixSchema, presets, satisfies, scopesFromMatrix, type PermissionMatrix, type Scope } from './permissions.js';
 
 const none: PermissionMatrix = {
   recruitment: 'none', home: 'none', processes: 'none', peopleProcesses: 'none', customers: 'none',
-  records: 'none', reports: 'none', articles: 'none', integrations: 'none', admin: 'none',
+  records: 'none', reports: 'none', articles: 'none', catalog: 'none', projects: 'none', integrations: 'none', admin: 'none',
 };
 
 describe('scopesFromMatrix', () => {
@@ -28,7 +28,7 @@ describe('scopesFromMatrix', () => {
 
 describe('permissionMatrixSchema', () => {
   it('aceita matriz válida e preenche os módulos restritos com none', () => {
-    const { recruitment: _r, processes: _p, peopleProcesses: _pp, ...rest } = presets.viewer;
+    const { recruitment: _r, processes: _p, peopleProcesses: _pp, catalog: _ca, projects: _pj, ...rest } = presets.viewer;
     const parsed = permissionMatrixSchema.parse(rest);
     expect(parsed).toEqual(presets.viewer);
   });
@@ -52,6 +52,17 @@ describe('permissionMatrixSchema', () => {
     expect(permissionMatrixSchema.parse({ ...fullPermissions, processes: 'view', peopleProcesses: 'edit' }).peopleProcesses).toBe('view');
     expect(permissionMatrixSchema.parse({ ...fullPermissions, processes: 'none', peopleProcesses: 'edit' }).peopleProcesses).toBe('none');
     expect(permissionMatrixSchema.parse({ ...fullPermissions, processes: 'edit', peopleProcesses: 'view' }).peopleProcesses).toBe('view');
+  });
+
+  it('catálogo e projetos nos perfis: só o Administrador edita o catálogo', () => {
+    const levels = Object.entries(presets).map(([id, m]) => [id, m.catalog, m.projects]);
+    expect(levels).toEqual([['admin', 'edit', 'edit'], ['manager', 'view', 'edit'], ['analyst', 'none', 'none'], ['viewer', 'none', 'none']]);
+  });
+
+  it('matriz gravada por outra versão: ausente vira none, desconhecido some, e o resto fica como está', () => {
+    const { catalog: _c, projects: _p, ...old } = presets.manager;
+    expect(storedPermissions({ ...old, financeiro: 'edit' })).toEqual({ ...presets.manager, catalog: 'none', projects: 'none' });
+    expect(storedPermissions(presets.analyst)).toEqual(presets.analyst);
   });
 
   it('todos os presets são matrizes válidas', () => {

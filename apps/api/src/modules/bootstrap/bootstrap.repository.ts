@@ -1,8 +1,9 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
-import { articles, organizations, userInvitations, users, type UserRole, type UserStatus } from '../../infra/db/schema/index.js';
+import { articles, categories, organizations, userInvitations, users, type UserRole, type UserStatus } from '../../infra/db/schema/index.js';
 import type { PermissionMatrix } from '../access/permissions.js';
 import type { InitialArticle } from '../articles/articles.content.js';
+import type { InitialCategory } from '../catalog/catalog.content.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
 
 export interface BootstrapUserRecord {
@@ -19,6 +20,8 @@ export interface BootstrapRepository {
   insertOwner(row: { organizationId: string; name: string; email: string; permissions: PermissionMatrix; at: Date }): Promise<{ id: string }>;
   /** Artigos com que a organização começa (RN-83). */
   insertArticles(rows: InitialArticle[]): Promise<void>;
+  /** Categorias do catálogo com que a organização começa (RF-102). */
+  insertCategories(rows: InitialCategory[]): Promise<void>;
   insertInvitation(row: { userId: string; tokenHash: string; expiresAt: Date; at: Date }): Promise<{ id: string }>;
   /** Busca em todo o sistema: o e-mail é único globalmente (RN-01). Só o operador do servidor chega aqui (CLI). */
   findUserByEmail(email: string): Promise<BootstrapUserRecord | null>;
@@ -68,6 +71,10 @@ export class DrizzleBootstrapRepository implements BootstrapRepository {
 
   async insertArticles(rows: InitialArticle[]) {
     await this.db.insert(articles).values(rows.map(({ at, ...row }) => ({ ...row, createdAt: at, updatedAt: at })));
+  }
+
+  async insertCategories(rows: InitialCategory[]) {
+    await this.db.insert(categories).values(rows.map(({ at, ...row }) => ({ ...row, createdAt: at, updatedAt: at })));
   }
 
   async insertInvitation(row: { userId: string; tokenHash: string; expiresAt: Date; at: Date }) {

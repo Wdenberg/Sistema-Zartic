@@ -143,6 +143,7 @@ describe('rotas × escopos (revisão de segurança)', () => {
       ['/api/recruitment', ['recruitment']],
       ['/api/articles', ['articles']],
       ['/api/overview', ['home']],
+      ['/api/catalog', ['catalog']],
     ];
     const offenders: string[] = [];
     for (const r of rows) {

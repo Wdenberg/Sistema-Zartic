@@ -14,6 +14,8 @@ export const modules = [
   { id: 'records', label: 'Atendimentos', editable: true },
   { id: 'reports', label: 'Relatórios mensais', editable: true },
   { id: 'articles', label: 'Artigos 360', editable: true },
+  { id: 'catalog', label: 'Catálogo', editable: true, defaultNone: true },
+  { id: 'projects', label: 'Projetos', editable: true, defaultNone: true },
   { id: 'integrations', label: 'Integrações', editable: true },
   { id: 'admin', label: 'Administração', editable: true },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; editable: boolean; defaultNone?: boolean }>;
@@ -44,7 +46,7 @@ const levelSchema = z.enum(['none', 'view', 'edit']);
 
 /**
  * Valida a matriz recebida do cliente: chaves desconhecidas são rejeitadas, módulos somente
- * leitura não aceitam `edit` e os módulos restritos (DP, Processos, Recrutamento) assumem `none`.
+ * leitura não aceitam `edit` e os módulos restritos (DP, Processos, Recrutamento, Catálogo, Projetos) assumem `none`.
  */
 export const permissionMatrixSchema = z
   .record(z.string(), levelSchema)
@@ -72,6 +74,17 @@ export const permissionLevelsSchema = z.record(z.enum(moduleIds), levelSchema).m
 
 const rank = (l: Level) => (l === 'edit' ? 2 : l === 'view' ? 1 : 0);
 
+/**
+ * Matriz lida do banco: módulo ausente vira `none` (nunca dá acesso) e módulo desconhecido some. Quem foi gravado por
+ * outra versão da API, no deploy ou num rollback, continua legível: o formato de saída exige exatamente estes módulos.
+ */
+export function storedPermissions(stored: Partial<Record<string, Level>>): PermissionMatrix {
+  return Object.fromEntries(moduleIds.map((id) => [id, stored[id] ?? 'none'])) as PermissionMatrix;
+}
+
+/** Linha de `users` com a matriz normalizada. */
+export const withStoredPermissions = <T extends { permissions: PermissionMatrix }>(row: T): T => ({ ...row, permissions: storedPermissions(row.permissions) });
+
 /** "Editar implica visualizar." */
 export function scopesFromMatrix(matrix: PermissionMatrix): Set<Scope> {
   const scopes = new Set<Scope>();
@@ -93,13 +106,13 @@ export function satisfies(granted: ReadonlySet<Scope>, requirement: ScopeRequire
 /** Perfis iniciais da tela de administração (podem ser ajustados depois na matriz). */
 export const presets: Record<'admin' | 'manager' | 'analyst' | 'viewer', PermissionMatrix> = {
   admin: fullPermissions,
-  manager: { ...fullPermissions, admin: 'view', integrations: 'view', peopleProcesses: 'none' },
+  manager: { ...fullPermissions, admin: 'view', integrations: 'view', peopleProcesses: 'none', catalog: 'view' },
   analyst: {
     recruitment: 'none', home: 'view', processes: 'none', peopleProcesses: 'none', customers: 'view',
-    records: 'edit', reports: 'edit', articles: 'view', integrations: 'none', admin: 'none',
+    records: 'edit', reports: 'edit', articles: 'view', catalog: 'none', projects: 'none', integrations: 'none', admin: 'none',
   },
   viewer: {
     recruitment: 'none', home: 'view', processes: 'none', peopleProcesses: 'none', customers: 'view',
-    records: 'view', reports: 'view', articles: 'view', integrations: 'none', admin: 'none',
+    records: 'view', reports: 'view', articles: 'view', catalog: 'none', projects: 'none', integrations: 'none', admin: 'none',
   },
 };

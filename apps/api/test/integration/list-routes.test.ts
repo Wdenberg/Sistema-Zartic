@@ -6,7 +6,7 @@ import { createTestContext, json, type TestContext } from './helpers.js';
  * Toda leitura (`GET`) em `/api` precisa estar classificada aqui: paginada por cursor ou limitada por natureza.
  * Rota nova sem classificação faz este teste falhar, de propósito.
  */
-const PAGINATED = ['/api/admin/users', '/api/admin/audit', '/api/customers', '/api/operations', '/api/processes/', '/api/recruitment', '/api/recruitment/candidates', '/api/recruitment/assessments'];
+const PAGINATED = ['/api/admin/users', '/api/admin/audit', '/api/customers', '/api/operations', '/api/processes/', '/api/recruitment', '/api/recruitment/candidates', '/api/recruitment/assessments', '/api/catalog/suppliers', '/api/catalog/products', '/api/catalog/offers/{id}/price-history'];
 
 /** Rotas sem paginação, e por que não podem crescer com a base. */
 const BOUNDED: Record<string, string> = {
@@ -20,6 +20,7 @@ const BOUNDED: Record<string, string> = {
   '/api/articles': 'Artigos da organização, com teto de 200 no cadastro e na leitura.',
   '/api/articles/{id}': 'Um artigo, com até 10 arquivos.',
   '/api/articles/{id}/files/{fileId}': 'Um arquivo, até 10 MB.',
+  '/api/catalog/categories': 'Categorias da organização, com teto de 100 no cadastro (RN-108).',
   '/api/processes/summary': 'Só agregados.',
   '/api/processes/catalog': 'Catálogo de processos versionado com a API.',
   '/api/processes/assignees': 'Responsáveis elegíveis (usuários ativos e o proprietário), com teto de 500 no código.',
