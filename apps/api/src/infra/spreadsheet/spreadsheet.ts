@@ -1,0 +1,137 @@
+import { CsvError, parse } from 'csv-parse/sync';
+import writeXlsxFile from 'write-excel-file/node';
+import { sanitizeXlsx, UnsafeZipError, type ZipProblem } from './safe-zip.js';
+import { readXlsxInWorker, XlsxReadError, type WorkerLimits } from './xlsx-worker.js';
+
+/** Porta de planilhas (ADR-020 §2): nenhuma biblioteca de planilha é importada fora desta pasta. */
+
+/** Número como foi escrito no arquivo (`"1234.5"`, `"7.89E12"`): quem usa decide como arredondar. */
+export type SheetCell = string | { number: string } | null;
+export interface SheetRow {
+  /** Linha no arquivo, a partir de 1. */
+  line: number;
+  cells: SheetCell[];
+}
+
+export interface ReadLimits {
+  /** Linhas com algum conteúdo. */
+  rows: number;
+  /** As colunas depois desta são ignoradas. */
+  columns: number;
+  /** O texto da célula é cortado neste tamanho. */
+  cellChars: number;
+}
+
+export type SpreadsheetProblem =
+  /** Nem `.xlsx` nem texto. */
+  | 'unsupported'
+  /** `.xls` antigo ou `.xlsx` com senha. */
+  | 'legacy_or_encrypted'
+  | 'unreadable'
+  | 'too_many_rows'
+  /** Passou de um limite de proteção (zip, memória ou tempo). */
+  | 'unsafe';
+export class SpreadsheetError extends Error {
+  constructor(readonly problem: SpreadsheetProblem, options?: ErrorOptions) {
+    super(`spreadsheet_${problem}`, options);
+    this.name = 'SpreadsheetError';
+  }
+}
+
+export interface Spreadsheets {
+  /** Primeira planilha do `.xlsx`, ou o `.csv`, sem as linhas vazias. O tipo vem do conteúdo, nunca do nome. */
+  read(bytes: Uint8Array, limits: ReadLimits): Promise<SheetRow[]>;
+  /** `.xlsx` de uma planilha com a primeira linha em negrito. Texto vai como texto, nunca como fórmula. */
+  write(sheet: string, rows: (string | number)[][], columnWidths: number[]): Promise<Buffer>;
+}
+
+const startsWith = (bytes: Uint8Array, signature: number[]) => signature.every((byte, i) => bytes[i] === byte);
+const ZIP = [0x50, 0x4b, 0x03, 0x04];
+/** Formato antigo da Microsoft: `.xls` e também `.xlsx` protegido por senha. */
+const OLE = [0xd0, 0xcf, 0x11, 0xe0];
+const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d];
+
+const ZIP_PROBLEMS: Partial<Record<ZipProblem, SpreadsheetProblem>> = { not_zip: 'unsupported', invalid: 'unreadable' };
+
+/** UTF-8 estrito e, se falhar, Windows-1252 (o "CSV" do Excel em português). */
+function decodeText(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
+/** `;` se a maioria das primeiras linhas tiver ao menos dois fora de aspas (três colunas); senão, `,`. */
+export function detectDelimiter(text: string): ';' | ',' {
+  const lines = text.slice(0, 64 * 1024).split(/\r?\n|\r/).filter((l) => l.trim()).slice(0, 30);
+  const withSemicolons = lines.filter((l) => l.replace(/"[^"]*"/g, '').split(';').length > 2).length;
+  return withSemicolons * 2 > lines.length ? ';' : ',';
+}
+
+function readCsv(bytes: Uint8Array, limits: ReadLimits): SheetRow[] {
+  if (startsWith(bytes, PDF) || bytes.includes(0)) throw new SpreadsheetError('unsupported');
+  const text = decodeText(bytes);
+  const rows: SheetRow[] = [];
+  try {
+    // Por posição, sem a opção `columns` (ADR-020 §2).
+    parse(text, {
+      delimiter: detectDelimiter(text),
+      bom: true,
+      relax_quotes: true,
+      relax_column_count: true,
+      skip_empty_lines: true,
+      // As linhas saem por aqui, já conferidas; `null` descarta o registro da resposta da biblioteca.
+      on_record: (record: string[], { lines }) => {
+        const cells = record.slice(0, limits.columns).map((value) => value.trim().slice(0, limits.cellChars) || null);
+        if (!cells.some((value) => value !== null)) return null;
+        if (rows.length >= limits.rows) throw new SpreadsheetError('too_many_rows');
+        rows.push({ line: lines, cells });
+        return null;
+      },
+    });
+    return rows;
+  } catch (error) {
+    if (error instanceof CsvError) throw new SpreadsheetError('unreadable', { cause: error });
+    throw error;
+  }
+}
+
+export const DEFAULT_WORKER_LIMITS: WorkerLimits = { memoryMb: 512, timeoutMs: 20_000 };
+
+export class FileSpreadsheets implements Spreadsheets {
+  /** Uma leitura de `.xlsx` por vez: o pico de memória não se multiplica pelos envios simultâneos. */
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(private readonly workerLimits: WorkerLimits = DEFAULT_WORKER_LIMITS) {}
+
+  async read(bytes: Uint8Array, limits: ReadLimits): Promise<SheetRow[]> {
+    if (startsWith(bytes, OLE)) throw new SpreadsheetError('legacy_or_encrypted');
+    if (!startsWith(bytes, ZIP)) return readCsv(bytes, limits);
+    const reading = this.queue.then(() => this.readXlsx(bytes, limits));
+    this.queue = reading.catch(() => undefined);
+    return reading;
+  }
+
+  async write(sheet: string, rows: (string | number)[][], columnWidths: number[]): Promise<Buffer> {
+    const data = rows.map((row, index) =>
+      row.map((value) => {
+        const style = index === 0 ? { fontWeight: 'bold' as const } : {};
+        return typeof value === 'number' ? { value, type: Number, ...style } : { value, type: String, ...style };
+      }),
+    );
+    return writeXlsxFile(data, { sheet, stickyRowsCount: 1, columns: columnWidths.map((width) => ({ width })) }).toBuffer();
+  }
+
+  private async readXlsx(bytes: Uint8Array, limits: ReadLimits): Promise<SheetRow[]> {
+    try {
+      const { rows, truncated } = await readXlsxInWorker(await sanitizeXlsx(bytes), limits, this.workerLimits);
+      if (truncated) throw new SpreadsheetError('too_many_rows');
+      return rows;
+    } catch (error) {
+      if (error instanceof UnsafeZipError) throw new SpreadsheetError(ZIP_PROBLEMS[error.problem] ?? 'unsafe', { cause: error });
+      if (error instanceof XlsxReadError) throw new SpreadsheetError(error.problem === 'too_heavy' ? 'unsafe' : 'unreadable', { cause: error });
+      throw error;
+    }
+  }
+}

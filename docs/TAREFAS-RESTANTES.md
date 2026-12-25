@@ -41,8 +41,8 @@ Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md)
 | Tarefa | Status | Depende de | Observação |
 |---|---|---|---|
 | B12 Catálogo: fornecedores, categorias, produtos e ofertas | ✅ | — | PR #68. Revisão independente feita por duas sessões ([primeira](reviews/2026-12-25-feat-catalog-base.md), [correção](reviews/2026-12-25-feat-catalog-base-correcao.md)), com todos os achados corrigidos. O [ADR-020](ADR/020-bibliotecas-planilhas-imagens-pdf.md) (bibliotecas de planilha, imagem e PDF) foi aceito em 2026-12-25 |
-| B13 Importação de planilha de preços | ⏳ | B12 (ADR-020 ✅) | |
-| B14 Projetos: numeração, itens, congelamento e totais | ✅ | B12 | Branch `feat/projects-base`. O `GET` do projeto ganha as fotos no B15 e as exportações no B16; o `DELETE` do rascunho precisa apagar também os arquivos das fotos (B15) |
+| B13 Importação de planilha de preços | ✅ | B12 (ADR-020 ✅) | Branch `feat/catalog-import`. Testada só com planilhas sintéticas: conferir com um arquivo real de cada fornecedor |
+| B14 Projetos: numeração, itens, congelamento e totais | ✅ | B12 | PR #71. O `GET` do projeto ganha as fotos no B15 e as exportações no B16; o `DELETE` do rascunho precisa apagar também os arquivos das fotos (B15) |
 | B15 Fotos do projeto | ⏳ | B14 (ADR-020 ✅) | |
 | B16 Exportação: PDF Gold/Premium e Excel interno | ⏳ | B14, B15 (ADR-020 ✅) | |
 | F09 Telas do catálogo | ⏳ | B12 (F02 e F03 já concluídas) | |
@@ -115,7 +115,7 @@ Inclua estes itens no prompt da tarefa indicada, como "Pendências herdadas".
   - segredo digitado (como a credencial do Auvo) não vira `variables` de mutação: ele fica no cache do React Query. Use o padrão da `CredentialsDialog` (referência zerada no envio, `gcTime: 0` e `networkMode: 'always'`).
 
 ### F06 — Modularização (herdado das F04)
-- [ ] **Folga do bundle nos módulos pequenos:** depois da F06, Visão geral tem 3,3 KiB (trava 3,6). Uma mudança pequena nela pode pedir decisão sua (`BASELINE` em `apps/web/scripts/check-bundle.mjs`).
+- [ ] **Folga do bundle nos módulos pequenos:** depois da F06, Visão geral tem 3,3 KiB (trava 3,6). O de administração também está no teto (14,4 KiB) depois dos rótulos de auditoria do catálogo e dos projetos: os eventos do B15 e do B16 vão passar dele. Uma mudança pequena em qualquer um dos dois pode pedir decisão sua (`BASELINE` em `apps/web/scripts/check-bundle.mjs`).
 - [ ] **Rótulo do registro no histórico** (Administração): "Usuário suspenso · Usuário" e "Convite aceito · Usuário" mostram o tipo, porque essas gravações não levam o nome no `before`/`after`. Corrigir pede gravar o nome na API ou buscá-lo pelo id no front.
 - [ ] **Teste que importa os perfis da API:** o `permissions.test.ts` do front importa os perfis de `apps/api/src/modules/access/permissions.ts`, como o teste da trilha importa a lista de ações. Uma mudança de caminho na API quebra o teste do front (o que é o objetivo, mas fica a dependência).
 - [ ] **CSS podado na última F04:** cerca de 230 seletores saíram de `styles.css` e `internal.css`, conferidos contra as classes do `src/` (inclusive as montadas com prefixo, como `attention-${…}`). As telas novas e os E2E passaram, mas as telas dos outros módulos não foram revistas uma a uma no navegador.

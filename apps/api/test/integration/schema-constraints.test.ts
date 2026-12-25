@@ -124,7 +124,10 @@ describe('FK de tabela filha multi-tenant é composta com organization_id (AGENT
     expect(rows.map((r) => r.name)).toEqual([
       'fk_article_files__organization_id_article_id',
       'fk_article_files__organization_id_uploaded_by',
+      'fk_catalog_imports__organization_id_created_by',
+      'fk_catalog_imports__organization_id_supplier_id',
       'fk_offer_price_history__organization_id_changed_by',
+      'fk_offer_price_history__organization_id_import_id',
       'fk_offer_price_history__organization_id_offer_id',
       'fk_operations__organization_id_customer_id',
       'fk_process_files__organization_id_run_id',
@@ -142,6 +145,7 @@ describe('FK de tabela filha multi-tenant é composta com organization_id (AGENT
       'fk_record_reviews__organization_id_operation_id',
       'fk_record_reviews__organization_id_reviewed_by',
       'fk_report_notes__organization_id_customer_id',
+      'fk_supplier_import_mappings__organization_id_supplier_id',
       'fk_supplier_offers__organization_id_product_id',
       'fk_supplier_offers__organization_id_supplier_id',
     ]);

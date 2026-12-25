@@ -9,7 +9,7 @@ import { createTestContext, json, ORIGIN, seedOwner, storeCookies, type TestCont
 /**
  * Migrations 0011 (categorias iniciais nas organizações existentes) e 0012 (`catalog` e `projects` = `none`). O banco de
  * teste já vem migrado: o teste o devolve ao estado anterior, com usuários sem as chaves novas, e roda os arquivos.
- * A 0013 (projetos) entra junto porque as tabelas dela dependem das do catálogo.
+ * As seguintes entram junto porque as tabelas delas dependem das do catálogo.
  */
 const OLD_MATRIX = { home: 'view', admin: 'edit', articles: 'edit', customers: 'edit', integrations: 'edit', peopleProcesses: 'edit', processes: 'edit', recruitment: 'edit', records: 'edit', reports: 'edit' };
 
@@ -26,8 +26,8 @@ describe('migrations do catálogo', () => {
     const { client } = ctx.db;
     await client.query(`update users set permissions = $1`, [JSON.stringify(OLD_MATRIX)]);
     await client.query(`insert into users (organization_id, name, email, permissions) values ($1, 'Membro', 'membro@empresa.invalid', $2)`, [organizationId, JSON.stringify(OLD_MATRIX)]);
-    await client.exec('DROP TABLE project_items, projects, project_number_counters, offer_price_history, supplier_offers, product_categories, products, categories, suppliers');
-    for (const name of ['0011_catalog.sql', '0012_catalog_projects_permissions.sql', '0013_projects.sql']) {
+    await client.exec('DROP TABLE project_items, projects, project_number_counters, supplier_import_mappings, offer_price_history, catalog_imports, supplier_offers, product_categories, products, categories, suppliers');
+    for (const name of ['0011_catalog.sql', '0012_catalog_projects_permissions.sql', '0013_projects.sql', '0014_catalog_imports.sql']) {
       for (const statement of readFileSync(path.join(migrationsFolder, name), 'utf8').split('--> statement-breakpoint')) await client.exec(statement);
     }
   });

@@ -3,7 +3,7 @@
 > Parte da especificação do Zartic 360°. O [`SPEC.md`](../../SPEC.md) traz o que vale para todos os módulos: atores e escopos (§2), requisitos não funcionais (§4), auditoria (§6), modelo geral de dados (§7), convenções da API (§8.1 a §8.3) e o índice dos módulos.
 >
 > **Código:** `apps/api/src/modules/catalog` e `projects`. **IDs:** RF-100 a RF-199 e RN-100 a RN-199.
-> **Status:** RF-101 a RF-106 e RN-101 a RN-109 ✅ (B12); RF-120 a RF-127 e RN-120 a RN-133 ✅ (B14), menos fotos e exportações; os demais 📋 especificados.
+> **Status:** RF-101 a RF-106 e RN-101 a RN-109 ✅ (B12); RF-107 a RF-109 e RN-110 a RN-117 ✅ (B13); RF-120 a RF-127 e RN-120 a RN-133 ✅ (B14), menos fotos e exportações; os demais 📋 especificados.
 
 ---
 
@@ -162,9 +162,9 @@ Convenções do `AGENTS.md` §4.3. Toda tabela tem `organization_id`, e toda FK 
 | `products` | `name`, `description?`, `brand?`, `manufacturer_code?`, `ean?`, `primary_category_id`, `active`, `revision` | uq (`organization_id`, `ean`) parcial; uq (`organization_id`, lower(`brand`), lower(`manufacturer_code`)) parcial; FK composta da categoria principal; ix (`organization_id`, `name`). Busca com `ILIKE` dentro da organização; o índice de trigramas em `name` só entra se a extensão `pg_trgm` for aprovada |
 | `product_categories` | `product_id`, `category_id` | PK (`organization_id`, `product_id`, `category_id`); ck: a categoria principal precisa existir aqui (garantido no service + teste) |
 | `supplier_offers` | `product_id`, `supplier_id`, `supplier_code`, `price numeric(12,2)`, `price_updated_at`, `active`, `revision` | uq (`organization_id`, `supplier_id`, `supplier_code`); uq (`organization_id`, `supplier_id`, `product_id`); ck `price >= 0` |
-| `offer_price_history` | `offer_id`, `old_price?`, `new_price`, `source` (`manual`/`import`), `import_id?` (entra no B13, com a FK para `catalog_imports`), `changed_by?`, `changed_at` | ix (`organization_id`, `offer_id`, `changed_at`, `id`); ck `source`; ck preços `>= 0` |
-| `supplier_import_mappings` | `supplier_id`, `mapping jsonb` | PK (`organization_id`, `supplier_id`) |
-| `catalog_imports` | `supplier_id`, `status` (`previewed`/`applied`/`expired`), `file_name`, `preview jsonb`, `catalog_version`, `expires_at`, `applied_at?`, `created_by`, contagens | ix (`organization_id`, `created_at desc`) |
+| `offer_price_history` | `offer_id`, `old_price?`, `new_price`, `source` (`manual`/`import`), `import_id?` (FK para `catalog_imports`), `changed_by?`, `changed_at` | ix (`organization_id`, `offer_id`, `changed_at`, `id`); ck `source`; ck preços `>= 0`; ck `import_id` só com `source = import` |
+| `supplier_import_mappings` | `supplier_id`, `mapping jsonb` (campo → título da coluna) | PK (`organization_id`, `supplier_id`) |
+| `catalog_imports` | `supplier_id`, `status` (`previewed`/`applied`/`expired`), `file_name`, `preview jsonb?` (apagado ao aplicar ou expirar), `summary jsonb` (contagens), `catalog_version`, `expires_at`, `applied_at?`, `created_by?` | ix (`organization_id`, `created_at`); ck status; ck `preview` só em `previewed`; ck `applied_at` só em `applied` |
 | `project_number_counters` | `year`, `last_seq` | PK (`organization_id`, `year`) |
 | `projects` | `number_year`, `number_seq`, `name`, `customer_id?`, `customer_name`, `customer_address?`, `customer_contact?`, `customer_attention?`, `customer_email?`, `apartments_count?`, `notes?`, `status` (`draft`/`finalized`), `archived_at?`, `revision`, `created_by` | uq (`organization_id`, `number_year`, `number_seq`); ix (`organization_id`, `updated_at`, `id`); ck status; ck arquivado só se finalizado (RN-130); ck `apartments_count` |
 | `project_items` | `project_id`, `product_id`, `supplier_offer_id?`, `supplier_id`, snapshots (`product_name`, `product_code`, `brand`, `category_id`, `category_name`, `category_sort`, `supplier_name`, `supplier_code`), `quantity`, `catalog_unit_price`, `unit_price`, `price_overridden`, `included_gold`, `included_premium`, `total_gold`, `total_premium` (geradas), `sort_order` | uq (`organization_id`, `project_id`, `product_id`); ck `quantity between 1 and 100000`; ck `included_gold or included_premium`; ck preços `>= 0`; ck `price_overridden` = preços diferentes |
@@ -192,10 +192,10 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 | `POST /api/catalog/products`, `PATCH /api/catalog/products/{id}` ✅ | `catalog:edit` | Com `primaryCategoryId` e `categoryIds` |
 | `POST /api/catalog/products/{id}/offers`, `PATCH /api/catalog/offers/{id}` ✅ | `catalog:edit` | `priceCents`; a mudança de preço gera histórico |
 | `GET /api/catalog/offers/{id}/price-history` ✅ | `catalog:view` | Paginado, do mais recente para o mais antigo |
-| `GET /api/catalog/imports/template` | `catalog:view` | Modelo `.xlsx` |
-| `GET /api/catalog/suppliers/{id}/import-mapping` | `catalog:edit` | Associação salva |
-| `POST /api/catalog/suppliers/{id}/imports` | `catalog:edit` | multipart (`file` + `mapping` opcional) → `{ importId, expiresAt, detectedColumns, mapping, summary, rows[], missingOffers[] }` |
-| `POST /api/catalog/imports/{importId}/apply` | `catalog:edit` | `{ decisions: [{ row, action: 'link'|'create'|'skip', productId? }], missingOffers: 'keep'|'deactivate' }` → contagens |
+| `GET /api/catalog/imports/template` ✅ | `catalog:view` | Modelo `.xlsx` |
+| `GET /api/catalog/suppliers/{id}/import-mapping` ✅ | `catalog:edit` | Associação salva |
+| `POST /api/catalog/suppliers/{id}/imports` ✅ | `catalog:edit` | multipart (`file` + `mapping` opcional) → `{ importId, expiresAt, fileName, headerLine, detectedColumns, mapping, missingFields, summary, rows[], missingOffers[] }`. 10 por minuto por usuário |
+| `POST /api/catalog/imports/{importId}/apply` ✅ | `catalog:edit` | `{ decisions: [{ row, action: 'link'|'create'|'skip', productId?, categoryId? }], missingOffers: 'keep'|'deactivate', defaultCategoryId? }` → contagens. 10 por minuto por usuário |
 
 **Contratos do catálogo (B12):**
 - `Supplier` = `{ id, name, document, active, revision, createdAt, updatedAt }`.
@@ -215,6 +215,21 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 - **Oferta:** o fornecedor e o produto de uma oferta não mudam. Uma oferta por fornecedor em cada produto. O cadastro já grava a primeira linha do histórico, com `oldPriceCents` nulo.
 - **Busca de produtos:** `q` acha parte do nome ou da marca, sem maiúsculas nem acentos, e parte do código do fabricante, do EAN ou do código em um fornecedor. `categoryId` vale para qualquer categoria do produto, e `supplierId`, para qualquer oferta, ativa ou não. As ofertas vêm todas, com `active`, na ordem do nome do fornecedor.
 - Desativar um fornecedor ou uma categoria não desativa as ofertas nem os produtos dele. Quem monta projetos (RF-123) considera ativa só a oferta ativa de produto e fornecedor ativos.
+
+**Regras detalhadas da importação (B13):**
+- **Arquivo:** o tipo vem do conteúdo, não do nome. Nem `.xlsx` nem texto, `.xls` antigo ou com senha → 415; acima de 5 MB → 413; mais de 5.000 linhas, ilegível, vazio ou acima dos limites de proteção → 422. Linhas em branco não contam. Colunas depois da 100ª são ignoradas.
+- **Proteção do `.xlsx`:** a biblioteca de leitura não usa o índice do zip, então a API confere o índice, descompacta com teto real e entrega a ela um zip novo, só com os XML da planilha. Índice que mente sobre um tamanho → 422. A leitura roda em uma thread à parte, uma por vez, com até 512 MB e 20 s. Fórmula nunca é calculada: vale o último resultado salvo no arquivo.
+- **Cabeçalho:** procurado nas 30 primeiras linhas com conteúdo. `mapping` = `{ columns: { supplierCode, name, price, brand?, manufacturerCode?, ean?, category? }, headerLine? }`, com o título da coluna em cada campo. Coluna sem título vira `Coluna N`; título repetido ganha `(2)`.
+- **Ordem da associação:** a enviada; a salva do fornecedor, se a planilha tiver todas as colunas dela; a detectada pelos títulos. Se faltar coluna obrigatória na detecção, a resposta é 200 com `importId` nulo, `missingFields` e as colunas, para a tela associar e enviar de novo. Associação enviada incompleta, repetida ou com coluna inexistente → 400.
+- **Preço:** texto com um ponto e três dígitos é milhar (`1.234` = R$ 1.234,00). Com uma vírgula e três dígitos (`1,234`) é ambíguo e vira erro. Mais de duas casas arredonda, com a metade para cima. Zero é aceito.
+- **Reconhecimento:** a importação nunca muda nome, marca, EAN ou categoria de um produto existente, só ofertas. Produto desativado também é reconhecido, com aviso.
+- **Erro na linha:** código, nome ou preço inválido; código, produto, EAN ou marca + código do fabricante já usado em linha anterior; produto que já tem oferta do fornecedor com outro código. EAN inválido e categoria desconhecida são só aviso, e o dado é ignorado.
+- **Oferta desativada que volta na planilha** é reativada (`reactivates`). Para não reativar, ignore a linha.
+- **Ausentes:** só ofertas ativas que não aparecem em nenhuma linha, nem nas com erro. Um preço ilegível não desativa a oferta.
+- **Decisões:** toda linha `new_product` exige `link`, `create` ou `skip`; sem isso → 400 com os números das linhas. `new_offer` aceita `link` com outro produto ou `skip`; as demais, só `skip`. `row` é o `line` da pré-visualização.
+- **Categoria do produto criado:** a da decisão; a da planilha, se existir no catálogo (nome ou slug); `defaultCategoryId`. Sem nenhuma → 400.
+- **409 na aplicação:** já aplicada, expirada, ou alguma oferta do fornecedor criada ou alterada depois da leitura. Produto cadastrado no intervalo com o mesmo EAN também responde 409, e nada é gravado.
+- **Associação salva** só quando a importação é aplicada.
 
 ### 6.2 Projetos
 | Método e caminho | Escopo | Observações |
@@ -267,6 +282,8 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 
 ### 6.5 Auditoria
 Já gravadas (B12): as ações de `supplier`, `category`, `product` e `offer`. Desativar e reativar entram como `updated`. Mudar o preço grava `offer.price_changed`; mudar outro campo da oferta, `offer.updated`; os dois na mesma chamada, os dois eventos.
+
+Já gravadas (B13): `catalog.import_previewed` e `catalog.import_applied`, só com o fornecedor e contagens (na pré-visualização, linhas e erros; na aplicação, o que foi criado, alterado, reativado e desativado, e os erros), sem o conteúdo da planilha. As mudanças de cada oferta ficam no histórico de preços, com `source = import`, e não geram eventos próprios.
 
 Já gravadas (B14): as ações de `project`, menos fotos e exportação. `project.updated` traz os campos alterados, os subtotais e quantos itens entraram, mudaram e saíram. Endereço, contato, atenção, e-mail e observações entram só pelo nome do campo, sem o valor. Cada preço editado na gravação gera um `project.item_price_overridden`.
 

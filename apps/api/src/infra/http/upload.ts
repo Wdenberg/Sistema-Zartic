@@ -6,6 +6,8 @@ import { attachmentDisposition, MAX_FILE_BYTES, MAX_UPLOAD_BODY_BYTES, type File
 /** Envio e download de arquivos por HTTP, iguais em Processos e Artigos 360. */
 
 const FILE_FIELD = 'file';
+/** Folga do corpo multipart para o envelope e os campos de texto. */
+const ENVELOPE_BYTES = 1024 * 1024;
 export const FILE_SIZE_MESSAGE = 'Envie um arquivo de até 10 MB.';
 const NOT_MULTIPART = 'Envie o arquivo como multipart/form-data, no campo "file".';
 
@@ -19,16 +21,17 @@ export async function registerUploads(app: Pick<FastifyInstance, 'register'>): P
   await app.register(fastifyMultipart, { throwFileSizeLimit: true, limits: { fileSize: MAX_FILE_BYTES, files: 1 } });
 }
 
-/** Opções da rota de envio. */
-export const uploadRoute = {
+/** Opções da rota de envio. Por padrão, até 10 MB. */
+export const uploadRouteOf = (maxBodyBytes: number, sizeMessage: string) => ({
   // Explícito para a tabela rota × escopo e para qualquer parser que respeite o limite; o multipart confere o arquivo.
-  bodyLimit: MAX_UPLOAD_BODY_BYTES,
+  bodyLimit: maxBodyBytes,
   // Antes de ler o corpo (e depois do guard): tipo de conteúdo e tamanho declarado.
   onRequest: async (request: FastifyRequest) => {
     if (!request.headers['content-type']?.toLowerCase().startsWith('multipart/form-data')) throw Errors.unsupportedMediaType(NOT_MULTIPART);
-    if (Number(request.headers['content-length'] ?? 0) > MAX_UPLOAD_BODY_BYTES) throw Errors.payloadTooLarge(FILE_SIZE_MESSAGE);
+    if (Number(request.headers['content-length'] ?? 0) > maxBodyBytes) throw Errors.payloadTooLarge(sizeMessage);
   },
-};
+});
+export const uploadRoute = uploadRouteOf(MAX_UPLOAD_BODY_BYTES, FILE_SIZE_MESSAGE);
 
 /** Lê o único arquivo do corpo multipart. O service recebe só nome e bytes (não conhece HTTP). */
 export async function readUpload(request: FastifyRequest): Promise<UploadedFile> {
@@ -44,6 +47,32 @@ export async function readUpload(request: FastifyRequest): Promise<UploadedFile>
     throw error;
   }
 }
+
+/** Arquivo menor que o padrão, com campos de texto em qualquer ordem. */
+export const uploadForm = (maxBytes: number, sizeMessage: string) => ({
+  route: uploadRouteOf(maxBytes + ENVELOPE_BYTES, sizeMessage),
+  async read(request: FastifyRequest): Promise<{ file: UploadedFile; fields: Record<string, string> }> {
+    let file: UploadedFile | undefined;
+    const fields: Record<string, string> = {};
+    try {
+      for await (const part of request.parts({ limits: { fileSize: maxBytes, files: 1, fields: 5, fieldSize: 8 * 1024, parts: 6 } })) {
+        if (part.type === 'file') {
+          const bytes = await part.toBuffer();
+          if (part.fieldname !== FILE_FIELD) throw fileFieldError('Envie o arquivo no campo "file".');
+          file = { filename: part.filename, bytes };
+        } else {
+          if (part.valueTruncated || typeof part.value !== 'string') throw Errors.validation('Campo de texto grande demais ou inválido.');
+          fields[part.fieldname] = part.value;
+        }
+      }
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code === 'FST_REQ_FILE_TOO_LARGE') throw Errors.payloadTooLarge(sizeMessage);
+      throw error;
+    }
+    if (!file) throw fileFieldError(sizeMessage);
+    return { file, fields };
+  },
+});
 
 /** Sempre como anexo, com o tipo gravado no envio. Um `<img>` da mesma origem mostra a imagem assim mesmo. */
 export function sendDownload(reply: FastifyReply, file: FileDownload) {
