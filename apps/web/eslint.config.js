@@ -97,12 +97,12 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/api/**'],
     rules: {
-      'no-restricted-globals': ['error', { name: 'fetch', message: FETCH_MESSAGE }],
+      'no-restricted-globals': ['error', ...['fetch', 'XMLHttpRequest'].map((name) => ({ name, message: FETCH_MESSAGE }))],
       // A regra repetida substitui a anterior nestes arquivos: as propriedades de XSS entram de novo.
       'no-restricted-properties': [
         'error',
         ...XSS_PROPERTIES,
-        ...['window', 'globalThis', 'self'].map((object) => ({ object, property: 'fetch', message: FETCH_MESSAGE })),
+        ...['window', 'globalThis', 'self'].flatMap((object) => ['fetch', 'XMLHttpRequest'].map((property) => ({ object, property, message: FETCH_MESSAGE }))),
       ],
     },
   },

@@ -6,16 +6,15 @@ import type { Transport } from './session-fetch.ts';
  * cancelamento, com `AbortError`. `onProgress` vai de 0 a 1.
  */
 export function xhrTransport(onProgress: (sent: number) => void): Transport {
-  return async (request) => {
-    const body = await request.blob();
-    return new Promise<Response>((resolve, reject) => {
+  return ({ method, url, headers: sent, body, signal }) =>
+    new Promise<Response>((resolve, reject) => {
       const aborted = () => reject(new DOMException('Envio cancelado.', 'AbortError'));
-      if (request.signal.aborted) return aborted();
+      if (signal.aborted) return aborted();
       const xhr = new XMLHttpRequest();
       const abort = () => xhr.abort();
-      request.signal.addEventListener('abort', abort);
-      xhr.open(request.method, request.url);
-      request.headers.forEach((value, name) => xhr.setRequestHeader(name, value));
+      signal.addEventListener('abort', abort);
+      xhr.open(method, url);
+      sent.forEach((value, name) => xhr.setRequestHeader(name, value));
       xhr.upload.onprogress = (event) => {
         if (event.lengthComputable && event.total > 0) onProgress(event.loaded / event.total);
       };
@@ -29,8 +28,7 @@ export function xhrTransport(onProgress: (sent: number) => void): Transport {
       };
       xhr.onerror = () => reject(new TypeError('Falha de rede no envio.'));
       xhr.onabort = aborted;
-      xhr.onloadend = () => request.signal.removeEventListener('abort', abort);
+      xhr.onloadend = () => signal.removeEventListener('abort', abort);
       xhr.send(body);
     });
-  };
 }

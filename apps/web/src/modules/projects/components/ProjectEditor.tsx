@@ -92,8 +92,9 @@ export function ProjectEditor({ opened, canEdit, canLinkCustomer }: { opened: Pr
   function adopt(fresh: Project, from: ProjectDraft) {
     const result = rebaseProject(from, latest.current, draftOf(fresh));
     setSaved(fresh);
-    // Ir às fotos e voltar usa o cache: sem isto, a tela reabriria com a versão antiga.
-    queryClient.setQueryData(projectsKeys.project(fresh.id), fresh);
+    // Ir às fotos e voltar usa o cache: sem isto, a tela reabriria com a versão antiga. Se a tela já
+    // saiu, não recria o cache: o projeto é lido de novo ao abrir.
+    queryClient.setQueryData<Project>(projectsKeys.project(fresh.id), (current) => current && fresh);
     void queryClient.invalidateQueries({ queryKey: projectsKeys.lists });
     return result;
   }

@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { ApiError, networkError } from '../../../api/errors.ts';
+import type { Photo } from '../api.ts';
 import { fakePhoto } from '../test-project.ts';
-import { CONCURRENCY, LIMIT_WAIT, RETRY_DELAYS, UploadQueue } from './queue.ts';
+import { CONCURRENCY, LIMIT_WAIT, RETRY_DELAYS, SETTLE_WAIT, UploadQueue } from './queue.ts';
 
 /** A fila de envio: três por vez, nova tentativa com espera crescente, limite por minuto e cancelamento. */
 
@@ -15,6 +16,8 @@ function setup() {
   const waits: { ms: number; end: () => Promise<unknown> }[] = [];
   const uploaded: string[] = [];
   const onIdle = vi.fn();
+  const find = vi.fn(async (_: File): Promise<Photo | null> => null);
+  const discard = vi.fn(async (_: Photo) => {});
   const queue = new UploadQueue({
     send: (sent, { signal, onProgress }) =>
       new Promise((resolve, reject) => {
@@ -28,9 +31,11 @@ function setup() {
       }),
     onUploaded: (photo) => uploaded.push(photo.fileName),
     onIdle,
+    find,
+    discard,
   });
   const statuses = () => queue.getState().items.map((item) => item.status);
-  return { queue, calls, waits, uploaded, onIdle, statuses };
+  return { queue, calls, waits, uploaded, onIdle, find, discard, statuses };
 }
 
 it('envia três por vez, na ordem, e avisa quando acaba', async () => {
@@ -64,6 +69,7 @@ it('falha de rede: tenta mais três vezes, com espera crescente, e depois desist
   expect(calls).toHaveLength(4);
   expect(statuses()).toEqual(['failed']);
   queue.retryFailed();
+  await tick();
   await calls[4]!.ok();
   expect(queue.getState()).toMatchObject({ items: [], done: 1, total: 1 });
 });
@@ -114,4 +120,77 @@ it('cancelar durante a espera não tenta de novo', async () => {
   queue.cancel(queue.getState().items[0]!.id);
   await waits[0]!.end();
   expect(calls).toHaveLength(1);
+});
+
+it('resposta perdida com o arquivo entregue: espera a API, acha a foto e não envia de novo', async () => {
+  const { queue, calls, waits, uploaded, find } = setup();
+  queue.add([file(1)]);
+  calls[0]!.progress(1);
+  await calls[0]!.fail(networkError('r'));
+  expect(waits[0]!.ms).toBe(SETTLE_WAIT);
+  find.mockResolvedValueOnce(fakePhoto(1));
+  await waits[0]!.end();
+  expect(calls).toHaveLength(1);
+  expect(uploaded).toEqual(['foto-1.jpg']);
+  expect(queue.getState()).toMatchObject({ items: [], done: 1, total: 1 });
+});
+
+it('sem conseguir conferir, não envia às cegas: conta como tentativa', async () => {
+  const { queue, calls, waits, find, statuses } = setup();
+  queue.add([file(1)]);
+  await calls[0]!.fail(networkError('r'));
+  find.mockRejectedValueOnce(networkError('r'));
+  await waits[0]!.end();
+  expect(calls).toHaveLength(1);
+  expect(waits[1]!.ms).toBe(RETRY_DELAYS[1]);
+  await waits[1]!.end();
+  expect(calls).toHaveLength(2);
+  await calls[1]!.fail(status(422));
+  expect(statuses()).toEqual(['failed']);
+  // "Tentar as que falharam" também confere antes.
+  find.mockResolvedValueOnce(fakePhoto(1));
+  queue.retryFailed();
+  await tick();
+  expect(calls).toHaveLength(2);
+  expect(queue.getState().done).toBe(1);
+});
+
+it('duas de mesmo nome sem resposta: não adivinha de quem é a foto, envia de novo', async () => {
+  const { queue, calls, waits, find } = setup();
+  queue.add([file(1), file(1)]);
+  await calls[0]!.fail(networkError('r'));
+  await waits[0]!.end();
+  expect(find).not.toHaveBeenCalled();
+  expect(calls).toHaveLength(3);
+});
+
+it('cancelada com o arquivo já entregue: espera a resposta e apaga; se não der, mostra', async () => {
+  const { queue, calls, uploaded, onIdle, discard, statuses } = setup();
+  queue.add(files(2));
+  for (const call of calls) call.progress(1);
+  queue.cancel(queue.getState().items[0]!.id);
+  queue.cancelAll();
+  expect(statuses()).toEqual([]);
+  expect(calls.some((c) => c.signal.aborted)).toBe(false);
+  expect(onIdle).not.toHaveBeenCalled();
+  await calls[0]!.ok();
+  discard.mockRejectedValueOnce(networkError('r'));
+  await calls[1]!.ok();
+  expect(discard).toHaveBeenCalledTimes(2);
+  expect(uploaded).toEqual(['foto-2.jpg']);
+  expect(onIdle).toHaveBeenCalledTimes(1);
+});
+
+it('sessão encerrada: nada mais sai, tudo vira falha, e dá para tentar de novo', async () => {
+  const { queue, calls, onIdle, statuses } = setup();
+  queue.add(files(5));
+  queue.interrupt('Sua sessão terminou.');
+  await tick();
+  expect(calls).toHaveLength(3);
+  expect(calls.every((c) => c.signal.aborted)).toBe(true);
+  expect(statuses()).toEqual(Array(5).fill('failed'));
+  expect(onIdle).not.toHaveBeenCalled();
+  queue.retryFailed();
+  await tick();
+  expect(calls).toHaveLength(6);
 });

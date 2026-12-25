@@ -335,6 +335,8 @@ Regras de tela:
 - Finalizar, Atualizar preços e Exportar pedem o projeto sem alterações pendentes.
 - Fotos: HEIC, outro tipo, arquivo vazio, acima de 10 MB e sem vaga são recusados na tela, com o motivo, e o resto do lote segue.
 - Fotos: falha de rede ou servidor ocupado tenta de novo sozinho até 3 vezes (1, 3 e 9 s). Ao passar de 60 envios por minuto, a fila inteira espera 15 s e continua. Foto recusada pela API não é repetida.
+- Fotos: quando a resposta se perde, a tela procura a foto no projeto pelo nome antes de enviar de novo. Se a API ainda estiver gravando, ou se houver outra de mesmo nome sem resposta, envia de novo: pode repetir, e a cópia aparece na grade.
+- Fotos: cancelar com o arquivo já entregue apaga a foto assim que a API responde. Se a sessão terminar, a fila para.
 - Fotos: o lote fica na ordem em que foi escolhido, mesmo que os envios terminem fora dela. Sair com envios pendentes pede confirmação; as já enviadas ficam.
 - No 409, "Recarregar" traz a versão atual e mantém o que a pessoa mudou, item a item e campo a campo.
 

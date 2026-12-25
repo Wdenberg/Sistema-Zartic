@@ -125,7 +125,11 @@ export const { api, request, upload, onSessionEnded, setCsrfToken, hasCsrfCookie
 
 // Fim de sessão: navegação completa para o login, que descarta todo o estado em memória
 // (ADR-013 §2.5). `replace`: voltar não reabre a tela sem sessão.
-if (typeof window !== 'undefined') onSessionEnded(redirectToLoginOnce(window.location));
+// Depois do redesenho: a tela que reage ao fim da sessão (a fila de fotos para) já desligou o aviso de saída do navegador.
+if (typeof window !== 'undefined') {
+  const redirect = redirectToLoginOnce(window.location);
+  onSessionEnded(() => setTimeout(redirect));
+}
 
 /** Listener de `session:ended`: navega uma única vez para o login (`loginRedirectUrl`), nunca a partir de /login. */
 export function redirectToLoginOnce(location: Pick<Location, 'pathname' | 'search' | 'hash' | 'replace'>): () => void {

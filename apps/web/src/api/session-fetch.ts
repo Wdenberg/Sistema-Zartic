@@ -52,8 +52,8 @@ export interface SessionFetchDeps {
   events: EventTarget;
 }
 
-/** Quem leva a requisição até a API: o `fetch`, ou o envio com progresso (`xhr-upload.ts`). */
-export type Transport = (request: Request) => Promise<Response>;
+/** Leva a requisição até a API no lugar do `fetch`: o envio com progresso (`xhr-upload.ts`). */
+export type Transport = (outgoing: { method: string; url: string; headers: Headers; body: Blob; signal: AbortSignal }) => Promise<Response>;
 
 export interface SessionFetch {
   /** `transport` troca só o envio desta chamada (e da repetição dela); a renovação da sessão usa sempre o `fetch`. */
@@ -78,19 +78,26 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
   }
 
   /** Envia uma requisição com os cabeçalhos da sessão. Falha de rede vira `ApiError` `NETWORK_ERROR`. */
-  async function send(request: Request, transport: Transport = deps.fetch): Promise<Response> {
+  async function send(request: Request, transport?: Transport): Promise<Response> {
     const requestId = deps.newRequestId();
-    const headers = new Headers(request.headers);
-    headers.set(REQUEST_ID_HEADER, requestId);
-    if (!SAFE_METHODS.has(request.method)) {
-      const token = csrfToken();
+    const { method, url, signal } = request;
+    const sessionHeaders = () => {
+      const headers = new Headers(request.headers);
+      headers.set(REQUEST_ID_HEADER, requestId);
+      const token = SAFE_METHODS.has(method) ? null : csrfToken();
       if (token) headers.set(CSRF_HEADER, token);
-    }
-    const prepared = new Request(request, { headers, credentials: 'include', cache: 'no-store' });
+      return headers;
+    };
 
     let response: Response;
     try {
-      response = await transport(prepared);
+      if (transport) {
+        // O corpo vem antes do token: outra aba pode renovar a sessão durante a leitura, e o cookie já seria outro.
+        const body = await request.blob();
+        response = await transport({ method, url, headers: sessionHeaders(), body, signal });
+      } else {
+        response = await deps.fetch(new Request(request, { headers: sessionHeaders(), credentials: 'include', cache: 'no-store' }));
+      }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') throw error;
       throw networkError(requestId);

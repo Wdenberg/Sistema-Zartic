@@ -52,6 +52,10 @@ export function arrivalIndex(photos: readonly Photo[], sequence: ReadonlyMap<str
   return at < 0 ? photos.length : at;
 }
 
+const stem = (name: string) => name.normalize('NFC').replace(/\p{Cc}/gu, '').replace(/\s+/g, ' ').trim().replace(/\.(jpe?g|png|webp)$/i, '');
+/** A API guarda o nome enviado, com a extensão do tipo verdadeiro: a comparação ignora a extensão. */
+export const sameName = (a: string, b: string) => stem(a) === stem(b);
+
 /** `1572864` → `1,5 MB`; abaixo de 1 MB, em KB. */
 export const formatSize = (bytes: number) =>
   bytes > 0 && bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;

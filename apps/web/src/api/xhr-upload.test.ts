@@ -38,7 +38,7 @@ afterEach(() => void vi.unstubAllGlobals());
 const start = async (signal?: AbortSignal) => {
   const progress: number[] = [];
   FakeXhr.last = new FakeXhr();
-  const response = xhrTransport((n) => progress.push(n))(new Request('http://app.invalid/api/x', { method: 'POST', body: 'corpo', headers: { 'X-CSRF-Token': 't' }, ...(signal ? { signal } : {}) }));
+  const response = xhrTransport((n) => progress.push(n))({ method: 'POST', url: 'http://app.invalid/api/x', headers: new Headers({ 'X-CSRF-Token': 't' }), body: new Blob(['corpo']), signal: signal ?? new AbortController().signal });
   response.catch(() => {});
   await vi.waitFor(() => expect(FakeXhr.last.sent).not.toBeNull());
   return { response, progress, xhr: FakeXhr.last };

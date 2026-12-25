@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
+import { onSessionEnded } from '../../../api/client.ts';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { LeaveGuard } from '../../../components/LeaveGuard.tsx';
 import { PageHead } from '../../../components/PageHead.tsx';
@@ -18,9 +19,10 @@ import { QueuePanel } from './QueuePanel.tsx';
 
 export function PhotosPage({ canEdit }: { canEdit: boolean }) {
   const id = uuidOrNull(useParams().id ?? null);
-  const project = useQuery({ ...projectQuery(id ?? ''), enabled: id !== null });
+  // Relê sempre ao abrir: o cache do projeto não sabe do que foi enviado depois da última saída daqui.
+  const project = useQuery({ ...projectQuery(id ?? ''), enabled: id !== null, refetchOnMount: 'always' });
   if (id === null) return <Navigate to="/projects" replace />;
-  if (project.isPending) return <LoadingState label="Carregando projeto…" />;
+  if (project.isPending || !project.isFetchedAfterMount) return <LoadingState label="Carregando projeto…" />;
   if (!project.data) return <ErrorState error={project.error} onRetry={() => void project.refetch()} retrying={project.isFetching} />;
   return <ProjectPhotos key={id} project={project.data} canEdit={canEdit} />;
 }
@@ -44,21 +46,14 @@ function ProjectPhotos({ project, canEdit }: { project: Project; canEdit: boolea
   useEffect(() => {
     queryClient.setQueryData<Project>(projectsKeys.project(id), (current) => current && { ...current, photos: [...photos] });
   }, [queryClient, id, photos]);
-  const reread = async () => {
-    const { photos: current } = await getProject(id);
-    list.update(() => current);
-  };
-  /** Um envio cancelado tarde demais pode ter sido gravado: a foto aparece, sem mexer na ordem que está na tela. */
-  const findLate = async () => {
-    const { photos: current } = await getProject(id);
-    list.update((shown) => [...shown, ...current.filter((photo) => !shown.some((p) => p.id === photo.id))]);
-  };
+  const readPhotos = async () => (await getProject(id)).photos;
+  const reread = () => void list.restore(readPhotos).catch(() => {});
 
   // Uma por vez, na ordem dos cliques: a posição de uma depende da anterior.
   const move = useMutation({
     scope: { id: `photos-${id}` },
     mutationFn: ({ photo, to }: { photo: Photo; to: number }) => updatePhoto(id, photo.id, { sortOrder: to }),
-    onError: () => void reread().catch(() => {}),
+    onError: reread,
   });
   const { mutate: saveMove } = move;
   const [queue] = useState(
@@ -69,17 +64,24 @@ function ProjectPhotos({ project, canEdit }: { project: Project; canEdit: boolea
           const to = list.arrive(photo, own);
           if (to !== null) saveMove({ photo, to });
         },
-        onIdle: () => void findLate().catch(() => {}),
+        find: async (file) => list.match(await readPhotos(), file),
+        discard: async (photo) => {
+          await deletePhoto(id, photo.id);
+          list.remove(photo.id);
+        },
+        // O que outra pessoa enviou, ou um cancelamento que não deu tempo, aparece aqui.
+        onIdle: () => void list.complete(readPhotos).catch(() => {}),
       }),
   );
   const uploads = useSyncExternalStore(queue.subscribe, queue.getState);
   useEffect(() => () => queue.cancelAll(), [queue]);
+  useEffect(() => onSessionEnded(() => queue.interrupt('Sua sessão terminou. Entre de novo e tente outra vez.')), [queue]);
   const pending = uploads.items.filter((item) => item.status !== 'failed').length;
 
   const include = useMutation({
     scope: { id: `photos-${id}` },
     mutationFn: ({ photo, on }: { photo: Photo; on: boolean }) => updatePhoto(id, photo.id, { includeInProposal: on }),
-    onError: () => void reread().catch(() => {}),
+    onError: reread,
   });
   const download = useMutation({ mutationFn: async (photo: Photo) => downloadBlob(photo.fileName, await downloadPhoto(id, photo.id)) });
 
@@ -127,7 +129,7 @@ function ProjectPhotos({ project, canEdit }: { project: Project; canEdit: boolea
         send([...event.dataTransfer.files]);
       }}
     >
-      <LeaveGuard when={pending > 0} title="Parar o envio?" message={`${pending === 1 ? 'Falta enviar 1 foto' : `Faltam enviar ${pending} fotos`}. As que já foram enviadas ficam no projeto.`} stayLabel="Continuar enviando" leaveLabel="Sair e parar o envio" />
+      <LeaveGuard when={pending > 0} follow={uploads.items.length === 0} title="Parar o envio?" message={`${pending === 1 ? 'Falta enviar 1 foto' : `Faltam enviar ${pending} fotos`}. As que já foram enviadas ficam no projeto.`} stayLabel="Continuar enviando" leaveLabel="Sair e parar o envio" />
       <Link className="text-link catalog-back" to={`/projects/${id}`}>
         ← Projeto
       </Link>
@@ -218,7 +220,7 @@ function ProjectPhotos({ project, canEdit }: { project: Project; canEdit: boolea
           danger
           action={() => deletePhoto(id, removing.id)}
           onDone={() => {
-            list.update((current) => current.filter((p) => p.id !== removing.id));
+            list.remove(removing.id);
             setFlash(`${removing.fileName} removida.`);
             setRemoving(null);
             removed.current = true;
