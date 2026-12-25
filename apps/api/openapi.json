@@ -24385,7 +24385,7 @@
         "tags": [
           "Projetos"
         ],
-        "description": "Só produtos ativos com oferta ativa de fornecedor ativo, na ordem da categoria principal e do nome: os da mesma categoria vêm juntos. `cheapestOfferId` é a oferta sugerida. Não exige acesso ao catálogo. Paginação por cursor.\n\n**Escopos exigidos (todos):** `projects:edit`",
+        "description": "Só produtos ativos com oferta ativa de fornecedor ativo, na ordem da categoria principal e do nome: os da mesma categoria vêm juntos. `cheapestOfferId` é a oferta sugerida. Não exige acesso ao catálogo. `productIds` (até 100, separados por vírgula) traz só esses produtos. Paginação por cursor.\n\n**Escopos exigidos (todos):** `projects:edit`",
         "parameters": [
           {
             "schema": {
@@ -24404,6 +24404,15 @@
             },
             "in": "query",
             "name": "categoryId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 3700
+            },
+            "in": "query",
+            "name": "productIds",
             "required": false
           },
           {

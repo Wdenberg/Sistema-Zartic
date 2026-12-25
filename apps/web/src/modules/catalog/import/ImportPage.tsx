@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { isApiError } from '../../../api/errors.ts';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
+import { LeaveGuard } from '../../../components/LeaveGuard.tsx';
 import { PageHead } from '../../../components/PageHead.tsx';
 import { ErrorState, LoadingState } from '../../../components/States.tsx';
 import { applyImport, catalogKeys, categoriesQuery, previewImport, type ApplyImport, type ImportMapping, type ImportPreview, type ImportResult, type Supplier } from '../api.ts';
@@ -80,12 +81,6 @@ export function ImportPage() {
   }, [position]);
 
   const unsaved = step >= 2 && !apply.isSuccess;
-  useEffect(() => {
-    if (!unsaved) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [unsaved]);
 
   function go(next: number) {
     read.reset();
@@ -135,6 +130,7 @@ export function ImportPage() {
 
   return (
     <>
+      <LeaveGuard when={unsaved} />
       <Link className="text-link catalog-back" to="/catalog">
         ← Catálogo
       </Link>

@@ -70,7 +70,7 @@ export const projectsRoutes: FastifyPluginAsyncZod<ProjectsRoutesOptions> = asyn
         summary: 'Buscar produtos para o projeto',
         description:
           'Só produtos ativos com oferta ativa de fornecedor ativo, na ordem da categoria principal e do nome: os da mesma categoria vêm juntos. ' +
-          '`cheapestOfferId` é a oferta sugerida. Não exige acesso ao catálogo. Paginação por cursor.',
+          '`cheapestOfferId` é a oferta sugerida. Não exige acesso ao catálogo. `productIds` (até 100, separados por vírgula) traz só esses produtos. Paginação por cursor.',
         querystring: productSearchQuerySchema,
         response: { 200: productSearchSchema, ...stdErrors },
       },

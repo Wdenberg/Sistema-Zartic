@@ -12,6 +12,7 @@ import { SessionGate } from './SessionGate.tsx';
 // Um chunk por módulo, carregado só quando a rota abre (ADR-013 §2.6).
 const ArticlesModule = lazy(() => import('../modules/articles/ArticlesModule.tsx').then((module) => ({ default: module.ArticlesModule })));
 const CatalogModule = lazy(() => import('../modules/catalog/CatalogModule.tsx').then((module) => ({ default: module.CatalogModule })));
+const ProjectsModule = lazy(() => import('../modules/projects/ProjectsModule.tsx').then((module) => ({ default: module.ProjectsModule })));
 const AdminModule = lazy(() => import('../modules/admin/AdminModule.tsx').then((module) => ({ default: module.AdminModule })));
 const CustomersModule = lazy(() =>
   import('../modules/customers/CustomersModule.tsx').then((module) => ({ default: module.CustomersModule })),
@@ -105,6 +106,14 @@ export function AppRoutes() {
           element={
             <ModuleRoute id="catalog">
               <CatalogModule />
+            </ModuleRoute>
+          }
+        />
+        <Route
+          path="projects/*"
+          element={
+            <ModuleRoute id="projects">
+              <ProjectsModule />
             </ModuleRoute>
           }
         />

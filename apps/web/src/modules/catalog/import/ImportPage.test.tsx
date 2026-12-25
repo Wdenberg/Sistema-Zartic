@@ -209,3 +209,14 @@ it('sem catalog:edit, o endereço da importação volta ao catálogo', async () 
   expect(screen.getByTestId('location').textContent).toBe('/catalog');
   expect(screen.queryByRole('link', { name: 'Importar planilha' })).toBeNull();
 });
+
+it('sair pelo link no meio da conferência pede confirmação', async () => {
+  stub([() => json(200, preview()), () => json(200, preview())]);
+  await upload();
+  fireEvent.click(await screen.findByRole('button', { name: 'Conferir preços' }));
+  await focused('Conferência');
+  fireEvent.click(screen.getByRole('link', { name: '← Catálogo' }));
+  await screen.findByRole('dialog', { name: 'Sair sem salvar?' });
+  click('Continuar editando');
+  expect(screen.getByRole('heading', { name: 'Conferência', level: 2 })).toBeTruthy();
+});

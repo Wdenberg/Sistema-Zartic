@@ -7,6 +7,8 @@ import { cursorSchema, limitSchema } from '../../shared/pagination.js';
 /** RN-133. */
 export const MAX_ITEMS = 500;
 export const MAX_QUANTITY = 100_000;
+/** Produtos pedidos por id numa busca: cabem numa página e na URL. */
+export const MAX_SEARCH_IDS = 100;
 /** RN-140: por projeto, somando os arquivos gravados. */
 export const MAX_PHOTOS = 200;
 export const MAX_PHOTOS_BYTES = 1024 * 1024 * 1024;
@@ -120,6 +122,13 @@ export const productSearchQuerySchema = z.object({
   q: searchQuery,
   /** Qualquer categoria do produto, não só a principal. */
   categoryId: z.uuid().optional(),
+  /** Só estes produtos (até 100, separados por vírgula): as ofertas de hoje dos itens que já estão no projeto. */
+  productIds: z
+    .string()
+    .max(MAX_SEARCH_IDS * 37)
+    .transform((v) => v.split(','))
+    .pipe(z.array(z.uuid()).max(MAX_SEARCH_IDS))
+    .optional(),
   limit: limitSchema,
   cursor: cursorSchema.optional(),
 });
