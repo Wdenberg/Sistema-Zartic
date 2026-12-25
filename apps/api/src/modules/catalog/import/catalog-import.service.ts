@@ -75,7 +75,7 @@ export class CatalogImportService {
     const catalogVersion = await repo.catalogVersion(org, supplierId);
     const snapshot = await repo.snapshot(org, supplierId);
     const { rows: classifiedRows, missing: missingOffers } = classifyRows(rows, header, snapshot);
-    const previewRows = await addSuggestions(classifiedRows, snapshot.products);
+    const previewRows = await addSuggestions(classifiedRows, snapshot);
     const summary = summarize(previewRows, missingOffers);
     const at = this.clock();
     const expiresAt = new Date(at.getTime() + PREVIEW_TTL_MS);

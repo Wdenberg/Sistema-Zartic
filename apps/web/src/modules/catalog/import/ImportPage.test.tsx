@@ -220,3 +220,68 @@ it('sair pelo link no meio da conferência pede confirmação', async () => {
   click('Continuar editando');
   expect(screen.getByRole('heading', { name: 'Conferência', level: 2 })).toBeTruthy();
 });
+
+it('dois vínculos com o mesmo produto: marca a linha e não deixa continuar', async () => {
+  const rows = ROWS.map((row) => (row.line === 3 ? { ...row, suggestions: ROWS[0]!.suggestions } : row));
+  stub([() => json(200, preview(rows))]);
+  await toReview();
+  pick(/linha 2, Item A/, parecido.id);
+  pick(/linha 3, Item B/, parecido.id);
+  expect(screen.getByText('Este produto já está na linha 2.')).toBeTruthy();
+  expect(screen.getByLabelText(/linha 3, Item B/).getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Continuar' }).disabled).toBe(true);
+  pick(/linha 3, Item B/, 'skip');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Continuar' }).disabled).toBe(false);
+});
+
+const absent = (n: number) => Array.from({ length: n }, (_, i) => ({ offerId: `o${i}`, productId: `p${i}`, productName: `Ausente ${i}`, supplierCode: `A${i}`, priceCents: 100 }));
+
+it('outras colunas: "Desativar todas" volta a "Manter"', async () => {
+  stub([() => json(200, preview(ROWS, { missingOffers: absent(1) })), () => json(200, preview(ROWS, { missingOffers: absent(3) }))]);
+  await toReview();
+  fireEvent.click(screen.getByLabelText('Desativar todas'));
+  click('Voltar');
+  await step('Colunas');
+  pick('Código do fornecedor (obrigatório)', 'Desc');
+  pick('Nome do produto (obrigatório)', 'Cod');
+  click('Conferir preços');
+  await step('Conferência');
+  expect(screen.getByLabelText<HTMLInputElement>('Manter como estão').checked).toBe(true);
+});
+
+it('409 com outra lista de ausentes: volta a "Manter" e avisa', async () => {
+  stub([() => json(200, preview(ROWS, { missingOffers: absent(1) })), () => json(200, preview(ROWS, { missingOffers: absent(3) }))], [() => apiError(409, 'CONFLICT', 'Mudou.')]);
+  await toReview();
+  decideAll();
+  fireEvent.click(screen.getByLabelText('Desativar todas'));
+  click('Continuar');
+  await step('Confirmação');
+  click('Confirmar importação');
+  fireEvent.click(await screen.findByRole('button', { name: 'Refazer a conferência' }));
+  expect(await screen.findByText(/escolha de novo se quer desativá-las/)).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>('Manter como estão').checked).toBe(true);
+});
+
+it('de volta às colunas com escolhas feitas, sair também pede confirmação', async () => {
+  stub([() => json(200, preview())]);
+  await toReview();
+  decideAll();
+  click('Voltar');
+  await step('Colunas');
+  fireEvent.click(screen.getByRole('link', { name: '← Catálogo' }));
+  await screen.findByRole('dialog', { name: 'Sair sem salvar?' });
+});
+
+it('"Importar outra planilha" começa do zero, sem pedir confirmação para sair', async () => {
+  stub([() => json(200, preview())], [() => json(200, RESULT)]);
+  await toReview();
+  decideAll();
+  click('Continuar');
+  await step('Confirmação');
+  click('Confirmar importação');
+  await step('Importação concluída');
+  click('Importar outra planilha');
+  await step('Fornecedor e arquivo');
+  fireEvent.click(screen.getByRole('link', { name: '← Catálogo' }));
+  await screen.findByRole('heading', { name: 'Catálogo', level: 1 });
+});

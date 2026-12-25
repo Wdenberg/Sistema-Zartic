@@ -13,7 +13,7 @@ import { reloadedMessage } from '../../../lib/rebase.ts';
 import { useDebouncedValue } from '../../../lib/use-debounced-value.ts';
 import { CheckField, Flash } from '../../catalog/components/parts.tsx';
 import { finalizeProject, getProject, OFFERS_BATCH, offersQuery, productsQuery, projectsKeys, refreshPrices, reopenProject, updateProject, type PricesRefresh, type Project } from '../api.ts';
-import { draftOf, gridGroups, includedItems, isDirty, itemErrors, MAX_ITEMS, rebaseProject, subtotals, textErrors, toBody, type DraftItem, type ProjectDraft, type ProjectTexts } from '../draft.ts';
+import { draftOf, gridGroups, includedItems, isDirty, itemErrors, MAX_ITEMS, rebaseProject, repricedMessage, subtotals, textErrors, toBody, type DraftItem, type ProjectDraft, type ProjectTexts } from '../draft.ts';
 import { CustomerLink, ProjectFields } from './CustomerFields.tsx';
 import { ExportMenu, ExportsList, useExport } from './Exports.tsx';
 import { ItemsGrid } from './ItemsGrid.tsx';
@@ -105,7 +105,7 @@ export function ProjectEditor({ opened, canEdit, canLinkCustomer }: { opened: Pr
       // Os desmarcados saem da grade; o que foi desmarcado durante a gravação ainda está por salvar.
       const wasIn = new Set(includedItems(sent).map((item) => item.productId));
       setDraft({ ...next, items: next.items.filter((item) => item.included || wasIn.has(item.productId)) });
-      setFlash('Projeto salvo.');
+      setFlash(`Projeto salvo.${repricedMessage(sent, draftOf(fresh))}`);
     },
   });
   const act = useMutation({

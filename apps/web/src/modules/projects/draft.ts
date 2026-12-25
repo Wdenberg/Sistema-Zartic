@@ -1,4 +1,4 @@
-import { parsePrice, toPriceInput } from '../../lib/money.ts';
+import { formatBrl, parsePrice, toPriceInput } from '../../lib/money.ts';
 import { rebaseParts, type Rebased } from '../../lib/rebase.ts';
 import type { CreateProject, FoundProduct, Project, UpdateProject } from './api.ts';
 
@@ -195,6 +195,17 @@ export function toBody(draft: ProjectDraft, revision: number): UpdateProject {
       };
     }),
   };
+}
+
+/** Itens que foram com o preço da tela e voltaram com outro: alguém mudou o catálogo entre a busca e o salvar. */
+export function repricedMessage(sent: ProjectDraft, saved: ProjectDraft): string {
+  const before = new Map(includedItems(sent).map((item) => [item.productId, item]));
+  const changed = saved.items.flatMap((item) => {
+    const old = before.get(item.productId);
+    if (!old || parsePrice(old.price) !== old.offer.priceCents || item.offer.priceCents === old.offer.priceCents) return [];
+    return [`${item.name} (${formatBrl(old.offer.priceCents)} → ${formatBrl(item.offer.priceCents)})`];
+  });
+  return changed.length ? ` O preço mudou no catálogo e foi salvo o atual: ${labelsOf(changed).join(', ')}. Confira os subtotais.` : '';
 }
 
 /** O item que as duas versões têm, campo a campo: o que a pessoa não mexeu passa a ser o atual. */

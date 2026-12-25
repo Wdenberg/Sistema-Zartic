@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakeRow } from '../test-catalog.ts';
-import { errorsCsv, fileProblem, groupRows, keepDecisions, mappingErrors, MAX_IMPORT_BYTES, planTotals, toApplyBody, undecided, variation, withoutCategory, type Decisions } from './review.ts';
+import { errorsCsv, fileProblem, groupRows, keepDecisions, mappingErrors, MAX_IMPORT_BYTES, planTotals, repeatedLinks, toApplyBody, undecided, variation, withoutCategory, type Decisions } from './review.ts';
 
 const rows = [
   fakeRow({ line: 2, status: 'new_product' }),
@@ -65,4 +65,19 @@ it('variação do preço', () => {
 it('CSV de erros: aspas escapadas e fórmula neutralizada', () => {
   const csv = errorsCsv([fakeRow({ line: 9, supplierCode: '=1+1', name: 'Cabo "azul"; 5 m', error: 'Preço inválido.' })]);
   expect(csv).toBe('\uFEFF"Linha";"Código";"Nome";"Motivo"\r\n"9";"\'=1+1";"Cabo ""azul""; 5 m";"Preço inválido."\r\n');
+});
+
+it('vínculo repetido: com outra linha, com oferta reconhecida e com oferta ausente; linha ignorada libera', () => {
+  const link = (productId: string) => ({ action: 'link', productId, productName: productId }) as const;
+  const preview = {
+    rows: [...[2, 3, 4, 5].map((line) => fakeRow({ line, status: 'new_product' })), fakeRow({ line: 6, status: 'new_offer', productId: 'q' })],
+    missingOffers: [{ offerId: 'o', productId: 'z', productName: 'Z', supplierCode: 'Z', priceCents: 1 }],
+  };
+  const decisions: Decisions = { 2: link('p'), 3: link('p'), 4: link('q'), 5: link('z') };
+  expect([...repeatedLinks(preview, decisions)]).toEqual([
+    [3, 'Este produto já está na linha 2.'],
+    [4, 'Este produto já está na linha 6.'],
+    [5, 'Este produto já tem oferta deste fornecedor.'],
+  ]);
+  expect([...repeatedLinks(preview, { 3: link('p'), 4: link('q'), 6: { action: 'skip' } }).keys()]).toEqual([]);
 });

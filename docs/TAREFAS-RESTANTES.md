@@ -52,7 +52,7 @@ Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md)
 
 **No fim da feature, antes de ir para a `main`** (decisões do mantenedor em 2026-12-25):
 - [ ] Testar a importação com uma planilha real de cada fornecedor (B13).
-- [ ] Revisão independente das tarefas B13 a B16 e F09 a F11, com atenção à leitura de arquivos enviados (planilhas e fotos). As do B12 e da F12 já foram feitas.
+- [x] Revisão independente das tarefas B13 a B16 e F09 a F11: [relatório](reviews/2026-12-25-catalogo-projetos-b13-b16-f09-f11.md), sem achado alto; o médio e os cinco baixos corrigidos na branch `fix/catalog-projects-review`. As do B12 e da F12 já foram feitas.
 
 ### Documentação
 | Tarefa | Status | Branch / commit | Observação |

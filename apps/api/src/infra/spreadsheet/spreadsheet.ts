@@ -1,7 +1,7 @@
-import { CsvError, parse } from 'csv-parse/sync';
 import writeXlsxFile from 'write-excel-file/node';
 import { sanitizeXlsx, UnsafeZipError, type ZipProblem } from './safe-zip.js';
-import type { IsolatedLimits } from '../isolated.js';
+import { IsolatedError, type IsolatedLimits } from '../isolated.js';
+import { readCsvInWorker } from './csv-worker.js';
 import { readXlsxInWorker, XlsxReadError } from './xlsx-worker.js';
 
 /** Porta de planilhas (ADR-020 §2): nenhuma biblioteca de planilha é importada fora desta pasta. */
@@ -86,46 +86,17 @@ export function detectDelimiter(text: string): ';' | ',' {
   return withSemicolons * 2 > lines.length ? ';' : ',';
 }
 
-function readCsv(bytes: Uint8Array, limits: ReadLimits): SheetRow[] {
-  if (startsWith(bytes, PDF) || bytes.includes(0)) throw new SpreadsheetError('unsupported');
-  const text = decodeText(bytes);
-  const rows: SheetRow[] = [];
-  try {
-    // Por posição, sem a opção `columns` (ADR-020 §2).
-    parse(text, {
-      delimiter: detectDelimiter(text),
-      bom: true,
-      relax_quotes: true,
-      relax_column_count: true,
-      skip_empty_lines: true,
-      // As linhas saem por aqui, já conferidas; `null` descarta o registro da resposta da biblioteca.
-      on_record: (record: string[], { lines }) => {
-        const cells = record.slice(0, limits.columns).map((value) => value.trim().slice(0, limits.cellChars) || null);
-        if (!cells.some((value) => value !== null)) return null;
-        if (rows.length >= limits.rows) throw new SpreadsheetError('too_many_rows');
-        rows.push({ line: lines, cells });
-        return null;
-      },
-    });
-    return rows;
-  } catch (error) {
-    if (error instanceof CsvError) throw new SpreadsheetError('unreadable', { cause: error });
-    throw error;
-  }
-}
-
 export const DEFAULT_WORKER_LIMITS: IsolatedLimits = { memoryMb: 512, timeoutMs: 20_000 };
 
 export class FileSpreadsheets implements Spreadsheets {
-  /** Uma leitura de `.xlsx` por vez: o pico de memória não se multiplica pelos envios simultâneos. */
+  /** Uma leitura por vez: o pico de memória não se multiplica pelos envios simultâneos. */
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly workerLimits: IsolatedLimits = DEFAULT_WORKER_LIMITS) {}
 
   async read(bytes: Uint8Array, limits: ReadLimits): Promise<SheetRow[]> {
     if (startsWith(bytes, OLE)) throw new SpreadsheetError('legacy_or_encrypted');
-    if (!startsWith(bytes, ZIP)) return readCsv(bytes, limits);
-    const reading = this.queue.then(() => this.readXlsx(bytes, limits));
+    const reading = this.queue.then(() => (startsWith(bytes, ZIP) ? this.readXlsx(bytes, limits) : this.readCsv(bytes, limits)));
     this.queue = reading.catch(() => undefined);
     return reading;
   }
@@ -145,6 +116,19 @@ export class FileSpreadsheets implements Spreadsheets {
       }),
     );
     return writeXlsxFile(data, { sheet, stickyRowsCount: 1, columns: columnWidths.map((width) => ({ width })) }).toBuffer();
+  }
+
+  private async readCsv(bytes: Uint8Array, limits: ReadLimits): Promise<SheetRow[]> {
+    if (startsWith(bytes, PDF) || bytes.includes(0)) throw new SpreadsheetError('unsupported');
+    const text = decodeText(bytes);
+    try {
+      const { rows, truncated } = await readCsvInWorker(text, detectDelimiter(text), limits, this.workerLimits);
+      if (truncated) throw new SpreadsheetError('too_many_rows');
+      return rows;
+    } catch (error) {
+      if (error instanceof IsolatedError) throw new SpreadsheetError(error.problem === 'too_heavy' ? 'unsafe' : 'unreadable', { cause: error });
+      throw error;
+    }
   }
 
   private async readXlsx(bytes: Uint8Array, limits: ReadLimits): Promise<SheetRow[]> {

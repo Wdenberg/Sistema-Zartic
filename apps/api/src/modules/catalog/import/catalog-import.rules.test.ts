@@ -124,6 +124,12 @@ describe('classificação (RN-113, RN-114)', () => {
     expect(rows[0]).toMatchObject({ status: 'new_product', name: 'Nome com nulo', ean: null, categoryId: null, warnings: ['EAN inválido: foi ignorado.', 'Categoria não encontrada no catálogo.'] });
   });
 
+  it('emoji na fronteira do corte não deixa meio caractere', () => {
+    const { rows } = classify(catalog([]), ['B1', `${'n'.repeat(249)}😀 fim`, '5', null, null, null, `${'c'.repeat(79)}😀 fim`]);
+    expect(rows[0]).toMatchObject({ status: 'error', name: 'n'.repeat(249), category: 'c'.repeat(79), error: 'Nome com mais de 250 caracteres.' });
+    expect(columnTitles({ line: 1, cells: [`${'t'.repeat(99)}😀`] })).toEqual(['t'.repeat(99)]);
+  });
+
   it('sugere até 5 produtos ativos, do mais parecido para o menos', () => {
     const suggest = createSuggester([
       product('cabo', { name: 'Cabo UTP Cat6' }),

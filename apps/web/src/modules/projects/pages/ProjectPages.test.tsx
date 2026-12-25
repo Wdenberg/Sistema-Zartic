@@ -120,6 +120,15 @@ it('erro da API num item aparece na linha dele', async () => {
   expect(within(row).getByText('Produto 2')).toBeTruthy();
 });
 
+it('o preço mudou no catálogo antes de salvar: avisa junto do "Projeto salvo."', async () => {
+  let current = fakeProject();
+  stub(() => current, { 'PUT ': () => json(200, (current = fakeProject([fakeItem(1, { catalogUnitPriceCents: 2000, unitPriceCents: 2000 })], { revision: 2 }))) });
+  await open();
+  fireEvent.click(await screen.findByLabelText('Gold: Produto 1'));
+  click('Salvar');
+  expect(await screen.findByText(/Projeto salvo\. O preço mudou no catálogo.*Produto 1 \(R\$\s10,00 → R\$\s20,00\)/)).toBeTruthy();
+});
+
 it('o que é digitado durante a gravação continua pendente', async () => {
   let answer!: (response: Response) => void;
   stub(() => fakeProject([fakeItem(1)]), { 'PUT ': () => new Promise<Response>((done) => (answer = done)) as unknown as Response });
