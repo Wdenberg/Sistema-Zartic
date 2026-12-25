@@ -194,3 +194,39 @@ it('sessão encerrada: nada mais sai, tudo vira falha, e dá para tentar de novo
   await tick();
   expect(calls).toHaveLength(6);
 });
+
+it('mesmo nome: quem já ficou sem resposta impede de adivinhar, mesmo depois de terminar ou ser cancelada', async () => {
+  const { queue, calls, waits, find } = setup();
+  queue.add([file(1), file(1)]);
+  await calls[0]!.fail(networkError('r'));
+  await waits[0]!.end();
+  await calls[2]!.ok();
+  await calls[1]!.fail(networkError('r'));
+  await waits[1]!.end();
+  expect(calls).toHaveLength(4);
+  await calls[3]!.ok();
+
+  queue.add([file(2)]);
+  await calls[4]!.fail(networkError('r'));
+  queue.cancel(queue.getState().items[0]!.id);
+  await tick();
+  queue.add([file(2)]);
+  await calls[5]!.fail(networkError('r'));
+  await waits[3]!.end();
+  expect(calls).toHaveLength(7);
+  expect(find).not.toHaveBeenCalled();
+});
+
+it('cancelada durante a procura: a foto achada pelo nome não é apagada', async () => {
+  const { queue, calls, waits, uploaded, find, discard } = setup();
+  queue.add([file(1)]);
+  await calls[0]!.fail(networkError('r'));
+  let answer!: (photo: Photo) => void;
+  find.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  await waits[0]!.end();
+  queue.cancelAll();
+  answer(fakePhoto(1));
+  await tick();
+  expect(discard).not.toHaveBeenCalled();
+  expect(uploaded).toEqual([]);
+});

@@ -28,8 +28,8 @@ const BASELINE = {
   'src/modules/catalog/import/ImportPage.tsx': 8.2,
   // Módulo novo (F11), decisão do mantenedor em 2026-12-25.
   'src/modules/projects/ProjectsModule.tsx': 19.8,
-  // Tela nova, carregada à parte (F12), decisão do mantenedor em 2026-12-25.
-  'src/modules/projects/photos/PhotosPage.tsx': 5.3,
+  // Tela nova, carregada à parte (F12), decisão do mantenedor em 2026-12-25; de 5,3 para 5,9 com as correções da revisão, no mesmo dia.
+  'src/modules/projects/photos/PhotosPage.tsx': 5.9,
   'src/modules/customers/CustomersModule.tsx': 7.93,
   'src/modules/operations/OperationsModule.tsx': 9.68,
   'src/modules/integrations/IntegrationsModule.tsx': 9.19,

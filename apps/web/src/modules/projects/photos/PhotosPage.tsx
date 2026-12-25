@@ -60,8 +60,8 @@ function ProjectPhotos({ project, canEdit }: { project: Project; canEdit: boolea
     () =>
       new UploadQueue({
         send: (file, options) => uploadPhoto(id, file, options),
-        onUploaded: (photo, own) => {
-          const to = list.arrive(photo, own);
+        onUploaded: (photo, own, found) => {
+          const to = list.arrive(photo, own, found);
           if (to !== null) saveMove({ photo, to });
         },
         find: async (file) => list.match(await readPhotos(), file),

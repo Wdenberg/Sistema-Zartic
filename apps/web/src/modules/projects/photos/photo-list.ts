@@ -27,14 +27,14 @@ export class PhotoList {
     for (const listener of this.listeners) listener();
   }
 
-  /** Põe a foto recém-enviada no lugar dela. Devolve a posição a gravar, ou `null` se ela já é a última, como na API. */
-  arrive(photo: Photo, own: number): number | null {
+  /** Põe a foto recém-enviada no lugar dela. Devolve a posição a gravar, ou `null` se ela já é a última, como na API. A achada pode estar em qualquer lugar na API: grava sempre. */
+  arrive(photo: Photo, own: number, found = false): number | null {
     const others = this.photos.filter((p) => p.id !== photo.id);
     const to = arrivalIndex(others, this.sequence, own);
     this.sequence.set(photo.id, own);
     this.unexplained.delete(photo.id);
     this.update(() => [...others.slice(0, to), photo, ...others.slice(to)]);
-    return to < others.length ? to : null;
+    return found || to < others.length ? to : null;
   }
 
   remove(id: string) {
@@ -46,15 +46,21 @@ export class PhotoList {
   async restore(read: () => Promise<readonly Photo[]>) {
     const before = new Set(this.photos.map((photo) => photo.id));
     const fresh = (await read()).filter((photo) => !this.removed.has(photo.id));
+    this.missing(fresh);
     this.update((photos) => [...fresh, ...photos.filter((photo) => !before.has(photo.id) && !fresh.some((p) => p.id === photo.id))]);
   }
 
   /** Relê e só acrescenta o que falta, sem mexer na ordem da tela. */
   async complete(read: () => Promise<readonly Photo[]>) {
-    const fresh = await read();
+    const missing = this.missing(await read());
+    if (missing.length) this.update((photos) => [...photos, ...missing]);
+  }
+
+  /** As lidas que não estão na tela, marcadas como sem explicação. */
+  private missing(fresh: readonly Photo[]) {
     const missing = fresh.filter((photo) => !this.removed.has(photo.id) && !this.photos.some((p) => p.id === photo.id));
     for (const photo of missing) this.unexplained.add(photo.id);
-    if (missing.length) this.update((photos) => [...photos, ...missing]);
+    return missing;
   }
 
   /** A foto de um envio que perdeu a resposta: mesmo nome, e nenhuma outra explicação para ela estar no projeto. */

@@ -30,8 +30,8 @@ export type QueueDeps = {
   find: (file: File) => Promise<Photo | null>;
   /** Apaga a foto gravada depois do cancelamento. */
   discard: (photo: Photo) => Promise<void>;
-  /** `sequence` cresce na ordem em que as fotos foram escolhidas. */
-  onUploaded: (photo: Photo, sequence: number) => void;
+  /** `sequence` cresce na ordem em que as fotos foram escolhidas. `found`: achada no projeto, sem a resposta do envio. */
+  onUploaded: (photo: Photo, sequence: number, found: boolean) => void;
   /** Nada mais na fila por enviar: hora de reler o projeto. */
   onIdle: () => void;
   /** Espera; rejeita se o sinal for cancelado. */
@@ -62,8 +62,8 @@ export class UploadQueue {
   private readonly running = new Map<number, { file: File; controller: AbortController }>();
   private pause: AbortController | null = null;
   private limitWaits = 0;
-  /** Envios sem resposta: a foto pode já estar no projeto. */
-  private readonly unsure = new Set<number>();
+  /** Envios que em algum momento ficaram sem resposta, com o nome. Dura a visita toda: um deles pode ter deixado uma cópia no projeto, mesmo já terminado ou cancelado. */
+  private readonly lost = new Map<number, string>();
   private quiet = false;
   private nextId = 1;
   private readonly wait: NonNullable<QueueDeps['wait']>;
@@ -92,7 +92,7 @@ export class UploadQueue {
     const item = this.state.items.find((i) => i.id === id);
     if (!item) return;
     this.set({ items: this.state.items.filter((i) => i.id !== id), total: this.state.total - 1 });
-    if (!delivered(item)) this.running.get(id)?.controller.abort();
+    if (!delivered(item)) this.stop(id);
     this.settle();
   }
 
@@ -103,7 +103,7 @@ export class UploadQueue {
     this.set({ items: kept, total: this.state.done + kept.length, paused: false });
     this.pause?.abort();
     this.pause = null;
-    for (const [id, { controller }] of this.running) if (active.has(id)) controller.abort();
+    for (const id of active) this.stop(id);
     this.settle();
   }
 
@@ -112,10 +112,7 @@ export class UploadQueue {
     this.quiet = true;
     this.pause?.abort();
     this.pause = null;
-    for (const [id, { controller }] of this.running) {
-      this.unsure.add(id);
-      controller.abort();
-    }
+    for (const id of this.running.keys()) this.stop(id);
     this.set({ paused: false, items: this.state.items.map((item) => (item.status === 'failed' ? item : { ...item, status: 'failed', progress: 0, error: message })) });
   }
 
@@ -151,38 +148,46 @@ export class UploadQueue {
     if (!this.quiet && this.running.size === 0 && !this.state.items.some((item) => item.status === 'waiting')) this.deps.onIdle();
   }
 
+  /** Interrompido, o envio também fica sem resposta: a API pode ter recebido tudo. */
+  private stop(id: number) {
+    const run = this.running.get(id);
+    if (!run) return;
+    this.lost.set(id, run.file.name);
+    run.controller.abort();
+  }
   private listed(id: number) {
     return this.state.items.some((item) => item.id === id);
   }
-  /** Com outra de mesmo nome no ar ou também sem resposta, não dá para saber de quem é a foto: envia de novo, que repetir é melhor que perder. */
+  /** Com outra de mesmo nome no ar, ou que já ficou sem resposta, não dá para saber de quem é a foto: envia de novo, que repetir é melhor que perder. */
   private mayHaveArrived(id: number, file: File) {
-    if (!this.unsure.has(id)) return false;
-    const others = [...this.running, ...this.state.items.filter((item) => this.unsure.has(item.id)).map((item) => [item.id, item] as const)];
-    return !others.some(([other, { file: twin }]) => other !== id && sameName(twin.name, file.name));
+    if (!this.lost.has(id)) return false;
+    const others = [...this.lost, ...[...this.running].map(([other, run]) => [other, run.file.name] as const)];
+    return !others.some(([other, name]) => other !== id && sameName(name, file.name));
   }
 
   private async run({ id, file }: QueueItem, { signal }: AbortController) {
     for (let attempt = 0; ; attempt++) {
       this.patch(id, { status: 'sending', progress: 0, error: null });
       try {
-        const photo = (this.mayHaveArrived(id, file) ? await this.deps.find(file) : null) ?? (await this.deps.send(file, { signal, onProgress: (progress) => this.patch(id, { progress }) }));
+        const found = this.mayHaveArrived(id, file) ? await this.deps.find(file) : null;
+        const photo = found ?? (await this.deps.send(file, { signal, onProgress: (progress) => this.patch(id, { progress }) }));
         this.limitWaits = 0;
-        this.unsure.delete(id);
         if (this.listed(id)) this.set({ items: this.state.items.filter((item) => item.id !== id), done: this.state.done + 1 });
-        else if (await this.deps.discard(photo).then(() => true, () => false)) return;
+        // Cancelada: só apaga a que veio da resposta deste envio. A achada pelo nome pode ser de outra pessoa.
+        else if (found || (await this.deps.discard(photo).then(() => true, () => false))) return;
         // Também a cancelada que não deu para apagar: melhor na grade do que escondida.
-        this.deps.onUploaded(photo, id);
+        this.deps.onUploaded(photo, id, found !== null);
         return;
       } catch (error) {
+        const lost = canRetry(error);
+        if (lost) this.lost.set(id, file.name);
         if (signal.aborted || !this.listed(id)) return;
         if (isLimited(error) && this.limitWaits < MAX_LIMIT_WAITS) {
           this.patch(id, { status: 'waiting', progress: 0 });
           this.hold();
           return;
         }
-        const lost = canRetry(error);
         const entire = this.state.items.some((item) => item.id === id && delivered(item));
-        if (lost) this.unsure.add(id);
         const delay = lost ? RETRY_DELAYS[attempt] : undefined;
         if (delay === undefined) {
           this.patch(id, { status: 'failed', error: userMessage(error).message });

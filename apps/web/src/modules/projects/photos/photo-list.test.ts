@@ -52,3 +52,16 @@ it('a foto do envio sem resposta: mesmo nome, com a extensão do tipo real, e ai
   expect(list.match([one, two], file('foto-2.jpg'))).toBeNull();
   expect(names(list)).toBe('12');
 });
+
+it('a achada grava a posição mesmo no fim da tela: na API ela pode estar antes', () => {
+  const list = new PhotoList([]);
+  expect(list.arrive(one, 1)).toBeNull();
+  expect(list.arrive(two, 2, true)).toBe(1);
+  expect(names(list)).toBe('12');
+});
+
+it('restaurar também deixa a foto nova à disposição da procura', async () => {
+  const list = new PhotoList([one]);
+  await list.restore(async () => [one, two]);
+  expect(list.match([one, two], file('foto-2 .jpg'))).toBe(two);
+});

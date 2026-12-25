@@ -52,7 +52,7 @@ export function arrivalIndex(photos: readonly Photo[], sequence: ReadonlyMap<str
   return at < 0 ? photos.length : at;
 }
 
-const stem = (name: string) => name.normalize('NFC').replace(/\p{Cc}/gu, '').replace(/\s+/g, ' ').trim().replace(/\.(jpe?g|png|webp)$/i, '');
+const stem = (name: string) => name.normalize('NFC').replace(/\p{Cc}/gu, '').replace(/\s+/g, ' ').trim().replace(/\.(jpe?g|png|webp)$/i, '').trimEnd();
 /** A API guarda o nome enviado, com a extensão do tipo verdadeiro: a comparação ignora a extensão. */
 export const sameName = (a: string, b: string) => stem(a) === stem(b);
 
