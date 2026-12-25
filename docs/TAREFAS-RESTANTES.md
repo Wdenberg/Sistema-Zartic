@@ -35,6 +35,21 @@
 | B10 Migração D1 → PostgreSQL | ✅ | PR #10 | Na `main`, SPEC 0.13.0. CLI `import:d1` testado com um export fictício. **Não será executada:** a versão Sites nunca foi usada, então não há dados a migrar (mantenedor, 2026-12-23). O código continua no repositório (D14, seção 4) |
 | B11 Endurecimento e release | ✅ | PR #11 | Na `main`, SPEC 0.13.0 (entrou na `Developer` em `3725791`, 2026-12-11). **Mesclado sem a revisão independente** do `DEVELOPER.md` §7.3, que ainda pode ser feita sobre `git diff dd33c28..3725791`. Revisão de segurança (`docs/security/`), rate limit antes do guard e por principal, papel `zartic_app`, `deploy/` (Caddy, Compose de produção, backup, restauração, alerta de disco, journald), CI e teste de carga (`docs/perf/`). Ensaio de ponta a ponta local e instalação de teste no servidor em 2026-12-23 (seção 5). 807 testes verdes |
 
+### Catálogo e Projetos (CFTV/INFRA)
+Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md); prompts em `docs/prompts/`. Premissas P1 a P4 confirmadas pelo mantenedor em 2026-12-25.
+
+| Tarefa | Status | Depende de | Observação |
+|---|---|---|---|
+| B12 Catálogo: fornecedores, categorias, produtos e ofertas | ⏳ | — | Termina com o ADR-020 (bibliotecas de planilha, imagem e PDF) **proposto**, que precisa da sua aprovação |
+| B13 Importação de planilha de preços | ⏳ | B12, ADR-020 aceito | |
+| B14 Projetos: numeração, itens, congelamento e totais | ⏳ | B12 | Não usa as bibliotecas do ADR-020 |
+| B15 Fotos do projeto | ⏳ | B14, ADR-020 aceito | |
+| B16 Exportação: PDF Gold/Premium e Excel interno | ⏳ | B14, B15, ADR-020 aceito | |
+| F09 Telas do catálogo | ⏳ | B12 (F02 e F03 já concluídas) | |
+| F10 Tela de importação de planilha | ⏳ | B13, F09 | |
+| F11 Área de projetos e tela do projeto | ⏳ | B14, F09 | O menu Exportar precisa também do B16 |
+| F12 Envio e organização das fotos | ⏳ | B15, F11 | |
+
 ### Documentação
 | Tarefa | Status | Branch / commit | Observação |
 |---|---|---|---|

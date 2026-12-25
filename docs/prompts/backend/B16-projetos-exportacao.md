@@ -20,7 +20,7 @@
    - fotos marcadas ao final, em miniatura de qualidade média, até o limite da premissa P1;
    - fontes com acentuação embutidas; valores em `pt-BR`.
    - Prepare o layout como template isolado (`export/pdf/proposal-template.ts`), para receber logo e textos da empresa depois.
-4. **Excel interno** (RN-162): colunas do RN-162, subtotais, número `<projeto>-INT`. Proteção contra injeção de fórmula em textos (prefixar `=`, `+`, `-`, `@`).
+4. **Excel interno** (RN-162): aviso "Documento interno, não enviar ao cliente" no cabeçalho, colunas do RN-162, subtotais, número `<projeto>-INT`. Proteção contra injeção de fórmula em textos (prefixar `=`, `+`, `-`, `@`).
 5. Geração com limite de tempo e de memória; exportação com 24 fotos deve ficar abaixo de 10 s nesta máquina (meça e reporte).
 6. `GET /api/projects/{id}/exports` com o histórico.
 7. **Testes:**

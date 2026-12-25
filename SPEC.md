@@ -23,6 +23,7 @@ A especificação tem dois níveis. Este arquivo traz o que vale para todos os m
 | Processos e anexos | [processos.md](docs/spec/processos.md) | `processes` | RF-50 a RF-59 | RN-40 a RN-49 |
 | Recrutamento | [recrutamento.md](docs/spec/recrutamento.md) | `recruitment` | RF-60 a RF-69 | RN-50 a RN-59 |
 | Artigos e visão geral | [artigos-visao-geral.md](docs/spec/artigos-visao-geral.md) | `articles`, `overview` | RF-70 a RF-79 | RN-80 a RN-89 |
+| Catálogo e Projetos | [catalogo-projetos.md](docs/spec/catalogo-projetos.md) | `catalog`; `projects` (a partir do B14) | RF-100 a RF-199 | RN-100 a RN-199 |
 | Plataforma (este arquivo, §3.7 e §4) | — | `app.ts`, `infra/` | RF-90 a RF-99 | RNF-01 em diante |
 
 - **IDs novos:** o próximo número livre da faixa do módulo. IDs nunca são reutilizados. Faixa esgotada: reserve outra faixa livre nesta tabela, no mesmo PR. RNF ficam sempre neste arquivo.
@@ -106,7 +107,7 @@ Sistema interno da Zartic (segurança eletrônica) que consolida clientes e aten
 ### 1.2 Dentro do escopo (v1 do backend)
 - API REST própria (`apps/api`) que substitui as rotas `app/api/*` da versão Sites.
 - Autenticação por e-mail/senha com convite, sessões por cookie e RBAC por escopo.
-- Módulos: Administração (usuários, contas de serviço, auditoria), Clientes, Atendimentos + Sincronização Auvo, Relatórios, Processos, Recrutamento, Artigos, Integrações.
+- Módulos: Administração (usuários, contas de serviço, auditoria), Clientes, Atendimentos + Sincronização Auvo, Relatórios, Processos, Recrutamento, Artigos, Catálogo, Projetos, Integrações.
 - Migração dos dados existentes do D1.
 
 ### 1.3 Fora do escopo (v1)
@@ -140,6 +141,8 @@ Sistema interno da Zartic (segurança eletrônica) que consolida clientes e aten
 | `records` | Atendimentos | sim | `records:view`, `records:edit` | — |
 | `reports` | Relatórios mensais | sim | `reports:view`, `reports:edit` | — |
 | `articles` | Artigos 360 | sim | `articles:view`, `articles:edit` | — |
+| `catalog` | Catálogo | sim | `catalog:view`, `catalog:edit` | `none` |
+| `projects` | Projetos | sim | `projects:view`, `projects:edit` | `none` |
 | `integrations` | Integrações | sim | `integrations:view`, `integrations:edit` | — |
 | `admin` | Administração | sim | `admin:view`, `admin:edit` | — |
 | — | (só contas de serviço) | — | `recruitment:import` | — |
@@ -223,6 +226,15 @@ erDiagram
   process_runs ||--o{ process_files : anexos
   organizations ||--o{ articles : publica
   articles ||--o{ article_files : "imagens e PDFs"
+  organizations ||--o{ suppliers : cadastra
+  organizations ||--o{ categories : organiza
+  organizations ||--o{ products : cadastra
+  categories ||--o{ products : "categoria principal"
+  products ||--o{ product_categories : "aparece em"
+  categories ||--o{ product_categories : agrupa
+  products ||--o{ supplier_offers : "ofertado por"
+  suppliers ||--o{ supplier_offers : oferece
+  supplier_offers ||--o{ offer_price_history : "histórico de preço"
 ```
 
 As tabelas de cada módulo, com colunas, restrições e origem no D1, ficam no arquivo dele, na seção **Modelo de dados** (antes, §7.1 Identidade e §7.2 Negócio).
@@ -241,7 +253,7 @@ Tabela transversal da migração (§11), fora do diagrama e removível depois do
 - Base: `/api`. JSON UTF-8. Datas ISO-8601 UTC (`2026-12-02T20:46:00.000Z`); datas sem hora `YYYY-MM-DD`; competência `YYYY-MM`.
 - IDs: UUID v4.
 - **Paginação** (listas): `?limit=1..100` (padrão 50) e `&cursor=<opaco>` → `{ "items": [...], "nextCursor": "…" | null }`.
-- **Nenhuma rota devolve a base inteira** (o antigo `GET /api/internal/data` não tem equivalente). Toda leitura de dados que crescem com o uso é paginada. Sem paginação, só o que é limitado por natureza: a sessão, agregados, conteúdo estático, um registro, um cliente num período de até 12 meses, tabelas de controle (estado da sync), o cadastro de contas de serviço, os Artigos 360 (até 200 por organização, RN-82) e os responsáveis elegíveis de processos (usuários ativos, RN-48), com teto de 500 no código: o proprietário vem sempre primeiro, e o corte gera o log `process_assignees_truncated`. A classificação de cada `GET` fica em `test/integration/list-routes.test.ts`: rota nova sem classificação falha no CI.
+- **Nenhuma rota devolve a base inteira** (o antigo `GET /api/internal/data` não tem equivalente). Toda leitura de dados que crescem com o uso é paginada. Sem paginação, só o que é limitado por natureza: a sessão, agregados, conteúdo estático, um registro, um cliente num período de até 12 meses, tabelas de controle (estado da sync), o cadastro de contas de serviço, os Artigos 360 (até 200 por organização, RN-82), as categorias do catálogo (até 100 por organização, RN-108) e os responsáveis elegíveis de processos (usuários ativos, RN-48), com teto de 500 no código: o proprietário vem sempre primeiro, e o corte gera o log `process_assignees_truncated`. A classificação de cada `GET` fica em `test/integration/list-routes.test.ts`: rota nova sem classificação falha no CI.
 - **Concorrência**: entidades com `revision` exigem `revision` no corpo de `PATCH`; divergência → `409 REVISION_CONFLICT`.
 - **Cabeçalhos**: `X-Request-Id` (aceito se válido, sempre devolvido); `X-CSRF-Token` em métodos não seguros com sessão; `Cache-Control: private, no-store` em respostas autenticadas.
 - **Corpo máximo**: 2 MB (JSON); 4 MB nos lotes de recrutamento; 11 MB no upload multipart. O proxy recusa corpo acima de 12 MB.
