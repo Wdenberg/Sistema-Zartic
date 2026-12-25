@@ -1,0 +1,27 @@
+# Atualização das dependências de produção da API e do front (DEVELOPER.md §3).
+# Abre PRs contra a branch padrão do repositório (Developer). Eles passam pela CI e pela revisão humana, como os outros.
+# Sem `target-branch`: com ele, as opções abaixo deixariam de valer para as correções de segurança.
+version: 2
+updates:
+  # pnpm usa o ecossistema `npm`. A raiz tem o lockfile único do workspace (apps/*).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: America/Recife
+    allow:
+      - dependency-type: production
+    # Só versões com 3 dias ou mais (o pnpm recusa as de menos de 1). Não atrasa correção de segurança.
+    cooldown:
+      default-days: 3
+    # Minor e patch juntos num PR por semana; cada major vem no seu.
+    groups:
+      producao:
+        applies-to: version-updates
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope
