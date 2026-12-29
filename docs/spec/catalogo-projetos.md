@@ -49,7 +49,7 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 | ID | Requisito |
 |---|---|
 | RF-101 | Listar, criar, editar, desativar e excluir (RN-104) **fornecedores** (nome, CNPJ opcional, ativo) |
-| RF-102 | Listar, criar, editar, reordenar e desativar **categorias** (nome, slug, ordem, ativa). Seed inicial: CFTV, INFRA |
+| RF-102 | Listar, criar, editar, reordenar, desativar e excluir (RN-104) **categorias** (nome, slug, ordem, ativa). Seed inicial: CFTV, INFRA |
 | RF-103 | Listar produtos com busca (nome, marca, modelo, EAN, código do fornecedor), filtro por categoria, fornecedor e ativo; paginação por cursor |
 | RF-104 | Criar, editar e excluir (RN-104) **produtos**: nome, descrição, marca, código do fabricante (modelo), EAN, categoria principal, demais categorias, ativo |
 | RF-105 | Criar, editar e desativar **ofertas** de um produto: fornecedor, código do fornecedor, preço |
@@ -59,6 +59,7 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 | RF-109 | Baixar o **modelo padrão** de planilha |
 | RF-110 | ✅ Guardar o **custo** na oferta, com a data da cotação, e destacar o custo antigo (RN-118, RN-119) |
 | RF-111 | ✅ **Importar a tabela de preços geral** (uma planilha com vários fornecedores), com pré-visualização e aplicação (RN-150 a RN-158) |
+| RF-113 | ✅ **Excluir vários de uma vez** em Produtos, Fornecedores e Categorias: marcar um a um ou "Marcar todos", com confirmação (RN-166) |
 | RF-112 | ✅ Listar, criar, editar e apagar **grupos de markup** (nome e valor) e escolher, no produto, um grupo ou um valor próprio (RN-137, RN-138) |
 
 ### 3.2 Projetos
@@ -98,11 +99,12 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 | RN-101 | **Produto** é o item em si; **oferta** é o preço desse produto em um fornecedor. Um produto pode ter ofertas de vários fornecedores, com preços diferentes |
 | RN-102 | Código do fornecedor é único por fornecedor (`organization_id`, `supplier_id`, `supplier_code`) |
 | RN-103 | Todo produto tem exatamente **uma categoria principal**, que define onde ele aparece na grade do projeto e nas exportações. As demais categorias servem para busca e filtro. A categoria principal está sempre entre as categorias do produto |
-| RN-104 | **Fornecedor e produto** podem ser excluídos enquanto não estiverem em nenhum projeto (422 com o número de projetos); em projeto, só desativados. A exclusão leva junto as ofertas e o histórico de preços e, no fornecedor, os registros das importações dele; a auditoria fica, e o código do fornecedor não é reaproveitado. **Oferta e categoria** não são excluídas, só desativadas. Itens inativos não aparecem para novos projetos, mas continuam nos projetos existentes |
+| RN-104 | **Fornecedor e produto** podem ser excluídos enquanto não estiverem em nenhum projeto (422 com o número de projetos); em projeto, só desativados. A exclusão leva junto as ofertas e o histórico de preços e, no fornecedor, os registros das importações dele; a auditoria fica, e o código do fornecedor não é reaproveitado. **Categoria** pode ser excluída enquanto não tiver produto, mesmo como secundária, nem estiver em projeto. **Oferta** não é excluída sozinha, só desativada. Itens inativos não aparecem para novos projetos, mas continuam nos projetos existentes |
 | RN-105 | Preço: valor monetário com 2 casas, maior ou igual a zero. Na API, todo valor monetário trafega como **inteiro em centavos** (`…Cents`). Proibido `float` para dinheiro |
 | RN-106 | Toda mudança de preço de oferta (manual ou por importação) grava uma linha no histórico (preço anterior, novo, origem, quem, quando) |
 | RN-107 | Reajustes no catálogo **não alteram** projetos já existentes (ver RN-125) |
 | RN-108 | Até 100 categorias por organização, contando as desativadas. Acima disso, criar → 422 |
+| RN-166 | **Exclusão em lote:** cada item segue a RN-104. Os que estão em uso ficam, sem impedir os outros, e a tela diz quantos saíram e quais ficaram. Até 100 ids por requisição, numa transação só, com um evento de auditoria por item; a tela envia quantas precisar, e, se uma falhar, as anteriores valem e tentar de novo continua dali. Id que não existe mais, ou de outra organização, é ignorado (exceção à RN-109). "Marcar todos" pega todos os da busca e dos filtros atuais, inclusive os que a lista ainda não carregou; mudar a busca ou os filtros desmarca |
 | RN-109 | **Id no corpo da requisição** (categoria, fornecedor e qualquer outro) inexistente ou de outra organização → `400 VALIDATION_ERROR`, com o campo em `details.fields` e a mesma mensagem nos dois casos. A checagem vem antes de gravar; a FK composta continua como última barreira. Vale para todas as rotas do catálogo e dos projetos. Id no caminho → 404 |
 
 ### 4.2 Importação de planilha (por fornecedor)
@@ -236,6 +238,7 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 | Método e caminho | Escopo | Observações |
 |---|---|---|
 | `DELETE /api/catalog/suppliers/{id}`, `DELETE /api/catalog/products/{id}` ✅ | `catalog:edit` | 204; em algum projeto → 422 (RN-104) |
+| `POST /api/catalog/products/delete`, `.../suppliers/delete`, `.../categories/delete` ✅ | `catalog:edit` | `{ ids }` (1 a 100) → 200 `{ deleted, kept: [{ id, name, reason }] }`, com `reason` `in_project` ou `has_products` (RN-166) |
 | `GET/POST /api/catalog/suppliers`, `PATCH /api/catalog/suppliers/{id}` ✅ | `catalog:view` / `:edit` | Lista paginada com `q`, `active`, `limit`, `cursor`. `code` é gerado e só de leitura (RN-139); `offersCount` é o número de ofertas. Desativar via `PATCH { active: false }` |
 | `GET/POST /api/catalog/categories`, `PATCH /api/catalog/categories/{id}` ✅ | `catalog:view` / `:edit` | Lista inteira, sem paginação (RN-108), na ordem de `sortOrder`. Reordenar via `sortOrder`; desativar via `active` |
 | `GET /api/catalog/products` ✅ | `catalog:view` | `q`, `categoryId`, `supplierId`, `active`, `limit`, `cursor`. Cada produto traz as ofertas |
@@ -358,11 +361,13 @@ Já gravadas (B15): `project.photo_uploaded` e `project.photo_deleted`, com o pr
 
 Já gravadas (B14): as ações de `project`, menos fotos e exportação. `project.updated` traz os campos alterados, os subtotais e quantos itens entraram, mudaram e saíram. Endereço, contato, atenção, e-mail e observações entram só pelo nome do campo, sem o valor. Cada preço editado na gravação gera um `project.item_price_overridden`.
 
-Lista completa: `supplier.created/updated`, `category.created/updated`, `product.created/updated`, `offer.created/updated`, `offer.price_changed`, `catalog.import_previewed`, `catalog.import_applied`, `project.created`, `project.updated`, `project.item_price_overridden`, `project.prices_refreshed`, `project.finalized`, `project.reopened`, `project.archived`, `project.deleted`, `project.photo_uploaded`, `project.photo_deleted`, `project.exported`.
+Lista completa: `supplier.created/updated/deleted`, `category.created/updated/deleted`, `product.created/updated/deleted`, `offer.created/updated`, `offer.price_changed`, `catalog.import_previewed`, `catalog.import_applied`, `project.created`, `project.updated`, `project.item_price_overridden`, `project.prices_refreshed`, `project.finalized`, `project.reopened`, `project.archived`, `project.deleted`, `project.photo_uploaded`, `project.photo_deleted`, `project.exported`.
 
 ---
 
 ## 7. Telas (front)
+
+Produtos, Fornecedores e Categorias têm, com `catalog:edit`, uma caixa por linha, "Marcar todos" e "Excluir marcados" (RF-113).
 
 | Tela | Conteúdo |
 |---|---|

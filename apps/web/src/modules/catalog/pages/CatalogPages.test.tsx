@@ -296,6 +296,82 @@ describe('fornecedores', () => {
   });
 });
 
+describe('excluir em lote (RF-113, RN-166)', () => {
+  const tick = (name: string | RegExp) => fireEvent.click(screen.getByRole('checkbox', { name }));
+  const status = () => screen.getAllByRole('status').map((s) => s.textContent).join('|');
+
+  it('produtos: marcar todos traz os que a lista não carregou, e exclui de 100 em 100; diz quais ficaram', async () => {
+    const all = Array.from({ length: 150 }, (_, n) => fakeProduct({ name: `Item ${n}`, primaryCategoryId: cftv.id, categoryIds: [cftv.id] }));
+    let fail = true;
+    const sent = stub(EDIT, {}, async (request, url) => {
+      if (url.pathname === '/api/catalog/products/delete') {
+        const { ids } = (await request.clone().json()) as { ids: string[] };
+        if (ids.length < 100 && fail) return apiError(500, 'INTERNAL_ERROR', 'Caiu no meio.');
+        return json(200, ids.length < 100 ? { deleted: ids.length - 1, kept: [{ id: all[149]!.id, name: 'Item 149', reason: 'in_project' }] } : { deleted: ids.length, kept: [] });
+      }
+      if (url.pathname !== '/api/catalog/products') return undefined;
+      const from = Number(url.searchParams.get('cursor') ?? 0);
+      const to = from + Number(url.searchParams.get('limit') ?? 50);
+      return json(200, { items: all.slice(from, to), nextCursor: to < all.length ? String(to) : null });
+    });
+    renderAt(`/catalog?categoryId=${cftv.id}`, <AppRoutes />);
+    await screen.findByText('Item 0');
+    expect(screen.queryByText('Item 60')).toBeNull();
+    tick(/Marcar todos/);
+    await waitFor(() => expect(status()).toContain('150 marcados'));
+    expect(callsOf(sent).filter((call) => call.includes('/products?limit=100')).map((call) => call.includes(`categoryId=${cftv.id}`))).toEqual([true, true]);
+    click('Excluir marcados');
+    expect(screen.getByRole('dialog', { name: 'Excluir 150 produtos?' }).textContent).toContain('Não dá para desfazer');
+    expect(callsOf(sent).some((call) => call.startsWith('POST'))).toBe(false);
+    click('Excluir 150 produtos');
+    expect(await screen.findByText('Caiu no meio.')).toBeTruthy();
+    fail = false;
+    click('Excluir 150 produtos');
+    expect(await screen.findByText('149 produtos excluídos. Ficou 1, por estar em projetos: Item 149.')).toBeTruthy();
+    const batches = (await bodies(sent, 'POST')) as { ids: string[] }[];
+    // O primeiro lote não vai de novo depois da falha.
+    expect(batches.map((b) => b.ids.length)).toEqual([100, 50, 50]);
+    expect(new Set(batches.flatMap((b) => b.ids)).size).toBe(150);
+    expect(status()).not.toContain('marcados');
+  });
+
+  it('fornecedores: mudar a busca desmarca, e "Marcar todos" só pega os da busca', async () => {
+    const sent = stub(EDIT, {}, (request) => (request.method === 'POST' ? json(200, { deleted: 1, kept: [] }) : undefined));
+    renderAt('/catalog/fornecedores', <AppRoutes />);
+    await screen.findByText('Alfa Fictícia');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Excluir marcados' }).disabled).toBe(true);
+    tick('Marcar Alfa Fictícia');
+    expect(status()).toContain('1 marcado');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'beta' } });
+    expect(status()).not.toContain('marcado');
+    tick(/Marcar todos/);
+    await waitFor(() => expect(status()).toContain('1 marcado'));
+    click('Excluir marcados');
+    click('Excluir 1 fornecedor');
+    expect(await screen.findByText('1 fornecedor excluído.')).toBeTruthy();
+    expect(await bodies(sent, 'POST')).toEqual([{ ids: [beta.id] }]);
+  });
+
+  it('categorias: as em uso ficam, com o motivo', async () => {
+    stub(EDIT, {}, (request) => (request.method === 'POST' ? json(200, { deleted: 0, kept: [cftv, infra].map(({ id, name }) => ({ id, name, reason: 'has_products' })) }) : undefined));
+    renderAt('/catalog/categorias', <AppRoutes />);
+    await screen.findByText('CFTV');
+    tick('Marcar CFTV');
+    tick('Marcar INFRA');
+    click('Excluir marcadas');
+    click('Excluir 2 categorias');
+    expect(await screen.findByText('Nenhuma categoria excluída. Ficaram 2, por estarem em uso por produtos ou projetos: CFTV, INFRA.')).toBeTruthy();
+  });
+
+  it('consulta não vê as caixas nem o botão', async () => {
+    stub(VIEW);
+    renderAt('/catalog', <AppRoutes />);
+    await screen.findByText('Câmera Fictícia');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Excluir/ })).toBeNull();
+  });
+});
+
 describe('excluir (RN-104)', () => {
   it('fornecedor: mostra o que vai junto; em projeto, a API recusa e a janela explica', async () => {
     let refuse = true;

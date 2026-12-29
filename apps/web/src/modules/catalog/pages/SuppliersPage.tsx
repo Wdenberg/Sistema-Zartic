@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../../components/States
 import { ConfirmDialog } from '../../projects/components/parts.tsx';
 import { catalogKeys, deleteSupplier, suppliersQuery, type Supplier } from '../api.ts';
 import { formatCnpj } from '../catalog.ts';
+import { BulkBar, PickCell, useSelection } from '../components/bulk.tsx';
 import { ActiveChip, CatalogHead, CatalogTable, Flash } from '../components/parts.tsx';
 import { SupplierFormDialog } from '../components/SupplierFormDialog.tsx';
 
@@ -24,6 +25,7 @@ export function SuppliersPage({ canEdit }: { canEdit: boolean }) {
   const term = plain(search.trim());
   const code = term.replace(/[./-]/g, '');
   const list = (suppliers.data ?? []).filter((s) => plain(s.name).includes(term) || s.code.includes(term) || (code !== '' && s.document?.toLowerCase().includes(code)));
+  const selection = useSelection(term);
   const show = (supplier: Supplier | null) => {
     setFlash(null);
     setOpen({ supplier });
@@ -70,29 +72,33 @@ export function SuppliersPage({ canEdit }: { canEdit: boolean }) {
               Confira a busca.
             </EmptyState>
           ) : (
-            <CatalogTable caption="Fornecedores" head={['Código', 'Fornecedor', 'CNPJ', 'Situação', ...(canEdit ? [<span className="sr-only">Ações</span>] : [])]}>
-              {list.map((supplier) => (
-                <tr key={supplier.id}>
-                  <td>{supplier.code}</td>
-                  <td>
-                    <strong>{supplier.name}</strong>
-                  </td>
-                  <td>{supplier.document ? formatCnpj(supplier.document) : '—'}</td>
-                  <td>
-                    <ActiveChip active={supplier.active} />
-                  </td>
-                  {canEdit && (
+            <>
+              {canEdit && <BulkBar kind="suppliers" selection={selection} loadIds={async () => list.map((s) => s.id)} onDone={setFlash} />}
+              <CatalogTable caption="Fornecedores" head={[...(canEdit ? [<span className="sr-only">Marcar</span>] : []), 'Código', 'Fornecedor', 'CNPJ', 'Situação', ...(canEdit ? [<span className="sr-only">Ações</span>] : [])]}>
+                {list.map((supplier) => (
+                  <tr key={supplier.id}>
+                    {canEdit && <PickCell selection={selection} id={supplier.id} name={supplier.name} />}
+                    <td>{supplier.code}</td>
                     <td>
-                      <div className="catalog-actions">
-                        <button type="button" className="button secondary" aria-label={`Editar ${supplier.name}`} onClick={() => show(supplier)}>
-                          Editar
-                        </button>
-                      </div>
+                      <strong>{supplier.name}</strong>
                     </td>
-                  )}
-                </tr>
-              ))}
-            </CatalogTable>
+                    <td>{supplier.document ? formatCnpj(supplier.document) : '—'}</td>
+                    <td>
+                      <ActiveChip active={supplier.active} />
+                    </td>
+                    {canEdit && (
+                      <td>
+                        <div className="catalog-actions">
+                          <button type="button" className="button secondary" aria-label={`Editar ${supplier.name}`} onClick={() => show(supplier)}>
+                            Editar
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </CatalogTable>
+            </>
           )}
         </>
       )}
@@ -119,6 +125,7 @@ export function SuppliersPage({ canEdit }: { canEdit: boolean }) {
           onDone={() => {
             void queryClient.invalidateQueries({ queryKey: catalogKeys.all });
             setFlash(`Fornecedor ${deleting.name} excluído.`);
+            selection.clear();
             setDeleting(null);
           }}
           onClose={() => setDeleting(null)}

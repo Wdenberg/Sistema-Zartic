@@ -8,9 +8,10 @@ import { formatBrl } from '../../../lib/money.ts';
 import { useDebouncedValue } from '../../../lib/use-debounced-value.ts';
 import { useSearchParam } from '../../../lib/use-search-param.ts';
 import { uuidOrNull } from '../../../lib/uuid.ts';
-import { categoriesQuery, productsQuery, suppliersQuery, type Product } from '../api.ts';
+import { categoriesQuery, listProductIds, productsQuery, suppliersQuery, type Product } from '../api.ts';
 import { offerSummary } from '../catalog.ts';
 import { ActiveChip, CatalogHead, CatalogTable, Flash } from '../components/parts.tsx';
+import { BulkBar, PickCell, useSelection } from '../components/bulk.tsx';
 import { ProductDeleteDialog } from '../components/ProductDeleteDialog.tsx';
 import { ProductFormDialog } from '../components/ProductFormDialog.tsx';
 
@@ -34,6 +35,7 @@ export function ProductsPage({ canEdit }: { canEdit: boolean }) {
   });
   const q = useDebouncedValue(search.trim());
   const filters = { q, categoryId: uuidOrNull(params.get('categoryId')), supplierId: uuidOrNull(params.get('supplierId')), active: parseActive(params.get('active')) };
+  const selection = useSelection(JSON.stringify(filters));
   const products = useInfiniteQuery({ ...productsQuery(filters), placeholderData: keepPreviousData });
   const categories = useQuery(categoriesQuery());
   const suppliers = useQuery(suppliersQuery());
@@ -128,11 +130,13 @@ export function ProductsPage({ canEdit }: { canEdit: boolean }) {
         )
       ) : (
         <>
-          <CatalogTable caption="Produtos" head={['Produto', 'Marca', 'Categoria principal', 'Menor preço', 'Fornecedores', 'Situação', ...(canEdit ? [<span className="sr-only">Ações</span>] : [])]}>
+          {canEdit && <BulkBar kind="products" selection={selection} loadIds={() => listProductIds(filters)} busy={searching} onDone={setFlash} />}
+          <CatalogTable caption="Produtos" head={[...(canEdit ? [<span className="sr-only">Marcar</span>] : []), 'Produto', 'Marca', 'Categoria principal', 'Menor preço', 'Fornecedores', 'Situação', ...(canEdit ? [<span className="sr-only">Ações</span>] : [])]}>
             {list.map((product) => {
               const summary = offerSummary(product, suppliers.data ?? []);
               return (
                 <tr key={product.id}>
+                  {canEdit && <PickCell selection={selection} id={product.id} name={product.name} />}
                   <td>
                     <Link className="catalog-link" to={`/catalog/produtos/${product.id}`} state={{ search: location.search }}>
                       {product.name}
@@ -194,6 +198,7 @@ export function ProductsPage({ canEdit }: { canEdit: boolean }) {
           onClose={() => setOpen(null)}
           onDeleted={() => {
             setFlash(deleted(open.product.name));
+            selection.clear();
             setOpen(null);
           }}
         />

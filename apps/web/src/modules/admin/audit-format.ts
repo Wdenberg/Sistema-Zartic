@@ -66,6 +66,7 @@ export const ACTION_GROUPS: readonly { label: string; actions: readonly (readonl
       ['supplier.deleted', 'Fornecedor excluído'],
       ['category.created', 'Categoria criada'],
       ['category.updated', 'Categoria alterada'],
+      ['category.deleted', 'Categoria excluída'],
       ['markup_group.created', 'Markup criado'],
       ['markup_group.updated', 'Markup alterado'],
       ['markup_group.deleted', 'Markup apagado'],

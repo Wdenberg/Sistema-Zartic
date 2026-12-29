@@ -1,0 +1,2 @@
+- Catálogo (`docs/spec/catalogo-projetos.md`, RF-113, RN-166): marcar vários ou todos em Produtos, Fornecedores e Categorias e excluir de uma vez. Os que estão em uso ficam, e a tela diz quais. Rotas novas `POST /api/catalog/{products,suppliers,categories}/delete`.
+- Categoria pode ser excluída quando não tem produto nem está em projeto (RN-104 ampliada; antes, só desativada). Evento de auditoria novo: `category.deleted`.

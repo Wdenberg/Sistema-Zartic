@@ -56,23 +56,32 @@ export const categoriesQuery = () => queryOptions({ queryKey: catalogKeys.catego
 export const listMarkupGroups = async (): Promise<MarkupGroup[]> => (await unwrap(api.GET('/api/catalog/markup-groups'))).items;
 export const markupGroupsQuery = () => queryOptions({ queryKey: catalogKeys.markups, queryFn: listMarkupGroups });
 
+const productParams = ({ q, categoryId, supplierId, active }: ProductFilters, cursor: string | null) => ({
+  ...(q ? { q } : {}),
+  ...(categoryId ? { categoryId } : {}),
+  ...(supplierId ? { supplierId } : {}),
+  ...(active === null ? {} : { active: active ? ('true' as const) : ('false' as const) }),
+  ...(cursor ? { cursor } : {}),
+});
+
+/** Os ids de todos os produtos da busca, para "Marcar todos". */
+export async function listProductIds(filters: ProductFilters): Promise<string[]> {
+  const ids: string[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: Schemas['ProductList'] = await unwrap(api.GET('/api/catalog/products', { params: { query: { limit: 100, ...productParams(filters, cursor) } } }));
+    ids.push(...page.items.map((product) => product.id));
+    cursor = page.nextCursor;
+  } while (cursor);
+  return ids;
+}
+
 export function productsQuery(filters: ProductFilters) {
-  const { q, categoryId, supplierId, active } = filters;
   return infiniteQueryOptions({
     queryKey: catalogKeys.products(filters),
     queryFn: ({ pageParam }) =>
       unwrap(
-        api.GET('/api/catalog/products', {
-          params: {
-            query: {
-              ...(q ? { q } : {}),
-              ...(categoryId ? { categoryId } : {}),
-              ...(supplierId ? { supplierId } : {}),
-              ...(active === null ? {} : { active: active ? 'true' : 'false' }),
-              ...(pageParam ? { cursor: pageParam } : {}),
-            },
-          },
-        }),
+        api.GET('/api/catalog/products', { params: { query: productParams(filters, pageParam) } }),
       ),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
@@ -95,6 +104,10 @@ export const createSupplier = (body: Texts<Schemas['CreateSupplierRequest'], 'do
 export const updateSupplier = (id: string, body: Texts<Schemas['UpdateSupplierRequest'], 'document'>) => unwrap(api.PATCH('/api/catalog/suppliers/{id}', { params: { path: { id } }, body }));
 export const deleteSupplier = (id: string) => unwrap(api.DELETE('/api/catalog/suppliers/{id}', { params: { path: { id } } }));
 export const deleteProduct = (id: string) => unwrap(api.DELETE('/api/catalog/products/{id}', { params: { path: { id } } }));
+export type BulkKind = 'products' | 'suppliers' | 'categories';
+export type BulkResult = Schemas['CatalogBulkDeleteResult'];
+/** RN-166: até 100 por vez. */
+export const bulkDelete = (kind: BulkKind, ids: string[]): Promise<BulkResult> => unwrap(api.POST(`/api/catalog/${kind}/delete`, { body: { ids } }));
 export const createCategory = (body: Schemas['CreateCatalogCategoryRequest']) => unwrap(api.POST('/api/catalog/categories', { body }));
 export const updateCategory = (id: string, body: Schemas['UpdateCatalogCategoryRequest']) => unwrap(api.PATCH('/api/catalog/categories/{id}', { params: { path: { id } }, body }));
 export const createMarkupGroup = (body: Schemas['CreateMarkupGroupRequest']) => unwrap(api.POST('/api/catalog/markup-groups', { body }));
