@@ -71,6 +71,14 @@ class FakeCatalogRepository implements CatalogRepository {
     return remove(this.db.offers, (o) => (kind === 'supplier' ? o.supplierId : o.productId) === id);
   }
 
+  async lockCategoryForDelete(organizationId: string, id: string) {
+    const category = this.find(this.db.categories, organizationId, id);
+    const products = this.db.products.filter((p) => this.db.productCategories.get(p.id)?.includes(id)).length;
+    return category && { category, products, projects: this.db.projectsUsing.get(id) ?? 0 };
+  }
+  async deleteCategory(organizationId: string, id: string) {
+    this.db.categories.splice(0, this.db.categories.length, ...this.db.categories.filter((c) => c.organizationId !== organizationId || c.id !== id));
+  }
   async listCategories(organizationId: string) {
     return this.db.categories.filter((c) => c.organizationId === organizationId).sort((a, b) => a.sortOrder - b.sortOrder || byName(a, b));
   }

@@ -86,6 +86,9 @@ describe('catálogo (integração)', () => {
       ['POST', '/suppliers', { name: 'X' }],
       ['DELETE', `/suppliers/${supplier.id}`],
       ['DELETE', `/products/${product.id}`],
+      ['POST', '/suppliers/delete', { ids: [supplier.id] }],
+      ['POST', '/products/delete', { ids: [product.id] }],
+      ['POST', '/categories/delete', { ids: [infra.id] }],
       ['PATCH', `/suppliers/${supplier.id}`, { revision: 1, name: 'X' }],
       ['POST', '/categories', { name: 'X' }],
       ['PATCH', `/categories/${cftv.id}`, { revision: 1, name: 'X' }],
@@ -106,7 +109,7 @@ describe('catálogo (integração)', () => {
       expect(json<ErrorBody>(forbidden).error.code).toBe('FORBIDDEN');
       expect(json<ErrorBody>(await send({ jar: editor.jar, csrf: '' }, method, path, payload)).error.code, path).toBe('CSRF_INVALID');
     }
-    // RN-104: categoria e oferta não se excluem.
+    // Categoria só se exclui pelo lote, e oferta não se exclui (RN-104).
     for (const path of [`/categories/${cftv.id}`, `/offers/${offer.id}`]) {
       expect((await send(owner, 'DELETE', path)).statusCode, path).toBe(404);
     }
@@ -260,6 +263,42 @@ describe('catálogo (integração)', () => {
 
     const { rows } = await ctx.db.client.query<{ action: string }>(`select action from audit_log where entity_id = $1`, [offer.id]);
     expect(rows.map((r) => r.action).sort()).toEqual(['offer.created', 'offer.price_changed', 'offer.price_changed', 'offer.updated']);
+  });
+
+  it('exclusão em lote: leva os custos, deixa quem está em uso, ignora o que não existe e não alcança outra organização (RN-104, RN-166)', async () => {
+    const bulk = (session: Session, path: string, ids: string[]) => send(session, 'POST', `/${path}/delete`, { ids });
+    const project = (method: 'POST' | 'PUT', path: string, payload: Record<string, unknown>) =>
+      ctx.app.inject({ method, url: `/api/projects${path}`, cookies: owner.jar, headers: { origin: ORIGIN, 'x-csrf-token': owner.csrf }, payload });
+    const [main, side, empty] = [await create<Category>(editor, '/categories', { name: 'Lote principal' }), await create<Category>(editor, '/categories', { name: 'Lote secundária' }), await create<Category>(editor, '/categories', { name: 'Lote vazia' })];
+    const [used, free] = [await create<Item>(editor, '/suppliers', { name: 'Lote usado' }), await create<Item>(editor, '/suppliers', { name: 'Lote livre' })];
+    const products: Product[] = [];
+    for (const [n, supplier] of [used, free].entries()) {
+      const product = await newProduct({ name: `Lote ${n}`, primaryCategoryId: main.id, categoryIds: [main.id, side.id] });
+      await create(editor, `/products/${product.id}/offers`, { supplierId: supplier.id, supplierCode: `LOTE-${n}`, priceCents: 100 });
+      products.push(product);
+    }
+    const [inProject, loose] = products as [Product, Product];
+    const offer = json<Product>(await send(owner, 'GET', `/products/${inProject.id}`)).offers[0]!;
+    const customer = { customer: { name: 'Cliente Fictício' } };
+    const created = await project('POST', '', { name: 'Projeto do lote', ...customer });
+    expect(created.statusCode, created.body).toBe(201);
+    const { id, revision } = json<{ id: string; revision: number }>(created);
+    const saved = await project('PUT', `/${id}`, { revision, name: 'Projeto do lote', ...customer, items: [{ productId: inProject.id, supplierOfferId: offer.id, quantity: 1, unitPriceCents: 100, includedGold: true, includedPremium: true }] });
+    expect(saved.statusCode, saved.body).toBe(200);
+
+    for (const [path, ids] of [['products', [loose.id]], ['suppliers', [free.id]], ['categories', [empty.id]]] as const) {
+      expect(json(await bulk(second, path, [...ids])), path).toEqual({ deleted: 0, kept: [] });
+    }
+    for (const ids of [[], ['lixo'], Array.from({ length: 101 }, () => GHOST)]) expect((await bulk(editor, 'products', ids)).statusCode).toBe(400);
+
+    expect(json(await bulk(editor, 'categories', [side.id, empty.id, GHOST]))).toEqual({ deleted: 1, kept: [{ id: side.id, name: side.name, reason: 'has_products' }] });
+    expect(json(await bulk(editor, 'products', [inProject.id, loose.id, loose.id, GHOST]))).toEqual({ deleted: 1, kept: [{ id: inProject.id, name: 'Lote 0', reason: 'in_project' }] });
+    expect(json(await bulk(editor, 'suppliers', [used.id, free.id]))).toEqual({ deleted: 1, kept: [{ id: used.id, name: used.name, reason: 'in_project' }] });
+    expect(json<{ kept: { reason: string }[] }>(await bulk(editor, 'categories', [main.id])).kept).toMatchObject([{ reason: 'in_project' }]);
+    expect((await send(editor, 'GET', `/products/${loose.id}`)).statusCode).toBe(404);
+
+    const { rows } = await ctx.db.client.query<{ action: string }>('select action from audit_log where entity_id = any($1::text[]) and action like $2', [[loose.id, free.id, empty.id, inProject.id, used.id, side.id], '%.deleted']);
+    expect(rows.map((r) => r.action).sort()).toEqual(['category.deleted', 'product.deleted', 'supplier.deleted']);
   });
 
   it('isolamento: a organização B não lê nem altera nada da A, nem associa categoria ou fornecedor dela', async () => {

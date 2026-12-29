@@ -118,6 +118,10 @@ export interface CatalogRepository {
   /** Com as ofertas, o histórico de preços e, no fornecedor, as importações dele. Devolve quantas ofertas saíram. */
   deleteWithOffers(organizationId: string, target: DeleteTarget): Promise<number>;
 
+  /** Trava a categoria e conta quem a usa (RN-104), inclusive como categoria secundária. `null` = não existe. */
+  lockCategoryForDelete(organizationId: string, id: string): Promise<{ category: CategoryRecord; products: number; projects: number } | null>;
+  deleteCategory(organizationId: string, id: string): Promise<void>;
+
   /** Todas, ativas ou não, por `(sort_order, name, id)`. */
   listCategories(organizationId: string): Promise<CategoryRecord[]>;
   /** Uma criação de categoria por vez na organização, até o fim da transação: a contagem do teto (RN-108) vale. */
@@ -260,6 +264,19 @@ export class DrizzleCatalogRepository implements CatalogRepository {
       await this.db.delete(products).where(and(eq(products.organizationId, organizationId), eq(products.id, target.id)));
     }
     return removed.length;
+  }
+
+  async lockCategoryForDelete(organizationId: string, id: string) {
+    // `for update` espera quem estiver gravando um produto ou item com ela; quem vier depois é recusado pela FK.
+    const [category] = await this.db.select().from(categories).where(and(eq(categories.organizationId, organizationId), eq(categories.id, id))).for('update');
+    if (!category) return null;
+    const [inProducts] = await this.db.select({ total: count() }).from(productCategories).where(and(eq(productCategories.organizationId, organizationId), eq(productCategories.categoryId, id)));
+    const [inProjects] = await this.db.select({ total: countDistinct(projectItems.projectId) }).from(projectItems).where(and(eq(projectItems.organizationId, organizationId), eq(projectItems.categoryId, id)));
+    return { category, products: inProducts?.total ?? 0, projects: inProjects?.total ?? 0 };
+  }
+
+  async deleteCategory(organizationId: string, id: string) {
+    await this.db.delete(categories).where(and(eq(categories.organizationId, organizationId), eq(categories.id, id)));
   }
 
   private offersOf(organizationId: string, { kind, id }: DeleteTarget) {

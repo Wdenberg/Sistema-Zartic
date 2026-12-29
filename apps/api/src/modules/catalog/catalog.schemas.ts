@@ -52,6 +52,23 @@ const searchQuery = z.string().trim().max(120, tooLong(120)).optional();
 
 export const idParamsSchema = z.object({ id: z.uuid() });
 
+// ───────────────────────────── exclusão em lote ─────────────────────────────
+
+/** RN-166. */
+export const MAX_BULK_DELETE = 100;
+export const bulkDeleteBodySchema = z
+  .strictObject({ ids: z.array(z.uuid()).min(1, 'Marque ao menos um item.').max(MAX_BULK_DELETE, `Envie até ${MAX_BULK_DELETE} itens por vez.`) })
+  .meta({ id: 'CatalogBulkDeleteRequest' });
+export const bulkDeleteResultSchema = z
+  .object({
+    /** Quantos saíram. Id que não existe mais não conta nem dá erro. */
+    deleted: z.number().int(),
+    /** Os que ficaram, por estarem em uso (RN-104). */
+    kept: z.array(z.object({ id: z.uuid(), name: z.string(), reason: z.enum(['in_project', 'has_products']) })),
+  })
+  .meta({ id: 'CatalogBulkDeleteResult' });
+export type BulkDeleteResult = z.infer<typeof bulkDeleteResultSchema>;
+
 // ───────────────────────────── fornecedores ─────────────────────────────
 
 export const supplierSchema = z

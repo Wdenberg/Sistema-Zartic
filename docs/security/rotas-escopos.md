@@ -37,6 +37,7 @@
 | GET | `/api/catalog/categories` | Listar categorias | usuário | `catalog:view` | não | — | global por IP |
 | POST | `/api/catalog/categories` | Criar categoria | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | PATCH | `/api/catalog/categories/{id}` | Alterar, reordenar ou desativar categoria | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/catalog/categories/delete` | Excluir várias categorias | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/catalog/imports/{importId}/apply` | Aplicar importação | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP; 10/min por principal |
 | GET | `/api/catalog/imports/template` | Baixar modelo de planilha | usuário | `catalog:view` | não | — | global por IP |
 | GET | `/api/catalog/markup-groups` | Listar grupos de markup | usuário | `catalog:view` | não | — | global por IP |
@@ -53,12 +54,14 @@
 | PATCH | `/api/catalog/products/{id}` | Alterar ou desativar produto | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | DELETE | `/api/catalog/products/{id}` | Excluir produto | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/catalog/products/{id}/offers` | Cadastrar oferta de um fornecedor | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| POST | `/api/catalog/products/delete` | Excluir vários produtos | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/catalog/suppliers` | Listar fornecedores | usuário | `catalog:view` | não | — | global por IP |
 | POST | `/api/catalog/suppliers` | Cadastrar fornecedor | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | PATCH | `/api/catalog/suppliers/{id}` | Alterar ou desativar fornecedor | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | DELETE | `/api/catalog/suppliers/{id}` | Excluir fornecedor | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/catalog/suppliers/{id}/import-mapping` | Consultar a associação de colunas do fornecedor | usuário | `catalog:edit` | não | — | global por IP |
 | POST | `/api/catalog/suppliers/{id}/imports` | Pré-visualizar planilha de preços | usuário | `catalog:edit` | sim | 6 MiB | global por IP; 10/min por principal |
+| POST | `/api/catalog/suppliers/delete` | Excluir vários fornecedores | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/customers` | Listar clientes | usuário | qualquer um: `customers:view`, `reports:view` | não | — | global por IP |
 | POST | `/api/customers` | Cadastrar cliente manual | usuário | `customers:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/customers/import` | Importar clientes (CSV ou Auvo) | usuário | `customers:edit` | sim | 4 MiB | global por IP |

@@ -107,3 +107,40 @@ test('membro sem catalog:view: fora do menu, área sem permissão e 403 na API',
   expect((await page.request.get('/api/catalog/products')).status()).toBe(403);
   await context.close();
 });
+
+test('exclusão em lote: marca todos os da busca, exclui e diz qual ficou', async ({ browser }, testInfo) => {
+  const context = await browser.newContext();
+  const page = await newPage(context, testInfo);
+  await login(page, seed().owner);
+  const { items } = (await (await page.request.get('/api/catalog/categories')).json()) as { items: { id: string }[] };
+  const [category] = items;
+  const lote: { id: string }[] = [];
+  for (const n of [1, 2]) lote.push((await apiWrite(page, 'POST', '/api/catalog/categories', { name: `Lote E2E ${n}` })) as { id: string });
+  for (const n of [1, 2, 3]) await apiWrite(page, 'POST', '/api/catalog/products', { name: `Item lote E2E ${n}`, primaryCategoryId: n === 1 ? lote[0]!.id : category!.id, categoryIds: [n === 1 ? lote[0]!.id : category!.id] });
+
+  // A categoria com produto fica; a vazia sai.
+  await page.goto('/catalog/categorias');
+  for (const n of [1, 2]) await page.getByRole('checkbox', { name: `Marcar Lote E2E ${n}` }).check();
+  await page.getByRole('button', { name: 'Excluir marcadas' }).click();
+  await page.getByRole('button', { name: 'Excluir 2 categorias' }).click();
+  await expect(page.getByText('1 categoria excluída. Ficou 1, por estar em uso por produtos ou projetos: Lote E2E 1.')).toBeVisible();
+
+  await page.goto('/catalog');
+  await page.getByRole('searchbox').fill('item lote e2e');
+  await expect(page.locator('tbody tr')).toHaveCount(3);
+  await page.getByRole('checkbox', { name: /Marcar todos/ }).check();
+  await expect(page.getByText('3 marcados')).toBeVisible();
+  await testInfo.attach('lote', { body: await page.screenshot({ path: process.env.E2E_SHOT || undefined }), contentType: 'image/png' });
+  await page.getByRole('button', { name: 'Excluir marcados' }).click();
+  await page.getByRole('button', { name: 'Excluir 3 produtos' }).click();
+  await expect(page.getByText('3 produtos excluídos.')).toBeVisible();
+  await expect(page.getByText('Nenhum produto encontrado.')).toBeVisible();
+
+  // Sem o produto, a categoria já pode sair: a ordem das outras telas de teste não muda.
+  await page.goto('/catalog/categorias');
+  await page.getByRole('checkbox', { name: 'Marcar Lote E2E 1' }).check();
+  await page.getByRole('button', { name: 'Excluir marcadas' }).click();
+  await page.getByRole('button', { name: 'Excluir 1 categoria' }).click();
+  await expect(page.getByText('1 categoria excluída.')).toBeVisible();
+  await context.close();
+});
