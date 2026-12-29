@@ -1,15 +1,32 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, index, integer, jsonb, numeric, pgTable, primaryKey, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgTable, primaryKey, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { id, revision, timestamps, tstz } from './_columns.js';
 import { organizations, users } from './identity.js';
 
 /** Catálogo de produtos (docs/spec/catalogo-projetos.md, §5). Nada aqui é apagado, só desativado (RN-104), menos o grupo de markup. */
+
+/** Último código de fornecedor dado no ano (RN-139). Só cresce. */
+export const supplierCodeCounters = pgTable(
+  'supplier_code_counters',
+  {
+    organizationId: uuid().notNull(),
+    year: integer().notNull(),
+    lastSeq: integer().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: 'pk_supplier_code_counters', columns: [t.organizationId, t.year] }),
+    foreignKey({ name: 'fk_supplier_code_counters__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
+  ],
+);
 
 export const suppliers = pgTable(
   'suppliers',
   {
     id: id(),
     organizationId: uuid().notNull(),
+    /** Código `001/26`: sequência no ano do cadastro (RN-139). */
+    codeYear: integer().notNull(),
+    codeSeq: integer().notNull(),
     name: varchar({ length: 180 }).notNull(),
     /** CNPJ sem pontuação. */
     document: varchar({ length: 14 }),
@@ -21,6 +38,7 @@ export const suppliers = pgTable(
     primaryKey({ name: 'pk_suppliers', columns: [t.id] }),
     foreignKey({ name: 'fk_suppliers__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
     unique('uq_suppliers__organization_id_id').on(t.organizationId, t.id),
+    unique('uq_suppliers__organization_id_code_year_code_seq').on(t.organizationId, t.codeYear, t.codeSeq),
     uniqueIndex('uq_suppliers__organization_id_document').on(t.organizationId, t.document).where(sql`${t.document} is not null`),
     index('ix_suppliers__organization_id_name').on(t.organizationId, t.name),
   ],
@@ -48,7 +66,7 @@ export const categories = pgTable(
   ],
 );
 
-/** Markup padrão de um grupo de produtos (RN-137). É o único registro do catálogo que se apaga, e só sem produtos. */
+/** Markup padrão de um grupo de produtos (RN-137). Só se apaga sem produtos. */
 export const markupGroups = pgTable(
   'markup_groups',
   {
@@ -146,10 +164,13 @@ export const supplierOffers = pgTable(
     organizationId: uuid().notNull(),
     productId: uuid().notNull(),
     supplierId: uuid().notNull(),
-    supplierCode: varchar({ length: 80 }).notNull(),
+    /** Nulo quando o fornecedor não tem código: a tabela de preços geral não traz (RN-151). */
+    supplierCode: varchar({ length: 80 }),
     /** Texto decimal no código; centavos inteiros na API (`shared/money.ts`, RN-105). */
     price: numeric({ precision: 12, scale: 2 }).notNull(),
     priceUpdatedAt: tstz().notNull(),
+    /** Dia da cotação, se conhecido (RN-119). */
+    priceDate: date({ mode: 'string' }),
     active: boolean().notNull().default(true),
     revision: revision(),
     ...timestamps,
@@ -197,13 +218,39 @@ export const supplierImportMappings = pgTable(
   ],
 );
 
+/** Nome de fornecedor escrito na tabela geral → o que a pessoa escolheu para ele na última importação (RN-152). */
+export const supplierImportAliases = pgTable(
+  'supplier_import_aliases',
+  {
+    organizationId: uuid().notNull(),
+    /** Sem acento, em minúsculas e com um espaço entre as palavras. */
+    nameKey: varchar({ length: 180 }).notNull(),
+    /** Nulo: as linhas desse nome são ignoradas. */
+    supplierId: uuid(),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ name: 'pk_supplier_import_aliases', columns: [t.organizationId, t.nameKey] }),
+    foreignKey({ name: 'fk_supplier_import_aliases__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
+    foreignKey({
+      name: 'fk_supplier_import_aliases__organization_id_supplier_id',
+      columns: [t.organizationId, t.supplierId],
+      foreignColumns: [suppliers.organizationId, suppliers.id],
+    }).onDelete('cascade'),
+    index('ix_supplier_import_aliases__organization_id_supplier_id').on(t.organizationId, t.supplierId),
+  ],
+);
+
 /** Importação de planilha: a pré-visualização e, depois, o registro do que foi aplicado (RN-113, RN-116). */
 export const catalogImports = pgTable(
   'catalog_imports',
   {
     id: id(),
     organizationId: uuid().notNull(),
-    supplierId: uuid().notNull(),
+    /** Planilha de um fornecedor (RF-107) ou tabela geral, com vários (RF-111). */
+    kind: varchar({ length: 16 }).$type<'supplier' | 'price_table'>().notNull().default('supplier'),
+    /** Nulo na tabela geral. */
+    supplierId: uuid(),
     status: varchar({ length: 16 }).$type<'previewed' | 'applied' | 'expired'>().notNull().default('previewed'),
     fileName: varchar({ length: 180 }).notNull(),
     /** Linhas classificadas e a associação usada. Apagado quando a importação é aplicada ou expira. */
@@ -235,13 +282,14 @@ export const catalogImports = pgTable(
     index('ix_catalog_imports__organization_id_created_at').on(t.organizationId, t.createdAt),
     index('ix_catalog_imports__organization_id_supplier_id').on(t.organizationId, t.supplierId),
     index('ix_catalog_imports__organization_id_created_by').on(t.organizationId, t.createdBy),
+    check('ck_catalog_imports__kind', sql`${t.kind} in ('supplier','price_table') and (${t.kind} = 'supplier') = (${t.supplierId} is not null)`),
     check('ck_catalog_imports__status', sql`${t.status} in ('previewed','applied','expired')`),
     check('ck_catalog_imports__preview', sql`(${t.status} = 'previewed') = (${t.preview} is not null)`),
     check('ck_catalog_imports__applied_at', sql`(${t.status} = 'applied') = (${t.appliedAt} is not null)`),
   ],
 );
 
-/** Toda mudança de preço, manual ou por importação (RN-106). Só recebe inserções. */
+/** Toda mudança de preço, manual ou por importação (RN-106). Só recebe inserções, e sai com a oferta (RN-104). */
 export const offerPriceHistory = pgTable(
   'offer_price_history',
   {

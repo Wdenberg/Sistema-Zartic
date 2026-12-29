@@ -8,7 +8,7 @@ import { RecordFormDialog, useRecordForm } from './RecordForm.tsx';
 const draftOf = (s: Supplier) => ({ name: s.name, document: s.document ? formatCnpj(s.document) : '', active: s.active });
 const EMPTY = { name: '', document: '', active: true };
 
-/** Não há rota de um fornecedor só: relê a lista. Fornecedor nunca é apagado (RN-104). */
+/** Não há rota de um fornecedor só: relê a lista. */
 async function current(id: string): Promise<Supplier> {
   const found = (await listSuppliers()).find((supplier) => supplier.id === id);
   if (!found) throw new Error('Fornecedor ausente na lista.');
@@ -16,7 +16,7 @@ async function current(id: string): Promise<Supplier> {
 }
 
 /** RF-101. A API confere os dígitos do CNPJ e a repetição dele. */
-export function SupplierFormDialog({ supplier, onClose, onSaved }: { supplier: Supplier | null; onClose: () => void; onSaved: (supplier: Supplier) => void }) {
+export function SupplierFormDialog({ supplier, onDelete, onClose, onSaved }: { supplier: Supplier | null; onDelete: () => void; onClose: () => void; onSaved: (supplier: Supplier) => void }) {
   const id = useId();
   const form = useRecordForm({
     record: supplier,
@@ -29,7 +29,7 @@ export function SupplierFormDialog({ supplier, onClose, onSaved }: { supplier: S
   });
   const { draft, set, errors } = form;
   return (
-    <RecordFormDialog form={form.state} title={supplier ? 'Editar fornecedor' : 'Novo fornecedor'} submitLabel="Salvar fornecedor" onClose={onClose}>
+    <RecordFormDialog form={form.state} title={supplier ? 'Editar fornecedor' : 'Novo fornecedor'} subtitle={supplier ? `Código ${supplier.code}` : 'O código é gerado ao salvar, em sequência no ano.'} submitLabel="Salvar fornecedor" onClose={onClose}>
       <div className="form-grid">
         <Field id={`${id}-name`} label="Nome do fornecedor" error={errors.name} full required>
           {(props) => <input {...props} maxLength={180} autoComplete="off" value={draft.name} onChange={(event) => set({ name: event.target.value })} />}
@@ -38,7 +38,17 @@ export function SupplierFormDialog({ supplier, onClose, onSaved }: { supplier: S
           {(props) => <input {...props} maxLength={20} autoComplete="off" value={draft.document} onChange={(event) => set({ document: event.target.value })} />}
         </Field>
       </div>
-      {supplier && <CheckField label="Ativo. Desativado, ele não aparece em projetos novos." checked={draft.active} onChange={(active) => set({ active })} />}
+      {supplier && (
+        <>
+          <CheckField label="Ativo. Desativado, ele não aparece em projetos novos." checked={draft.active} onChange={(active) => set({ active })} />
+          <p className="catalog-delete">
+            Cadastrou por engano?{' '}
+            <button type="button" className="link-button" onClick={onDelete}>
+              Excluir fornecedor
+            </button>
+          </p>
+        </>
+      )}
     </RecordFormDialog>
   );
 }

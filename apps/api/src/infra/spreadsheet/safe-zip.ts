@@ -87,7 +87,7 @@ async function extract(zip: Buffer, entry: ZipEntry): Promise<Buffer> {
 }
 
 /** Zip sem compressão, com o que a leitura de planilha precisa. */
-function pack(files: { name: string; data: Buffer }[]): Buffer {
+export function pack(files: { name: string; data: Buffer }[]): Buffer {
   const parts: Buffer[] = [];
   const index: Buffer[] = [];
   let offset = 0;
@@ -124,6 +124,11 @@ function pack(files: { name: string; data: Buffer }[]): Buffer {
 
 /** Confere os limites e devolve um `.xlsx` limpo. `not_zip` também para zip que não é planilha (ex.: `.docx`). */
 export async function sanitizeXlsx(bytes: Uint8Array): Promise<Buffer> {
+  return pack(await extractXlsx(bytes));
+}
+
+/** Os XML da planilha, já conferidos e descompactados. */
+export async function extractXlsx(bytes: Uint8Array): Promise<{ name: string; data: Buffer }[]> {
   const zip = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const entries = readIndex(zip);
   if (!entries.some((e) => e.name === 'xl/workbook.xml')) throw new UnsafeZipError('not_zip');
@@ -131,5 +136,5 @@ export async function sanitizeXlsx(bytes: Uint8Array): Promise<Buffer> {
   for (const entry of entries) {
     if (/^xl\/.*\.(xml|rels)$/.test(entry.name)) files.push({ name: entry.name, data: await extract(zip, entry) });
   }
-  return pack(files);
+  return files;
 }

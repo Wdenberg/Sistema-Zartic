@@ -1,23 +1,27 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { PageHead } from '../../../components/PageHead.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../../components/States.tsx';
 import { formatDateTime } from '../../../lib/format.ts';
 import { formatBrl } from '../../../lib/money.ts';
-import { categoriesQuery, productQuery, suppliersQuery, type Offer } from '../api.ts';
+import { isOldCost } from '../catalog.ts';
+import { ConfirmDialog } from '../../projects/components/parts.tsx';
+import { catalogKeys, categoriesQuery, deleteProduct, productQuery, suppliersQuery, type Offer } from '../api.ts';
 import { OfferFormDialog } from '../components/OfferFormDialog.tsx';
 import { ActiveChip, CatalogTable, Flash } from '../components/parts.tsx';
 import { PriceHistoryDialog } from '../components/PriceHistoryDialog.tsx';
 import { ProductFormDialog } from '../components/ProductFormDialog.tsx';
 
-type Open = { kind: 'product' } | { kind: 'offer'; offer: Offer | null } | { kind: 'history'; offer: Offer };
+type Open = { kind: 'product' | 'delete' } | { kind: 'offer'; offer: Offer | null } | { kind: 'history'; offer: Offer };
 
 /** Um produto, com as ofertas de cada fornecedor (RF-104 a RF-106). */
 export function ProductPage({ canEdit }: { canEdit: boolean }) {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const from = useLocation().state as { search?: string; created?: boolean } | null;
   const product = useQuery(productQuery(id));
   const categories = useQuery(categoriesQuery());
@@ -65,7 +69,7 @@ export function ProductPage({ canEdit }: { canEdit: boolean }) {
       <PageHead
         eyebrow="CATÁLOGO"
         title={data.name}
-        subtitle={data.active ? 'Dados do produto e o preço em cada fornecedor.' : 'Produto desativado: não aparece em projetos novos.'}
+        subtitle={data.active ? 'Dados do produto e o custo em cada fornecedor.' : 'Produto desativado: não aparece em projetos novos.'}
         actions={
           canEdit && (
             <>
@@ -96,18 +100,22 @@ export function ProductPage({ canEdit }: { canEdit: boolean }) {
       {data.offers.length === 0 ? (
         <EmptyState title="Nenhum fornecedor ainda.">{canEdit ? 'Use “Nova oferta” para incluir o preço de um fornecedor.' : 'Este produto ainda não tem preço.'}</EmptyState>
       ) : (
-        <CatalogTable caption="Ofertas" head={['Fornecedor', 'Código', 'Preço', 'Preço desde', 'Situação', <span className="sr-only">Ações</span>]}>
+        <CatalogTable caption="Ofertas" head={['Código', 'Fornecedor', 'Custo', 'Cotação', 'Situação', <span className="sr-only">Ações</span>]}>
           {data.offers.map((offer) => (
             <tr key={offer.id}>
+              <td>{suppliers.data?.find((s) => s.id === offer.supplierId)?.code ?? '—'}</td>
               <td>
                 <strong>{offer.supplierName}</strong>
                 {inactiveSupplier(offer) && <small>Fornecedor desativado</small>}
               </td>
-              <td>{offer.supplierCode}</td>
               <td>
                 <strong>{formatBrl(offer.priceCents)}</strong>
               </td>
-              <td>{formatDateTime(offer.priceUpdatedAt)}</td>
+              <td>
+                {offer.priceDate ? offer.priceDate.split('-').reverse().join('/') : 'Sem data'}
+                <small>Gravado em {formatDateTime(offer.priceUpdatedAt)}</small>
+                {isOldCost(offer) && <span className="chip yellow">Custo antigo</span>}
+              </td>
               <td>
                 <ActiveChip active={offer.active} feminine />
               </td>
@@ -129,7 +137,24 @@ export function ProductPage({ canEdit }: { canEdit: boolean }) {
       )}
 
       {open?.kind === 'product' && (
-        <ProductFormDialog product={data} categories={categories.data ?? []} onClose={() => setOpen(null)} onSaved={() => saved('Produto salvo.')} />
+        <ProductFormDialog product={data} categories={categories.data ?? []} onDelete={() => setOpen({ kind: 'delete' })} onClose={() => setOpen(null)} onSaved={() => saved('Produto salvo.')} />
+      )}
+      {open?.kind === 'delete' && (
+        <ConfirmDialog
+          title={`Excluir o produto ${data.name}?`}
+          confirmLabel="Excluir produto"
+          danger
+          action={() => deleteProduct(id)}
+          onDone={() => {
+            void navigate(`/catalog${from?.search ?? ''}`, { replace: true, state: { deleted: data.name } });
+            // Este produto não existe mais: só o resto do Catálogo é relido.
+            void queryClient.invalidateQueries({ queryKey: catalogKeys.all, predicate: ({ queryKey }) => !queryKey.includes(id) });
+          }}
+          onClose={() => setOpen(null)}
+        >
+          {data.offers.length > 0 && 'Os custos dele em todos os fornecedores e o histórico também serão excluídos. '}
+          Não dá para desfazer. Um produto que já está em algum projeto não pode ser excluído, só desativado.
+        </ConfirmDialog>
       )}
       {open?.kind === 'offer' && (
         <OfferFormDialog product={data} offer={open.offer} suppliers={suppliers.data ?? []} onClose={() => setOpen(null)} onSaved={(offer) => saved(`Oferta de ${offer.supplierName} salva.`)} />

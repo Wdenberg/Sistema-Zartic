@@ -2010,7 +2010,95 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Excluir fornecedor
+         * @description Com os custos e o histórico de preços dele; os produtos ficam. Recusado (422) se estiver em algum projeto: nesse caso, desative.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         /**
@@ -2774,6 +2862,283 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/catalog/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar produto com as ofertas
+         * @description **Escopos exigidos (todos):** `catalog:view`
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Product"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Excluir produto
+         * @description Com os custos e o histórico de preços dele. Recusado (422) se estiver em algum projeto: nesse caso, desative.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Alterar ou desativar produto
+         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só os campos enviados mudam; `active: false` desativa (nada é apagado). `categoryIds` substitui a lista, e a categoria principal precisa continuar nela (400). Categoria inexistente → 400.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateProductRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Product"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/catalog/products": {
         parameters: {
             query?: never;
@@ -2948,195 +3313,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/catalog/products/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Consultar produto com as ofertas
-         * @description **Escopos exigidos (todos):** `catalog:view`
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Product"];
-                    };
-                };
-                /** @description Default Response */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Default Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Default Response */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Default Response */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Default Response */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Default Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Alterar ou desativar produto
-         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só os campos enviados mudam; `active: false` desativa (nada é apagado). `categoryIds` substitui a lista, e a categoria principal precisa continuar nela (400). Categoria inexistente → 400.
-         *
-         *     **Escopos exigidos (todos):** `catalog:edit`
-         */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["UpdateProductRequestInput"];
-                };
-            };
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Product"];
-                    };
-                };
-                /** @description Default Response */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Default Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Default Response */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Default Response */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Default Response */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Default Response */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Default Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-            };
-        };
         trace?: never;
     };
     "/api/catalog/products/{id}/offers": {
@@ -3843,6 +4019,238 @@ export interface paths {
                 };
                 /** @description Default Response */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/price-table-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pré-visualizar tabela de preços geral
+         * @description Tabela com vários fornecedores. Corpo `multipart/form-data` com a planilha no campo `file` (`.xlsx`, até 5 MB e 5.000 linhas) e, opcionais, `sheet` (nome da aba) e `mapping` em JSON: `{ "columns": { "name": "Título", "cost": "…", "supplier": "…", "date"?, "note"?, "type"?, "sale"? }, "headerLine"? }`. Sem eles, sugere a aba com mais itens e detecta as colunas; se faltar coluna obrigatória, responde com `importId` nulo e `missingFields`. O catálogo não muda. A pré-visualização vale 8 horas. Limite de 10 por minuto por usuário.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PriceTablePreview"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/price-table-imports/{importId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aplicar tabela de preços geral
+         * @description Tudo ou nada. Exige uma decisão para cada fornecedor e, para os produtos novos, a categoria (por trecho ou tipo) e o markup de cada conjunto. Categoria e markup de produto existente não mudam, e ofertas fora da planilha são mantidas. 409 se a pré-visualização expirou, já foi aplicada, ou se o catálogo mudou. Limite de 10 por minuto por usuário.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    importId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApplyPriceTableRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PriceTableResult"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -10356,8 +10764,10 @@ export interface components {
         SupplierInput: {
             /** Format: uuid */
             id: string;
+            code: string;
             name: string;
             document: string | null;
+            offersCount: number;
             active: boolean;
             revision: number;
             /** Format: date-time */
@@ -10443,10 +10853,11 @@ export interface components {
             /** Format: uuid */
             supplierId: string;
             supplierName: string;
-            supplierCode: string;
+            supplierCode: string | null;
             priceCents: number;
             /** Format: date-time */
             priceUpdatedAt: string;
+            priceDate: string | null;
             active: boolean;
             revision: number;
             /** Format: date-time */
@@ -10457,15 +10868,17 @@ export interface components {
         CreateOfferRequestInput: {
             /** Format: uuid */
             supplierId: string;
-            supplierCode: string;
+            supplierCode?: string | null;
             priceCents: number;
+            priceDate?: string | null;
             /** @default true */
             active: boolean;
         };
         UpdateOfferRequestInput: {
             revision: number;
-            supplierCode?: string;
+            supplierCode?: string | null;
             priceCents?: number;
+            priceDate?: string | null;
             active?: boolean;
         };
         OfferPriceChangeInput: {
@@ -10608,7 +11021,7 @@ export interface components {
                 /** Format: uuid */
                 productId: string;
                 productName: string;
-                supplierCode: string;
+                supplierCode: string | null;
                 priceCents: number;
             }[];
         };
@@ -10633,6 +11046,140 @@ export interface components {
             pricesChanged: number;
             offersReactivated: number;
             offersDeactivated: number;
+            unchanged: number;
+            skipped: number;
+            errors: number;
+        };
+        PriceTableRowInput: {
+            line: number;
+            /** @enum {string} */
+            status: "new_product" | "new_offer" | "price_changed" | "unchanged" | "older_quote" | "duplicate" | "excluded" | "error";
+            reason: string | null;
+            name: string;
+            supplier: string;
+            costCents: number | null;
+            date: string | null;
+            note: string | null;
+            type: string | null;
+            markupKey: string | null;
+            ownMarkupMillis: number | null;
+            productId: string | null;
+            productName: string | null;
+            oldPriceCents: number | null;
+            suggestions: {
+                /** Format: uuid */
+                productId: string;
+                name: string;
+                brand: string | null;
+            }[];
+            warnings: string[];
+        };
+        PriceTablePreviewInput: {
+            importId: string | null;
+            expiresAt: string | null;
+            fileName: string;
+            sheets: string[];
+            sheet: string;
+            headerLine: number;
+            detectedColumns: string[];
+            columnSamples: string[][];
+            mapping: {
+                name?: string;
+                cost?: string;
+                supplier?: string;
+                date?: string;
+                note?: string;
+                type?: string;
+                sale?: string;
+            };
+            missingFields: ("name" | "cost" | "supplier")[];
+            summary: {
+                total: number;
+                newProducts: number;
+                newOffers: number;
+                priceChanged: number;
+                unchanged: number;
+                olderQuotes: number;
+                duplicates: number;
+                excluded: number;
+                errors: number;
+            };
+            suppliers: {
+                key: string;
+                name: string;
+                rows: number;
+                supplierId: string | null;
+                ignored: boolean;
+                similar: {
+                    supplierId: string | null;
+                    key: string | null;
+                    name: string;
+                }[];
+            }[];
+            sections: {
+                line: number;
+                title: string;
+                rows: number;
+            }[];
+            types: {
+                type: string;
+                rows: number;
+            }[];
+            markups: {
+                key: string;
+                rows: number;
+                markupMillis: number | null;
+                examples: string[];
+            }[];
+            rows: components["schemas"]["PriceTableRowInput"][];
+        };
+        ApplyPriceTableRequestInput: {
+            suppliers: {
+                key: string;
+                /** @enum {string} */
+                action: "link" | "create" | "skip";
+                /** Format: uuid */
+                supplierId?: string;
+                name?: string;
+            }[];
+            sections: {
+                line: number;
+                category: {
+                    /** Format: uuid */
+                    categoryId: string;
+                } | {
+                    name: string;
+                };
+            }[];
+            types: {
+                type: string;
+                category: {
+                    /** Format: uuid */
+                    categoryId: string;
+                } | {
+                    name: string;
+                };
+            }[];
+            markups: {
+                key: string;
+                /** Format: uuid */
+                markupGroupId?: string;
+                markupMillis?: number;
+            }[];
+            rows: {
+                line: number;
+                /** @enum {string} */
+                action: "link" | "skip";
+                /** Format: uuid */
+                productId?: string;
+            }[];
+        };
+        PriceTableResultInput: {
+            suppliersCreated: number;
+            categoriesCreated: number;
+            productsCreated: number;
+            offersCreated: number;
+            pricesChanged: number;
             unchanged: number;
             skipped: number;
             errors: number;
@@ -11078,7 +11625,7 @@ export interface components {
             /** Format: uuid */
             supplierId: string;
             supplierName: string;
-            supplierCode: string;
+            supplierCode: string | null;
             quantity: number;
             unitCostCents: number;
             markupMillis: number;
@@ -11198,7 +11745,7 @@ export interface components {
                     /** Format: uuid */
                     supplierId: string;
                     supplierName: string;
-                    supplierCode: string;
+                    supplierCode: string | null;
                     priceCents: number;
                 }[];
             }[];
@@ -12135,8 +12682,10 @@ export interface components {
         Supplier: {
             /** Format: uuid */
             id: string;
+            code: string;
             name: string;
             document: string | null;
+            offersCount: number;
             active: boolean;
             revision: number;
             /** Format: date-time */
@@ -12222,10 +12771,11 @@ export interface components {
             /** Format: uuid */
             supplierId: string;
             supplierName: string;
-            supplierCode: string;
+            supplierCode: string | null;
             priceCents: number;
             /** Format: date-time */
             priceUpdatedAt: string;
+            priceDate: string | null;
             active: boolean;
             revision: number;
             /** Format: date-time */
@@ -12236,15 +12786,17 @@ export interface components {
         CreateOfferRequest: {
             /** Format: uuid */
             supplierId: string;
-            supplierCode: string;
+            supplierCode?: unknown;
             priceCents: number;
+            priceDate?: string | null;
             /** @default true */
             active: boolean;
         };
         UpdateOfferRequest: {
             revision: number;
-            supplierCode?: string;
+            supplierCode?: unknown;
             priceCents?: number;
+            priceDate?: string | null;
             active?: boolean;
         };
         OfferPriceChange: {
@@ -12387,7 +12939,7 @@ export interface components {
                 /** Format: uuid */
                 productId: string;
                 productName: string;
-                supplierCode: string;
+                supplierCode: string | null;
                 priceCents: number;
             }[];
         };
@@ -12412,6 +12964,140 @@ export interface components {
             pricesChanged: number;
             offersReactivated: number;
             offersDeactivated: number;
+            unchanged: number;
+            skipped: number;
+            errors: number;
+        };
+        PriceTableRow: {
+            line: number;
+            /** @enum {string} */
+            status: "new_product" | "new_offer" | "price_changed" | "unchanged" | "older_quote" | "duplicate" | "excluded" | "error";
+            reason: string | null;
+            name: string;
+            supplier: string;
+            costCents: number | null;
+            date: string | null;
+            note: string | null;
+            type: string | null;
+            markupKey: string | null;
+            ownMarkupMillis: number | null;
+            productId: string | null;
+            productName: string | null;
+            oldPriceCents: number | null;
+            suggestions: {
+                /** Format: uuid */
+                productId: string;
+                name: string;
+                brand: string | null;
+            }[];
+            warnings: string[];
+        };
+        PriceTablePreview: {
+            importId: string | null;
+            expiresAt: string | null;
+            fileName: string;
+            sheets: string[];
+            sheet: string;
+            headerLine: number;
+            detectedColumns: string[];
+            columnSamples: string[][];
+            mapping: {
+                name?: string;
+                cost?: string;
+                supplier?: string;
+                date?: string;
+                note?: string;
+                type?: string;
+                sale?: string;
+            };
+            missingFields: ("name" | "cost" | "supplier")[];
+            summary: {
+                total: number;
+                newProducts: number;
+                newOffers: number;
+                priceChanged: number;
+                unchanged: number;
+                olderQuotes: number;
+                duplicates: number;
+                excluded: number;
+                errors: number;
+            };
+            suppliers: {
+                key: string;
+                name: string;
+                rows: number;
+                supplierId: string | null;
+                ignored: boolean;
+                similar: {
+                    supplierId: string | null;
+                    key: string | null;
+                    name: string;
+                }[];
+            }[];
+            sections: {
+                line: number;
+                title: string;
+                rows: number;
+            }[];
+            types: {
+                type: string;
+                rows: number;
+            }[];
+            markups: {
+                key: string;
+                rows: number;
+                markupMillis: number | null;
+                examples: string[];
+            }[];
+            rows: components["schemas"]["PriceTableRow"][];
+        };
+        ApplyPriceTableRequest: {
+            suppliers: {
+                key: string;
+                /** @enum {string} */
+                action: "link" | "create" | "skip";
+                /** Format: uuid */
+                supplierId?: string;
+                name?: string;
+            }[];
+            sections: {
+                line: number;
+                category: {
+                    /** Format: uuid */
+                    categoryId: string;
+                } | {
+                    name: string;
+                };
+            }[];
+            types: {
+                type: string;
+                category: {
+                    /** Format: uuid */
+                    categoryId: string;
+                } | {
+                    name: string;
+                };
+            }[];
+            markups: {
+                key: string;
+                /** Format: uuid */
+                markupGroupId?: string;
+                markupMillis?: number;
+            }[];
+            rows: {
+                line: number;
+                /** @enum {string} */
+                action: "link" | "skip";
+                /** Format: uuid */
+                productId?: string;
+            }[];
+        };
+        PriceTableResult: {
+            suppliersCreated: number;
+            categoriesCreated: number;
+            productsCreated: number;
+            offersCreated: number;
+            pricesChanged: number;
             unchanged: number;
             skipped: number;
             errors: number;
@@ -12857,7 +13543,7 @@ export interface components {
             /** Format: uuid */
             supplierId: string;
             supplierName: string;
-            supplierCode: string;
+            supplierCode: string | null;
             quantity: number;
             unitCostCents: number;
             markupMillis: number;
@@ -12977,7 +13663,7 @@ export interface components {
                     /** Format: uuid */
                     supplierId: string;
                     supplierName: string;
-                    supplierCode: string;
+                    supplierCode: string | null;
                     priceCents: number;
                 }[];
             }[];

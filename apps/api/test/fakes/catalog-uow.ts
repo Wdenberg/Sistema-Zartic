@@ -4,6 +4,7 @@ import type {
   CatalogTxScope,
   CatalogUnitOfWork,
   CategoryRecord,
+  DeleteTarget,
   ListProductsFilter,
   ListSuppliersFilter,
   MarkupGroupRecord,
@@ -47,10 +48,27 @@ class FakeCatalogRepository implements CatalogRepository {
     return this.find(this.db.suppliers, organizationId, id);
   }
   async insertSupplier(row: Parameters<CatalogRepository['insertSupplier']>[0]) {
-    return this.create(this.db.suppliers, row as never) as SupplierRecord;
+    const codeSeq = this.db.suppliers.filter((s) => s.organizationId === row.organizationId && s.codeYear === row.codeYear).length + 1;
+    return this.create(this.db.suppliers, { ...row, codeSeq } as never) as SupplierRecord;
   }
   async updateSupplier(organizationId: string, id: string, revision: number, patch: Partial<SupplierRecord>, at: Date) {
     return this.patch(this.db.suppliers, organizationId, id, revision, patch, at);
+  }
+
+  async countSupplierOffers(organizationId: string, supplierIds: string[]) {
+    return new Map(supplierIds.map((id) => [id, this.db.offers.filter((o) => o.organizationId === organizationId && o.supplierId === id).length]));
+  }
+  async lockForDelete(_organizationId: string, { id }: DeleteTarget) {
+    return { projects: this.db.projectsUsing.get(id) ?? 0 };
+  }
+  async deleteWithOffers(_organizationId: string, { kind, id }: DeleteTarget) {
+    const remove = <T>(rows: T[], gone: (row: T) => boolean) => {
+      const kept = rows.filter((row) => !gone(row));
+      return rows.splice(0, rows.length, ...kept).length - kept.length;
+    };
+    if (kind === 'supplier') remove(this.db.suppliers, (s) => s.id === id);
+    else remove(this.db.products, (p) => p.id === id);
+    return remove(this.db.offers, (o) => (kind === 'supplier' ? o.supplierId : o.productId) === id);
   }
 
   async listCategories(organizationId: string) {
@@ -137,6 +155,8 @@ export class FakeCatalogUnitOfWork implements CatalogUnitOfWork {
   readonly productCategories = new Map<string, string[]>();
   readonly offers: StoredOffer[] = [];
   readonly priceChanges: NewPriceChange[] = [];
+  /** Projetos que usam o produto ou o fornecedor. */
+  readonly projectsUsing = new Map<string, number>();
   readonly audit: { actor: AuditActor; entry: AuditEntry }[] = [];
   readonly repo: CatalogRepository = new FakeCatalogRepository(this);
 

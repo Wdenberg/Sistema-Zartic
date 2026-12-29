@@ -165,6 +165,42 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
   );
 
   app.delete(
+    '/suppliers/:id',
+    {
+      config: edit,
+      schema: {
+        tags,
+        summary: 'Excluir fornecedor',
+        description: 'Com os custos e o histórico de preços dele; os produtos ficam. Recusado (422) se estiver em algum projeto: nesse caso, desative.',
+        params: idParamsSchema,
+        response: { 204: z.null(), 404: errorResponseSchema, 422: errorResponseSchema, ...stdErrors },
+      },
+    },
+    async (request, reply) => {
+      await catalog.deleteSupplier(requireUser(request), request.params.id);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.delete(
+    '/products/:id',
+    {
+      config: edit,
+      schema: {
+        tags,
+        summary: 'Excluir produto',
+        description: 'Com os custos e o histórico de preços dele. Recusado (422) se estiver em algum projeto: nesse caso, desative.',
+        params: idParamsSchema,
+        response: { 204: z.null(), 404: errorResponseSchema, 422: errorResponseSchema, ...stdErrors },
+      },
+    },
+    async (request, reply) => {
+      await catalog.deleteProduct(requireUser(request), request.params.id);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.delete(
     '/markup-groups/:id',
     {
       config: edit,

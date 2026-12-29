@@ -4,10 +4,10 @@ import { Dialog } from '../../../components/Dialog.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { EmptyState, ErrorState, LoadingState, LoadMore } from '../../../components/States.tsx';
 import { useDebouncedValue } from '../../../lib/use-debounced-value.ts';
-import { productsQuery, type ImportRow, type Product } from '../api.ts';
+import { productsQuery, type Product } from '../api.ts';
 
 /** Procura no catálogo o produto de uma linha sem correspondência. Um produto só tem uma oferta por fornecedor (RN-101). */
-export function ProductPickerDialog({ row, supplierId, onClose, onPick }: { row: ImportRow; supplierId: string; onClose: () => void; onPick: (product: Product) => void }) {
+export function ProductPickerDialog({ row, supplierId, onClose, onPick }: { row: { line: number; name: string }; supplierId: string | null; onClose: () => void; onPick: (product: Product) => void }) {
   const searchId = useId();
   const [search, setSearch] = useState('');
   const q = useDebouncedValue(search.trim());

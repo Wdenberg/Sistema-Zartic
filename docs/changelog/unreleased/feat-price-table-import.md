@@ -1,0 +1,4 @@
+- Importação da tabela de preços geral (`docs/spec/catalogo-projetos.md` §4.6, RF-111, RN-150 a RN-159): lê as abas do `.xlsx`, reconhece colunas sem título pelo conteúdo, separa fornecedores, trechos e conjuntos de markup, e aplica tudo numa transação. A tela fica em `/catalog/importar-tabela`; a planilha de um fornecedor só continua em `/catalog/importar`.
+- Oferta (RF-110): ganha a data da cotação (`priceDate`, RN-119), e o código do produto no fornecedor passa a ser opcional (RN-151). As telas dizem "Custo" e destacam o custo antigo ou sem data. Migration `0018`.
+- Fornecedor: código automático por ano, como `001/26` (RN-139). A migration `0019` numera os já cadastrados.
+- Produto e fornecedor podem ser excluídos quando não estão em nenhum projeto (RN-104), com os custos e o histórico deles.

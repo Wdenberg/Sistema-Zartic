@@ -45,14 +45,18 @@
 | DELETE | `/api/catalog/markup-groups/{id}` | Apagar grupo de markup | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | PATCH | `/api/catalog/offers/{id}` | Alterar preço, código ou situação da oferta | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/catalog/offers/{id}/price-history` | Histórico de preços da oferta | usuário | `catalog:view` | não | — | global por IP |
+| POST | `/api/catalog/price-table-imports` | Pré-visualizar tabela de preços geral | usuário | `catalog:edit` | sim | 6 MiB | global por IP; 10/min por principal |
+| POST | `/api/catalog/price-table-imports/{importId}/apply` | Aplicar tabela de preços geral | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP; 10/min por principal |
 | GET | `/api/catalog/products` | Listar produtos com as ofertas | usuário | `catalog:view` | não | — | global por IP |
 | POST | `/api/catalog/products` | Cadastrar produto | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/catalog/products/{id}` | Consultar produto com as ofertas | usuário | `catalog:view` | não | — | global por IP |
 | PATCH | `/api/catalog/products/{id}` | Alterar ou desativar produto | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| DELETE | `/api/catalog/products/{id}` | Excluir produto | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/catalog/products/{id}/offers` | Cadastrar oferta de um fornecedor | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/catalog/suppliers` | Listar fornecedores | usuário | `catalog:view` | não | — | global por IP |
 | POST | `/api/catalog/suppliers` | Cadastrar fornecedor | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | PATCH | `/api/catalog/suppliers/{id}` | Alterar ou desativar fornecedor | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| DELETE | `/api/catalog/suppliers/{id}` | Excluir fornecedor | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/catalog/suppliers/{id}/import-mapping` | Consultar a associação de colunas do fornecedor | usuário | `catalog:edit` | não | — | global por IP |
 | POST | `/api/catalog/suppliers/{id}/imports` | Pré-visualizar planilha de preços | usuário | `catalog:edit` | sim | 6 MiB | global por IP; 10/min por principal |
 | GET | `/api/customers` | Listar clientes | usuário | qualquer um: `customers:view`, `reports:view` | não | — | global por IP |

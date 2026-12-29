@@ -18,7 +18,7 @@ export interface OfferSource {
   categorySort: number;
   supplierId: string;
   supplierName: string;
-  supplierCode: string;
+  supplierCode: string | null;
   /** O custo: a venda é ele × markup (RN-134). */
   priceCents: number;
   /** Do produto, ou do grupo dele, ou 1,0 (RN-138). */
@@ -37,7 +37,7 @@ export interface ItemValues {
   categoryName: string;
   categorySort: number;
   supplierName: string;
-  supplierCode: string;
+  supplierCode: string | null;
   quantity: number;
   unitCostCents: number;
   markupMillis: number;

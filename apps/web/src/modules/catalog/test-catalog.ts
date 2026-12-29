@@ -7,7 +7,7 @@ const base = () => {
   return { id: `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`, active: true, revision: 1, createdAt: '2026-12-01T12:00:00.000Z', updatedAt: '2026-12-01T12:00:00.000Z' };
 };
 
-export const fakeSupplier = (patch: Partial<Supplier> = {}): Supplier => ({ ...base(), name: `Fornecedor Fictício ${seq}`, document: null, ...patch });
+export const fakeSupplier = (patch: Partial<Supplier> = {}): Supplier => ({ ...base(), code: `${String(seq).padStart(3, '0')}/26`, name: `Fornecedor Fictício ${seq}`, document: null, offersCount: 0, ...patch });
 export const fakeCategory = (patch: Partial<Category> = {}): Category => ({ ...base(), name: `Categoria ${seq}`, slug: `categoria-${seq}`, sortOrder: seq, ...patch });
 export const fakeMarkup = (patch: Partial<MarkupGroup> = {}): MarkupGroup => {
   const { active: _active, ...record } = base();
@@ -21,6 +21,7 @@ export const fakeOffer = (patch: Partial<Offer> = {}): Offer => {
     supplierId: record.id,
     supplierName: `Fornecedor Fictício ${seq}`,
     supplierCode: `COD-${seq}`,
+    priceDate: null,
     priceCents: 1000,
     priceUpdatedAt: record.createdAt,
     ...patch,

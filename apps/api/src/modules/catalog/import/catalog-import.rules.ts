@@ -171,7 +171,7 @@ export interface CatalogProduct {
 export interface SupplierOffer {
   id: string;
   productId: string;
-  supplierCode: string;
+  supplierCode: string | null;
   priceCents: number;
   active: boolean;
   revision: number;
@@ -214,13 +214,13 @@ export interface MissingOffer {
   offerId: string;
   productId: string;
   productName: string;
-  supplierCode: string;
+  supplierCode: string | null;
   priceCents: number;
 }
 
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]+/g;
-const clean = (cell: SheetCell | undefined) => wholeCharacters(cellText(cell)).replace(CONTROL, ' ').replace(/\s+/g, ' ').trim();
+export const clean = (cell: SheetCell | undefined) => wholeCharacters(cellText(cell)).replace(CONTROL, ' ').replace(/\s+/g, ' ').trim();
 /** Preenchimentos comuns de "não tem". */
 const optional = (text: string) => (/^(?:-+|n\/?a|n[aã]o tem|sem gtin|sem ean|0+)$/i.test(text) ? null : text || null);
 const pairKey = (brand: string | null, code: string | null) => (brand && code ? `${brand.toLowerCase()}\u0000${code.toLowerCase()}` : null);
@@ -235,7 +235,7 @@ export function classifyRows(rows: readonly SheetRow[], header: Header, catalog:
   const products = new Map(catalog.products.map((p) => [p.id, p]));
   const byEan = new Map(catalog.products.flatMap((p) => (p.ean ? [[p.ean, p] as const] : [])));
   const byPair = new Map(catalog.products.flatMap((p) => { const key = pairKey(p.brand, p.manufacturerCode); return key ? [[key, p] as const] : []; }));
-  const offerByCode = new Map(catalog.offers.map((o) => [o.supplierCode, o]));
+  const offerByCode = new Map(catalog.offers.flatMap((o) => (o.supplierCode === null ? [] : [[o.supplierCode, o] as const])));
   const offerByProduct = new Map(catalog.offers.map((o) => [o.productId, o]));
   const categories = new Map(catalog.categories.flatMap((c) => [[normalize(c.name), c.id], [c.slug, c.id]] as const));
 
@@ -306,7 +306,7 @@ export function classifyRows(rows: readonly SheetRow[], header: Header, catalog:
     if (offer) {
       return { ...row, status: offer.priceCents === price.cents ? 'unchanged' : 'price_changed', offerId: offer.id, oldPriceCents: offer.priceCents, reactivates: !offer.active };
     }
-    if (otherOffer) return fail(`O fornecedor já tem oferta deste produto com o código ${otherOffer.supplierCode}. Altere o código na oferta e importe de novo.`);
+    if (otherOffer) return fail(`O fornecedor já tem oferta deste produto ${otherOffer.supplierCode ? `com o código ${otherOffer.supplierCode}` : 'sem código'}. Altere o código na oferta e importe de novo.`);
     if (product) return { ...row, status: 'new_offer' };
     return { ...row, status: 'new_product' };
   });

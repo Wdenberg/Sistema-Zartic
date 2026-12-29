@@ -93,6 +93,8 @@ export const historyQuery = (offerId: string) =>
 
 export const createSupplier = (body: Texts<Schemas['CreateSupplierRequest'], 'document'>) => unwrap(api.POST('/api/catalog/suppliers', { body }));
 export const updateSupplier = (id: string, body: Texts<Schemas['UpdateSupplierRequest'], 'document'>) => unwrap(api.PATCH('/api/catalog/suppliers/{id}', { params: { path: { id } }, body }));
+export const deleteSupplier = (id: string) => unwrap(api.DELETE('/api/catalog/suppliers/{id}', { params: { path: { id } } }));
+export const deleteProduct = (id: string) => unwrap(api.DELETE('/api/catalog/products/{id}', { params: { path: { id } } }));
 export const createCategory = (body: Schemas['CreateCatalogCategoryRequest']) => unwrap(api.POST('/api/catalog/categories', { body }));
 export const updateCategory = (id: string, body: Schemas['UpdateCatalogCategoryRequest']) => unwrap(api.PATCH('/api/catalog/categories/{id}', { params: { path: { id } }, body }));
 export const createMarkupGroup = (body: Schemas['CreateMarkupGroupRequest']) => unwrap(api.POST('/api/catalog/markup-groups', { body }));
@@ -100,8 +102,22 @@ export const updateMarkupGroup = (id: string, body: Schemas['UpdateMarkupGroupRe
 export const deleteMarkupGroup = (id: string) => unwrap(api.DELETE('/api/catalog/markup-groups/{id}', { params: { path: { id } } }));
 export const createProduct = (body: Texts<Schemas['CreateProductRequest'], ProductText>) => unwrap(api.POST('/api/catalog/products', { body }));
 export const updateProduct = (id: string, body: Texts<Schemas['UpdateProductRequest'], ProductText>) => unwrap(api.PATCH('/api/catalog/products/{id}', { params: { path: { id } }, body }));
-export const createOffer = (productId: string, body: Schemas['CreateOfferRequest']) => unwrap(api.POST('/api/catalog/products/{id}/offers', { params: { path: { id: productId } }, body }));
-export const updateOffer = (id: string, body: Schemas['UpdateOfferRequest']) => unwrap(api.PATCH('/api/catalog/offers/{id}', { params: { path: { id } }, body }));
+export const createOffer = (productId: string, body: Texts<Schemas['CreateOfferRequest'], 'supplierCode'>) => unwrap(api.POST('/api/catalog/products/{id}/offers', { params: { path: { id: productId } }, body }));
+export const updateOffer = (id: string, body: Texts<Schemas['UpdateOfferRequest'], 'supplierCode'>) => unwrap(api.PATCH('/api/catalog/offers/{id}', { params: { path: { id } }, body }));
+
+export type TablePreview = Schemas['PriceTablePreview'];
+export type TableRow = Schemas['PriceTableRow'];
+export type ApplyTable = Schemas['ApplyPriceTableRequest'];
+/** RF-111, etapa 1. Sem `sheet` e `mapping`, a API sugere a aba e as colunas. */
+export async function previewTable(file: File, options: { sheet: string; mapping: { columns: TablePreview['mapping']; headerLine: number } | null } | null): Promise<TablePreview> {
+  const body = new FormData();
+  if (options) body.set('sheet', options.sheet);
+  if (options?.mapping) body.set('mapping', JSON.stringify(options.mapping));
+  body.set('file', file);
+  return (await request('POST', '/api/catalog/price-table-imports', body)) as TablePreview;
+}
+/** RF-111, etapa 2: tudo ou nada (RN-158). */
+export const applyTable = (importId: string, body: ApplyTable) => unwrap(api.POST('/api/catalog/price-table-imports/{importId}/apply', { params: { path: { importId } }, body }));
 
 /** RF-107, etapa 1: multipart, com a associação de colunas em JSON. Não muda o catálogo (RN-113). */
 export async function previewImport(supplierId: string, file: File, mapping: { columns: ImportMapping; headerLine: number } | null): Promise<ImportPreview> {

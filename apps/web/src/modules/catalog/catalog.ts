@@ -30,3 +30,10 @@ export function moveCategory(list: readonly Category[], id: string, delta: -1 | 
   if ((orders.at(-1) ?? 0) > MAX_SORT_ORDER) orders = list.map((_, i) => i + 1);
   return next.map((category, i) => ({ category, sortOrder: orders[i]! })).filter(({ category, sortOrder }) => category.sortOrder !== sortOrder);
 }
+
+/** RN-119: custo cotado há mais de 12 meses ou sem data. É só um aviso. */
+export function isOldCost(offer: { priceDate: string | null }, now = new Date()): boolean {
+  const limit = new Date(now);
+  limit.setFullYear(limit.getFullYear() - 1);
+  return offer.priceDate === null || offer.priceDate < limit.toISOString().slice(0, 10);
+}

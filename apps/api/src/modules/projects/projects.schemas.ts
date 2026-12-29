@@ -167,7 +167,7 @@ export const projectItemSchema = z
     supplierOfferId: z.uuid().nullable(),
     supplierId: z.uuid(),
     supplierName: z.string(),
-    supplierCode: z.string(),
+    supplierCode: z.string().nullable(),
     quantity: z.number().int(),
     /** Preço da oferta quando o item foi incluído ou os preços foram atualizados (RN-125). */
     unitCostCents: centsSchema,
@@ -280,7 +280,7 @@ export const productSearchSchema = z
         markupMillis: z.number().int(),
         markupGroupName: z.string().nullable(),
         /** Só as ativas, da mais barata para a mais cara. */
-        offers: z.array(z.object({ offerId: z.uuid(), supplierId: z.uuid(), supplierName: z.string(), supplierCode: z.string(), priceCents: centsSchema })),
+        offers: z.array(z.object({ offerId: z.uuid(), supplierId: z.uuid(), supplierName: z.string(), supplierCode: z.string().nullable(), priceCents: centsSchema })),
       }),
     ),
     nextCursor: z.string().nullable(),

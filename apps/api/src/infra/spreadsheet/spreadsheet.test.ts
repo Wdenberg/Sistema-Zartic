@@ -38,6 +38,22 @@ describe('leitura de .xlsx', () => {
   });
 });
 
+describe('leitura de todas as abas', () => {
+  it('traz a fórmula de cada célula, inclusive a compartilhada, só dentro do limite de colunas', async () => {
+    const cells = '<c r="A1"><f t="shared" ref="A1:A2" si="0">C1*$D$1</f><v>2</v></c><c r="B1" s="1"/><c r="Z1"><f>1+1</f><v>2</v></c>';
+    const [sheet, ...rest] = await sheets.readWorkbook(makeXlsx(`<row r="1">${cells}</row><row r="2"><c r="A2"><f t="shared" si="0"/><v>3</v></c></row>`), limits);
+    expect(rest).toEqual([]);
+    expect(sheet).toMatchObject({ name: 'A', truncated: false, rows: [{ line: 1, formulas: { 0: 'C1*$D$1' } }, { line: 2, cells: [{ number: '3' }, ...Array(4).fill(null)], formulas: { 0: 'C1*$D$1' } }] });
+  });
+
+  it('aba acima do limite vem vazia e marcada; .csv e .xls são recusados', async () => {
+    const rows = Array.from({ length: 101 }, (_, i) => `<row r="${i + 1}">${inlineCell(`A${i + 1}`, 'x')}</row>`).join('');
+    expect(await sheets.readWorkbook(makeXlsx(rows), limits)).toEqual([{ name: 'A', rows: [], truncated: true }]);
+    await expect(sheets.readWorkbook(Buffer.from('a;b;c'), limits)).rejects.toMatchObject({ problem: 'unsupported' });
+    await expect(sheets.readWorkbook(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), limits)).rejects.toMatchObject({ problem: 'legacy_or_encrypted' });
+  });
+});
+
 describe('proteção contra .xlsx hostil (ADR-020 §2)', () => {
   it('mais de 1.000 entradas', async () => {
     const files = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `f${i}`, data: 'x' }));

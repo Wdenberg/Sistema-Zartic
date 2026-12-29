@@ -1,8 +1,8 @@
 import writeXlsxFile from 'write-excel-file/node';
-import { sanitizeXlsx, UnsafeZipError, type ZipProblem } from './safe-zip.js';
+import { extractXlsx, pack, sanitizeXlsx, UnsafeZipError, type ZipProblem } from './safe-zip.js';
 import { IsolatedError, type IsolatedLimits } from '../isolated.js';
 import { readCsvInWorker } from './csv-worker.js';
-import { readXlsxInWorker, XlsxReadError } from './xlsx-worker.js';
+import { readWorkbookInWorker, readXlsxInWorker, XlsxReadError } from './xlsx-worker.js';
 
 /** Porta de planilhas (ADR-020 §2): nenhuma biblioteca de planilha é importada fora desta pasta. */
 
@@ -12,6 +12,14 @@ export interface SheetRow {
   /** Linha no arquivo, a partir de 1. */
   line: number;
   cells: SheetCell[];
+}
+
+/** Uma aba. Cada linha traz também as fórmulas, por posição da coluna; a compartilhada vem com o texto da primeira célula. */
+export interface Sheet {
+  name: string;
+  rows: (SheetRow & { formulas: Record<number, string> })[];
+  /** Passou do limite de linhas: `rows` vem vazio. */
+  truncated: boolean;
 }
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -58,6 +66,8 @@ export class SpreadsheetError extends Error {
 export interface Spreadsheets {
   /** Primeira planilha do `.xlsx`, ou o `.csv`, sem as linhas vazias. O tipo vem do conteúdo, nunca do nome. */
   read(bytes: Uint8Array, limits: ReadLimits): Promise<SheetRow[]>;
+  /** Todas as abas do `.xlsx`. */
+  readWorkbook(bytes: Uint8Array, limits: ReadLimits): Promise<Sheet[]>;
   /** `.xlsx` de uma planilha. Texto vai como texto, nunca como fórmula. */
   write(sheet: string, rows: WriteCell[][], columnWidths: number[]): Promise<Buffer>;
 }
@@ -101,6 +111,17 @@ export class FileSpreadsheets implements Spreadsheets {
     return reading;
   }
 
+  async readWorkbook(bytes: Uint8Array, limits: ReadLimits): Promise<Sheet[]> {
+    if (startsWith(bytes, OLE)) throw new SpreadsheetError('legacy_or_encrypted');
+    if (!startsWith(bytes, ZIP)) throw new SpreadsheetError('unsupported');
+    const reading = this.queue.then(() => xlsxErrors(async () => {
+      const files = await extractXlsx(bytes);
+      return readWorkbookInWorker(pack(files), files, limits, this.workerLimits);
+    }));
+    this.queue = reading.catch(() => undefined);
+    return reading;
+  }
+
   async write(sheet: string, rows: WriteCell[][], columnWidths: number[]): Promise<Buffer> {
     const data = rows.map((row) =>
       row.flatMap((cell) => {
@@ -132,14 +153,18 @@ export class FileSpreadsheets implements Spreadsheets {
   }
 
   private async readXlsx(bytes: Uint8Array, limits: ReadLimits): Promise<SheetRow[]> {
-    try {
-      const { rows, truncated } = await readXlsxInWorker(await sanitizeXlsx(bytes), limits, this.workerLimits);
-      if (truncated) throw new SpreadsheetError('too_many_rows');
-      return rows;
-    } catch (error) {
-      if (error instanceof UnsafeZipError) throw new SpreadsheetError(ZIP_PROBLEMS[error.problem] ?? 'unsafe', { cause: error });
-      if (error instanceof XlsxReadError) throw new SpreadsheetError(error.problem === 'too_heavy' ? 'unsafe' : 'unreadable', { cause: error });
-      throw error;
-    }
+    const { rows, truncated } = await xlsxErrors(async () => readXlsxInWorker(await sanitizeXlsx(bytes), limits, this.workerLimits));
+    if (truncated) throw new SpreadsheetError('too_many_rows');
+    return rows;
+  }
+}
+
+async function xlsxErrors<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof UnsafeZipError) throw new SpreadsheetError(ZIP_PROBLEMS[error.problem] ?? 'unsafe', { cause: error });
+    if (error instanceof XlsxReadError) throw new SpreadsheetError(error.problem === 'too_heavy' ? 'unsafe' : 'unreadable', { cause: error });
+    throw error;
   }
 }

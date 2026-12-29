@@ -63,6 +63,7 @@ export const ACTION_GROUPS: readonly { label: string; actions: readonly (readonl
     actions: [
       ['supplier.created', 'Fornecedor cadastrado'],
       ['supplier.updated', 'Fornecedor alterado'],
+      ['supplier.deleted', 'Fornecedor excluído'],
       ['category.created', 'Categoria criada'],
       ['category.updated', 'Categoria alterada'],
       ['markup_group.created', 'Markup criado'],
@@ -70,6 +71,7 @@ export const ACTION_GROUPS: readonly { label: string; actions: readonly (readonl
       ['markup_group.deleted', 'Markup apagado'],
       ['product.created', 'Produto cadastrado'],
       ['product.updated', 'Produto alterado'],
+      ['product.deleted', 'Produto excluído'],
       ['offer.created', 'Oferta cadastrada'],
       ['offer.updated', 'Oferta alterada'],
       ['offer.price_changed', 'Preço de oferta alterado'],
@@ -238,6 +240,7 @@ const FIELD_LABELS: Record<string, string> = {
   items: 'Itens',
   productsCreated: 'Produtos criados',
   offersCreated: 'Ofertas criadas',
+  offersDeleted: 'Ofertas excluídas',
   offersReactivated: 'Ofertas reativadas',
   offersDeactivated: 'Ofertas desativadas',
   itemsAdded: 'Itens incluídos',
