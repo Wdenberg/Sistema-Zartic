@@ -8,9 +8,10 @@ import { formatBrl } from '../../../lib/money.ts';
 import { useDebouncedValue } from '../../../lib/use-debounced-value.ts';
 import { useSearchParam } from '../../../lib/use-search-param.ts';
 import { uuidOrNull } from '../../../lib/uuid.ts';
-import { categoriesQuery, productsQuery, suppliersQuery } from '../api.ts';
+import { categoriesQuery, productsQuery, suppliersQuery, type Product } from '../api.ts';
 import { offerSummary } from '../catalog.ts';
 import { ActiveChip, CatalogHead, CatalogTable, Flash } from '../components/parts.tsx';
+import { ProductDeleteDialog } from '../components/ProductDeleteDialog.tsx';
 import { ProductFormDialog } from '../components/ProductFormDialog.tsx';
 
 const parseActive = (value: string | null): boolean | null => (value === 'true' ? true : value === 'false' ? false : null);
@@ -25,12 +26,17 @@ export function ProductsPage({ canEdit }: { canEdit: boolean }) {
   const [params, setParam] = useSearchParam();
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
+  const [open, setOpen] = useState<{ kind: 'edit' | 'delete'; product: Product } | null>(null);
+  const deleted = (name: string) => `Produto ${name} excluído.`;
+  const [flash, setFlash] = useState(() => {
+    const name = (location.state as { deleted?: string } | null)?.deleted;
+    return name ? deleted(name) : null;
+  });
   const q = useDebouncedValue(search.trim());
   const filters = { q, categoryId: uuidOrNull(params.get('categoryId')), supplierId: uuidOrNull(params.get('supplierId')), active: parseActive(params.get('active')) };
   const products = useInfiniteQuery({ ...productsQuery(filters), placeholderData: keepPreviousData });
   const categories = useQuery(categoriesQuery());
   const suppliers = useQuery(suppliersQuery());
-  const deleted = (location.state as { deleted?: string } | null)?.deleted;
   const list = products.data?.pages.flatMap((page) => page.items) ?? [];
   const filtered = q !== '' || filters.categoryId !== null || filters.supplierId !== null || filters.active !== null;
   const searching = products.isPlaceholderData || search.trim() !== q;
@@ -68,7 +74,7 @@ export function ProductsPage({ canEdit }: { canEdit: boolean }) {
           )
         }
       />
-      <Flash>{deleted ? `Produto ${deleted} excluído.` : null}</Flash>
+      <Flash>{flash}</Flash>
       <div className="toolbar">
         <label className="search-wrap" htmlFor={searchId}>
           <Icon name="search" size={18} />
@@ -122,7 +128,7 @@ export function ProductsPage({ canEdit }: { canEdit: boolean }) {
         )
       ) : (
         <>
-          <CatalogTable caption="Produtos" head={['Produto', 'Marca', 'Categoria principal', 'Menor preço', 'Fornecedores', 'Situação']}>
+          <CatalogTable caption="Produtos" head={['Produto', 'Marca', 'Categoria principal', 'Menor preço', 'Fornecedores', 'Situação', ...(canEdit ? [<span className="sr-only">Ações</span>] : [])]}>
             {list.map((product) => {
               const summary = offerSummary(product, suppliers.data ?? []);
               return (
@@ -140,6 +146,24 @@ export function ProductsPage({ canEdit }: { canEdit: boolean }) {
                   <td>
                     <ActiveChip active={product.active} />
                   </td>
+                  {canEdit && (
+                    <td>
+                      <div className="catalog-actions">
+                        <button
+                          type="button"
+                          className="button secondary"
+                          aria-label={`Editar ${product.name}`}
+                          disabled={!categories.data}
+                          onClick={() => {
+                            setFlash(null);
+                            setOpen({ kind: 'edit', product });
+                          }}
+                        >
+                          Editar
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               );
             })}
@@ -151,6 +175,28 @@ export function ProductsPage({ canEdit }: { canEdit: boolean }) {
             error={products.isFetchNextPageError ? products.error : null}
           />
         </>
+      )}
+      {open?.kind === 'edit' && (
+        <ProductFormDialog
+          product={open.product}
+          categories={categories.data ?? []}
+          onDelete={() => setOpen({ kind: 'delete', product: open.product })}
+          onClose={() => setOpen(null)}
+          onSaved={(product) => {
+            setFlash(`Produto ${product.name} salvo.`);
+            setOpen(null);
+          }}
+        />
+      )}
+      {open?.kind === 'delete' && (
+        <ProductDeleteDialog
+          product={open.product}
+          onClose={() => setOpen(null)}
+          onDeleted={() => {
+            setFlash(deleted(open.product.name));
+            setOpen(null);
+          }}
+        />
       )}
       {creating && (
         <ProductFormDialog

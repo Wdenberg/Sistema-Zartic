@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
@@ -8,11 +8,11 @@ import { EmptyState, ErrorState, LoadingState } from '../../../components/States
 import { formatDateTime } from '../../../lib/format.ts';
 import { formatBrl } from '../../../lib/money.ts';
 import { isOldCost } from '../catalog.ts';
-import { ConfirmDialog } from '../../projects/components/parts.tsx';
-import { catalogKeys, categoriesQuery, deleteProduct, productQuery, suppliersQuery, type Offer } from '../api.ts';
+import { categoriesQuery, productQuery, suppliersQuery, type Offer } from '../api.ts';
 import { OfferFormDialog } from '../components/OfferFormDialog.tsx';
 import { ActiveChip, CatalogTable, Flash } from '../components/parts.tsx';
 import { PriceHistoryDialog } from '../components/PriceHistoryDialog.tsx';
+import { ProductDeleteDialog } from '../components/ProductDeleteDialog.tsx';
 import { ProductFormDialog } from '../components/ProductFormDialog.tsx';
 
 type Open = { kind: 'product' | 'delete' } | { kind: 'offer'; offer: Offer | null } | { kind: 'history'; offer: Offer };
@@ -21,7 +21,6 @@ type Open = { kind: 'product' | 'delete' } | { kind: 'offer'; offer: Offer | nul
 export function ProductPage({ canEdit }: { canEdit: boolean }) {
   const { id = '' } = useParams();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const from = useLocation().state as { search?: string; created?: boolean } | null;
   const product = useQuery(productQuery(id));
   const categories = useQuery(categoriesQuery());
@@ -140,21 +139,7 @@ export function ProductPage({ canEdit }: { canEdit: boolean }) {
         <ProductFormDialog product={data} categories={categories.data ?? []} onDelete={() => setOpen({ kind: 'delete' })} onClose={() => setOpen(null)} onSaved={() => saved('Produto salvo.')} />
       )}
       {open?.kind === 'delete' && (
-        <ConfirmDialog
-          title={`Excluir o produto ${data.name}?`}
-          confirmLabel="Excluir produto"
-          danger
-          action={() => deleteProduct(id)}
-          onDone={() => {
-            void navigate(`/catalog${from?.search ?? ''}`, { replace: true, state: { deleted: data.name } });
-            // Este produto não existe mais: só o resto do Catálogo é relido.
-            void queryClient.invalidateQueries({ queryKey: catalogKeys.all, predicate: ({ queryKey }) => !queryKey.includes(id) });
-          }}
-          onClose={() => setOpen(null)}
-        >
-          {data.offers.length > 0 && 'Os custos dele em todos os fornecedores e o histórico também serão excluídos. '}
-          Não dá para desfazer. Um produto que já está em algum projeto não pode ser excluído, só desativado.
-        </ConfirmDialog>
+        <ProductDeleteDialog product={data} onClose={() => setOpen(null)} onDeleted={() => void navigate(`/catalog${from?.search ?? ''}`, { replace: true, state: { deleted: data.name } })} />
       )}
       {open?.kind === 'offer' && (
         <OfferFormDialog product={data} offer={open.offer} suppliers={suppliers.data ?? []} onClose={() => setOpen(null)} onSaved={(offer) => saved(`Oferta de ${offer.supplierName} salva.`)} />
