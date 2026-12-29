@@ -65,7 +65,7 @@ describe('produtos', () => {
     renderAt('/catalog', <AppRoutes />);
     await screen.findByText('Câmera Fictícia');
     await waitFor(() => expect(plain(rowOf('Câmera Fictícia'))).toBe('Câmera FictíciaMarca XCFTVR$ 1.234,561Ativo'));
-    expect(screen.queryByRole('button', { name: 'Novo produto' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Novo produto|Editar/ })).toBeNull();
   });
 
   it('filtros na URL e na API (valor inválido não é enviado); a busca espera a pessoa parar de digitar e não vai para a URL', async () => {
@@ -315,6 +315,22 @@ describe('excluir (RN-104)', () => {
     click('Excluir fornecedor');
     expect(await screen.findByText('Fornecedor Alfa Fictícia excluído.')).toBeTruthy();
     expect(callsOf(sent)).toContain(`DELETE /api/catalog/suppliers/${alfa.id}`);
+  });
+
+  it('produto, pela lista: edita e exclui sem sair dela', async () => {
+    const sent = stub(EDIT, {}, (request) => (request.method === 'DELETE' ? noContent() : request.method === 'PATCH' ? json(200, camera) : undefined));
+    renderAt('/catalog', <AppRoutes />);
+    const edit = await screen.findByRole<HTMLButtonElement>('button', { name: `Editar ${camera.name}` });
+    await waitFor(() => expect(edit.disabled).toBe(false));
+    fireEvent.click(edit);
+    click('Salvar produto');
+    expect(await screen.findByText(`Produto ${camera.name} salvo.`)).toBeTruthy();
+    click(`Editar ${camera.name}`);
+    click('Excluir produto');
+    expect(screen.getByRole('dialog', { name: `Excluir o produto ${camera.name}?` })).toBeTruthy();
+    click('Excluir produto');
+    expect(await screen.findByText(`Produto ${camera.name} excluído.`)).toBeTruthy();
+    expect(callsOf(sent)).toContain(`DELETE /api/catalog/products/${camera.id}`);
   });
 
   it('produto: volta para a lista com o aviso', async () => {

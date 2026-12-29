@@ -43,7 +43,9 @@ test('tabela de preços geral: colunas pelo conteúdo, fornecedores com código,
   await expect(page.getByRole('row').filter({ hasText: 'Tabela Um E2E' })).toContainText(/R\$\s10,00.*03\/11\/2026/);
 
   // RN-104: fora de projetos, o produto e o fornecedor podem ser excluídos.
-  await page.getByRole('button', { name: 'Editar produto' }).click();
+  await page.goto('/catalog');
+  await page.getByRole('searchbox').fill('cabo tabela');
+  await page.getByRole('button', { name: 'Editar Cabo tabela E2E' }).click();
   await page.getByRole('button', { name: 'Excluir produto' }).click();
   await page.getByRole('dialog', { name: 'Excluir o produto Cabo tabela E2E?' }).getByRole('button', { name: 'Excluir produto' }).click();
   await expect(page.getByText('Produto Cabo tabela E2E excluído.')).toBeVisible();

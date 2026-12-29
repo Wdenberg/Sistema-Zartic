@@ -366,7 +366,7 @@ Lista completa: `supplier.created/updated`, `category.created/updated`, `product
 
 | Tela | Conteúdo |
 |---|---|
-| **Catálogo › Produtos** ✅ | Busca e filtros; tabela com produto, marca, categoria principal, menor preço e nº de fornecedores (só oferta ativa de fornecedor ativo); formulário com categorias. Cada produto tem a própria página, com as ofertas e o histórico de preços |
+| **Catálogo › Produtos** ✅ | Busca e filtros; tabela com produto, marca, categoria principal, menor preço e nº de fornecedores (só oferta ativa de fornecedor ativo); formulário com categorias, aberto também pela lista, de onde se exclui o produto (RN-104). Cada produto tem a própria página, com as ofertas e o histórico de preços |
 | **Catálogo › Fornecedores / Categorias** ✅ | Lista + formulário. Categorias com reordenação por botões, também pelo teclado |
 | **Catálogo › Markup** ✅ | Lista com nome, valor e nº de produtos; criar, editar e apagar com confirmação. No formulário do produto, seletor com os grupos, "Sem markup" e "Valor próprio" |
 | **Catálogo › Importar planilha** ✅ | 1. Escolher fornecedor e arquivo. 2. Associar colunas (pré-preenchida pela associação salva). 3. Pré-visualização por grupo (novos, preços alterados, erros, sem correspondência com "vincular/criar", ausentes com "manter/desativar"). Os sem correspondência que faltam podem ser criados ou ignorados de uma vez, e os produtos novos sem categoria na planilha pedem uma categoria padrão. Linhas de preço alterado, oferta nova ou reativação podem ser ignoradas. 4. Resumo e confirmação. Em 409, a tela refaz a conferência com o mesmo arquivo e mantém as escolhas que ainda cabem. Em `/catalog/importar`, só com `catalog:edit` |
