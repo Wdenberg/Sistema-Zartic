@@ -13,11 +13,11 @@ const PREVIEW_TTL_MS = 60 * 60 * 1000;
 const READ_LIMITS = { rows: MAX_IMPORT_ROWS + HEADER_SEARCH_ROWS, columns: 100, cellChars: 500 };
 
 const SUPPLIER_NOT_FOUND = 'Fornecedor não encontrado.';
-const TOO_MANY_ROWS = 'A planilha passa de 5.000 linhas. Divida em arquivos menores.';
+export const TOO_MANY_ROWS = 'A planilha passa de 5.000 linhas. Divida em arquivos menores.';
 
 const invalidField = (field: string, message: string) => Errors.validation(message, { fields: [{ field: `body.${field}`, message }] });
 
-const readError: Record<SpreadsheetProblem, () => Error> = {
+export const readError: Record<SpreadsheetProblem, () => Error> = {
   unsupported: () => Errors.unsupportedMediaType('Envie uma planilha .xlsx ou .csv.'),
   legacy_or_encrypted: () => Errors.unsupportedMediaType('Planilha no formato antigo (.xls) ou com senha. Salve como .xlsx, sem senha, e envie de novo.'),
   unreadable: () => Errors.unprocessable('Não foi possível ler a planilha. Abra o arquivo, salve de novo como .xlsx ou .csv e tente outra vez.'),
@@ -218,6 +218,8 @@ export function planApply(rows: readonly PreviewRow[], input: ApplyInput, catalo
       const linked = decision?.productId ?? row.productId;
       const field = `decisions.${index}.productId`;
       if (!linked) throw invalidField(field, `Escolha o produto da linha ${row.line}.`);
+      // Reconhecido na leitura e excluído depois: não há escolha para corrigir, só ler de novo.
+      if (!productIds.has(linked) && index === undefined) throw Errors.conflict('O catálogo mudou depois da pré-visualização. Envie a planilha de novo.');
       if (!productIds.has(linked)) throw invalidField(field, 'Produto não encontrado.');
       if (offered.has(linked)) throw invalidField(index === undefined ? 'decisions' : field, `O produto da linha ${row.line} já tem oferta deste fornecedor.`);
       productId = linked;

@@ -21,7 +21,7 @@ it('itens existentes mantêm preços e totais', async () => {
   `);
   const insert = async (sql: string, params: unknown[]) => (await client.query<{ id: string }>(`${sql} returning id`, params)).rows[0]!.id;
   const category = (await client.query<{ id: string }>(`select id from categories where organization_id = $1 limit 1`, [org])).rows[0]!.id;
-  const supplier = await insert(`insert into suppliers (organization_id, name) values ($1, 'Fornecedor')`, [org]);
+  const supplier = await insert(`insert into suppliers (organization_id, name, code_year, code_seq) values ($1, 'Fornecedor', 2026, 1)`, [org]);
   const product = await insert(`insert into products (organization_id, name, primary_category_id) values ($1, 'Produto', $2)`, [org, category]);
   const project = await insert(`insert into projects (organization_id, number_year, number_seq, name, customer_name) values ($1, 2026, 1, 'Projeto', 'Cliente')`, [org]);
   await client.query(

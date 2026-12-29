@@ -10,7 +10,7 @@ import { useSearchParam } from '../../../lib/use-search-param.ts';
 import { uuidOrNull } from '../../../lib/uuid.ts';
 import { categoriesQuery, productsQuery, suppliersQuery } from '../api.ts';
 import { offerSummary } from '../catalog.ts';
-import { ActiveChip, CatalogHead, CatalogTable } from '../components/parts.tsx';
+import { ActiveChip, CatalogHead, CatalogTable, Flash } from '../components/parts.tsx';
 import { ProductFormDialog } from '../components/ProductFormDialog.tsx';
 
 const parseActive = (value: string | null): boolean | null => (value === 'true' ? true : value === 'false' ? false : null);
@@ -30,6 +30,7 @@ export function ProductsPage({ canEdit }: { canEdit: boolean }) {
   const products = useInfiniteQuery({ ...productsQuery(filters), placeholderData: keepPreviousData });
   const categories = useQuery(categoriesQuery());
   const suppliers = useQuery(suppliersQuery());
+  const deleted = (location.state as { deleted?: string } | null)?.deleted;
   const list = products.data?.pages.flatMap((page) => page.items) ?? [];
   const filtered = q !== '' || filters.categoryId !== null || filters.supplierId !== null || filters.active !== null;
   const searching = products.isPlaceholderData || search.trim() !== q;
@@ -57,7 +58,7 @@ export function ProductsPage({ canEdit }: { canEdit: boolean }) {
         actions={
           canEdit && (
             <>
-              <Link className="button secondary" to="/catalog/importar">
+              <Link className="button secondary" to="/catalog/importar-tabela">
                 Importar planilha
               </Link>
               <button type="button" className="button primary" disabled={!categories.data} onClick={() => setCreating(true)}>
@@ -67,6 +68,7 @@ export function ProductsPage({ canEdit }: { canEdit: boolean }) {
           )
         }
       />
+      <Flash>{deleted ? `Produto ${deleted} excluído.` : null}</Flash>
       <div className="toolbar">
         <label className="search-wrap" htmlFor={searchId}>
           <Icon name="search" size={18} />

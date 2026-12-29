@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { priceTable } from '../../api/test/fixtures/price-table.ts';
 import { expect, test } from './fixtures.ts';
 import { png } from './photo-files.ts';
 import { apiWrite, login, newPage, seed } from './session.ts';
@@ -135,7 +136,7 @@ test('catálogo com dados: lista, fornecedores, produto, oferta, histórico e im
       await check(`${path} em ${viewport.width} px`);
     }
     await page.goto(`/catalog/produtos/${product.id}`);
-    await expect(page.getByRole('row').filter({ hasText: 'A11Y' })).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: 'Fornecedor acessível' })).toBeVisible();
     await check(`produto em ${viewport.width} px`);
     for (const [button, dialog] of [['Editar oferta de Fornecedor acessível', 'Editar oferta'], ['Histórico de preços de Fornecedor acessível', 'Histórico de preços']] as const) {
       await page.getByRole('button', { name: button }).click();
@@ -144,6 +145,14 @@ test('catálogo com dados: lista, fornecedores, produto, oferta, histórico e im
       await check(`janela "${dialog}" em ${viewport.width} px`);
       await page.keyboard.press('Escape');
     }
+
+    await page.goto('/catalog/fornecedores');
+    await page.getByRole('button', { name: 'Editar Fornecedor acessível' }).click();
+    await check(`janela "Editar fornecedor" em ${viewport.width} px`);
+    await page.getByRole('button', { name: 'Excluir fornecedor' }).click();
+    await expect(page.getByRole('dialog', { name: 'Excluir o fornecedor Fornecedor acessível?' })).toBeVisible();
+    await check(`janela "Excluir fornecedor" em ${viewport.width} px`);
+    await page.keyboard.press('Escape');
 
     // Os passos da importação; nada é aplicado.
     await page.goto('/catalog/importar');
@@ -162,6 +171,18 @@ test('catálogo com dados: lista, fornecedores, produto, oferta, histórico e im
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByRole('heading', { name: 'Confirmação' })).toBeFocused();
     await check(`importação, confirmação, em ${viewport.width} px`);
+
+    // A tabela geral, com coluna sem título; nada é aplicado.
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.goto('/catalog/importar-tabela');
+    const table = priceTable([{ name: 'CABOS' }, { name: 'Cabo acessível', cost: 10, supplier: 'Fornecedor acessivel ltda', date: '03/11/2026', type: 'INFRA' }, { name: 'Cabo ruim', supplier: 'Fornecedor acessivel ltda' }]);
+    await page.getByLabel('Tabela de preços').setInputFiles({ name: 'tabela.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: table });
+    for (const name of ['Colunas', 'Fornecedores', 'Categorias e markup', 'Conferência', 'Confirmação']) {
+      await page.getByRole('button', { name: 'Continuar' }).click();
+      await expect(page.getByRole('heading', { name, level: 2 })).toBeFocused();
+      await check(`tabela geral, ${name}, em ${viewport.width} px`);
+      if (name === 'Categorias e markup') await page.getByLabel(/^Markup: /).selectOption('none');
+    }
   }
   await context.close();
 });

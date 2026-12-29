@@ -84,6 +84,8 @@ describe('catálogo (integração)', () => {
       ['PATCH', `/markup-groups/${group.id}`, { revision: 1, name: 'X' }],
       ['DELETE', `/markup-groups/${group.id}`],
       ['POST', '/suppliers', { name: 'X' }],
+      ['DELETE', `/suppliers/${supplier.id}`],
+      ['DELETE', `/products/${product.id}`],
       ['PATCH', `/suppliers/${supplier.id}`, { revision: 1, name: 'X' }],
       ['POST', '/categories', { name: 'X' }],
       ['PATCH', `/categories/${cftv.id}`, { revision: 1, name: 'X' }],
@@ -104,8 +106,8 @@ describe('catálogo (integração)', () => {
       expect(json<ErrorBody>(forbidden).error.code).toBe('FORBIDDEN');
       expect(json<ErrorBody>(await send({ jar: editor.jar, csrf: '' }, method, path, payload)).error.code, path).toBe('CSRF_INVALID');
     }
-    // RN-104: não há rota para apagar, menos a do grupo de markup.
-    for (const path of [`/suppliers/${supplier.id}`, `/categories/${cftv.id}`, `/products/${product.id}`, `/offers/${offer.id}`]) {
+    // RN-104: categoria e oferta não se excluem.
+    for (const path of [`/categories/${cftv.id}`, `/offers/${offer.id}`]) {
       expect((await send(owner, 'DELETE', path)).statusCode, path).toBe(404);
     }
   });

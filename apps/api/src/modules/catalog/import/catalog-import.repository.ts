@@ -36,6 +36,8 @@ export interface NewProduct {
   manufacturerCode: string | null;
   ean: string | null;
   categoryId: string;
+  markupGroupId?: string | null;
+  markupMillis?: number | null;
 }
 export interface NewOffer {
   id: string;
@@ -53,7 +55,7 @@ export interface CatalogImportRepository {
   supplierExists(organizationId: string, supplierId: string): Promise<boolean>;
   /** Uma aplicação por vez em cada fornecedor, e nenhuma oferta nova dele até o fim da transação. */
   lockSupplier(organizationId: string, supplierId: string): Promise<void>;
-  /** Muda a cada oferta criada ou alterada do fornecedor: ofertas não são apagadas, e a `revision` só cresce. */
+  /** Muda a cada oferta criada, alterada ou excluída do fornecedor. A data pega a troca de uma oferta por outra (RN-104). */
   catalogVersion(organizationId: string, supplierId: string): Promise<string>;
   snapshot(organizationId: string, supplierId: string): Promise<CatalogSnapshot>;
 
@@ -82,12 +84,12 @@ export interface CatalogImportUnitOfWork {
 
 /** Bem abaixo dos 65.535 parâmetros por comando do PostgreSQL. */
 const CHUNK = 1000;
-async function inChunks<T>(rows: T[], write: (chunk: T[]) => Promise<unknown>): Promise<void> {
+export async function inChunks<T>(rows: T[], write: (chunk: T[]) => Promise<unknown>): Promise<void> {
   for (let i = 0; i < rows.length; i += CHUNK) await write(rows.slice(i, i + CHUNK));
 }
 
 export class DrizzleCatalogImportRepository implements CatalogImportRepository {
-  constructor(private readonly db: DbOrTx) {}
+  constructor(protected readonly db: DbOrTx) {}
 
   async supplierExists(organizationId: string, supplierId: string) {
     const rows = await this.db.select({ id: suppliers.id }).from(suppliers).where(and(eq(suppliers.organizationId, organizationId), eq(suppliers.id, supplierId))).limit(1);
@@ -102,10 +104,10 @@ export class DrizzleCatalogImportRepository implements CatalogImportRepository {
 
   async catalogVersion(organizationId: string, supplierId: string) {
     const [row] = await this.db
-      .select({ version: sql<string>`count(*)::text || ':' || coalesce(sum(${supplierOffers.revision}), 0)::text` })
+      .select({ version: sql<string>`count(*)::text || ':' || coalesce(sum(${supplierOffers.revision}), 0)::text || ':' || coalesce(extract(epoch from max(${supplierOffers.updatedAt})), 0)::text` })
       .from(supplierOffers)
       .where(this.ofSupplier(organizationId, supplierId));
-    return row?.version ?? '0:0';
+    return row?.version ?? '0:0:0';
   }
 
   async snapshot(organizationId: string, supplierId: string): Promise<CatalogSnapshot> {
@@ -163,10 +165,10 @@ export class DrizzleCatalogImportRepository implements CatalogImportRepository {
         expiresAt: catalogImports.expiresAt,
       })
       .from(catalogImports)
-      .where(and(eq(catalogImports.organizationId, organizationId), eq(catalogImports.id, id)))
+      .where(and(eq(catalogImports.organizationId, organizationId), eq(catalogImports.id, id), eq(catalogImports.kind, 'supplier')))
       .for('update');
-    // Gravado só por `insertImport`, com este formato.
-    return row ? { ...row, preview: row.preview as StoredPreview | null } : null;
+    // Gravado só por `insertImport`, com este formato; o fornecedor é garantido por ck_catalog_imports__kind.
+    return row?.supplierId ? { ...row, supplierId: row.supplierId, preview: row.preview as StoredPreview | null } : null;
   }
 
   async finishImport(organizationId: string, id: string, summary: Record<string, number>, at: Date) {
@@ -197,7 +199,7 @@ export class DrizzleCatalogImportRepository implements CatalogImportRepository {
       const values = JSON.stringify(chunk.map((r) => ({ id: r.offerId, price: centsToDecimal(r.priceCents) })));
       const saved = await this.db
         .update(supplierOffers)
-        .set({ price: sql`v.price`, active: true, priceUpdatedAt: at, updatedAt: at, revision: sql`${supplierOffers.revision} + 1` })
+        .set({ price: sql`v.price`, priceDate: null, active: true, priceUpdatedAt: at, updatedAt: at, revision: sql`${supplierOffers.revision} + 1` })
         .from(sql`jsonb_to_recordset(${values}::jsonb) as v(id uuid, price numeric(12,2))`)
         .where(and(this.ofSupplier(organizationId, supplierId), sql`${supplierOffers.id} = v.id`))
         .returning({ id: supplierOffers.id });

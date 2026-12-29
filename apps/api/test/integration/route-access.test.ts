@@ -169,6 +169,8 @@ describe('rotas × escopos (revisão de segurança)', () => {
     const byPrincipal = rows.filter((r) => r.access.principalRateLimit).map((r) => `${r.method} ${r.path} ${window(r.access.principalRateLimit!)}`);
     expect(byPrincipal).toEqual([
       'POST /api/catalog/imports/{importId}/apply 10/min',
+      'POST /api/catalog/price-table-imports 10/min',
+      'POST /api/catalog/price-table-imports/{importId}/apply 10/min',
       'POST /api/catalog/suppliers/{id}/imports 10/min',
       'POST /api/projects/{id}/exports 10/min',
       'POST /api/projects/{id}/photos 60/min',

@@ -10,6 +10,7 @@ import { SuppliersPage } from './pages/SuppliersPage.tsx';
 
 // Usadas de vez em quando: não pesam na abertura do Catálogo.
 const MarkupPage = lazy(() => import('./pages/MarkupPage.tsx').then((module) => ({ default: module.MarkupPage })));
+const TablePage = lazy(() => import('./import/TablePage.tsx').then((module) => ({ default: module.TablePage })));
 const ImportPage = lazy(() => import('./import/ImportPage.tsx').then((module) => ({ default: module.ImportPage })));
 
 /**
@@ -33,6 +34,16 @@ export function CatalogModule() {
           </Suspense>
         }
       />
+      {canEdit && (
+        <Route
+          path="importar-tabela"
+          element={
+            <Suspense fallback={<LoadingState label="Carregando…" />}>
+              <TablePage />
+            </Suspense>
+          }
+        />
+      )}
       {canEdit && (
         <Route
           path="importar"

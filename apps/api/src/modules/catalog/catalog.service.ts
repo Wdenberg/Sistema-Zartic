@@ -46,6 +46,8 @@ import {
   type UpdateProductInput,
   type UpdateSupplierInput,
 } from './catalog.schemas.js';
+import { formatSupplierCode } from './supplier-code.js';
+import { zonedWallTime } from '../../shared/time-zone.js';
 
 const SUPPLIER_NOT_FOUND = 'Fornecedor não encontrado.';
 const CATEGORY_NOT_FOUND = 'Categoria não encontrada.';
@@ -58,6 +60,9 @@ const PRIMARY_CATEGORY = 'A categoria principal precisa estar entre as categoria
 /** 400 com o campo do corpo em `details` (RN-109: também para id inexistente ou de outra organização). */
 const invalidField = (field: string, message: string) => Errors.validation(message, { fields: [{ field: `body.${field}`, message }] });
 
+const inProjects = (what: string, projects: number) =>
+  Errors.unprocessable(`${what} está em ${projects === 1 ? '1 projeto' : `${projects} projetos`} e não pode ser excluído. Desative para que não apareça em projetos novos.`);
+
 const uuidSchema = z.uuid();
 const dateTimeSchema = z.iso.datetime();
 
@@ -68,7 +73,7 @@ const recordDto = (r: { active: boolean; revision: number; createdAt: Date; upda
   updatedAt: r.updatedAt.toISOString(),
 });
 
-const toSupplierDto = (s: SupplierRecord): SupplierDto => ({ id: s.id, name: s.name, document: s.document, ...recordDto(s) });
+const toSupplierDto = (s: SupplierRecord, offersCount = 0): SupplierDto => ({ id: s.id, code: formatSupplierCode(s.codeYear, s.codeSeq), name: s.name, document: s.document, offersCount, ...recordDto(s) });
 
 const toCategoryDto = (c: CategoryRecord): CategoryDto => ({ id: c.id, name: c.name, slug: c.slug, sortOrder: c.sortOrder, ...recordDto(c) });
 
@@ -90,6 +95,7 @@ const toOfferDto = (o: OfferRecord): OfferDto => ({
   supplierCode: o.supplierCode,
   priceCents: decimalToCents(o.price),
   priceUpdatedAt: o.priceUpdatedAt.toISOString(),
+  priceDate: o.priceDate,
   ...recordDto(o),
 });
 
@@ -124,7 +130,7 @@ const markupGroupView = ({ name, markupMillis }: MarkupGroupValues) => ({ name, 
 const productView = ({ name, description, brand, manufacturerCode, ean, primaryCategoryId, markupGroupId, markupMillis, active }: ProductValues, categoryIds: string[]) => ({
   name, description, brand, manufacturerCode, ean, primaryCategoryId, categoryIds: [...categoryIds].sort(), markupGroupId, markupMillis, active,
 });
-const offerView = ({ supplierCode, active }: Pick<OfferValues, 'supplierCode' | 'active'>) => ({ supplierCode, active });
+const offerView = ({ supplierCode, priceDate, active }: Pick<OfferValues, 'supplierCode' | 'priceDate' | 'active'>) => ({ supplierCode, priceDate, active });
 
 /** Só os campos enviados: ausente no `PATCH` chega como `undefined` e não muda o gravado. */
 const sent = <T extends object>(fields: T) => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as { [K in keyof T]?: Exclude<T[K], undefined> };
@@ -142,6 +148,7 @@ function decodeNameCursor(cursor: string | undefined): { name: string; id: strin
 export class CatalogService {
   constructor(
     private readonly uow: CatalogUnitOfWork,
+    private readonly timeZone: string,
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
@@ -151,14 +158,15 @@ export class CatalogService {
     const after = decodeNameCursor(query.cursor);
     const rows = await this.uow.repo.listSuppliers(actor.organizationId, { q: query.q || undefined, active: query.active, take: query.limit + 1, after });
     const page = toPage(rows, query.limit, (s) => [s.name, s.id]);
-    return { items: page.items.map(toSupplierDto), nextCursor: page.nextCursor };
+    const offers = await this.uow.repo.countSupplierOffers(actor.organizationId, page.items.map((s) => s.id));
+    return { items: page.items.map((s) => toSupplierDto(s, offers.get(s.id))), nextCursor: page.nextCursor };
   }
 
   async createSupplier(actor: UserPrincipal, input: CreateSupplierInput): Promise<SupplierDto> {
     const at = this.clock();
     return this.uow.run(async ({ repo, audit }) => {
-      const row = await repo.insertSupplier({ organizationId: actor.organizationId, name: input.name, document: input.document ?? null, active: input.active, at });
-      await audit(actor, { action: 'supplier.created', entityType: 'supplier', entityId: row.id, after: supplierView(row) });
+      const row = await repo.insertSupplier({ organizationId: actor.organizationId, codeYear: zonedWallTime(at.getTime(), this.timeZone).year, name: input.name, document: input.document ?? null, active: input.active, at });
+      await audit(actor, { action: 'supplier.created', entityType: 'supplier', entityId: row.id, after: { number: formatSupplierCode(row.codeYear, row.codeSeq), ...supplierView(row) } });
       return toSupplierDto(row);
     });
   }
@@ -169,13 +177,27 @@ export class CatalogService {
       const current = await repo.findSupplier(actor.organizationId, id);
       if (!current) throw Errors.notFound(SUPPLIER_NOT_FOUND);
       if (current.revision !== revision) throw Errors.revision();
+      const offers = (await repo.countSupplierOffers(actor.organizationId, [id])).get(id);
       const patch = sent(fields);
       const changes = diff(supplierView(current), supplierView({ ...current, ...patch }));
-      if (isEmpty(changes.after)) return toSupplierDto(current);
+      if (isEmpty(changes.after)) return toSupplierDto(current, offers);
       const row = await repo.updateSupplier(actor.organizationId, id, revision, patch, at);
       if (!row) throw Errors.revision();
       await audit(actor, { action: 'supplier.updated', entityType: 'supplier', entityId: id, ...changes });
-      return toSupplierDto(row);
+      return toSupplierDto(row, offers);
+    });
+  }
+
+  /** RN-104: com os custos e o histórico dele. Os produtos ficam. */
+  async deleteSupplier(actor: UserPrincipal, id: string): Promise<void> {
+    const org = actor.organizationId;
+    await this.uow.run(async ({ repo, audit }) => {
+      const { projects } = await repo.lockForDelete(org, { kind: 'supplier', id });
+      const current = await repo.findSupplier(org, id);
+      if (!current) throw Errors.notFound(SUPPLIER_NOT_FOUND);
+      if (projects > 0) throw inProjects('Este fornecedor', projects);
+      const offersDeleted = await repo.deleteWithOffers(org, { kind: 'supplier', id });
+      await audit(actor, { action: 'supplier.deleted', entityType: 'supplier', entityId: id, before: { number: formatSupplierCode(current.codeYear, current.codeSeq), ...supplierView(current) }, after: { offersDeleted } });
     });
   }
 
@@ -300,6 +322,20 @@ export class CatalogService {
     return this.productDto(this.uow.repo, product);
   }
 
+  /** RN-104: com os custos e o histórico dele. */
+  async deleteProduct(actor: UserPrincipal, id: string): Promise<void> {
+    const org = actor.organizationId;
+    await this.uow.run(async ({ repo, audit }) => {
+      const { projects } = await repo.lockForDelete(org, { kind: 'product', id });
+      const current = await repo.findProduct(org, id);
+      if (!current) throw Errors.notFound(PRODUCT_NOT_FOUND);
+      if (projects > 0) throw inProjects('Este produto', projects);
+      const categoryIds = (await repo.listProductCategories(org, [id])).map((l) => l.categoryId);
+      const offersDeleted = await repo.deleteWithOffers(org, { kind: 'product', id });
+      await audit(actor, { action: 'product.deleted', entityType: 'product', entityId: id, before: productView(current, categoryIds), after: { offersDeleted } });
+    });
+  }
+
   async createProduct(actor: UserPrincipal, input: CreateProductInput): Promise<ProductDto> {
     const at = this.clock();
     const org = actor.organizationId;
@@ -357,13 +393,14 @@ export class CatalogService {
       if (!(await repo.findProduct(org, productId))) throw Errors.notFound(PRODUCT_NOT_FOUND);
       if (!(await repo.findSupplier(org, input.supplierId))) throw invalidField('supplierId', SUPPLIER_NOT_FOUND);
       const price = centsToDecimal(input.priceCents);
-      const { id } = await repo.insertOffer({ organizationId: org, productId, supplierId: input.supplierId, supplierCode: input.supplierCode, price, active: input.active, at });
+      const values = { supplierCode: input.supplierCode ?? null, priceDate: input.priceDate ?? null, active: input.active };
+      const { id } = await repo.insertOffer({ organizationId: org, productId, supplierId: input.supplierId, ...values, price, at });
       await repo.insertPriceChange({ organizationId: org, offerId: id, oldPrice: null, newPrice: price, source: 'manual', changedBy: actor.userId, changedAt: at });
       await audit(actor, {
         action: 'offer.created',
         entityType: 'offer',
         entityId: id,
-        after: { productId, supplierId: input.supplierId, ...offerView(input), priceCents: input.priceCents },
+        after: { productId, supplierId: input.supplierId, ...offerView(values), priceCents: input.priceCents },
       });
       return this.offerDto(scope, org, id);
     });
@@ -378,10 +415,11 @@ export class CatalogService {
       const current = await repo.findOffer(org, id);
       if (!current) throw Errors.notFound(OFFER_NOT_FOUND);
       if (current.revision !== revision) throw Errors.revision();
-      const patch = sent(fields);
-      const changes = diff(offerView(current), offerView({ ...current, ...patch }));
       const oldCents = decimalToCents(current.price);
       const priceChanged = priceCents !== undefined && priceCents !== oldCents;
+      // RN-119: a data antiga não vale para o preço novo.
+      const patch = { ...(priceChanged ? { priceDate: null } : {}), ...sent(fields) };
+      const changes = diff(offerView(current), offerView({ ...current, ...patch }));
       if (isEmpty(changes.after) && !priceChanged) return toOfferDto(current);
 
       const newPrice = priceChanged ? centsToDecimal(priceCents) : current.price;

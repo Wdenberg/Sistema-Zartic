@@ -5,14 +5,16 @@ import { can, requireUser } from '../access/guard.plugin.js';
 import { idParamsSchema } from './catalog.schemas.js';
 import { applyBodySchema, applyResultSchema, importParamsSchema, MAX_IMPORT_BYTES, previewSchema, savedMappingSchema, templateSchema } from './import/catalog-import.schemas.js';
 import type { CatalogImportService } from './import/catalog-import.service.js';
+import { applyTableBodySchema, tablePreviewSchema, tableResultSchema } from './import/price-table.schemas.js';
+import type { PriceTableService } from './import/price-table.service.js';
 
 const tags = ['Catálogo'];
 /** Ler e aplicar uma planilha é caro: limite próprio, por usuário. */
 const importRateLimit = { principalRateLimit: { max: 10, timeWindow: '1 minute' } };
 const upload = uploadForm(MAX_IMPORT_BYTES, 'Envie uma planilha de até 5 MB.');
 
-/** Importação de planilha de preços, em `/api/catalog` (RF-107 a RF-109). */
-export const catalogImportRoutes: FastifyPluginAsyncZod<{ imports: CatalogImportService }> = async (app, { imports }) => {
+/** Importação de planilha de preços, em `/api/catalog` (RF-107 a RF-109, RF-111). */
+export const catalogImportRoutes: FastifyPluginAsyncZod<{ imports: CatalogImportService; priceTables: PriceTableService }> = async (app, { imports, priceTables }) => {
   await registerUploads(app);
   const edit = { access: can('catalog:edit') };
 
@@ -81,5 +83,48 @@ export const catalogImportRoutes: FastifyPluginAsyncZod<{ imports: CatalogImport
       },
     },
     async (request) => imports.apply(requireUser(request), request.params.importId, request.body),
+  );
+
+  app.post(
+    '/price-table-imports',
+    {
+      config: { ...edit, ...importRateLimit },
+      ...upload.route,
+      schema: {
+        tags,
+        summary: 'Pré-visualizar tabela de preços geral',
+        description:
+          'Tabela com vários fornecedores. Corpo `multipart/form-data` com a planilha no campo `file` (`.xlsx`, até 5 MB e 5.000 linhas) e, opcionais, `sheet` (nome da aba) e `mapping` em JSON: ' +
+          '`{ "columns": { "name": "Título", "cost": "…", "supplier": "…", "date"?, "note"?, "type"?, "sale"? }, "headerLine"? }`. ' +
+          'Sem eles, sugere a aba com mais itens e detecta as colunas; se faltar coluna obrigatória, responde com `importId` nulo e `missingFields`. ' +
+          'O catálogo não muda. A pré-visualização vale 8 horas. Limite de 10 por minuto por usuário.',
+        consumes: ['multipart/form-data'],
+        response: { 200: tablePreviewSchema, 413: errorResponseSchema, 415: errorResponseSchema, 422: errorResponseSchema, ...stdErrors },
+      },
+    },
+    async (request) => {
+      const actor = requireUser(request);
+      const { file, fields } = await upload.read(request);
+      return priceTables.preview(actor, file, fields);
+    },
+  );
+
+  app.post(
+    '/price-table-imports/:importId/apply',
+    {
+      config: { ...edit, ...importRateLimit },
+      schema: {
+        tags,
+        summary: 'Aplicar tabela de preços geral',
+        description:
+          'Tudo ou nada. Exige uma decisão para cada fornecedor e, para os produtos novos, a categoria (por trecho ou tipo) e o markup de cada conjunto. ' +
+          'Categoria e markup de produto existente não mudam, e ofertas fora da planilha são mantidas. ' +
+          '409 se a pré-visualização expirou, já foi aplicada, ou se o catálogo mudou. Limite de 10 por minuto por usuário.',
+        params: importParamsSchema,
+        body: applyTableBodySchema,
+        response: { 200: tableResultSchema, 404: errorResponseSchema, 409: errorResponseSchema, 422: errorResponseSchema, ...stdErrors },
+      },
+    },
+    async (request) => priceTables.apply(requireUser(request), request.params.importId, request.body),
   );
 };

@@ -92,7 +92,7 @@ export const projectItems = pgTable(
     categoryName: varchar({ length: 80 }).notNull(),
     categorySort: integer().notNull(),
     supplierName: varchar({ length: 180 }).notNull(),
-    supplierCode: varchar({ length: 80 }).notNull(),
+    supplierCode: varchar({ length: 80 }),
     quantity: integer().notNull(),
     /** Custo congelado, em reais, e o markup do item: juntos, dão o `catalog_unit_price` (RN-134). */
     unitCost: numeric({ precision: 12, scale: 2 }).notNull(),

@@ -1,9 +1,10 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Field } from '../../../components/Field.tsx';
 import { downloadText } from '../../../lib/download.ts';
 import { formatBrl } from '../../../lib/money.ts';
 import type { ApplyImport, Category, ImportPreview, ImportRow } from '../api.ts';
 import { CheckField } from '../components/parts.tsx';
+import { Group } from './Group.tsx';
 import { ProductPickerDialog } from './ProductPickerDialog.tsx';
 import { errorsCsv, repeatedLinks, undecided, variation, withoutCategory, type Decision, type Decisions, type Groups } from './review.ts';
 import { VirtualTable } from './VirtualTable.tsx';
@@ -18,19 +19,6 @@ const item = (row: ImportRow) => (
     {row.warnings.length > 0 && <small className="import-warning" title={row.warnings.join(' ')}>{row.warnings.join(' ')}</small>}
   </>
 );
-
-function Group({ title, count, hint, open = true, children }: { title: string; count: number; hint?: ReactNode; open?: boolean; children: ReactNode }) {
-  if (count === 0) return null;
-  return (
-    <details className="panel import-group" open={open}>
-      <summary>
-        {title} <span className="chip blue">{count.toLocaleString('pt-BR')}</span>
-      </summary>
-      {hint && <div className="import-hint">{hint}</div>}
-      {children}
-    </details>
-  );
-}
 
 /** O prazo é da API (RN-116). O relógio do computador pode estar errado: por ele só se avisa, nunca se bloqueia. */
 function Expiry({ expiresAt }: { expiresAt: string }) {
@@ -262,7 +250,7 @@ export function ReviewStep({
           caption="Ofertas que não vieram na planilha"
           head={['Produto', 'Código', 'Preço']}
           rows={preview.missingOffers}
-          render={(offer) => ({ key: offer.offerId, cells: [<strong title={offer.productName}>{offer.productName}</strong>, offer.supplierCode, price(offer.priceCents)] })}
+          render={(offer) => ({ key: offer.offerId, cells: [<strong title={offer.productName}>{offer.productName}</strong>, offer.supplierCode ?? '—', price(offer.priceCents)] })}
         />
       </Group>
 

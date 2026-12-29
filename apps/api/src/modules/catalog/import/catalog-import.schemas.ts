@@ -55,7 +55,7 @@ export const previewRowSchema = z
   })
   .meta({ id: 'CatalogImportRow' });
 
-const missingOfferSchema = z.object({ offerId: z.uuid(), productId: z.uuid(), productName: z.string(), supplierCode: z.string(), priceCents: centsSchema });
+const missingOfferSchema = z.object({ offerId: z.uuid(), productId: z.uuid(), productName: z.string(), supplierCode: z.string().nullable(), priceCents: centsSchema });
 const count = z.number().int();
 
 export const previewSchema = z

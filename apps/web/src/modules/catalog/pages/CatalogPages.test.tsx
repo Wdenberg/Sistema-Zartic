@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../../app/App.tsx';
-import { apiError, callsOf, json, stubModuleApi, validationError, type Route } from '../../../test/api-stub.ts';
+import { apiError, callsOf, json, noContent, stubModuleApi, validationError, type Route } from '../../../test/api-stub.ts';
 import { installDialogPolyfill } from '../../../test/dialog.ts';
 import { renderAt, setBrowserPath } from '../../../test/render.tsx';
 import type { Category, Product, Supplier } from '../api.ts';
@@ -212,17 +212,16 @@ describe('produto e ofertas', () => {
     renderAt(PRODUCT_PATH, <AppRoutes />);
     await screen.findByText('Fornecedor desativado');
     click('Nova oferta');
-    expect(within(screen.getByLabelText('Fornecedor')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Escolha…', 'Beta Fictícia']);
+    expect(within(screen.getByLabelText('Fornecedor')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Escolha…', `${beta.code} · Beta Fictícia`]);
     type('Fornecedor', beta.id);
-    type('Código no fornecedor', 'B-9');
-    type('Preço (R$)', '10.50');
+    type('Custo (R$)', '10.50');
     click('Salvar oferta');
-    expect(await screen.findByText(/Informe um preço como/)).toBeTruthy();
+    expect(await screen.findByText(/Informe um custo como/)).toBeTruthy();
     expect(await bodies(sent, 'POST')).toEqual([]);
-    type('Preço (R$)', '1.234,56');
+    type('Custo (R$)', '1.234,56');
     click('Salvar oferta');
     expect(await screen.findByText('Oferta de Beta Fictícia salva.')).toBeTruthy();
-    expect(await bodies(sent, 'POST')).toEqual([{ supplierId: beta.id, supplierCode: 'B-9', priceCents: 123456, active: true }]);
+    expect(await bodies(sent, 'POST')).toEqual([{ supplierId: beta.id, priceCents: 123456, priceDate: null, active: true }]);
   });
 
   it('409: mantém o preço digitado, traz o código da outra sessão e salva com a revisão nova', async () => {
@@ -233,20 +232,20 @@ describe('produto e ofertas', () => {
       return conflict === false && url.pathname === `/api/catalog/products/${camera.id}` ? json(200, fresh) : undefined;
     });
     renderAt(PRODUCT_PATH, <AppRoutes />);
-    await screen.findByText('A-1');
+    await screen.findByText(alfa.code);
     click('Editar oferta de Alfa Fictícia');
-    type('Preço (R$)', '2.000,00');
+    type('Custo (R$)', '2.000,00');
     click('Salvar oferta');
     expect(await screen.findByText('Este registro mudou em outra sessão.')).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>('Preço (R$)').value).toBe('2.000,00');
+    expect(screen.getByLabelText<HTMLInputElement>('Custo (R$)').value).toBe('2.000,00');
     conflict = false;
     click('Recarregar');
     expect(await screen.findByText(/Mudou na outra sessão: Código/)).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>('Código no fornecedor').value).toBe('A-2');
-    expect(screen.getByLabelText<HTMLInputElement>('Preço (R$)').value).toBe('2.000,00');
+    expect(screen.getByLabelText<HTMLInputElement>('Código do produto na planilha do fornecedor').value).toBe('A-2');
+    expect(screen.getByLabelText<HTMLInputElement>('Custo (R$)').value).toBe('2.000,00');
     click('Salvar oferta');
     await screen.findByText('Oferta de Alfa Fictícia salva.');
-    expect((await bodies(sent, 'PATCH'))[1]).toEqual({ revision: 7, supplierCode: 'A-2', priceCents: 200000, active: true });
+    expect((await bodies(sent, 'PATCH'))[1]).toEqual({ revision: 7, supplierCode: 'A-2', priceCents: 200000, priceDate: null, active: true });
   });
 
   it('fechar com algo digitado pede confirmação', async () => {
@@ -294,6 +293,38 @@ describe('fornecedores', () => {
     click('Salvar fornecedor');
     expect(await screen.findByText('Fornecedor Alfa Fictícia salvo.')).toBeTruthy();
     expect((await bodies(sent, 'PATCH'))[1]).toEqual({ name: 'Alfa Fictícia', document: '00.000.000/0001-91', active: false, revision: 1 });
+  });
+});
+
+describe('excluir (RN-104)', () => {
+  it('fornecedor: mostra o que vai junto; em projeto, a API recusa e a janela explica', async () => {
+    let refuse = true;
+    const sent = stub(EDIT, { suppliers: [{ ...alfa, offersCount: 507 }, beta] }, (request) =>
+      request.method === 'DELETE' ? (refuse ? apiError(422, 'UNPROCESSABLE', 'Este fornecedor está em 2 projetos e não pode ser excluído.') : noContent()) : undefined,
+    );
+    renderAt('/catalog/fornecedores', <AppRoutes />);
+    await screen.findByText('Alfa Fictícia');
+    click('Editar Alfa Fictícia');
+    click('Excluir fornecedor');
+    const dialog = screen.getByRole('dialog', { name: 'Excluir o fornecedor Alfa Fictícia?' });
+    expect(dialog.textContent).toContain('em 507 produtos');
+    expect(callsOf(sent).some((call) => call.startsWith('DELETE'))).toBe(false);
+    click('Excluir fornecedor');
+    expect(await screen.findByText(/está em 2 projetos/)).toBeTruthy();
+    refuse = false;
+    click('Excluir fornecedor');
+    expect(await screen.findByText('Fornecedor Alfa Fictícia excluído.')).toBeTruthy();
+    expect(callsOf(sent)).toContain(`DELETE /api/catalog/suppliers/${alfa.id}`);
+  });
+
+  it('produto: volta para a lista com o aviso', async () => {
+    const sent = stub(EDIT, {}, (request) => (request.method === 'DELETE' ? noContent() : undefined));
+    renderAt(`/catalog/produtos/${camera.id}`, <AppRoutes />);
+    fireEvent.click(await screen.findByRole('button', { name: /Editar produto/ }));
+    click('Excluir produto');
+    click('Excluir produto');
+    expect(await screen.findByText(`Produto ${camera.name} excluído.`)).toBeTruthy();
+    expect(callsOf(sent)).toContain(`DELETE /api/catalog/products/${camera.id}`);
   });
 });
 

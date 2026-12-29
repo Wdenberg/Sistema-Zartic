@@ -11,7 +11,7 @@ export const MAX_ITEMS = 500;
 export const MAX_QUANTITY = 100_000;
 
 /** A oferta copiada para o item (RN-125): `priceCents` é o custo congelado. */
-export type ItemOffer = { id: string | null; supplierName: string; supplierCode: string; priceCents: number };
+export type ItemOffer = { id: string | null; supplierName: string; supplierCode: string | null; priceCents: number };
 
 export type DraftItem = {
   productId: string;

@@ -127,6 +127,20 @@
       "when": 1798556802659,
       "tag": "0017_markup_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798559166266,
+      "tag": "0018_price_table_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798562383468,
+      "tag": "0019_supplier_codes",
+      "breakpoints": true
     }
   ]
 }

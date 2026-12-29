@@ -48,17 +48,17 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 ### 3.1 Catálogo
 | ID | Requisito |
 |---|---|
-| RF-101 | Listar, criar, editar e desativar **fornecedores** (nome, CNPJ opcional, ativo) |
+| RF-101 | Listar, criar, editar, desativar e excluir (RN-104) **fornecedores** (nome, CNPJ opcional, ativo) |
 | RF-102 | Listar, criar, editar, reordenar e desativar **categorias** (nome, slug, ordem, ativa). Seed inicial: CFTV, INFRA |
 | RF-103 | Listar produtos com busca (nome, marca, modelo, EAN, código do fornecedor), filtro por categoria, fornecedor e ativo; paginação por cursor |
-| RF-104 | Criar e editar **produtos**: nome, descrição, marca, código do fabricante (modelo), EAN, categoria principal, demais categorias, ativo |
+| RF-104 | Criar, editar e excluir (RN-104) **produtos**: nome, descrição, marca, código do fabricante (modelo), EAN, categoria principal, demais categorias, ativo |
 | RF-105 | Criar, editar e desativar **ofertas** de um produto: fornecedor, código do fornecedor, preço |
 | RF-106 | Consultar o **histórico de preços** de uma oferta |
 | RF-107 | **Importar planilha de um fornecedor** em duas etapas: (1) enviar arquivo e receber a pré-visualização; (2) aplicar com as decisões do usuário |
 | RF-108 | Salvar e reaproveitar a **associação de colunas** por fornecedor |
 | RF-109 | Baixar o **modelo padrão** de planilha |
-| RF-110 | 📋 Guardar o **custo** na oferta, com a data da cotação, e destacar o custo antigo (RN-118, RN-119) |
-| RF-111 | 📋 **Importar a tabela de preços geral** (uma planilha com vários fornecedores), com pré-visualização e aplicação (RN-150 a RN-158) |
+| RF-110 | ✅ Guardar o **custo** na oferta, com a data da cotação, e destacar o custo antigo (RN-118, RN-119) |
+| RF-111 | ✅ **Importar a tabela de preços geral** (uma planilha com vários fornecedores), com pré-visualização e aplicação (RN-150 a RN-158) |
 | RF-112 | ✅ Listar, criar, editar e apagar **grupos de markup** (nome e valor) e escolher, no produto, um grupo ou um valor próprio (RN-137, RN-138) |
 
 ### 3.2 Projetos
@@ -98,7 +98,7 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 | RN-101 | **Produto** é o item em si; **oferta** é o preço desse produto em um fornecedor. Um produto pode ter ofertas de vários fornecedores, com preços diferentes |
 | RN-102 | Código do fornecedor é único por fornecedor (`organization_id`, `supplier_id`, `supplier_code`) |
 | RN-103 | Todo produto tem exatamente **uma categoria principal**, que define onde ele aparece na grade do projeto e nas exportações. As demais categorias servem para busca e filtro. A categoria principal está sempre entre as categorias do produto |
-| RN-104 | Fornecedor, produto, oferta e categoria em uso **não são apagados**, só desativados. Itens inativos não aparecem para novos projetos, mas continuam nos projetos existentes |
+| RN-104 | **Fornecedor e produto** podem ser excluídos enquanto não estiverem em nenhum projeto (422 com o número de projetos); em projeto, só desativados. A exclusão leva junto as ofertas e o histórico de preços e, no fornecedor, os registros das importações dele; a auditoria fica, e o código do fornecedor não é reaproveitado. **Oferta e categoria** não são excluídas, só desativadas. Itens inativos não aparecem para novos projetos, mas continuam nos projetos existentes |
 | RN-105 | Preço: valor monetário com 2 casas, maior ou igual a zero. Na API, todo valor monetário trafega como **inteiro em centavos** (`…Cents`). Proibido `float` para dinheiro |
 | RN-106 | Toda mudança de preço de oferta (manual ou por importação) grava uma linha no histórico (preço anterior, novo, origem, quem, quando) |
 | RN-107 | Reajustes no catálogo **não alteram** projetos já existentes (ver RN-125) |
@@ -155,13 +155,14 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 
 ### 4.6 Custo, markup e tabela de preços geral
 
-> **Markup: ✅ implementado (RF-112, RF-128, RN-134 a RN-138). O resto (RF-110, RF-111, RN-118, RN-119, RN-150 a RN-158) é 📋 proposta.** Decisões do mantenedor em 2026-12-29: o catálogo guarda o custo; os grupos de markup ficam numa aba do Catálogo; no projeto, a pessoa digita o markup; a carga é feita pela tela; entram os itens com custo, menos os marcados "NÃO COTAR"; as categorias saem das seções da planilha. Os pontos em aberto estão em §8.1. O markup completa as RN-125 a RN-127 e RN-162: onde elas dizem "preço de catálogo", vale custo × markup. O resto, quando for implementado, muda as RN-102, RN-105, RN-110 e RN-111.
+> **Markup: ✅ implementado (RF-112, RF-128, RN-134 a RN-138). Tabela geral (RF-110, RF-111, RN-118, RN-119, RN-150 a RN-159) e código do fornecedor (RN-139): ✅.** Decisões do mantenedor em 2026-12-29: o catálogo guarda o custo; os grupos de markup ficam numa aba do Catálogo; no projeto, a pessoa digita o markup; a carga é feita pela tela; entram os itens com custo, menos os marcados "NÃO COTAR"; as categorias saem das seções da planilha. Os pontos em aberto estão em §8.1. O markup completa as RN-125 a RN-127 e RN-162: onde elas dizem "preço de catálogo", vale custo × markup. A oferta sem código (RN-151) completa a RN-102.
 
 **Custo na oferta**
 | ID | Regra |
 |---|---|
+| RN-139 | **Código do fornecedor:** `NNN/AA` (`001/26`), gerado no cadastro, manual ou por importação, em sequência por organização e ano do cadastro (fuso da empresa); recomeça a cada ano, e acima de 999 continua `1000/26`. Sai de um contador travado na transação, não se repete nem se edita. Os já cadastrados foram numerados na ordem do cadastro. Não é o `supplier_code` da oferta (RN-102) |
 | RN-118 | O preço da oferta é o **custo** de compra no fornecedor, nunca a venda. As telas passam a dizer "Custo"; na API, o campo continua `priceCents` |
-| RN-119 | A oferta tem a **data da cotação** (`price_date`), opcional: a da planilha ou a digitada. O catálogo mostra a data e destaca custo sem data ou com mais de 12 meses. O destaque não impede o uso no projeto |
+| RN-119 | A oferta tem a **data da cotação** (`price_date`), opcional: a da planilha ou a digitada. Mudar o custo sem informar outra data apaga a antiga. A página do produto mostra a data e destaca custo sem data ou com mais de 12 meses. O destaque não impede o uso no projeto |
 
 **Markup ✅**
 | ID | Regra |
@@ -169,31 +170,32 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 | RN-134 | O item congela o custo da oferta (`unit_cost`) e o **markup**, de 1 a 99,999, com até três casas. `catalog_unit_price = custo × markup`, arredondado ao centavo com a metade para cima. Na API e no banco, o markup é inteiro em milésimos (`1600` = 1,6) |
 | RN-135 | Em rascunho, a pessoa digita outro markup no item, ou um para todos os itens incluídos de um grupo. No item, o valor unitário é sempre recalculado; pelo grupo, o valor unitário editado à mão fica. Atualizar preços (RF-124) relê o custo e mantém o markup do item. A gravação entra na auditoria como item alterado, com os subtotais |
 | RN-136 | **Custo e markup nunca saem no PDF.** O Excel interno traz os dois, por item. Quem tem `projects:view` os vê na tela |
-| RN-137 | **Grupo de markup:** nome único na organização, sem contar maiúsculas, e valor. Até 100 por organização (422). É o único registro do catálogo que se apaga, e só sem produtos (422). Mudar o valor vale para os próximos itens; os projetos existentes não mudam |
+| RN-137 | **Grupo de markup:** nome único na organização, sem contar maiúsculas, e valor. Até 100 por organização (422). Só se apaga sem produtos (422). Mudar o valor vale para os próximos itens; os projetos existentes não mudam |
 | RN-138 | O produto tem um grupo **ou** um valor próprio, nunca os dois (400). Sem nenhum, o markup é 1: a venda é o preço do fornecedor. É com esse valor que o produto entra no projeto. Produto criado pela importação entra sem markup |
 
 **Importação da tabela geral**
 | ID | Regra |
 |---|---|
-| RN-150 | Arquivo `.xlsx` com várias abas: a pessoa escolhe a aba, e a tela sugere a que tem mais linhas com nome, custo e fornecedor. Valem os limites da RN-110. Colunas: nome, custo e fornecedor, obrigatórias; data da cotação, observação e tipo, opcionais |
-| RN-151 | O **código do fornecedor passa a ser opcional** na oferta, porque a tabela não tem esse código. Quando existe, continua único por fornecedor (RN-102). A importação por fornecedor (RF-107) continua a exigi-lo |
+| RN-150 | Arquivo `.xlsx` com várias abas: a pessoa escolhe a aba, e a API sugere a que tem mais linhas com nome, custo e fornecedor. Valem os limites da RN-110. Colunas: nome, custo e fornecedor, obrigatórias; data da cotação, observação, tipo e venda, opcionais. A data, a observação e a venda também são reconhecidas pelo conteúdo, porque a planilha não dá título a todas |
+| RN-151 | O **código do produto no fornecedor** (`supplier_code`) passa a ser opcional na oferta, porque a tabela não tem esse código. Quando existe, continua único por fornecedor (RN-102). A importação por fornecedor (RF-107) continua a exigi-lo |
 | RN-152 | **Fornecedores:** nomes que só diferem em maiúsculas, acentos ou espaços são o mesmo. Para cada nome, a pessoa escolhe vincular a um cadastrado, criar ou ignorar as linhas; nomes parecidos são sugeridos, nunca unidos sozinhos. A escolha fica salva para a próxima importação |
-| RN-153 | **Ficam fora**, listadas com o motivo: linha sem custo ou com custo zero, sem fornecedor, ou com "NÃO COTAR" na observação. Linha "saiu de linha" entra com aviso |
-| RN-154 | **Categorias:** cada linha de título abre um trecho, que vai até o próximo. A pessoa liga cada trecho a uma categoria (existente ou nova), junta trechos e pode começar outro em qualquer linha, porque os títulos da planilha não separam todos os assuntos. O tipo da linha (CFTV, INFRA), quando existe, vale mais que o trecho. Produto existente não muda de categoria |
+| RN-153 | **Ficam fora**, listadas com o motivo: linha sem custo ou com custo zero, sem fornecedor, ou com "NÃO COTAR" na observação. Linha "saiu de linha" entra com aviso. Data inválida ou no futuro é ignorada, com aviso |
+| RN-154 | **Categorias:** cada linha de título (em maiúsculas, sem custo, fornecedor nem fórmula de venda) abre um trecho, que vai até o próximo. A pessoa liga cada trecho a uma categoria (existente ou nova), junta trechos e pode começar outro em qualquer linha, porque os títulos da planilha não separam todos os assuntos. O tipo da linha (CFTV, INFRA), quando existe, vale mais que o trecho. Produto existente não muda de categoria |
 | RN-155 | **Produto:** reconhecido pelo nome igual, sem contar maiúsculas, acentos e espaços; a pré-visualização sugere nomes parecidos (RN-114). O mesmo nome em fornecedores diferentes é um produto com várias ofertas |
 | RN-156 | Mesmo nome e fornecedor em mais de uma linha: vale a de cotação mais recente; no empate, a última. As outras são listadas |
-| RN-157 | **Descrição em várias linhas** (ex.: computadores): linhas seguidas só com texto, sem custo nem fornecedor e que não são título, juntam-se ao nome da próxima linha com custo, com aviso para conferir. Nome acima de 250 caracteres é erro |
-| RN-158 | A aplicação segue a RN-116, com todos os fornecedores da planilha numa transação só. Custo com cotação mais antiga que a do catálogo não substitui o atual. Ofertas que não vieram na planilha são mantidas |
+| RN-157 | **Descrição em várias linhas** (ex.: computadores): linhas seguidas só com texto de 60 caracteres ou mais, sem custo, fornecedor nem data e que não são título, juntam-se ao nome da próxima linha com custo, com aviso para conferir. Nome acima de 250 caracteres é erro |
+| RN-158 | A aplicação segue a RN-116, com todos os fornecedores da planilha numa transação só. Custo com cotação mais antiga que a do catálogo não substitui o atual; oferta sem data conta pelo dia em que o custo foi gravado. Ofertas que não vieram na planilha são mantidas. A pré-visualização vale 8 horas, porque a conferência é longa, e mudar qualquer produto ou oferta nesse tempo exige enviar de novo (409) |
+| RN-159 | **Markup:** a fórmula de venda diz o conjunto de cada linha: a célula que multiplica o custo (`J7`) ou um valor fixo (`1,5`). Para cada conjunto, inclusive o das linhas sem fórmula reconhecida, a pessoa escolhe um grupo, um valor ou nenhum markup. O valor fixo vira valor próprio do produto. Produto existente não muda de markup |
 
 **Modelo de dados do markup ✅:** tabela `markup_groups` (`name`, `markup_millis`, `revision`; uq (`organization_id`, lower(`name`))); `products` ganha `markup_group_id?` e `markup_millis?`, com ck de só um dos dois; `project_items` ganha `unit_cost numeric(12,2)`, `markup_millis` e `markup_group_name?`, com ck de `catalog_unit_price` = custo × markup.
 
-**Modelo de dados da importação 📋:** `supplier_offers` ganha `price_date date?`, e `supplier_code` aceita nulo; a cópia `supplier_code` do item aceita nulo; `catalog_imports` ganha `kind` (`supplier`/`price_table`), e `supplier_id` fica nulo na tabela geral; tabela nova `supplier_import_aliases` (nome normalizado → fornecedor).
+**Modelo de dados da importação ✅:** `supplier_offers` ganha `price_date date?`, e `supplier_code` aceita nulo; a cópia `supplier_code` do item aceita nulo; `catalog_imports` ganha `kind` (`supplier`/`price_table`), e `supplier_id` fica nulo na tabela geral; tabela nova `supplier_import_aliases` (nome normalizado → fornecedor, ou nulo para ignorar).
 
 **Dados existentes:** os itens dos projetos atuais recebem markup 1 e `unit_cost = catalog_unit_price`, e os produtos ficam sem markup, então nenhum valor muda até alguém escolher um markup.
 
 **Contratos do markup ✅:** `GET/POST /api/catalog/markup-groups`, `PATCH/DELETE /api/catalog/markup-groups/{id}` (`catalog:view` / `:edit`). `MarkupGroup` = `{ id, name, markupMillis, productsCount, revision, createdAt, updatedAt }`. `Product` ganha `markupGroupId` e `markupMillis`; `ProjectItem`, `unitCostCents`, `markupMillis` e `markupGroupName`; o item do `PUT`, `markupMillis?` (ausente: o do item ou, em item novo, o do catálogo); `product-search`, `markupMillis` e `markupGroupName`. Auditoria: `markup_group.created/updated/deleted`.
 
-**Contratos da importação 📋:** `POST /api/catalog/price-table-imports` (`catalog:edit`, multipart com `file`, `sheet?` e `mapping?`) → pré-visualização; `POST /api/catalog/price-table-imports/{importId}/apply` → contagens.
+**Contratos da importação ✅:** `POST /api/catalog/price-table-imports` (`catalog:edit`, multipart com `file`, `sheet?` e `mapping?`) → `PriceTablePreview`: linhas, fornecedores com nomes parecidos, trechos, tipos e conjuntos de markup. `POST /api/catalog/price-table-imports/{importId}/apply` com `{ suppliers, sections, types, markups, rows }` → contagens. `Offer` ganha `priceDate`, e `supplierCode` aceita nulo na oferta, no item do projeto e no `product-search`. Auditoria: `catalog.import_previewed/applied`, mais `supplier.created` e `category.created` para cada um criado.
 
 ---
 
@@ -203,7 +205,8 @@ Convenções do `AGENTS.md` §4.3. Toda tabela tem `organization_id`, e toda FK 
 
 | Tabela | Colunas principais | Restrições e índices |
 |---|---|---|
-| `suppliers` | `name`, `document?`, `active`, `revision` | uq (`organization_id`, `document`) quando não nulo; ix (`organization_id`, `name`) |
+| `supplier_code_counters` | `year`, `last_seq` | pk (`organization_id`, `year`). Último código dado no ano (RN-139) |
+| `suppliers` | `code_year`, `code_seq` (RN-139), `name`, `document?`, `active`, `revision` | uq (`organization_id`, `code_year`, `code_seq`); uq (`organization_id`, `document`) quando não nulo; ix (`organization_id`, `name`) |
 | `categories` | `name`, `slug`, `sort_order`, `active`, `revision` | uq (`organization_id`, `slug`) |
 | `products` | `name`, `description?`, `brand?`, `manufacturer_code?`, `ean?`, `primary_category_id`, `active`, `revision` | uq (`organization_id`, `ean`) parcial; uq (`organization_id`, lower(`brand`), lower(`manufacturer_code`)) parcial; FK composta da categoria principal; ix (`organization_id`, `name`). Busca com `ILIKE` dentro da organização; o índice de trigramas em `name` só entra se a extensão `pg_trgm` for aprovada |
 | `product_categories` | `product_id`, `category_id` | PK (`organization_id`, `product_id`, `category_id`); ck: a categoria principal precisa existir aqui (garantido no service + teste) |
@@ -232,7 +235,8 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 ### 6.1 Catálogo
 | Método e caminho | Escopo | Observações |
 |---|---|---|
-| `GET/POST /api/catalog/suppliers`, `PATCH /api/catalog/suppliers/{id}` ✅ | `catalog:view` / `:edit` | Lista paginada com `q`, `active`, `limit`, `cursor`. Desativar via `PATCH { active: false }` |
+| `DELETE /api/catalog/suppliers/{id}`, `DELETE /api/catalog/products/{id}` ✅ | `catalog:edit` | 204; em algum projeto → 422 (RN-104) |
+| `GET/POST /api/catalog/suppliers`, `PATCH /api/catalog/suppliers/{id}` ✅ | `catalog:view` / `:edit` | Lista paginada com `q`, `active`, `limit`, `cursor`. `code` é gerado e só de leitura (RN-139); `offersCount` é o número de ofertas. Desativar via `PATCH { active: false }` |
 | `GET/POST /api/catalog/categories`, `PATCH /api/catalog/categories/{id}` ✅ | `catalog:view` / `:edit` | Lista inteira, sem paginação (RN-108), na ordem de `sortOrder`. Reordenar via `sortOrder`; desativar via `active` |
 | `GET /api/catalog/products` ✅ | `catalog:view` | `q`, `categoryId`, `supplierId`, `active`, `limit`, `cursor`. Cada produto traz as ofertas |
 | `GET /api/catalog/products/{id}` ✅ | `catalog:view` | Um produto, com as ofertas. É o que a tela relê depois de um 409 |
@@ -405,5 +409,4 @@ Confirmadas pelo mantenedor em 2026-12-25.
 
 | # | Pergunta | Proposta |
 |---|---|---|
-| A1 | Quais valores a planilha usa em J3 a J8 da aba `TABELA`, e que grupo cada um representa? As células estão vazias na cópia recebida | Criar os grupos na aba Markup; a importação liga cada produto pela fórmula da planilha |
 | A2 | Os preços já cadastrados no piloto são custo ou venda? Se forem venda, escolher um markup para esses produtos aplicaria a margem duas vezes | Conferir antes de dar markup a eles |

@@ -150,6 +150,7 @@ describe('FK de tabela filha multi-tenant é composta com organization_id (AGENT
       'fk_record_reviews__organization_id_operation_id',
       'fk_record_reviews__organization_id_reviewed_by',
       'fk_report_notes__organization_id_customer_id',
+      'fk_supplier_import_aliases__organization_id_supplier_id',
       'fk_supplier_import_mappings__organization_id_supplier_id',
       'fk_supplier_offers__organization_id_product_id',
       'fk_supplier_offers__organization_id_supplier_id',

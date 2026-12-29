@@ -1,7 +1,8 @@
-import { and, asc, count, desc, eq, exists, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, exists, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
-import { categories, markupGroups, offerPriceHistory, productCategories, products, supplierOffers, suppliers, users } from '../../infra/db/schema/index.js';
+import { catalogImports, categories, markupGroups, offerPriceHistory, productCategories, products, projectItems, supplierOffers, suppliers, users } from '../../infra/db/schema/index.js';
 import { containsFolded, escapeLike } from '../../infra/db/search.js';
+import { reserveSupplierCodes } from './supplier-code.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
 
 interface RecordFields {
@@ -18,7 +19,7 @@ export interface SupplierValues {
   document: string | null;
   active: boolean;
 }
-export type SupplierRecord = SupplierValues & RecordFields;
+export type SupplierRecord = SupplierValues & RecordFields & { codeYear: number; codeSeq: number };
 
 export interface CategoryValues {
   name: string;
@@ -49,7 +50,9 @@ export interface ProductValues {
 export type ProductRecord = ProductValues & RecordFields;
 
 export interface OfferValues {
-  supplierCode: string;
+  supplierCode: string | null;
+  /** `YYYY-MM-DD`. */
+  priceDate: string | null;
   /** Decimal do `numeric(12,2)`, nunca `number` (RN-105). */
   price: string;
   active: boolean;
@@ -89,6 +92,11 @@ export interface ListProductsFilter extends ListSuppliersFilter {
   supplierId?: string;
 }
 
+export interface DeleteTarget {
+  kind: 'product' | 'supplier';
+  id: string;
+}
+
 /**
  * Nos `update*`, `null` = a `revision` divergiu (ou o registro não existe): nada foi gravado. Um `patch` vazio só avança
  * a `revision`.
@@ -96,8 +104,19 @@ export interface ListProductsFilter extends ListSuppliersFilter {
 export interface CatalogRepository {
   listSuppliers(organizationId: string, filter: ListSuppliersFilter): Promise<SupplierRecord[]>;
   findSupplier(organizationId: string, id: string): Promise<SupplierRecord | null>;
-  insertSupplier(row: New<SupplierValues>): Promise<SupplierRecord>;
+  /** O número sai do contador do ano, na mesma transação (RN-139). */
+  insertSupplier(row: New<SupplierValues> & { codeYear: number }): Promise<SupplierRecord>;
   updateSupplier(organizationId: string, id: string, expectedRevision: number, patch: Partial<SupplierValues>, at: Date): Promise<SupplierRecord | null>;
+
+  /** Ofertas de cada fornecedor; sem nenhuma, ele não aparece. */
+  countSupplierOffers(organizationId: string, supplierIds: string[]): Promise<Map<string, number>>;
+  /**
+   * Trava o registro e as ofertas dele até o fim da transação e conta os projetos que o usam (RN-104): um projeto que o
+   * inclua ao mesmo tempo espera, e então a FK recusa.
+   */
+  lockForDelete(organizationId: string, target: DeleteTarget): Promise<{ projects: number }>;
+  /** Com as ofertas, o histórico de preços e, no fornecedor, as importações dele. Devolve quantas ofertas saíram. */
+  deleteWithOffers(organizationId: string, target: DeleteTarget): Promise<number>;
 
   /** Todas, ativas ou não, por `(sort_order, name, id)`. */
   listCategories(organizationId: string): Promise<CategoryRecord[]>;
@@ -159,6 +178,7 @@ const offerColumns = {
   supplierCode: supplierOffers.supplierCode,
   price: supplierOffers.price,
   priceUpdatedAt: supplierOffers.priceUpdatedAt,
+  priceDate: supplierOffers.priceDate,
   active: supplierOffers.active,
   revision: supplierOffers.revision,
   createdAt: supplierOffers.createdAt,
@@ -188,8 +208,9 @@ export class DrizzleCatalogRepository implements CatalogRepository {
     return row ?? null;
   }
 
-  async insertSupplier({ at, ...row }: New<SupplierValues>) {
-    return first(await this.db.insert(suppliers).values({ ...row, createdAt: at, updatedAt: at }).returning());
+  async insertSupplier({ at, ...row }: New<SupplierValues> & { codeYear: number }) {
+    const codeSeq = await reserveSupplierCodes(this.db, row.organizationId, row.codeYear, 1);
+    return first(await this.db.insert(suppliers).values({ ...row, codeSeq, createdAt: at, updatedAt: at }).returning());
   }
 
   async updateSupplier(organizationId: string, id: string, expectedRevision: number, patch: Partial<SupplierValues>, at: Date) {
@@ -199,6 +220,50 @@ export class DrizzleCatalogRepository implements CatalogRepository {
       .where(and(eq(suppliers.organizationId, organizationId), eq(suppliers.id, id), eq(suppliers.revision, expectedRevision)))
       .returning();
     return row ?? null;
+  }
+
+  async countSupplierOffers(organizationId: string, supplierIds: string[]) {
+    if (!supplierIds.length) return new Map<string, number>();
+    const rows = await this.db
+      .select({ id: supplierOffers.supplierId, total: count() })
+      .from(supplierOffers)
+      .where(and(eq(supplierOffers.organizationId, organizationId), inArray(supplierOffers.supplierId, supplierIds)))
+      .groupBy(supplierOffers.supplierId);
+    return new Map(rows.map((r) => [r.id, r.total]));
+  }
+
+  // ───────────────────────────── exclusão (RN-104) ─────────────────────────────
+
+  async lockForDelete(organizationId: string, target: DeleteTarget) {
+    const offers = () => this.db.select({ id: supplierOffers.id }).from(supplierOffers).where(this.offersOf(organizationId, target)).orderBy(asc(supplierOffers.id)).for('update');
+    // Na ordem das importações (fornecedor, ofertas, produto), para uma não travar a outra.
+    if (target.kind === 'supplier') {
+      await this.db.select({ id: suppliers.id }).from(suppliers).where(and(eq(suppliers.organizationId, organizationId), eq(suppliers.id, target.id))).for('update');
+      await offers();
+    } else {
+      await offers();
+      await this.db.select({ id: products.id }).from(products).where(and(eq(products.organizationId, organizationId), eq(products.id, target.id))).for('update');
+    }
+    const used = target.kind === 'supplier' ? projectItems.supplierId : projectItems.productId;
+    const [row] = await this.db.select({ projects: countDistinct(projectItems.projectId) }).from(projectItems).where(and(eq(projectItems.organizationId, organizationId), eq(used, target.id)));
+    return { projects: row?.projects ?? 0 };
+  }
+
+  async deleteWithOffers(organizationId: string, target: DeleteTarget) {
+    const offerIds = this.db.select({ id: supplierOffers.id }).from(supplierOffers).where(this.offersOf(organizationId, target));
+    await this.db.delete(offerPriceHistory).where(and(eq(offerPriceHistory.organizationId, organizationId), inArray(offerPriceHistory.offerId, offerIds)));
+    const removed = await this.db.delete(supplierOffers).where(this.offersOf(organizationId, target)).returning({ id: supplierOffers.id });
+    if (target.kind === 'supplier') {
+      await this.db.delete(catalogImports).where(and(eq(catalogImports.organizationId, organizationId), eq(catalogImports.supplierId, target.id)));
+      await this.db.delete(suppliers).where(and(eq(suppliers.organizationId, organizationId), eq(suppliers.id, target.id)));
+    } else {
+      await this.db.delete(products).where(and(eq(products.organizationId, organizationId), eq(products.id, target.id)));
+    }
+    return removed.length;
+  }
+
+  private offersOf(organizationId: string, { kind, id }: DeleteTarget) {
+    return and(eq(supplierOffers.organizationId, organizationId), eq(kind === 'supplier' ? supplierOffers.supplierId : supplierOffers.productId, id));
   }
 
   // ───────────────────────────── categorias ─────────────────────────────

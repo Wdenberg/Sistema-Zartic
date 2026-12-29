@@ -54,7 +54,18 @@ export const idParamsSchema = z.object({ id: z.uuid() });
 
 // ───────────────────────────── fornecedores ─────────────────────────────
 
-export const supplierSchema = z.object({ id: z.uuid(), name: z.string(), document: z.string().nullable(), ...recordFields }).meta({ id: 'Supplier' });
+export const supplierSchema = z
+  .object({
+    id: z.uuid(),
+    /** Gerado no cadastro, como `001/26` (RN-139). */
+    code: z.string(),
+    name: z.string(),
+    document: z.string().nullable(),
+    /** Custos cadastrados: saem junto se o fornecedor for excluído (RN-104). */
+    offersCount: z.number().int(),
+    ...recordFields,
+  })
+  .meta({ id: 'Supplier' });
 export type SupplierDto = z.infer<typeof supplierSchema>;
 export const supplierListSchema = z.object({ items: z.array(supplierSchema), nextCursor: z.string().nullable() }).meta({ id: 'SupplierList' });
 
@@ -121,16 +132,21 @@ export const offerSchema = z
     productId: z.uuid(),
     supplierId: z.uuid(),
     supplierName: z.string(),
-    supplierCode: z.string(),
+    supplierCode: z.string().nullable(),
+    /** Custo de compra no fornecedor (RN-118). */
     priceCents: centsSchema,
     priceUpdatedAt: z.iso.datetime(),
+    /** Dia da cotação (RN-119). */
+    priceDate: z.iso.date().nullable(),
     ...recordFields,
   })
   .meta({ id: 'Offer' });
 export type OfferDto = z.infer<typeof offerSchema>;
 
-const offerFields = { supplierCode: required(80), priceCents: centsSchema, active: z.boolean() };
-export const createOfferBodySchema = z.strictObject({ supplierId: z.uuid(), ...offerFields, active: z.boolean().default(true) }).meta({ id: 'CreateOfferRequest' });
+const offerFields = { supplierCode: optional(80), priceCents: centsSchema, priceDate: z.iso.date().nullable(), active: z.boolean() };
+export const createOfferBodySchema = z
+  .strictObject({ supplierId: z.uuid(), ...offerFields, supplierCode: offerFields.supplierCode.optional(), priceDate: offerFields.priceDate.optional(), active: z.boolean().default(true) })
+  .meta({ id: 'CreateOfferRequest' });
 export type CreateOfferInput = z.output<typeof createOfferBodySchema>;
 export const updateOfferBodySchema = patchBody(offerFields).meta({ id: 'UpdateOfferRequest' });
 export type UpdateOfferInput = z.output<typeof updateOfferBodySchema>;

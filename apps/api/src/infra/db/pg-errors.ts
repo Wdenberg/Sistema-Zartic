@@ -58,6 +58,7 @@ const constraintMessages: Record<string, string> = {
   fk_product_categories__organization_id_product_id: 'Produto não encontrado.',
   fk_supplier_offers__organization_id_product_id: 'Produto não encontrado.',
   fk_supplier_offers__organization_id_supplier_id: 'Fornecedor não encontrado.',
+  fk_supplier_import_aliases__organization_id_supplier_id: 'Fornecedor não encontrado.',
   fk_offer_price_history__organization_id_offer_id: 'Oferta não encontrada.',
   fk_offer_price_history__organization_id_changed_by: 'Usuário não encontrado.',
   fk_catalog_imports__organization_id_supplier_id: 'Fornecedor não encontrado.',

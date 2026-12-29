@@ -25,7 +25,7 @@ test('proprietária: fornecedor, produto com duas ofertas, preço novo, históri
       await form.getByLabel('CNPJ (opcional)').fill('');
     }
     await form.getByRole('button', { name: 'Salvar fornecedor' }).click();
-    await expect(page.getByText(`Fornecedor ${name} salvo.`)).toBeVisible();
+    await expect(page.getByText(`Fornecedor ${name} salvo com o código`)).toBeVisible();
   }
 
   await page.getByRole('navigation', { name: 'Catálogo' }).getByRole('link', { name: 'Produtos' }).click();
@@ -37,12 +37,11 @@ test('proprietária: fornecedor, produto com duas ofertas, preço novo, históri
   await product.getByRole('button', { name: 'Salvar produto' }).click();
   await expect(page.getByRole('heading', { name: 'Câmera E2E Catálogo', level: 1 })).toBeVisible();
 
-  for (const [supplier, code, price] of [['Alfa E2E', 'ALFA-1', '1.234,56'], ['Beta E2E', 'BETA-1', '999']] as const) {
+  for (const [supplier, price] of [['Alfa E2E', '1.234,56'], ['Beta E2E', '999']] as const) {
     await page.getByRole('button', { name: 'Nova oferta' }).click();
     const form = page.getByRole('dialog', { name: 'Nova oferta' });
-    await form.getByLabel('Fornecedor', { exact: true }).selectOption({ label: supplier });
-    await form.getByLabel('Código no fornecedor').fill(code);
-    await form.getByLabel('Preço (R$)').fill(price);
+    await form.getByLabel('Fornecedor', { exact: true }).selectOption({ label: (await form.getByRole('option', { name: supplier }).textContent())! });
+    await form.getByLabel('Custo (R$)').fill(price);
     await form.getByRole('button', { name: 'Salvar oferta' }).click();
     await expect(page.getByText(`Oferta de ${supplier} salva.`)).toBeVisible();
   }
@@ -52,7 +51,7 @@ test('proprietária: fornecedor, produto com duas ofertas, preço novo, históri
   // Outra sessão muda o código enquanto o formulário está aberto.
   await page.getByRole('button', { name: 'Editar oferta de Alfa E2E' }).click();
   const edit = page.getByRole('dialog', { name: 'Editar oferta' });
-  await edit.getByLabel('Preço (R$)').fill('1.100,00');
+  await edit.getByLabel('Custo (R$)').fill('1.100,00');
   const id = page.url().split('/').at(-1)!;
   const { offers } = (await (await page.request.get(`/api/catalog/products/${id}`)).json()) as { offers: { id: string; revision: number; supplierName: string }[] };
   const offer = offers.find((o) => o.supplierName === 'Alfa E2E')!;
@@ -60,8 +59,8 @@ test('proprietária: fornecedor, produto com duas ofertas, preço novo, históri
   await edit.getByRole('button', { name: 'Salvar oferta' }).click();
   await expect(edit.getByText('Este registro mudou em outra sessão.')).toBeVisible();
   await edit.getByRole('button', { name: 'Recarregar' }).click();
-  await expect(edit.getByLabel('Código no fornecedor')).toHaveValue('ALFA-2');
-  await expect(edit.getByLabel('Preço (R$)')).toHaveValue('1.100,00');
+  await expect(edit.getByLabel('Código do produto na planilha do fornecedor')).toHaveValue('ALFA-2');
+  await expect(edit.getByLabel('Custo (R$)')).toHaveValue('1.100,00');
   await edit.getByRole('button', { name: 'Salvar oferta' }).click();
   await expect(row).toContainText('R$ 1.100,00');
 
@@ -74,7 +73,7 @@ test('proprietária: fornecedor, produto com duas ofertas, preço novo, históri
 
   // A lista mostra o menor preço, e a busca acha pelo código de um fornecedor.
   await page.getByRole('link', { name: 'Todos os produtos' }).click();
-  await page.getByRole('searchbox').fill('beta-1');
+  await page.getByRole('searchbox').fill('alfa-2');
   await expect(page.getByRole('row').filter({ hasText: 'Câmera E2E Catálogo' })).toContainText('R$ 999,00');
   await expect(page).toHaveURL(/\/catalog$/);
   await context.close();

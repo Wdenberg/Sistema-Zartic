@@ -43,11 +43,14 @@ const PARTS: readonly (readonly [keyof ProductDraft, string])[] = [
 export function ProductFormDialog({
   product,
   categories,
+  onDelete,
   onClose,
   onSaved,
 }: {
   product: Product | null;
   categories: readonly Category[];
+  /** Só na edição. */
+  onDelete?: () => void;
   onClose: () => void;
   onSaved: (product: Product) => void;
 }) {
@@ -150,7 +153,17 @@ export function ProductFormDialog({
             ))}
         </fieldset>
       )}
-      {product && <CheckField label="Ativo. Desativado, ele não aparece em projetos novos." checked={draft.active} onChange={(active) => set({ active })} />}
+      {product && (
+        <>
+          <CheckField label="Ativo. Desativado, ele não aparece em projetos novos." checked={draft.active} onChange={(active) => set({ active })} />
+          <p className="catalog-delete">
+            Cadastrou por engano?{' '}
+            <button type="button" className="link-button" onClick={onDelete}>
+              Excluir produto
+            </button>
+          </p>
+        </>
+      )}
     </RecordFormDialog>
   );
 }
