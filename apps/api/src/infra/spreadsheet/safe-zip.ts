@@ -1,5 +1,5 @@
 import { promisify } from 'node:util';
-import { crc32, inflateRaw } from 'node:zlib';
+import { crc32, deflateRaw, inflateRaw } from 'node:zlib';
 
 /**
  * Entrada `.xlsx` não confiável (ADR-020 §2). A biblioteca de leitura ignora o índice do zip e varre as entradas na ordem
@@ -22,6 +22,7 @@ const CENTRAL = 0x02014b50;
 const END = 0x06054b50;
 const END_SIZE = 22;
 const inflate = promisify(inflateRaw) as (data: Buffer, options: { maxOutputLength: number }) => Promise<Buffer>;
+const deflate = promisify(deflateRaw) as (data: Buffer) => Promise<Buffer>;
 
 interface ZipEntry {
   name: string;
@@ -86,31 +87,44 @@ async function extract(zip: Buffer, entry: ZipEntry): Promise<Buffer> {
   return data;
 }
 
+export interface ZipFile {
+  name: string;
+  data: Buffer;
+}
+
 /** Zip sem compressão, com o que a leitura de planilha precisa. */
-export function pack(files: { name: string; data: Buffer }[]): Buffer {
+export const pack = (files: ZipFile[]): Buffer => assemble(files.map((file) => ({ ...file, body: file.data, method: 0 })));
+
+/** Zip comprimido, para o arquivo que a pessoa baixa. */
+export const packDeflated = async (files: ZipFile[]): Promise<Buffer> =>
+  assemble(await Promise.all(files.map(async (file) => ({ ...file, body: await deflate(file.data), method: 8 }))));
+
+function assemble(files: (ZipFile & { body: Buffer; method: 0 | 8 })[]): Buffer {
   const parts: Buffer[] = [];
   const index: Buffer[] = [];
   let offset = 0;
-  for (const { name, data } of files) {
+  for (const { name, data, body, method } of files) {
     const nameBytes = Buffer.from(name);
-    // Campos comuns aos dois cabeçalhos: versão, flags (nome em UTF-8), método 0, data, CRC, tamanhos e nome.
+    // Campos comuns aos dois cabeçalhos: versão, flags (nome em UTF-8), método, data (1980-01-01), CRC, tamanhos e nome.
     const common = Buffer.alloc(26);
     common.writeUInt16LE(20, 0);
     common.writeUInt16LE(0x0800, 2);
+    common.writeUInt16LE(method, 4);
+    common.writeUInt16LE(0x21, 8);
     common.writeUInt32LE(crc32(data), 10);
-    common.writeUInt32LE(data.length, 14);
+    common.writeUInt32LE(body.length, 14);
     common.writeUInt32LE(data.length, 18);
     common.writeUInt16LE(nameBytes.length, 22);
     const local = Buffer.alloc(4);
     local.writeUInt32LE(LOCAL);
-    parts.push(local, common, nameBytes, data);
+    parts.push(local, common, nameBytes, body);
     const head = Buffer.alloc(6);
     head.writeUInt32LE(CENTRAL);
     head.writeUInt16LE(20, 4);
     const tail = Buffer.alloc(14);
     tail.writeUInt32LE(offset, 10);
     index.push(head, common, tail, nameBytes);
-    offset += 30 + nameBytes.length + data.length;
+    offset += 30 + nameBytes.length + body.length;
   }
   const directory = Buffer.concat(index);
   const end = Buffer.alloc(END_SIZE);
@@ -128,13 +142,18 @@ export async function sanitizeXlsx(bytes: Uint8Array): Promise<Buffer> {
 }
 
 /** Os XML da planilha, já conferidos e descompactados. */
-export async function extractXlsx(bytes: Uint8Array): Promise<{ name: string; data: Buffer }[]> {
+export const extractXlsx = (bytes: Uint8Array): Promise<ZipFile[]> => extractEntries(bytes, (name) => /^xl\/.*\.(xml|rels)$/.test(name));
+
+/** O arquivo inteiro, com imagens e impressão: para o modelo que a API preenche e devolve. */
+export const extractWorkbook = (bytes: Uint8Array): Promise<ZipFile[]> => extractEntries(bytes, () => true);
+
+async function extractEntries(bytes: Uint8Array, wanted: (name: string) => boolean): Promise<ZipFile[]> {
   const zip = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const entries = readIndex(zip);
   if (!entries.some((e) => e.name === 'xl/workbook.xml')) throw new UnsafeZipError('not_zip');
-  const files: { name: string; data: Buffer }[] = [];
+  const files: ZipFile[] = [];
   for (const entry of entries) {
-    if (/^xl\/.*\.(xml|rels)$/.test(entry.name)) files.push({ name: entry.name, data: await extract(zip, entry) });
+    if (wanted(entry.name)) files.push({ name: entry.name, data: await extract(zip, entry) });
   }
   return files;
 }

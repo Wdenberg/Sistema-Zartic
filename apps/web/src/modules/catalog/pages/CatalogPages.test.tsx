@@ -461,9 +461,10 @@ describe('categorias', () => {
     await screen.findByText('INFRA');
     click('Nova categoria');
     type('Nome da categoria', 'Automação');
+    type('Bloco na cotação', 'vehicle_access');
     click('Salvar categoria');
     expect(await screen.findByText('Categoria Automação salva.')).toBeTruthy();
-    expect(await bodies(sent, 'POST')).toEqual([{ name: 'Automação', active: true }]);
+    expect(await bodies(sent, 'POST')).toEqual([{ name: 'Automação', quoteBlock: 'vehicle_access', active: true }]);
   });
 });
 

@@ -21,11 +21,11 @@ export const projectExportsRoutes: FastifyPluginAsyncZod<{ exports: ProjectExpor
       config: { access: can('projects:edit'), ...exportRateLimit },
       schema: {
         tags,
-        summary: 'Exportar proposta em PDF ou Excel interno',
+        summary: 'Exportar proposta em PDF ou cotação em Excel',
         description:
-          'Responde o próprio arquivo, com o número do documento no nome, e registra a exportação com a `revision`. Usa só os dados gravados. ' +
+          'Responde o próprio arquivo e registra a exportação com a `revision`. Usa só os dados gravados. ' +
           'O PDF Gold ou Premium não traz fornecedor nem preço de catálogo e leva as fotos marcadas para a proposta, até 24 (mais que isso → 422). ' +
-          'O Excel é interno: não envie ao cliente. Pacote sem item → 422.',
+          'O Excel segue o modelo de cotação da empresa, abre com senha e traz custo e fornecedor: é interno. Pacote sem item, categoria sem bloco ou bloco cheio → 422; modelo não configurado no servidor → 503.',
         params: idParamsSchema,
         body: exportBodySchema,
         response: { 200: fileContentOf(['application/pdf', XLSX_MIME], 'O documento exportado.'), 422: errorResponseSchema, 503: errorResponseSchema, ...notFound },

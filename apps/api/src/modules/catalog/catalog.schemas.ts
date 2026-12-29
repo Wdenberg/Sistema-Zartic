@@ -3,6 +3,7 @@ import { isValidCnpj, normalizeCnpj } from '../../shared/cnpj.js';
 import { markupSchema } from '../../shared/markup.js';
 import { centsSchema } from '../../shared/money.js';
 import { cursorSchema, limitSchema } from '../../shared/pagination.js';
+import { QUOTE_BLOCK_IDS } from '../../shared/quote-blocks.js';
 
 /** Catálogo de produtos (docs/spec/catalogo-projetos.md, §6.1). */
 
@@ -105,13 +106,15 @@ export type ListSuppliersQuery = z.output<typeof listSuppliersQuerySchema>;
 
 // ───────────────────────────── categorias ─────────────────────────────
 
-export const categorySchema = z.object({ id: z.uuid(), name: z.string(), slug: z.string(), sortOrder: z.number().int(), ...recordFields }).meta({ id: 'CatalogCategory' });
+/** RN-168: onde os itens da categoria entram no Excel da cotação. `null` = ainda não escolhido. */
+const quoteBlockSchema = z.enum(QUOTE_BLOCK_IDS).nullable();
+export const categorySchema = z.object({ id: z.uuid(), name: z.string(), slug: z.string(), sortOrder: z.number().int(), quoteBlock: quoteBlockSchema, ...recordFields }).meta({ id: 'CatalogCategory' });
 export type CategoryDto = z.infer<typeof categorySchema>;
 export const categoryListSchema = z.object({ items: z.array(categorySchema) }).meta({ id: 'CatalogCategoryList' });
 
-const categoryFields = { name: required(80), slug: slugSchema, sortOrder: sortOrderSchema, active: z.boolean() };
+const categoryFields = { name: required(80), slug: slugSchema, sortOrder: sortOrderSchema, quoteBlock: quoteBlockSchema, active: z.boolean() };
 export const createCategoryBodySchema = z
-  .strictObject({ ...categoryFields, slug: slugSchema.optional(), sortOrder: sortOrderSchema.optional(), active: z.boolean().default(true) })
+  .strictObject({ ...categoryFields, slug: slugSchema.optional(), sortOrder: sortOrderSchema.optional(), quoteBlock: quoteBlockSchema.default(null), active: z.boolean().default(true) })
   .meta({ id: 'CreateCatalogCategoryRequest' });
 export type CreateCategoryInput = z.output<typeof createCategoryBodySchema>;
 export const updateCategoryBodySchema = patchBody(categoryFields).meta({ id: 'UpdateCatalogCategoryRequest' });

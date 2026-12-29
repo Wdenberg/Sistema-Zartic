@@ -3,15 +3,17 @@ import { Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import { ImageError, type Images } from '../../infra/images/images.js';
 import { PdfError, type Pdfs } from '../../infra/pdf/pdf.js';
-import { XLSX_MIME, type Spreadsheets } from '../../infra/spreadsheet/spreadsheet.js';
+import { XLSX_MIME } from '../../infra/spreadsheet/spreadsheet.js';
+import { TemplateError, type WorkbookTemplate } from '../../infra/spreadsheet/workbook-template.js';
 import type { ObjectStorage } from '../../infra/storage/object-storage.js';
 import { Errors } from '../../shared/errors.js';
 import type { FileDownload } from '../../shared/files.js';
 import { toPage, type Page } from '../../shared/pagination.js';
+import type { QuoteBlock } from '../../shared/quote-blocks.js';
 import { zonedWallTime } from '../../shared/time-zone.js';
 import type { UserPrincipal } from '../access/principal.js';
-import { INTERNAL_WIDTHS, internalSheet } from './export/internal-sheet.js';
 import { proposalTemplate } from './export/pdf/proposal-template.js';
+import { blockFullMessage, QUOTE_LAYOUT, QuoteBlockFullError, quoteCells, quoteFileName } from './export/quote-sheet.js';
 import type { LoggerLike } from './project-photos.js';
 import { exportDto, parseExportCursor } from './project-exports.js';
 import type { ItemRecord, PhotoRecord, ProjectRecord, ProjectsUnitOfWork } from './projects.repository.js';
@@ -24,7 +26,9 @@ const PDF_PHOTO_SIDE = 1600;
 const TIMEOUT_MS = 60_000;
 
 /** RN-163. */
-const SUFFIXES = { gold: 'G', premium: 'P', internal: 'INT' } as const;
+const TIERS = { gold: { suffix: 'G', label: 'Gold' }, premium: { suffix: 'P', label: 'Premium' } } as const;
+type Tier = keyof typeof TIERS;
+type CalendarDate = { year: number; month: number; day: number };
 
 const PDF_ERRORS = {
   busy: () => Errors.unavailable('Muitas exportações em andamento. Tente novamente em instantes.'),
@@ -37,7 +41,8 @@ export interface ExportsDeps {
   storage: ObjectStorage;
   images: Images;
   pdfs: Pdfs;
-  spreadsheets: Spreadsheets;
+  /** O modelo da cotação, com senha (RN-167). */
+  quotes: WorkbookTemplate;
   log: LoggerLike;
   /** A data do documento é a do fuso da empresa. */
   timeZone: string;
@@ -63,49 +68,85 @@ export class ProjectExportsService {
     const org = actor.organizationId;
     const at = this.clock();
     // Travado só durante a leitura: dados, itens e fotos da mesma `revision` (RN-164).
-    const { project, items, photos } = await this.deps.uow.run(async ({ repo }) => {
+    const { project, items, photos, blocks } = await this.deps.uow.run(async ({ repo }) => {
       const found = await repo.find(org, projectId, { forUpdate: true });
       if (!found) throw Errors.notFound(PROJECT_NOT_FOUND);
-      return { project: found, items: await repo.listItems(org, projectId), photos: await repo.listPhotos(org, projectId) };
+      return { project: found, items: await repo.listItems(org, projectId), photos: await repo.listPhotos(org, projectId), blocks: await repo.quoteBlocks(org, projectId) };
     });
     const number = formatProjectNumber(project.numberYear, project.numberSeq);
-    const documentNumber = `${number}-${SUFFIXES[tier]}`;
-    const { year, month, day } = zonedWallTime(at.getTime(), this.deps.timeZone);
-    const date = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+    const { suffix, label } = TIERS[tier];
+    const documentNumber = `${number}-${suffix}`;
+    const included = items.filter((i) => (tier === 'gold' ? i.includedGold : i.includedPremium));
+    if (!included.length) throw Errors.unprocessable(`O pacote ${label} não tem nenhum item.`);
+    const today = zonedWallTime(at.getTime(), this.deps.timeZone);
 
     const bytes =
-      tier === 'internal' ? await this.internal(project, items, documentNumber, date) : await this.proposal(tier, project, items, photos, documentNumber, date);
+      format === 'xlsx'
+        ? await this.quote(tier, project, included, blocks, documentNumber, today, actor.name)
+        : await this.proposal(tier, project, included, photos, documentNumber, today);
 
     // RN-165: a `revision` é a que foi lida, mesmo que alguém tenha gravado enquanto o arquivo era gerado.
     await this.deps.uow.run(async ({ repo, audit }) => {
       if (!(await repo.find(org, projectId, { forUpdate: true }))) throw Errors.notFound(PROJECT_NOT_FOUND);
       await repo.insertExport({ id: randomUUID(), organizationId: org, projectId, tier, format, documentNumber, projectRevision: project.revision, createdBy: actor.userId, createdAt: at });
-      await audit(actor, { action: 'project.exported', entityType: 'project', entityId: projectId, after: { number, document: documentNumber, revision: project.revision } });
+      await audit(actor, { action: 'project.exported', entityType: 'project', entityId: projectId, after: { number, document: documentNumber, format, revision: project.revision } });
     });
-    return { body: Readable.from([bytes]), mime: format === 'pdf' ? 'application/pdf' : XLSX_MIME, name: `${documentNumber}.${format}`, size: bytes.length };
+    const body = { body: Readable.from([bytes]), size: bytes.length };
+    return format === 'pdf'
+      ? { ...body, mime: 'application/pdf', name: `${documentNumber}.pdf` }
+      : { ...body, mime: XLSX_MIME, name: quoteFileName(number, project.customerName, label) };
   }
 
   // ───────────────────────────── apoio ─────────────────────────────
 
-  private async internal(project: ProjectRecord, items: ItemRecord[], documentNumber: string, date: string): Promise<Buffer> {
-    if (!items.length) throw Errors.unprocessable('O projeto não tem nenhum item para exportar.');
-    return this.deps.spreadsheets.write(documentNumber, internalSheet(project, items, documentNumber, date), INTERNAL_WIDTHS);
+  /** RN-162: o modelo da empresa, preenchido. O bloco de cada item é o da categoria dele hoje (RN-168). */
+  private async quote(tier: Tier, project: ProjectRecord, included: ItemRecord[], blocks: ReadonlyMap<string, QuoteBlock | null>, documentNumber: string, date: CalendarDate, consultant: string): Promise<Buffer> {
+    const groups = groupByCategory(included).map((g) => ({ ...g, block: blocks.get(g.categoryId) ?? null }));
+    const unset = groups.filter((g) => !g.block).map((g) => g.categoryName);
+    if (unset.length) throw Errors.unprocessable(`Escolha o "Bloco na cotação" destas categorias, em Catálogo › Categorias: ${unset.join(', ')}.`);
+    try {
+      const cells = quoteCells({
+        documentNumber,
+        date,
+        consultant,
+        version: TIERS[tier].label,
+        customer: { name: project.customerName, address: project.customerAddress, attention: project.customerAttention, apartmentsCount: project.apartmentsCount },
+        items: groups.flatMap(({ block, items }) =>
+          items.map((i) => ({
+            block: block!,
+            description: i.productName,
+            quantity: i.quantity,
+            unitCostCents: i.unitCostCents,
+            unitPriceCents: i.unitPriceCents,
+            supplierName: i.supplierName,
+            supplierCode: i.supplierCode,
+          })),
+        ),
+      });
+      return await this.deps.quotes.fill(QUOTE_LAYOUT, cells);
+    } catch (error) {
+      if (error instanceof QuoteBlockFullError) throw Errors.unprocessable(blockFullMessage(error));
+      if (!(error instanceof TemplateError)) throw error;
+      this.deps.log.error({ err: error, problem: error.problem }, 'quote_template_failed');
+      throw Errors.unavailable(
+        error.problem === 'not_configured'
+          ? 'O modelo do Excel ainda não foi configurado no servidor. Fale com o administrador.'
+          : 'Não foi possível usar o modelo do Excel que está no servidor. Fale com o administrador.',
+      );
+    }
   }
 
-  private async proposal(tier: 'gold' | 'premium', project: ProjectRecord, items: ItemRecord[], photos: PhotoRecord[], documentNumber: string, date: string): Promise<Buffer> {
-    const gold = tier === 'gold';
-    const included = items.filter((i) => (gold ? i.includedGold : i.includedPremium));
-    if (!included.length) throw Errors.unprocessable(`O pacote ${gold ? 'Gold' : 'Premium'} não tem nenhum item.`);
+  private async proposal(tier: Tier, project: ProjectRecord, included: ItemRecord[], photos: PhotoRecord[], documentNumber: string, { year, month, day }: CalendarDate): Promise<Buffer> {
     // P1: recusa em vez de cortar, para ninguém enviar ao cliente uma proposta com fotos a menos sem perceber.
     const marked = photos.filter((p) => p.includeInProposal);
     if (marked.length > MAX_PROPOSAL_PHOTOS) {
       throw Errors.unprocessable(`A proposta aceita até ${MAX_PROPOSAL_PHOTOS} fotos, e há ${marked.length} marcadas. Desmarque algumas antes de exportar.`);
     }
-    const total = (i: ItemRecord) => (gold ? i.totalGoldCents : i.totalPremiumCents);
+    const total = (i: ItemRecord) => (tier === 'gold' ? i.totalGoldCents : i.totalPremiumCents);
     const document = proposalTemplate({
       tier,
       documentNumber,
-      date,
+      date: `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`,
       projectName: project.name,
       customer: {
         name: project.customerName,

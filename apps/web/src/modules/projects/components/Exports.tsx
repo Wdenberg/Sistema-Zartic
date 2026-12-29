@@ -10,9 +10,11 @@ import { exportProject, exportsQuery, projectsKeys, type ExportTarget, type Proj
 const TARGETS: readonly { body: ExportTarget; label: string }[] = [
   { body: { format: 'pdf', tier: 'gold' }, label: 'PDF Gold' },
   { body: { format: 'pdf', tier: 'premium' }, label: 'PDF Premium' },
-  { body: { format: 'xlsx', tier: 'internal' }, label: 'Excel interno' },
+  { body: { format: 'xlsx', tier: 'gold' }, label: 'Excel Gold' },
+  { body: { format: 'xlsx', tier: 'premium' }, label: 'Excel Premium' },
 ];
-const labelOf = (item: Pick<ProjectExport, 'tier'>) => TARGETS.find((target) => target.body.tier === item.tier)!.label;
+/** O Excel com os dois pacotes, das versões até a 0.15, só existe no histórico. */
+const labelOf = ({ tier, format }: Pick<ProjectExport, 'tier' | 'format'>) => TARGETS.find(({ body }) => body.tier === tier && body.format === format)?.label ?? 'Excel interno';
 
 export const useExport = (projectId: string) => {
   const queryClient = useQueryClient();
@@ -25,7 +27,7 @@ export const useExport = (projectId: string) => {
   });
 };
 
-/** Os três documentos. O menu fecha com Esc, ao sair dele e ao escolher; o foco volta ao botão. */
+/** Os documentos. O menu fecha com Esc, ao sair dele e ao escolher; o foco volta ao botão. */
 export function ExportMenu({ disabled, run, reasonId }: { disabled: boolean; run: ReturnType<typeof useExport>; reasonId: string | undefined }) {
   const menuId = useId();
   const [open, setOpen] = useState(false);
@@ -59,7 +61,7 @@ export function ExportMenu({ disabled, run, reasonId }: { disabled: boolean; run
               }}
             >
               {label}
-              {body.tier === 'internal' && <small>Não enviar ao cliente</small>}
+              {body.format === 'xlsx' && <small>Não enviar ao cliente</small>}
             </button>
           ))}
         </div>

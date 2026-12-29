@@ -141,6 +141,13 @@
       "when": 1798562383468,
       "tag": "0019_supplier_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798575779370,
+      "tag": "0020_quote_workbook",
+      "breakpoints": true
     }
   ]
 }

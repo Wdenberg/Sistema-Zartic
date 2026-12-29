@@ -4,8 +4,20 @@ import { createCategory, listCategories, updateCategory, type Category } from '.
 import { CheckField } from './parts.tsx';
 import { RecordFormDialog, useRecordForm } from './RecordForm.tsx';
 
-const draftOf = (c: Category) => ({ name: c.name, slug: c.slug, active: c.active });
-const EMPTY = { name: '', slug: '', active: true };
+type Block = NonNullable<Category['quoteBlock']>;
+/** RN-168: os blocos do modelo do Excel, na ordem dele. */
+const BLOCKS: readonly (readonly [Block, string])[] = [
+  ['cctv', 'CFTV'],
+  ['alarm', 'Alarme'],
+  ['electric_fence', 'Cerca elétrica'],
+  ['pedestrian_access', 'Acesso de pedestres'],
+  ['vehicle_access', 'Acesso de veículos'],
+  ['traffic_light', 'Semáforo'],
+  ['guard_tour', 'Bastão de ronda'],
+];
+
+const draftOf = (c: Category) => ({ name: c.name, slug: c.slug, quoteBlock: c.quoteBlock, active: c.active });
+const EMPTY = { name: '', slug: '', quoteBlock: null as Block | null, active: true };
 
 async function current(id: string): Promise<Category> {
   const found = (await listCategories()).find((category) => category.id === id);
@@ -20,7 +32,7 @@ export function CategoryFormDialog({ category, onClose, onSaved }: { category: C
     record: category,
     empty: EMPTY,
     draftOf,
-    parts: [['name', 'Nome'], ['slug', 'Identificador'], ['active', 'Situação']],
+    parts: [['name', 'Nome'], ['slug', 'Identificador'], ['quoteBlock', 'Bloco na cotação'], ['active', 'Situação']],
     save: ({ slug, ...draft }, opened) => {
       const body = { ...draft, ...(slug.trim() ? { slug: slug.trim() } : {}) };
       return opened ? updateCategory(opened.id, { ...body, revision: opened.revision }) : createCategory(body);
@@ -43,6 +55,18 @@ export function CategoryFormDialog({ category, onClose, onSaved }: { category: C
         </Field>
         <Field id={`${id}-slug`} label="Identificador (opcional)" error={errors.slug} hint={`Reconhece a categoria nas planilhas. Vazio, ${category ? 'continua o atual' : 'sai do nome'}.`}>
           {(props) => <input {...props} maxLength={60} autoComplete="off" value={draft.slug} onChange={(event) => set({ slug: event.target.value })} />}
+        </Field>
+        <Field id={`${id}-block`} label="Bloco na cotação" error={errors.quoteBlock} hint="Onde os itens entram no Excel do projeto. Sem ele, o Excel não é gerado.">
+          {(props) => (
+            <select {...props} value={draft.quoteBlock ?? ''} onChange={(event) => set({ quoteBlock: (event.target.value || null) as Block | null })}>
+              <option value="">Escolher depois</option>
+              {BLOCKS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          )}
         </Field>
       </div>
       {category && <CheckField label="Ativa. Desativada, ela não aparece no cadastro de produtos." checked={draft.active} onChange={(active) => set({ active })} />}

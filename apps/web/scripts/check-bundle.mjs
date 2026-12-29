@@ -22,8 +22,8 @@ const BASELINE = {
   'src/modules/articles/ArticlesModule.tsx': 8.6,
   // 13,07 até os rótulos de auditoria do catálogo e dos projetos (B12 a B14), decisão do mantenedor em 2026-12-25.
   'src/modules/admin/AdminModule.tsx': 14.4,
-  // 11,8 até dividir código com Projetos (F11); 13,0 até o código do fornecedor e a exclusão (RN-139, RN-104), decisão do mantenedor em 2026-12-29.
-  'src/modules/catalog/CatalogModule.tsx': 15.2,
+  // 11,8 até dividir código com Projetos (F11); 13,0 até o código do fornecedor e a exclusão (RN-139, RN-104); 15,2 até o bloco na cotação (RN-168), decisões do mantenedor em 2026-12-29.
+  'src/modules/catalog/CatalogModule.tsx': 15.3,
   // Carregada à parte (F10). 7,4 até a confirmação ao sair (F11); 8,2 até dividir código com a tabela geral, decisão do mantenedor em 2026-12-29.
   'src/modules/catalog/import/ImportPage.tsx': 9.5,
   // Tela nova, carregada à parte (RF-111), decisão do mantenedor em 2026-12-29.

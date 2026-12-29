@@ -61,6 +61,8 @@ export function apiEnv(): Record<string, string> {
     INVITE_TTL_SECONDS: String(72 * 3600),
     RATE_LIMIT_MAX_PER_MINUTE: '300',
     AUVO_TIMEZONE: 'America/Sao_Paulo',
+    QUOTE_TEMPLATE_PATH: '',
+    QUOTE_PASSWORD: '',
     STORAGE_DRIVER: 'local',
     STORAGE_LOCAL_ROOT: storage,
     // O Auvo de verdade nunca é chamado: as chamadas vão para o simulado.
