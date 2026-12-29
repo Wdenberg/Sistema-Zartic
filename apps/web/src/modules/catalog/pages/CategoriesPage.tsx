@@ -5,6 +5,7 @@ import { Icon } from '../../../components/Icon.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../../../components/States.tsx';
 import { catalogKeys, categoriesQuery, updateCategory, type Category } from '../api.ts';
 import { moveCategory } from '../catalog.ts';
+import { BulkBar, PickCell, useSelection } from '../components/bulk.tsx';
 import { CategoryFormDialog } from '../components/CategoryFormDialog.tsx';
 import { ActiveChip, CatalogHead, CatalogTable, Flash } from '../components/parts.tsx';
 
@@ -18,6 +19,7 @@ export function CategoriesPage({ canEdit }: { canEdit: boolean }) {
   const [open, setOpen] = useState<{ category: Category | null } | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const list = categories.data ?? [];
+  const selection = useSelection('');
 
   const move = useMutation({
     mutationFn: async ({ category, delta }: { category: Category; delta: -1 | 1 }) => {
@@ -72,30 +74,34 @@ export function CategoriesPage({ canEdit }: { canEdit: boolean }) {
       ) : list.length === 0 ? (
         <EmptyState title="Nenhuma categoria ainda.">{canEdit ? 'Crie a primeira para cadastrar produtos.' : 'Ainda não há categorias.'}</EmptyState>
       ) : (
-        <CatalogTable caption="Categorias" head={['Categoria', 'Identificador', 'Situação', ...(canEdit ? [<span className="sr-only">Ações</span>] : [])]}>
-          {list.map((category, i) => (
-            <tr key={category.id}>
-              <td>
-                <strong>{category.name}</strong>
-              </td>
-              <td>{category.slug}</td>
-              <td>
-                <ActiveChip active={category.active} feminine />
-              </td>
-              {canEdit && (
+        <>
+          {canEdit && <BulkBar kind="categories" selection={selection} loadIds={async () => list.map((c) => c.id)} onDone={setFlash} />}
+          <CatalogTable caption="Categorias" head={[...(canEdit ? [<span className="sr-only">Marcar</span>] : []), 'Categoria', 'Identificador', 'Situação', ...(canEdit ? [<span className="sr-only">Ações</span>] : [])]}>
+            {list.map((category, i) => (
+              <tr key={category.id}>
+                {canEdit && <PickCell selection={selection} id={category.id} name={category.name} />}
                 <td>
-                  <div className="catalog-actions">
-                    {arrow(category, -1, i === 0)}
-                    {arrow(category, 1, i === list.length - 1)}
-                    <button type="button" className="button secondary" aria-label={`Editar ${category.name}`} onClick={() => show(category)}>
-                      Editar
-                    </button>
-                  </div>
+                  <strong>{category.name}</strong>
                 </td>
-              )}
-            </tr>
-          ))}
-        </CatalogTable>
+                <td>{category.slug}</td>
+                <td>
+                  <ActiveChip active={category.active} feminine />
+                </td>
+                {canEdit && (
+                  <td>
+                    <div className="catalog-actions">
+                      {arrow(category, -1, i === 0)}
+                      {arrow(category, 1, i === list.length - 1)}
+                      <button type="button" className="button secondary" aria-label={`Editar ${category.name}`} onClick={() => show(category)}>
+                        Editar
+                      </button>
+                    </div>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </CatalogTable>
+        </>
       )}
       {open && (
         <CategoryFormDialog

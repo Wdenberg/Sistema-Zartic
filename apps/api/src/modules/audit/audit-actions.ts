@@ -26,6 +26,7 @@ export const AUDIT_ACTIONS = [
   'catalog.import_applied',
   'catalog.import_previewed',
   'category.created',
+  'category.deleted',
   'category.updated',
   'customer.created',
   'customer.imported',

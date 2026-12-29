@@ -26,6 +26,7 @@ import {
   MAX_MARKUP_GROUPS,
   MAX_SORT_ORDER,
   SLUG_MAX,
+  type BulkDeleteResult,
   type CategoryDto,
   type CreateCategoryInput,
   type CreateMarkupGroupInput,
@@ -62,6 +63,13 @@ const invalidField = (field: string, message: string) => Errors.validation(messa
 
 const inProjects = (what: string, projects: number) =>
   Errors.unprocessable(`${what} está em ${projects === 1 ? '1 projeto' : `${projects} projetos`} e não pode ser excluído. Desative para que não apareça em projetos novos.`);
+
+const notFound = (message: string): never => {
+  throw Errors.notFound(message);
+};
+
+/** Quem usa o registro que se quis excluir: com algum uso, ele ficou. */
+type Removal = { name: string; projects: number; products: number };
 
 const uuidSchema = z.uuid();
 const dateTimeSchema = z.iso.datetime();
@@ -190,14 +198,42 @@ export class CatalogService {
 
   /** RN-104: com os custos e o histórico dele. Os produtos ficam. */
   async deleteSupplier(actor: UserPrincipal, id: string): Promise<void> {
-    const org = actor.organizationId;
-    await this.uow.run(async ({ repo, audit }) => {
-      const { projects } = await repo.lockForDelete(org, { kind: 'supplier', id });
-      const current = await repo.findSupplier(org, id);
-      if (!current) throw Errors.notFound(SUPPLIER_NOT_FOUND);
+    await this.uow.run(async (scope) => {
+      const { projects } = (await this.removeSupplier(scope, actor, id)) ?? notFound(SUPPLIER_NOT_FOUND);
       if (projects > 0) throw inProjects('Este fornecedor', projects);
+    });
+  }
+
+  /** RN-166: os que estão em projeto ficam, e a resposta diz quais. */
+  async deleteSuppliers(actor: UserPrincipal, ids: string[]): Promise<BulkDeleteResult> {
+    return this.removeMany(ids, (scope, id) => this.removeSupplier(scope, actor, id));
+  }
+
+  /** Só exclui fora de projetos. `null` = não existe. */
+  private async removeSupplier({ repo, audit }: CatalogTxScope, actor: UserPrincipal, id: string): Promise<Removal | null> {
+    const org = actor.organizationId;
+    const { projects } = await repo.lockForDelete(org, { kind: 'supplier', id });
+    const current = await repo.findSupplier(org, id);
+    if (!current) return null;
+    if (projects === 0) {
       const offersDeleted = await repo.deleteWithOffers(org, { kind: 'supplier', id });
       await audit(actor, { action: 'supplier.deleted', entityType: 'supplier', entityId: id, before: { number: formatSupplierCode(current.codeYear, current.codeSeq), ...supplierView(current) }, after: { offersDeleted } });
+    }
+    return { name: current.name, projects, products: 0 };
+  }
+
+  /** Tudo numa transação. Em ordem de id, para dois lotes ao mesmo tempo não travarem um ao outro. */
+  private async removeMany(ids: string[], remove: (scope: CatalogTxScope, id: string) => Promise<Removal | null>): Promise<BulkDeleteResult> {
+    return this.uow.run(async (scope) => {
+      const result: BulkDeleteResult = { deleted: 0, kept: [] };
+      for (const id of [...new Set(ids)].sort()) {
+        const found = await remove(scope, id);
+        if (!found) continue;
+        if (found.projects > 0) result.kept.push({ id, name: found.name, reason: 'in_project' });
+        else if (found.products > 0) result.kept.push({ id, name: found.name, reason: 'has_products' });
+        else result.deleted += 1;
+      }
+      return result;
     });
   }
 
@@ -242,6 +278,21 @@ export class CatalogService {
       if (!row) throw Errors.revision();
       await audit(actor, { action: 'category.updated', entityType: 'category', entityId: id, ...changes });
       return toCategoryDto(row);
+    });
+  }
+
+  /** RN-104 e RN-166: só saem as que não têm produto nem estão em projeto. */
+  async deleteCategories(actor: UserPrincipal, ids: string[]): Promise<BulkDeleteResult> {
+    const org = actor.organizationId;
+    return this.removeMany(ids, async ({ repo, audit }, id) => {
+      const found = await repo.lockCategoryForDelete(org, id);
+      if (!found) return null;
+      const { category, products, projects } = found;
+      if (products === 0 && projects === 0) {
+        await repo.deleteCategory(org, id);
+        await audit(actor, { action: 'category.deleted', entityType: 'category', entityId: id, before: categoryView(category) });
+      }
+      return { name: category.name, products, projects };
     });
   }
 
@@ -324,16 +375,28 @@ export class CatalogService {
 
   /** RN-104: com os custos e o histórico dele. */
   async deleteProduct(actor: UserPrincipal, id: string): Promise<void> {
-    const org = actor.organizationId;
-    await this.uow.run(async ({ repo, audit }) => {
-      const { projects } = await repo.lockForDelete(org, { kind: 'product', id });
-      const current = await repo.findProduct(org, id);
-      if (!current) throw Errors.notFound(PRODUCT_NOT_FOUND);
+    await this.uow.run(async (scope) => {
+      const { projects } = (await this.removeProduct(scope, actor, id)) ?? notFound(PRODUCT_NOT_FOUND);
       if (projects > 0) throw inProjects('Este produto', projects);
+    });
+  }
+
+  /** RN-166. */
+  async deleteProducts(actor: UserPrincipal, ids: string[]): Promise<BulkDeleteResult> {
+    return this.removeMany(ids, (scope, id) => this.removeProduct(scope, actor, id));
+  }
+
+  private async removeProduct({ repo, audit }: CatalogTxScope, actor: UserPrincipal, id: string): Promise<Removal | null> {
+    const org = actor.organizationId;
+    const { projects } = await repo.lockForDelete(org, { kind: 'product', id });
+    const current = await repo.findProduct(org, id);
+    if (!current) return null;
+    if (projects === 0) {
       const categoryIds = (await repo.listProductCategories(org, [id])).map((l) => l.categoryId);
       const offersDeleted = await repo.deleteWithOffers(org, { kind: 'product', id });
       await audit(actor, { action: 'product.deleted', entityType: 'product', entityId: id, before: productView(current, categoryIds), after: { offersDeleted } });
-    });
+    }
+    return { name: current.name, projects, products: 0 };
   }
 
   async createProduct(actor: UserPrincipal, input: CreateProductInput): Promise<ProductDto> {

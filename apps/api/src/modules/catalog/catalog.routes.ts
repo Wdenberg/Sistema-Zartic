@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { errorResponseSchema, stdErrors } from '../../shared/errors.js';
 import { can, requireUser } from '../access/guard.plugin.js';
 import {
+  bulkDeleteBodySchema,
+  bulkDeleteResultSchema,
   categoryListSchema,
   categorySchema,
   createCategoryBodySchema,
@@ -38,6 +40,7 @@ const tags = ['Catálogo'];
 const PATCH_RULE = 'Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só os campos enviados mudam; `active: false` desativa (nada é apagado).';
 const CENTS = 'Preço em centavos inteiros (`1999` = R$ 19,99).';
 const MARKUP = 'Markup em milésimos (`1600` = 1,6), de 1000 a 99999.';
+const BULK = 'Até 100 ids por vez, numa transação só. A resposta diz quantos saíram e quais ficaram; id que não existe mais é ignorado.';
 const errors404and409 = { 404: errorResponseSchema, 409: errorResponseSchema, ...stdErrors };
 
 /** `/api/catalog` — docs/spec/catalogo-projetos.md, RF-101 a RF-106. */
@@ -198,6 +201,51 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
       await catalog.deleteProduct(requireUser(request), request.params.id);
       return reply.code(204).send(null);
     },
+  );
+
+  app.post(
+    '/suppliers/delete',
+    {
+      config: edit,
+      schema: {
+        tags,
+        summary: 'Excluir vários fornecedores',
+        description: `Com os custos e o histórico de preços deles; os produtos ficam. Quem está em algum projeto não sai. ${BULK}`,
+        body: bulkDeleteBodySchema,
+        response: { 200: bulkDeleteResultSchema, ...stdErrors },
+      },
+    },
+    async (request) => catalog.deleteSuppliers(requireUser(request), request.body.ids),
+  );
+
+  app.post(
+    '/categories/delete',
+    {
+      config: edit,
+      schema: {
+        tags,
+        summary: 'Excluir várias categorias',
+        description: `Categoria com produto (mesmo como secundária) ou em algum projeto não sai. ${BULK}`,
+        body: bulkDeleteBodySchema,
+        response: { 200: bulkDeleteResultSchema, ...stdErrors },
+      },
+    },
+    async (request) => catalog.deleteCategories(requireUser(request), request.body.ids),
+  );
+
+  app.post(
+    '/products/delete',
+    {
+      config: edit,
+      schema: {
+        tags,
+        summary: 'Excluir vários produtos',
+        description: `Com os custos e o histórico de preços deles. Quem está em algum projeto não sai. ${BULK}`,
+        body: bulkDeleteBodySchema,
+        response: { 200: bulkDeleteResultSchema, ...stdErrors },
+      },
+    },
+    async (request) => catalog.deleteProducts(requireUser(request), request.body.ids),
   );
 
   app.delete(
