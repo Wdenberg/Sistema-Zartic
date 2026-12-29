@@ -1,8 +1,11 @@
+import { rename } from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FileSpreadsheets, type SheetCell } from '../../src/infra/spreadsheet/spreadsheet.js';
+import { decryptXlsx } from '../../src/infra/spreadsheet/encrypted-xlsx.js';
+import { extractWorkbook } from '../../src/infra/spreadsheet/safe-zip.js';
 import { MemoryObjectStorage } from '../fakes/memory-storage.js';
 import { pdfImageCount, pdfPages } from '../fixtures/pdf-text.js';
 import { makePhoto } from '../fixtures/photo.js';
+import { writeQuoteTemplate } from '../fixtures/quote-template.js';
 import { createTestContext, json, ORIGIN, seedOwner, storeCookies, type CookieJar, type TestContext } from './helpers.js';
 
 type Session = { jar: CookieJar; csrf: string };
@@ -15,7 +18,9 @@ const PASSWORD = 'frase longa e memorável';
 const none = { home: 'none', customers: 'none', records: 'none', reports: 'none', articles: 'none', integrations: 'none', admin: 'none' };
 const GOLD = { tier: 'gold', format: 'pdf' };
 const PREMIUM = { tier: 'premium', format: 'pdf' };
-const INTERNAL = { tier: 'internal', format: 'xlsx' };
+const GOLD_XLSX = { tier: 'gold', format: 'xlsx' };
+const PREMIUM_XLSX = { tier: 'premium', format: 'xlsx' };
+const QUOTE_PASSWORD = 'senha-ficticia-1';
 const customer = { name: 'Condomínio Fictício', address: 'Rua Exemplo, 10', contact: '+55 81 0000-0000', attention: 'Síndico Fictício', email: 'sindico@exemplo.invalid', apartmentsCount: 48 };
 
 describe('exportação de projetos (integração)', () => {
@@ -28,6 +33,8 @@ describe('exportação de projetos (integração)', () => {
   let second: Session;
   let camera: Row;
   let cable: Row;
+  let categories: [Row, Row];
+  let template: Awaited<ReturnType<typeof writeQuoteTemplate>>;
   let seq = 0;
 
   async function accept(token: string): Promise<Session> {
@@ -74,21 +81,32 @@ describe('exportação de projetos (integração)', () => {
   }
   const mark = (projectId: string, photoId: string) => ok(call(editor, 'PATCH', `/api/projects/${projectId}/photos/${photoId}`, { includeInProposal: true }));
 
+  async function setBlock(index: 0 | 1, quoteBlock: string | null) {
+    const { id, revision } = categories[index];
+    categories[index] = await ok<Row>(call(owner, 'PATCH', `/api/catalog/categories/${id}`, { revision, quoteBlock }));
+  }
+
   beforeAll(async () => {
-    ctx = await createTestContext({ storage });
+    template = await writeQuoteTemplate(QUOTE_PASSWORD);
+    ctx = await createTestContext({ storage, env: { QUOTE_TEMPLATE_PATH: template.path, QUOTE_PASSWORD } });
     owner = await accept((await seedOwner(ctx)).token);
     editor = await member({ projects: 'edit' });
     reader = await member({ projects: 'view' });
     outsider = await member({ catalog: 'edit' });
     second = await accept((await seedOwner(ctx, 'dono.b@empresa.invalid')).token);
-    const [cftv, infra] = (await ok<{ items: Row[] }>(call(owner, 'GET', '/api/catalog/categories'))).items as [Row, Row];
+    const [cftv, infra] = (categories = (await ok<{ items: Row[] }>(call(owner, 'GET', '/api/catalog/categories'))).items as [Row, Row]);
+    await setBlock(0, 'cctv');
+    await setBlock(1, 'alarm');
     const supplier = await catalog('/suppliers', { name: 'Distribuidora Sigilosa' });
     camera = await catalog('/products', { name: 'Câmera Óptica', brand: '@Marca', primaryCategoryId: cftv.id, categoryIds: [cftv.id] });
     cable = await catalog('/products', { name: '=Cabo UTP', primaryCategoryId: infra.id, categoryIds: [infra.id] });
     await catalog(`/products/${camera.id}/offers`, { supplierId: supplier.id, supplierCode: 'SIG-77', priceCents: 123_456 });
     await catalog(`/products/${cable.id}/offers`, { supplierId: supplier.id, supplierCode: '-SIG-88', priceCents: 199 });
   });
-  afterAll(async () => ctx.close());
+  afterAll(async () => {
+    await ctx.close();
+    await template.remove();
+  });
 
   it('401 sem sessão, 403 sem escopo ou CSRF, 400 com combinação inválida, 404 para outra organização', async () => {
     const p = await save(await create(), both());
@@ -97,7 +115,7 @@ describe('exportação de projetos (integração)', () => {
     expect(await status(exporting(p.id, GOLD, reader))).toBe(403);
     expect(await status(exporting(p.id, GOLD, { ...editor, csrf: 'x' }))).toBe(403);
     expect(await status(exporting(p.id, GOLD, second))).toBe(404);
-    for (const body of [{}, { tier: 'gold', format: 'xlsx' }, { tier: 'internal', format: 'pdf' }, { ...GOLD, supplier: true }]) expect(await status(exporting(p.id, body))).toBe(400);
+    for (const body of [{}, { tier: 'internal', format: 'xlsx' }, { tier: 'gold', format: 'docx' }, { ...GOLD, supplier: true }]) expect(await status(exporting(p.id, body))).toBe(400);
     const history = `/api/projects/${p.id}/exports`;
     expect(await status(call(null, 'GET', history))).toBe(401);
     expect(await status(call(outsider, 'GET', history))).toBe(403);
@@ -126,29 +144,54 @@ describe('exportação de projetos (integração)', () => {
     }
   });
 
-  it('RN-162: o Excel interno traz o aviso, fornecedor, preços e subtotais; texto que parece fórmula é neutralizado', async () => {
+  it('RN-162, RN-163, RN-167: o Excel segue o modelo, só com o pacote pedido, e abre com a senha do servidor', async () => {
     editor = await member({ projects: 'edit' });
     const p = await save(await create(), both());
-    const res = await file(p.id, INTERNAL);
-    expect(res.headers['content-disposition']).toContain(`filename="${p.number}-INT.xlsx"`);
-    const rows = (await new FileSpreadsheets().read(res.rawPayload, { rows: 100, columns: 20, cellChars: 300 })).map((r) => r.cells);
-    const plain = (cells: SheetCell[] | undefined) => cells?.map((c) => (c && typeof c === 'object' ? Number(c.number) : c));
-    expect(rows[0]?.[0]).toBe('Documento interno, não enviar ao cliente');
-    expect(rows.find((r) => r[0] === 'Contato')?.[1]).toBe("'+55 81 0000-0000");
-    const head = rows.findIndex((r) => r[0] === 'Categoria');
-    expect(rows.slice(head, head + 4).map(plain)).toEqual([
-      ['Categoria', 'Produto', 'Marca', 'Fornecedor', 'Código no fornecedor', 'Quantidade', 'Custo', 'Markup', 'Preço calculado', 'Preço usado', 'Preço editado', 'Total Gold', 'Total Premium'],
-      ['CFTV', 'Câmera Óptica', "'@Marca", 'Distribuidora Sigilosa', 'SIG-77', 3, 1234.56, 1, 1234.56, 987.65, 'Sim', 2962.95, 0],
-      ['INFRA', "'=Cabo UTP", null, 'Distribuidora Sigilosa', "'-SIG-88", 200, 1.99, 1, 1.99, 1.99, 'Não', 398, 398],
-      ['Subtotal', null, null, null, null, null, null, null, null, null, null, 3360.95, 398],
-    ]);
+    const res = await file(p.id, GOLD_XLSX);
+    expect(res.headers).toMatchObject({ 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'cache-control': 'private, no-store' });
+    expect(decodeURIComponent(res.headers['content-disposition']!.split("UTF-8''")[1]!)).toBe(`_AaCota.${p.number}.Condomínio Fictício.Gold.PA02.xlsx`);
+    const sheetOf = async (bytes: Buffer) => (await extractWorkbook(await decryptXlsx(bytes, QUOTE_PASSWORD))).find((f) => f.name === 'xl/worksheets/sheet1.xml')!.data.toString();
+    const cell = (sheet: string, ref: string) => new RegExp(`<c r="${ref}"[^>]*?(?:/>|>(.*?)</c>)`).exec(sheet)?.[1]?.replace(/<[^>]+>/g, '') ?? '';
+    const gold = await sheetOf(res.rawPayload);
+    const read = (sheet: string, refs: string[]) => refs.map((ref) => cell(sheet, ref));
+    expect(read(gold, ['C4', 'C7', 'C8', 'A10', 'A11', 'A12', 'I451'])).toEqual([`${p.number}-G`, 'Pessoa Editora', 'Gold', 'Condomínio Fictício', 'Rua Exemplo, 10', 'Att. Sr. Síndico Fictício', '48']);
+    expect(read(gold, ['A16', 'F16', 'G16', 'H16', 'J16', 'L16'])).toEqual(['Câmera Óptica', '3', '987.65', 'G16*F16', '1234.56', 'Distribuidora Sigilosa (SIG-77)']);
+    expect(read(gold, ['A122', 'F122', 'G122'])).toEqual(['=Cabo UTP', '200', '1.99']);
+    // Texto, nunca fórmula.
+    expect(gold).toMatch(/<c r="A122"[^>]* t="inlineStr">/);
+
+    const premium = await sheetOf((await file(p.id, PREMIUM_XLSX)).rawPayload);
+    expect(read(premium, ['C4', 'C8', 'A16', 'A122'])).toEqual([`${p.number}-P`, 'Premium', '', '=Cabo UTP']);
+  });
+
+  it('RN-168: categoria sem bloco → 422, com o nome dela; sem registro', async () => {
+    editor = await member({ projects: 'edit' });
+    const p = await save(await create(), both());
+    await setBlock(1, null);
+    expect(await message(exporting(p.id, GOLD_XLSX))).toEqual([422, 'Escolha o "Bloco na cotação" destas categorias, em Catálogo › Categorias: INFRA.']);
+    await setBlock(1, 'alarm');
+    expect(await ok(call(editor, 'GET', `/api/projects/${p.id}/exports`))).toEqual({ items: [], nextCursor: null });
+    expect((await call(owner, 'PATCH', `/api/catalog/categories/${categories[1].id}`, { revision: categories[1].revision, quoteBlock: 'outro' })).statusCode).toBe(400);
+  });
+
+  it('RN-167: servidor sem o modelo → 503 só no Excel, sem registro', async () => {
+    editor = await member({ projects: 'edit' });
+    const p = await save(await create(), both());
+    await rename(template.path, `${template.path}.fora`);
+    try {
+      expect(await message(exporting(p.id, GOLD_XLSX))).toEqual([503, 'O modelo do Excel ainda não foi configurado no servidor. Fale com o administrador.']);
+    } finally {
+      await rename(`${template.path}.fora`, template.path);
+    }
+    await file(p.id, GOLD);
+    expect((await ok<{ items: Export[] }>(call(editor, 'GET', `/api/projects/${p.id}/exports`))).items).toHaveLength(1);
   });
 
   it('RN-164: pacote vazio → 422, sem registro', async () => {
     editor = await member({ projects: 'edit' });
     const empty = await create();
     expect(await message(exporting(empty.id, GOLD))).toEqual([422, 'O pacote Gold não tem nenhum item.']);
-    expect(await message(exporting(empty.id, INTERNAL))).toEqual([422, 'O projeto não tem nenhum item para exportar.']);
+    expect(await message(exporting(empty.id, GOLD_XLSX))).toEqual([422, 'O pacote Gold não tem nenhum item.']);
     const p = await save(empty, both().slice(0, 1));
     expect(await message(exporting(p.id, PREMIUM))).toEqual([422, 'O pacote Premium não tem nenhum item.']);
     expect(await ok(call(editor, 'GET', `/api/projects/${p.id}/exports`))).toEqual({ items: [], nextCursor: null });
@@ -175,7 +218,7 @@ describe('exportação de projetos (integração)', () => {
     );
     expect(await message(exporting(p.id, GOLD))).toEqual([422, 'A proposta aceita até 24 fotos, e há 25 marcadas. Desmarque algumas antes de exportar.']);
     // O Excel não leva fotos.
-    await file(p.id, INTERNAL);
+    await file(p.id, GOLD_XLSX);
   });
 
   it('RN-165: registra e audita com a revision exportada, também em projeto finalizado; o histórico é paginado', async () => {
@@ -184,10 +227,10 @@ describe('exportação de projetos (integração)', () => {
     await file(p.id, GOLD);
     ctx.clock.advance(1000);
     const done = await ok<Project>(call(editor, 'POST', `/api/projects/${p.id}/finalize`, { revision: p.revision }));
-    await file(p.id, INTERNAL);
+    await file(p.id, GOLD_XLSX);
     const history = await ok<{ items: Export[]; nextCursor: string | null }>(call(reader, 'GET', `/api/projects/${p.id}/exports`));
     expect(history.items).toEqual([
-      expect.objectContaining({ tier: 'internal', format: 'xlsx', documentNumber: `${p.number}-INT`, projectRevision: done.revision, createdByName: 'Pessoa Editora' }),
+      expect.objectContaining({ tier: 'gold', format: 'xlsx', documentNumber: `${p.number}-G`, projectRevision: done.revision, createdByName: 'Pessoa Editora' }),
       expect.objectContaining({ tier: 'gold', format: 'pdf', documentNumber: `${p.number}-G`, projectRevision: p.revision, createdByName: 'Pessoa Editora' }),
     ]);
     const first = await ok<{ items: Export[]; nextCursor: string }>(call(reader, 'GET', `/api/projects/${p.id}/exports?limit=1`));
@@ -196,13 +239,13 @@ describe('exportação de projetos (integração)', () => {
     expect(rest.nextCursor).toBeNull();
     expect(await ok<Project>(call(reader, 'GET', `/api/projects/${p.id}`))).toMatchObject({ revision: done.revision, exports: history.items });
     const { rows } = await ctx.db.client.query<{ after: unknown }>(`select after from audit_log where entity_id = $1 and action = 'project.exported' order by created_at`, [p.id]);
-    expect(rows.map((r) => r.after)).toEqual([{ number: p.number, document: `${p.number}-G`, revision: p.revision }, { number: p.number, document: `${p.number}-INT`, revision: done.revision }]);
+    expect(rows.map((r) => r.after)).toEqual([{ number: p.number, document: `${p.number}-G`, format: 'pdf', revision: p.revision }, { number: p.number, document: `${p.number}-G`, format: 'xlsx', revision: done.revision }]);
   });
 
   it('apagar o rascunho apaga o histórico', async () => {
     editor = await member({ projects: 'edit' });
     const p = await save(await create(), both());
-    await file(p.id, INTERNAL);
+    await file(p.id, GOLD_XLSX);
     expect((await call(editor, 'DELETE', `/api/projects/${p.id}`)).statusCode).toBe(204);
     expect((await ctx.db.client.query(`select 1 from project_exports where project_id = $1`, [p.id])).rows).toEqual([]);
   });

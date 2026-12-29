@@ -9,14 +9,14 @@
 
 ## 1. Objetivo e escopo
 
-Gerenciar o **catálogo de produtos** de vários fornecedores (com preços que chegam por planilha) e montar **projetos** para clientes, cada um com duas propostas comerciais independentes (**Gold** e **Premium**), fotos do local e exportação em PDF (para o cliente) e Excel (uso interno).
+Gerenciar o **catálogo de produtos** de vários fornecedores (com preços que chegam por planilha) e montar **projetos** para clientes, cada um com duas propostas comerciais independentes (**Gold** e **Premium**), fotos do local e exportação em PDF (para o cliente) e Excel (cotação no modelo da empresa, de uso interno).
 
 ### 1.1 Dentro do escopo (v1)
 - Cadastro de fornecedores, categorias e produtos; ofertas de preço por fornecedor.
 - Importação de planilha de preços por fornecedor (`.xlsx`/`.csv`), com associação de colunas, pré-visualização e histórico de preços.
 - Projetos: dados do cliente, itens com quantidade, fornecedor e preço congelado, marcação Gold/Premium, numeração anual.
 - Fotos do projeto (até 200), com marcação "incluir na proposta".
-- Exportação: PDF da proposta Gold ou Premium (sem fornecedor) e Excel do projeto (com fornecedor).
+- Exportação: PDF da proposta Gold ou Premium (sem fornecedor) e Excel da cotação Gold ou Premium (com custo e fornecedor, e senha).
 
 ### 1.2 Fora do escopo (v1), com o modelo preparado para o futuro
 - Validade da proposta, condições de pagamento, descontos e itens de serviço/mão de obra.
@@ -49,7 +49,7 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 | ID | Requisito |
 |---|---|
 | RF-101 | Listar, criar, editar, desativar e excluir (RN-104) **fornecedores** (nome, CNPJ opcional, ativo) |
-| RF-102 | Listar, criar, editar, reordenar, desativar e excluir (RN-104) **categorias** (nome, slug, ordem, ativa). Seed inicial: CFTV, INFRA |
+| RF-102 | Listar, criar, editar, reordenar, desativar e excluir (RN-104) **categorias** (nome, slug, ordem, bloco na cotação (RN-168), ativa). Seed inicial: CFTV, INFRA |
 | RF-103 | Listar produtos com busca (nome, marca, modelo, EAN, código do fornecedor), filtro por categoria, fornecedor e ativo; paginação por cursor |
 | RF-104 | Criar, editar e excluir (RN-104) **produtos**: nome, descrição, marca, código do fabricante (modelo), EAN, categoria principal, demais categorias, ativo |
 | RF-105 | Criar, editar e desativar **ofertas** de um produto: fornecedor, código do fornecedor, preço |
@@ -86,7 +86,7 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 | ID | Requisito |
 |---|---|
 | RF-160 | Exportar **PDF da proposta Gold** ou **PDF da proposta Premium** |
-| RF-161 | Exportar **Excel do projeto** (uso interno), com os dois pacotes e o fornecedor de cada item |
+| RF-161 | ✅ Exportar o **Excel da cotação Gold** ou **Premium** no modelo da empresa, com senha (RN-162, RN-167 e RN-168) |
 | RF-162 | Registrar cada exportação (pacote, formato, número do documento, revisão do projeto, quem, quando) e listá-las no projeto |
 
 ---
@@ -150,10 +150,12 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 |---|---|
 | RN-160 | **PDF Gold / PDF Premium:** cabeçalho com os dados do cliente e o tipo **GOLD** ou **PREMIUM**; tabela com os itens daquele pacote, agrupados pela categoria principal (na ordem das categorias), com descrição, quantidade, valor unitário e valor total; total geral do pacote; fotos marcadas ao final |
 | RN-161 | **O PDF nunca mostra o fornecedor**, nem o preço de catálogo quando o preço foi editado |
-| RN-162 | **Excel (uso interno):** traz fornecedor, preço de catálogo e preço negociado, então não vai para o cliente. O cabeçalho da planilha mostra, em destaque, o aviso **"Documento interno, não enviar ao cliente"**. Conteúdo: dados do cliente; uma linha por item com categoria, produto, marca, fornecedor, código do fornecedor, quantidade, preço de catálogo, preço usado, se foi editado, total Gold e total Premium; subtotais. Sem fotos |
-| RN-163 | Número do documento: `<número do projeto>-G` ou `-P` (ex.: `2026-001-G`). O Excel usa `<número>-INT` |
+| RN-162 | ✅ **Excel da cotação (uso interno):** é o **modelo de cotação da empresa**, preenchido com os itens de **um** pacote. Todas as abas, fórmulas, imagens e páginas do modelo ficam. Entram: número do documento, data, quem exporta (Consultor), pacote (Versão), cliente, endereço, "Att. Sr." e nº de apartamentos (Unidades); por item, descrição, quantidade, valor unitário usado, custo e fornecedor com o código. Total, markup e resumo saem das fórmulas do modelo. O que o projeto não tem (mão de obra, infraestrutura, material de consumo, condições de pagamento) fica como no modelo, para preencher no Excel. Custo, valores e fornecedor ficam nas colunas ocultas do modelo: o **arquivo não vai para o cliente**, e o menu avisa. Sem fotos |
+| RN-163 | ✅ Número do documento: `<número do projeto>-G` ou `-P` (ex.: `2026-001-G`), igual no PDF e no Excel. Arquivo do PDF: `<número do documento>.pdf`. Arquivo do Excel, no padrão do modelo: `_AaCota.<número do projeto>.<cliente>.<Gold ou Premium>.PA02.xlsx`, sem os caracteres que o Windows não aceita e com até 100 do nome do cliente. Até a versão 0.15, havia um Excel só, `<número>-INT`, que continua no histórico |
 | RN-164 | A exportação usa **sempre os dados gravados**. Pacote sem nenhum item → 422 |
 | RN-165 | Cada exportação é registrada (RF-162) e auditada, com a `revision` do projeto exportada |
+| RN-167 | ✅ **Senha:** o Excel abre só com a senha do modelo, a mesma em todos os arquivos. Modelo e senha ficam no servidor (ADR-021), nunca no código, no log ou na auditoria. Sem eles, ou com um modelo diferente do esperado, a exportação em Excel responde 503, e o PDF continua |
+| RN-168 | ✅ **Bloco na cotação:** cada categoria diz em que bloco do modelo os itens dela entram: CFTV, alarme, cerca elétrica, acesso de pedestres, acesso de veículos, semáforo ou bastão de ronda. Vale o bloco de hoje da categoria principal do item, e não uma cópia. Categoria sem bloco → 422, com o nome dela. Cada bloco tem um número fixo de linhas: CFTV 49 (em duas páginas), alarme e cerca 19, acessos e semáforo 20, ronda 29. Passou → 422, com o que falta |
 
 ### 4.6 Custo, markup e tabela de preços geral
 
@@ -171,7 +173,7 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 |---|---|
 | RN-134 | O item congela o custo da oferta (`unit_cost`) e o **markup**, de 1 a 99,999, com até três casas. `catalog_unit_price = custo × markup`, arredondado ao centavo com a metade para cima. Na API e no banco, o markup é inteiro em milésimos (`1600` = 1,6) |
 | RN-135 | Em rascunho, a pessoa digita outro markup no item, ou um para todos os itens incluídos de um grupo. No item, o valor unitário é sempre recalculado; pelo grupo, o valor unitário editado à mão fica. Atualizar preços (RF-124) relê o custo e mantém o markup do item. A gravação entra na auditoria como item alterado, com os subtotais |
-| RN-136 | **Custo e markup nunca saem no PDF.** O Excel interno traz os dois, por item. Quem tem `projects:view` os vê na tela |
+| RN-136 | **Custo e markup nunca saem no PDF.** O Excel da cotação traz os dois, por item. Quem tem `projects:view` os vê na tela |
 | RN-137 | **Grupo de markup:** nome único na organização, sem contar maiúsculas, e valor. Até 100 por organização (422). Só se apaga sem produtos (422). Mudar o valor vale para os próximos itens; os projetos existentes não mudam |
 | RN-138 | O produto tem um grupo **ou** um valor próprio, nunca os dois (400). Sem nenhum, o markup é 1: a venda é o preço do fornecedor. É com esse valor que o produto entra no projeto. Produto criado pela importação entra sem markup |
 
@@ -209,7 +211,7 @@ Convenções do `AGENTS.md` §4.3. Toda tabela tem `organization_id`, e toda FK 
 |---|---|---|
 | `supplier_code_counters` | `year`, `last_seq` | pk (`organization_id`, `year`). Último código dado no ano (RN-139) |
 | `suppliers` | `code_year`, `code_seq` (RN-139), `name`, `document?`, `active`, `revision` | uq (`organization_id`, `code_year`, `code_seq`); uq (`organization_id`, `document`) quando não nulo; ix (`organization_id`, `name`) |
-| `categories` | `name`, `slug`, `sort_order`, `active`, `revision` | uq (`organization_id`, `slug`) |
+| `categories` | `name`, `slug`, `sort_order`, `quote_block?` (RN-168), `active`, `revision` | uq (`organization_id`, `slug`); ck `quote_block` |
 | `products` | `name`, `description?`, `brand?`, `manufacturer_code?`, `ean?`, `primary_category_id`, `active`, `revision` | uq (`organization_id`, `ean`) parcial; uq (`organization_id`, lower(`brand`), lower(`manufacturer_code`)) parcial; FK composta da categoria principal; ix (`organization_id`, `name`). Busca com `ILIKE` dentro da organização; o índice de trigramas em `name` só entra se a extensão `pg_trgm` for aprovada |
 | `product_categories` | `product_id`, `category_id` | PK (`organization_id`, `product_id`, `category_id`); ck: a categoria principal precisa existir aqui (garantido no service + teste) |
 | `supplier_offers` | `product_id`, `supplier_id`, `supplier_code`, `price numeric(12,2)`, `price_updated_at`, `active`, `revision` | uq (`organization_id`, `supplier_id`, `supplier_code`); uq (`organization_id`, `supplier_id`, `product_id`); ck `price >= 0` |
@@ -220,7 +222,7 @@ Convenções do `AGENTS.md` §4.3. Toda tabela tem `organization_id`, e toda FK 
 | `projects` | `number_year`, `number_seq`, `name`, `customer_id?`, `customer_name`, `customer_address?`, `customer_contact?`, `customer_attention?`, `customer_email?`, `apartments_count?`, `notes?`, `status` (`draft`/`finalized`), `archived_at?`, `revision`, `created_by` | uq (`organization_id`, `number_year`, `number_seq`); ix (`organization_id`, `updated_at`, `id`); ck status; ck arquivado só se finalizado (RN-130); ck `apartments_count` |
 | `project_items` | `project_id`, `product_id`, `supplier_offer_id?`, `supplier_id`, snapshots (`product_name`, `product_code`, `brand`, `category_id`, `category_name`, `category_sort`, `supplier_name`, `supplier_code`), `quantity`, `catalog_unit_price`, `unit_price`, `price_overridden`, `included_gold`, `included_premium`, `total_gold`, `total_premium` (geradas), `sort_order` | uq (`organization_id`, `project_id`, `product_id`); ck `quantity between 1 and 100000`; ck `included_gold or included_premium`; ck preços `>= 0`; ck `price_overridden` = preços diferentes |
 | `project_photos` | `project_id`, `object_key`, `thumb_key`, `file_name`, `mime`, `size_bytes`, `width`, `height`, `include_in_proposal`, `sort_order`, `uploaded_by` | ix (`organization_id`, `project_id`, `sort_order`); ck tipo, tamanho e dimensões |
-| `project_exports` | `project_id`, `tier` (`gold`/`premium`/`internal`), `format` (`pdf`/`xlsx`), `document_number`, `project_revision`, `created_by`, `created_at` | ix (`organization_id`, `project_id`, `created_at`, `id`); ck pacote e formato |
+| `project_exports` | `project_id`, `tier` (`gold`/`premium`; `internal` só nas antigas), `format` (`pdf`/`xlsx`), `document_number`, `project_revision`, `created_by`, `created_at` | ix (`organization_id`, `project_id`, `created_at`, `id`); ck pacote e formato |
 
 Colunas geradas (PostgreSQL):
 ```sql
@@ -240,7 +242,7 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 | `DELETE /api/catalog/suppliers/{id}`, `DELETE /api/catalog/products/{id}` ✅ | `catalog:edit` | 204; em algum projeto → 422 (RN-104) |
 | `POST /api/catalog/products/delete`, `.../suppliers/delete`, `.../categories/delete` ✅ | `catalog:edit` | `{ ids }` (1 a 100) → 200 `{ deleted, kept: [{ id, name, reason }] }`, com `reason` `in_project` ou `has_products` (RN-166) |
 | `GET/POST /api/catalog/suppliers`, `PATCH /api/catalog/suppliers/{id}` ✅ | `catalog:view` / `:edit` | Lista paginada com `q`, `active`, `limit`, `cursor`. `code` é gerado e só de leitura (RN-139); `offersCount` é o número de ofertas. Desativar via `PATCH { active: false }` |
-| `GET/POST /api/catalog/categories`, `PATCH /api/catalog/categories/{id}` ✅ | `catalog:view` / `:edit` | Lista inteira, sem paginação (RN-108), na ordem de `sortOrder`. Reordenar via `sortOrder`; desativar via `active` |
+| `GET/POST /api/catalog/categories`, `PATCH /api/catalog/categories/{id}` ✅ | `catalog:view` / `:edit` | Lista inteira, sem paginação (RN-108), na ordem de `sortOrder`. Reordenar via `sortOrder`; desativar via `active`; `quoteBlock` (RN-168): `cctv`, `alarm`, `electric_fence`, `pedestrian_access`, `vehicle_access`, `traffic_light`, `guard_tour` ou `null` |
 | `GET /api/catalog/products` ✅ | `catalog:view` | `q`, `categoryId`, `supplierId`, `active`, `limit`, `cursor`. Cada produto traz as ofertas |
 | `GET /api/catalog/products/{id}` ✅ | `catalog:view` | Um produto, com as ofertas. É o que a tela relê depois de um 409 |
 | `POST /api/catalog/products`, `PATCH /api/catalog/products/{id}` ✅ | `catalog:edit` | Com `primaryCategoryId` e `categoryIds` |
@@ -339,14 +341,14 @@ Convenções do `SPEC.md` §8.1: cursor, `revision`, envelope de erro e valores 
 ### 6.4 Exportação
 | Método e caminho | Escopo | Observações |
 |---|---|---|
-| `POST /api/projects/{id}/exports` ✅ | `projects:edit` | `{ tier: 'gold'|'premium', format: 'pdf' }` ou `{ tier: 'internal', format: 'xlsx' }` → arquivo para download (`Content-Disposition` com o número do documento); até 10 por minuto por usuário |
+| `POST /api/projects/{id}/exports` ✅ | `projects:edit` | `{ tier: 'gold'|'premium', format: 'pdf'|'xlsx' }` → arquivo para download (nome na RN-163); até 10 por minuto por usuário |
 | `GET /api/projects/{id}/exports` ✅ | `projects:view` | Histórico, da mais recente para a mais antiga; paginação por cursor |
 
 **Regras detalhadas da exportação (B16):**
 - **O arquivo não é guardado:** fica só o registro. Exportar de novo gera o documento com os dados do momento e o **mesmo número**; a `revision` e a data distinguem as versões no histórico.
 - **Fotos (P1):** com mais de 24 marcadas, a exportação do PDF é recusada (422), em vez de sair com fotos a menos. Foto sem arquivo ou ilegível também → 422, com o nome dela. O Excel não leva fotos.
 - **PDF:** o cabeçalho leva a logo da Zartic (versão para fundo branco). A descrição é o nome do produto. Marca, código do fabricante e observações do projeto não saem. Rascunho e finalizado geram o mesmo documento.
-- **Excel:** pede ao menos um item no projeto, em qualquer pacote. Texto que começa com `=`, `+`, `-` ou `@` ganha um apóstrofo na frente. Os totais são valores, não fórmulas.
+- **Excel:** os itens de cada bloco seguem a ordem das categorias e, dentro delas, a do projeto. A descrição é o nome do produto; a que não cabe na linha continua na de baixo, e quantidade e valores ficam na última, como no modelo. Texto vai como texto, nunca como fórmula. O kit de exemplo do bloco de ronda sai quando o projeto tem itens nele. Os totais são fórmulas do modelo, calculadas quando o arquivo é aberto (no modo protegido do Excel, depois de "Habilitar edição").
 - **Data do documento:** a da exportação, no fuso da empresa.
 - **Carga:** um PDF por vez, com até 20 s e 512 MB, numa thread à parte; até 10 na espera. Além disso, 503 com pedido de nova tentativa.
 
@@ -372,11 +374,11 @@ Produtos, Fornecedores e Categorias têm, com `catalog:edit`, uma caixa por linh
 | Tela | Conteúdo |
 |---|---|
 | **Catálogo › Produtos** ✅ | Busca e filtros; tabela com produto, marca, categoria principal, menor preço e nº de fornecedores (só oferta ativa de fornecedor ativo); formulário com categorias, aberto também pela lista, de onde se exclui o produto (RN-104). Cada produto tem a própria página, com as ofertas e o histórico de preços |
-| **Catálogo › Fornecedores / Categorias** ✅ | Lista + formulário. Categorias com reordenação por botões, também pelo teclado |
+| **Catálogo › Fornecedores / Categorias** ✅ | Lista + formulário. Categorias com reordenação por botões, também pelo teclado, e o bloco na cotação (RN-168) no formulário |
 | **Catálogo › Markup** ✅ | Lista com nome, valor e nº de produtos; criar, editar e apagar com confirmação. No formulário do produto, seletor com os grupos, "Sem markup" e "Valor próprio" |
 | **Catálogo › Importar planilha** ✅ | 1. Escolher fornecedor e arquivo. 2. Associar colunas (pré-preenchida pela associação salva). 3. Pré-visualização por grupo (novos, preços alterados, erros, sem correspondência com "vincular/criar", ausentes com "manter/desativar"). Os sem correspondência que faltam podem ser criados ou ignorados de uma vez, e os produtos novos sem categoria na planilha pedem uma categoria padrão. Linhas de preço alterado, oferta nova ou reativação podem ser ignoradas. 4. Resumo e confirmação. Em 409, a tela refaz a conferência com o mesmo arquivo e mantém as escolhas que ainda cabem. Em `/catalog/importar`, só com `catalog:edit` |
 | **Área de Projetos** ✅ | Busca; lista com número, nome, cliente, status, data e subtotais; ações por linha (Abrir, Apagar só em rascunho, Arquivar); botão "Iniciar projeto" (nome do projeto e do cliente; o resto na tela do projeto); filtros de status e "arquivados"; carregamento progressivo. Em `/projects` |
-| **Projeto** ✅ | Dados do cliente, com vínculo opcional a um cliente cadastrado (pede `customers:view` ou `reports:view`). Grade agrupada pela categoria principal, com: Incluir, Descrição, Fornecedor (seletor com preços), Quantidade, Markup (editável), Valor unitário (editável, com o calculado ao lado quando diferente), Valor total, Gold, Premium. Busca de produtos e filtro "só incluídos". **Rodapé fixo com Subtotal Gold e Subtotal Premium.** Botões: Atualizar preços (rascunho), Salvar, Próxima, Exportar (PDF Gold, PDF Premium, Excel interno), Finalizar/Reabrir, Descartar. Lista das exportações feitas. Em `/projects/{id}`; **Próxima** leva a `/projects/{id}/fotos` |
+| **Projeto** ✅ | Dados do cliente, com vínculo opcional a um cliente cadastrado (pede `customers:view` ou `reports:view`). Grade agrupada pela categoria principal, com: Incluir, Descrição, Fornecedor (seletor com preços), Quantidade, Markup (editável), Valor unitário (editável, com o calculado ao lado quando diferente), Valor total, Gold, Premium. Busca de produtos e filtro "só incluídos". **Rodapé fixo com Subtotal Gold e Subtotal Premium.** Botões: Atualizar preços (rascunho), Salvar, Próxima, Exportar (PDF e Excel, Gold ou Premium), Finalizar/Reabrir, Descartar. Lista das exportações feitas. Em `/projects/{id}`; **Próxima** leva a `/projects/{id}/fotos` |
 | **Fotos** ✅ | Envio múltiplo em fila (3 simultâneos, progresso, nova tentativa, cancelamento), pelo seletor ou arrastando para a página; grade de miniaturas com reordenar (arrastando ou pelas setas), baixar, remover e marcar "incluir na proposta"; contador "N de 200", espaço usado e quantas das 24 da proposta (P1). Em `/projects/{id}/fotos` |
 
 Regras de tela:
@@ -408,7 +410,7 @@ Confirmadas pelo mantenedor em 2026-12-25.
 | P1 | Até 24 fotos marcadas "incluir na proposta" saem no PDF (2 por página). Acima disso, a exportação é recusada (decisão do mantenedor em 2026-12-25) | Tamanho e layout do PDF |
 | P2 | HEIC (padrão do iPhone) não é aceito na v1 | Conversão no servidor (biblioteca com suporte a HEIF) |
 | P3 | Exportar é permitido em rascunho e em finalizado; o registro guarda a `revision` exportada | Exigir finalizar antes de exportar |
-| P4 | O Excel é de **uso interno** e inclui o preço de catálogo e se o preço foi editado. O cabeçalho traz o aviso "Documento interno, não enviar ao cliente" (RN-162) | Retirar dados de margem/negociação do Excel |
+| P4 | O Excel é de **uso interno**: traz custo, markup e fornecedor nas colunas ocultas do modelo, e abre com senha (RN-162, RN-167). Decisão do mantenedor em 2026-12-29, no lugar da planilha com o aviso no cabeçalho | Retirar custo e fornecedor do Excel |
 
 ### 8.1 Pontos em aberto (custo, markup e tabela geral)
 

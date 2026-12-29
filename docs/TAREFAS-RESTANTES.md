@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-29 (SPEC 0.14.0 na `main`, tag `api-v0.14.0`, e no servidor; instalação de teste no servidor feita; migração da versão Sites não se aplica; F07 na `Developer`, PR #49, com as correções da revisão no PR #52; decisões D8, D9, D11 e D12 implementadas, PRs #54 a #57; CI parada pela cobrança do GitHub; F06 concluída: os sete módulos na `Developer`, PRs #40 e #42 a #47, com a trava do bundle; F05, PR #38; D10, PR #36; F04 concluída, PR #34; D3 concluída, PRs #29, #59 e #60, conferida com dezembro de 2026) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-29 (SPEC 0.15.0 na `main`, tag `api-v0.15.0`, e no servidor; instalação de teste no servidor feita; migração da versão Sites não se aplica; F07 na `Developer`, PR #49, com as correções da revisão no PR #52; decisões D8, D9, D11 e D12 implementadas, PRs #54 a #57; CI parada pela cobrança do GitHub; F06 concluída: os sete módulos na `Developer`, PRs #40 e #42 a #47, com a trava do bundle; F05, PR #38; D10, PR #36; F04 concluída, PR #34; D3 concluída, PRs #29, #59 e #60, conferida com dezembro de 2026) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -86,7 +86,7 @@ Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md)
 - **Branch padrão do GitHub:** mude para `Developer` (Settings → General → Default branch). O PR #18 entrou na `main` porque o link de PR que o `git push` mostra abre contra a branch padrão.
 - **B11**: revisão independente feita e corrigida (`fix/b11-review`). Marque o job `deploy` como obrigatório quando a CI voltar a rodar (o `shellcheck` foi corrigido no PR #51).
 - **D3 concluída** e conferida com dados reais (seção 4). Falta sincronizar as competências antigas (seção 3) e decidir a D13.
-- **Servidor:** a instalação de teste está no ar desde 2026-12-23 e na versão 0.14.0 (commit `6c19a74`) desde 2026-12-29, com o smoke test aprovado. Antes do uso definitivo faltam, principalmente, a cópia do backup fora do servidor e o canal de alerta (seção 5).
+- **Servidor:** a instalação de teste está no ar desde 2026-12-23 e na versão 0.15.0 (commit `aaab9fc`) desde 2026-12-29, com o smoke test aprovado. Antes do uso definitivo faltam, principalmente, a cópia do backup fora do servidor e o canal de alerta (seção 5).
 
 ---
 
@@ -252,7 +252,7 @@ Falta:
 
 | Pendência | Resolvida em |
 |---|---|
-| Release `Developer` → `main` com a exclusão em lote de produtos, fornecedores e categorias (PR #87); fragmento consolidado no SPEC 0.15.0 | 2026-12-29 |
+| Release `Developer` → `main` com a exclusão em lote de produtos, fornecedores e categorias (PR #87); fragmento consolidado no SPEC 0.15.0. PRs #88 a #90, tag `api-v0.15.0`, servidor atualizado no mesmo dia | 2026-12-29 |
 | Release `Developer` → `main` com F04 a F07, B12 a B16, F09 a F12, markup, tabela de preços geral, código do fornecedor e exclusão de produto e fornecedor (PRs #81 a #83); fragmentos consolidados no SPEC 0.14.0. PRs #84 e #85, tag `api-v0.14.0`, servidor atualizado no mesmo dia | 2026-12-29 |
 | F06: limite de +15% sobre o legado (decisão: tamanhos aceitos, trava de +10% sobre a linha de base de 2026-12-21 no `bundle:check`); foco depois de cancelar um convite; conferência visual do aviso depois de "Recarregar" e do "Ver só o que … fez"; teste dos rótulos da trilha sem ler o código da API (lista `AUDIT_ACTIONS` com tipo); código de erro com descrição no histórico | F06 `admin` (PR #40) |
 | Cabeçalhos do front (CSP e `frame-ancestors`), fontes fora do Google Fonts e fonte de reserva da marca no celular (`Manrope, system-ui, sans-serif`), herdados do B11, da F01 e da F03 | F05 (PR #38) |

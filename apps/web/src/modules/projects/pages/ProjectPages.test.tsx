@@ -208,7 +208,7 @@ it('exporta e relê o histórico', async () => {
   });
   await open();
   click('Exportar');
-  expect(within(screen.getByRole('group', { name: 'Documentos' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['PDF Gold', 'PDF Premium', 'Excel internoNão enviar ao cliente']);
+  expect(within(screen.getByRole('group', { name: 'Documentos' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['PDF Gold', 'PDF Premium', 'Excel GoldNão enviar ao cliente', 'Excel PremiumNão enviar ao cliente']);
   click('PDF Gold');
   const reads = () => sent.filter((r) => r.method === 'GET' && r.url.endsWith('/exports')).length;
   await waitFor(() => expect(reads()).toBe(2));

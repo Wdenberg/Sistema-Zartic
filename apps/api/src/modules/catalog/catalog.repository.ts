@@ -2,6 +2,7 @@ import { and, asc, count, countDistinct, desc, eq, exists, ilike, inArray, or, s
 import type { Database, DbOrTx } from '../../infra/db/client.js';
 import { catalogImports, categories, markupGroups, offerPriceHistory, productCategories, products, projectItems, supplierOffers, suppliers, users } from '../../infra/db/schema/index.js';
 import { containsFolded, escapeLike } from '../../infra/db/search.js';
+import type { QuoteBlock } from '../../shared/quote-blocks.js';
 import { reserveSupplierCodes } from './supplier-code.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
 
@@ -25,6 +26,7 @@ export interface CategoryValues {
   name: string;
   slug: string;
   sortOrder: number;
+  quoteBlock: QuoteBlock | null;
   active: boolean;
 }
 export type CategoryRecord = CategoryValues & RecordFields;

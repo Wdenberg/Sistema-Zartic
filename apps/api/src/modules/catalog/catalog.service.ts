@@ -83,7 +83,7 @@ const recordDto = (r: { active: boolean; revision: number; createdAt: Date; upda
 
 const toSupplierDto = (s: SupplierRecord, offersCount = 0): SupplierDto => ({ id: s.id, code: formatSupplierCode(s.codeYear, s.codeSeq), name: s.name, document: s.document, offersCount, ...recordDto(s) });
 
-const toCategoryDto = (c: CategoryRecord): CategoryDto => ({ id: c.id, name: c.name, slug: c.slug, sortOrder: c.sortOrder, ...recordDto(c) });
+const toCategoryDto = (c: CategoryRecord): CategoryDto => ({ id: c.id, name: c.name, slug: c.slug, sortOrder: c.sortOrder, quoteBlock: c.quoteBlock, ...recordDto(c) });
 
 const toMarkupGroupDto = (g: MarkupGroupRecord): MarkupGroupDto => ({
   id: g.id,
@@ -133,7 +133,7 @@ const toPriceChangeDto = (h: PriceChangeRecord): PriceChangeDto => ({
 
 // Só estes campos vão para a auditoria (o registro inteiro traria ids e datas).
 const supplierView = ({ name, document, active }: SupplierValues) => ({ name, document, active });
-const categoryView = ({ name, slug, sortOrder, active }: CategoryValues) => ({ name, slug, sortOrder, active });
+const categoryView = ({ name, slug, sortOrder, quoteBlock, active }: CategoryValues) => ({ name, slug, sortOrder, quoteBlock, active });
 const markupGroupView = ({ name, markupMillis }: MarkupGroupValues) => ({ name, markupMillis });
 const productView = ({ name, description, brand, manufacturerCode, ean, primaryCategoryId, markupGroupId, markupMillis, active }: ProductValues, categoryIds: string[]) => ({
   name, description, brand, manufacturerCode, ean, primaryCategoryId, categoryIds: [...categoryIds].sort(), markupGroupId, markupMillis, active,
@@ -257,6 +257,7 @@ export class CatalogService {
         name: input.name,
         slug,
         sortOrder: input.sortOrder ?? Math.min(last + 1, MAX_SORT_ORDER),
+        quoteBlock: input.quoteBlock,
         active: input.active,
         at,
       });

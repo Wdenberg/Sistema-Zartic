@@ -1,0 +1,4 @@
+ALTER TABLE "project_exports" DROP CONSTRAINT "ck_project_exports__tier_format";--> statement-breakpoint
+ALTER TABLE "categories" ADD COLUMN "quote_block" varchar(24);--> statement-breakpoint
+ALTER TABLE "categories" ADD CONSTRAINT "ck_categories__quote_block" CHECK ("categories"."quote_block" in ('cctv','alarm','electric_fence','pedestrian_access','vehicle_access','traffic_light','guard_tour'));--> statement-breakpoint
+ALTER TABLE "project_exports" ADD CONSTRAINT "ck_project_exports__tier_format" CHECK (("project_exports"."tier" in ('gold','premium') and "project_exports"."format" in ('pdf','xlsx')) or ("project_exports"."tier" = 'internal' and "project_exports"."format" = 'xlsx'));

@@ -30,12 +30,6 @@ export type WriteCell =
   | {
       value: string | number;
       bold?: boolean;
-      /** Número com separador de milhar e duas casas. */
-      money?: boolean;
-      /** Faixa de alerta. */
-      warning?: boolean;
-      /** Colunas ocupadas. */
-      span?: number;
     };
 
 export interface ReadLimits {
@@ -124,16 +118,10 @@ export class FileSpreadsheets implements Spreadsheets {
 
   async write(sheet: string, rows: WriteCell[][], columnWidths: number[]): Promise<Buffer> {
     const data = rows.map((row) =>
-      row.flatMap((cell) => {
-        const { value, bold, money, warning, span = 1 } = typeof cell === 'object' ? cell : { value: cell };
-        const style = {
-          ...(bold ? { fontWeight: 'bold' as const } : {}),
-          ...(warning ? { backgroundColor: '#C00000' as const, textColor: '#FFFFFF' as const, align: 'center' as const } : {}),
-          ...(span > 1 ? { columnSpan: span } : {}),
-        };
-        const written = typeof value === 'number' ? { value, type: Number, ...(money ? { format: '#,##0.00' } : {}), ...style } : { value, type: String, ...style };
-        // A biblioteca pede as células cobertas pela mesclagem, vazias.
-        return [written, ...Array.from({ length: span - 1 }, () => null)];
+      row.map((cell) => {
+        const { value, bold } = typeof cell === 'object' ? cell : { value: cell };
+        const style = bold ? { fontWeight: 'bold' as const } : {};
+        return typeof value === 'number' ? { value, type: Number, ...style } : { value, type: String, ...style };
       }),
     );
     return writeXlsxFile(data, { sheet, stickyRowsCount: 1, columns: columnWidths.map((width) => ({ width })) }).toBuffer();
