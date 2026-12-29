@@ -1,6 +1,6 @@
 # Registro de tarefas restantes · Zartic 360°
 
-**Atualizado em:** 2026-12-23 (instalação de teste no servidor feita; migração da versão Sites não se aplica; F07 na `Developer`, PR #49, com as correções da revisão no PR #52; decisões D8, D9, D11 e D12 implementadas, PRs #54 a #57; CI parada pela cobrança do GitHub; F06 concluída: os sete módulos na `Developer`, PRs #40 e #42 a #47, com a trava do bundle; F05, PR #38; D10, PR #36; F04 concluída, PR #34; D3 concluída, PRs #29, #59 e #60, conferida com dezembro de 2026) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
+**Atualizado em:** 2026-12-29 (SPEC 0.14.0 na `main`, tag `api-v0.14.0`, e no servidor; instalação de teste no servidor feita; migração da versão Sites não se aplica; F07 na `Developer`, PR #49, com as correções da revisão no PR #52; decisões D8, D9, D11 e D12 implementadas, PRs #54 a #57; CI parada pela cobrança do GitHub; F06 concluída: os sete módulos na `Developer`, PRs #40 e #42 a #47, com a trava do bundle; F05, PR #38; D10, PR #36; F04 concluída, PR #34; D3 concluída, PRs #29, #59 e #60, conferida com dezembro de 2026) · **Fonte:** relatórios de entrega do agente, commits e `docs/prompts/`
 
 > Este arquivo é o **painel de controle** do projeto e fica no git: cada atualização entra por PR. A cada tarefa concluída:
 > - mude o status na seção 1;
@@ -41,7 +41,7 @@ Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md)
 | Tarefa | Status | Depende de | Observação |
 |---|---|---|---|
 | B12 Catálogo: fornecedores, categorias, produtos e ofertas | ✅ | — | PR #68. Revisão independente feita por duas sessões ([primeira](reviews/2026-12-25-feat-catalog-base.md), [correção](reviews/2026-12-25-feat-catalog-base-correcao.md)), com todos os achados corrigidos. O [ADR-020](ADR/020-bibliotecas-planilhas-imagens-pdf.md) (bibliotecas de planilha, imagem e PDF) foi aceito em 2026-12-25 |
-| B13 Importação de planilha de preços | ✅ | B12 (ADR-020 ✅) | PR #72. Testada só com planilhas sintéticas |
+| B13 Importação de planilha de preços | ✅ | B12 (ADR-020 ✅) | PR #72. Testada com planilhas reais dos fornecedores pelo mantenedor (informado em 2026-12-29) |
 | B14 Projetos: numeração, itens, congelamento e totais | ✅ | B12 | PR #71 |
 | B15 Fotos do projeto | ✅ | B14 (ADR-020 ✅) | PR #73 |
 | B16 Exportação: PDF Gold/Premium e Excel interno | ✅ | B14, B15 (ADR-020 ✅) | PR #74. Com a logo da Zartic. Faltam os textos da empresa: identificação, validade, prazo, pagamento e garantia; os dois últimos dependem do chefe (`export/pdf/proposal-template.ts`) |
@@ -51,7 +51,8 @@ Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md)
 | F12 Envio e organização das fotos | ✅ | B15, F11 | PR #78. Revisão independente feita por duas sessões ([primeira](reviews/2026-12-25-feat-web-project-photos.md), [correção](reviews/2026-12-25-feat-web-project-photos-correcao.md)), com todos os achados corrigidos |
 
 **No fim da feature, antes de ir para a `main`** (decisões do mantenedor em 2026-12-25):
-- [ ] Testar a importação com uma planilha real de cada fornecedor (B13).
+- [x] Testar a importação com uma planilha real de cada fornecedor (B13): feito pelo mantenedor, que informou o resultado em 2026-12-29.
+- [x] Revisão independente de markup, tabela de preços geral, código do fornecedor e exclusão (PRs #81 a #83): sem pendências, informado pelo mantenedor em 2026-12-29. O relatório não está em `docs/reviews/`.
 - [x] Revisão independente das tarefas B13 a B16 e F09 a F11: [relatório](reviews/2026-12-25-catalogo-projetos-b13-b16-f09-f11.md), sem achado alto; o médio e os cinco baixos corrigidos na branch `fix/catalog-projects-review`. As do B12 e da F12 já foram feitas.
 
 ### Documentação
@@ -85,7 +86,7 @@ Especificação em [`docs/spec/catalogo-projetos.md`](spec/catalogo-projetos.md)
 - **Branch padrão do GitHub:** mude para `Developer` (Settings → General → Default branch). O PR #18 entrou na `main` porque o link de PR que o `git push` mostra abre contra a branch padrão.
 - **B11**: revisão independente feita e corrigida (`fix/b11-review`). Marque o job `deploy` como obrigatório quando a CI voltar a rodar (o `shellcheck` foi corrigido no PR #51).
 - **D3 concluída** e conferida com dados reais (seção 4). Falta sincronizar as competências antigas (seção 3) e decidir a D13.
-- **Servidor:** a instalação de teste está no ar desde 2026-12-23. Antes do uso definitivo faltam, principalmente, a cópia do backup fora do servidor e o canal de alerta (seção 5).
+- **Servidor:** a instalação de teste está no ar desde 2026-12-23 e na versão 0.14.0 (commit `6c19a74`) desde 2026-12-29, com o smoke test aprovado. Antes do uso definitivo faltam, principalmente, a cópia do backup fora do servidor e o canal de alerta (seção 5).
 
 ---
 
@@ -231,7 +232,7 @@ Falta:
 - [ ] Se um dia houver acesso de **fora** da rede interna: `/docs` e `/metrics` → 404.
 - [ ] **CSP pelo Caddy (F05):** `curl -sI https://<SITE_ADDRESS>/` traz o `Content-Security-Policy` de `apps/web/csp.ts`, e o console do navegador fica sem violação no login, em uma tela de cada módulo e nos dois questionários. O E2E testou a política com o `vite preview`, não com o Caddy.
 - [ ] **Canal de alerta real:** `ALERT_WEBHOOK_URL` (ou `ALERT_EMAIL`) em `deploy/ops.env`, testado com um aviso forçado (`DISK_WARN_PERCENT=1 deploy/disk-alert.sh`).
-- [ ] **Cópia fora do servidor:** `BACKUP_REMOTE` configurado e o primeiro `backup.sh` com saída 0. Hoje a cópia fica no mesmo SSD do sistema, o que só serve para o teste. O `rsync` ainda não foi exercitado.
+- [ ] **Cópia fora do servidor:** `BACKUP_REMOTE` configurado e o primeiro `backup.sh` com saída 0. Hoje a cópia fica no mesmo SSD do sistema, o que só serve para o teste. Em 2026-12-29, o backup de antes das migrations da 0.14.0 foi copiado à mão para outro computador, com o `SHA256SUMS` conferido. O `rsync` ainda não foi exercitado.
 - [ ] `restore-test.sh` em outra máquina, registrado no `DEVELOPER.md` §7.7.
 - [ ] `journalctl --disk-usage` depois de uma semana, para ajustar o `SystemMaxUse`.
 - [ ] Com `TLS_MODE=files` (certificado da CA da empresa), anotar a validade do certificado e criar o lembrete de renovação. O Caddy só renova sozinho com `internal` e `acme` (ADR-011, risco "certificado expirado").
@@ -251,7 +252,7 @@ Falta:
 
 | Pendência | Resolvida em |
 |---|---|
-| Release `Developer` → `main` com F04 a F07, B12 a B16, F09 a F12, markup, tabela de preços geral, código do fornecedor e exclusão de produto e fornecedor (PRs #81 a #83); fragmentos consolidados no SPEC 0.14.0 | 2026-12-29 |
+| Release `Developer` → `main` com F04 a F07, B12 a B16, F09 a F12, markup, tabela de preços geral, código do fornecedor e exclusão de produto e fornecedor (PRs #81 a #83); fragmentos consolidados no SPEC 0.14.0. PRs #84 e #85, tag `api-v0.14.0`, servidor atualizado no mesmo dia | 2026-12-29 |
 | F06: limite de +15% sobre o legado (decisão: tamanhos aceitos, trava de +10% sobre a linha de base de 2026-12-21 no `bundle:check`); foco depois de cancelar um convite; conferência visual do aviso depois de "Recarregar" e do "Ver só o que … fez"; teste dos rótulos da trilha sem ler o código da API (lista `AUDIT_ACTIONS` com tipo); código de erro com descrição no histórico | F06 `admin` (PR #40) |
 | Cabeçalhos do front (CSP e `frame-ancestors`), fontes fora do Google Fonts e fonte de reserva da marca no celular (`Manrope, system-ui, sans-serif`), herdados do B11, da F01 e da F03 | F05 (PR #38) |
 | D1, privacidade do relatório: texto copiado da ficha Auvo só sai no CSV e na impressão/PDF depois de conferido; antes disso, sai "A conferir na ficha" (RN-70). Na tela nada muda, e o título da OS continua saindo (decisão do mantenedor em 2026-12-23) | D1 (`fix/report-unreviewed-text`) |
