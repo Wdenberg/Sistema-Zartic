@@ -30,12 +30,7 @@ export const photoParamsSchema = z.object({ id: z.uuid(), photoId: z.uuid() });
 
 // ───────────────────────────── entrada ─────────────────────────────
 
-export const exportBodySchema = z
-  .discriminatedUnion('format', [
-    z.strictObject({ format: z.literal('pdf'), tier: z.enum(['gold', 'premium']) }),
-    z.strictObject({ format: z.literal('xlsx'), tier: z.literal('internal') }),
-  ])
-  .meta({ id: 'ProjectExportRequest' });
+export const exportBodySchema = z.strictObject({ tier: z.enum(['gold', 'premium']), format: z.enum(['pdf', 'xlsx']) }).meta({ id: 'ProjectExportRequest' });
 export type ExportInput = z.infer<typeof exportBodySchema>;
 
 export const listExportsQuerySchema = z.object({ limit: limitSchema, cursor: cursorSchema.optional() });
@@ -210,6 +205,7 @@ export type ProjectPhotosDto = z.infer<typeof projectPhotosSchema>;
 export const projectExportSchema = z
   .object({
     id: z.uuid(),
+    /** `internal`: o Excel com os dois pacotes, das versões até a 0.15. */
     tier: z.enum(['gold', 'premium', 'internal']),
     format: z.enum(['pdf', 'xlsx']),
     documentNumber: z.string(),

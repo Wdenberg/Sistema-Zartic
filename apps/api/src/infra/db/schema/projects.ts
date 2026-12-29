@@ -230,6 +230,6 @@ export const projectExports = pgTable(
     // Lido de trás para a frente, serve o histórico (`created_at desc, id desc`).
     index('ix_project_exports__organization_id_project_id_created_at_id').on(t.organizationId, t.projectId, t.createdAt, t.id),
     index('ix_project_exports__organization_id_created_by').on(t.organizationId, t.createdBy),
-    check('ck_project_exports__tier_format', sql`(${t.tier} in ('gold','premium') and ${t.format} = 'pdf') or (${t.tier} = 'internal' and ${t.format} = 'xlsx')`),
+    check('ck_project_exports__tier_format', sql`(${t.tier} in ('gold','premium') and ${t.format} in ('pdf','xlsx')) or (${t.tier} = 'internal' and ${t.format} = 'xlsx')`),
   ],
 );

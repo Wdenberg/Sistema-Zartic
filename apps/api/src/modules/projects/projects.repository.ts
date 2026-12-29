@@ -19,6 +19,7 @@ import {
 import { containsFolded, escapeLike } from '../../infra/db/search.js';
 import { NO_MARKUP } from '../../shared/markup.js';
 import { centsToDecimal, decimalToCents, MAX_TOTAL_CENTS } from '../../shared/money.js';
+import type { QuoteBlock } from '../../shared/quote-blocks.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
 import { isOverridden, type ItemValues, type OfferSource } from './projects.rules.js';
 
@@ -128,6 +129,8 @@ export interface ProjectsRepository {
 
   /** Por `sort_order`. */
   listItems(organizationId: string, projectId: string): Promise<ItemRecord[]>;
+  /** O bloco da cotação de cada categoria dos itens do projeto (RN-168). */
+  quoteBlocks(organizationId: string, projectId: string): Promise<Map<string, QuoteBlock | null>>;
   /** A lista vira exatamente esta; o item de um produto que continua mantém o `id`. */
   replaceItems(organizationId: string, projectId: string, items: ItemValues[], at: Date): Promise<void>;
 
@@ -285,6 +288,15 @@ export class DrizzleProjectsRepository implements ProjectsRepository {
       totalPremiumCents: totalCents(r.totalPremium),
       sortOrder: r.sortOrder,
     }));
+  }
+
+  async quoteBlocks(organizationId: string, projectId: string) {
+    const rows = await this.db
+      .selectDistinct({ id: categories.id, block: categories.quoteBlock })
+      .from(projectItems)
+      .innerJoin(categories, and(eq(categories.organizationId, projectItems.organizationId), eq(categories.id, projectItems.categoryId)))
+      .where(and(eq(projectItems.organizationId, organizationId), eq(projectItems.projectId, projectId)));
+    return new Map(rows.map((r) => [r.id, r.block]));
   }
 
   async replaceItems(organizationId: string, projectId: string, items: ItemValues[], at: Date) {

@@ -15,3 +15,6 @@ coverage/
 /deploy/ops.env
 /deploy/certs/*
 !/deploy/certs/README.md
+# Modelo do Excel de cotação: dados internos da empresa (ADR-021)
+/deploy/templates/*
+!/deploy/templates/README.md

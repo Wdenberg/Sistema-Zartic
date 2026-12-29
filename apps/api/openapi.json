@@ -1052,6 +1052,25 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "quoteBlock": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cctv",
+                  "alarm",
+                  "electric_fence",
+                  "pedestrian_access",
+                  "vehicle_access",
+                  "traffic_light",
+                  "guard_tour"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "active": {
             "type": "boolean"
           },
@@ -1076,6 +1095,7 @@
           "name",
           "slug",
           "sortOrder",
+          "quoteBlock",
           "active",
           "revision",
           "createdAt",
@@ -1113,6 +1133,26 @@
             "minimum": 0,
             "maximum": 10000
           },
+          "quoteBlock": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cctv",
+                  "alarm",
+                  "electric_fence",
+                  "pedestrian_access",
+                  "vehicle_access",
+                  "traffic_light",
+                  "guard_tour"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "active": {
             "default": true,
             "type": "boolean"
@@ -1144,6 +1184,25 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 10000
+          },
+          "quoteBlock": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cctv",
+                  "alarm",
+                  "electric_fence",
+                  "pedestrian_access",
+                  "vehicle_access",
+                  "traffic_light",
+                  "guard_tour"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "active": {
             "type": "boolean"
@@ -4990,47 +5049,28 @@
         "additionalProperties": false
       },
       "ProjectExportRequestInput": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "format": {
-                "type": "string",
-                "const": "pdf"
-              },
-              "tier": {
-                "type": "string",
-                "enum": [
-                  "gold",
-                  "premium"
-                ]
-              }
-            },
-            "required": [
-              "format",
-              "tier"
-            ],
-            "additionalProperties": false
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": [
+              "gold",
+              "premium"
+            ]
           },
-          {
-            "type": "object",
-            "properties": {
-              "format": {
-                "type": "string",
-                "const": "xlsx"
-              },
-              "tier": {
-                "type": "string",
-                "const": "internal"
-              }
-            },
-            "required": [
-              "format",
-              "tier"
-            ],
-            "additionalProperties": false
+          "format": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "xlsx"
+            ]
           }
-        ]
+        },
+        "required": [
+          "tier",
+          "format"
+        ],
+        "additionalProperties": false
       },
       "UpdateProjectPhotoInput": {
         "type": "object",
@@ -11002,6 +11042,25 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "quoteBlock": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cctv",
+                  "alarm",
+                  "electric_fence",
+                  "pedestrian_access",
+                  "vehicle_access",
+                  "traffic_light",
+                  "guard_tour"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "active": {
             "type": "boolean"
           },
@@ -11026,6 +11085,7 @@
           "name",
           "slug",
           "sortOrder",
+          "quoteBlock",
           "active",
           "revision",
           "createdAt",
@@ -11065,6 +11125,26 @@
             "minimum": 0,
             "maximum": 10000
           },
+          "quoteBlock": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cctv",
+                  "alarm",
+                  "electric_fence",
+                  "pedestrian_access",
+                  "vehicle_access",
+                  "traffic_light",
+                  "guard_tour"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "active": {
             "default": true,
             "type": "boolean"
@@ -11072,6 +11152,7 @@
         },
         "required": [
           "name",
+          "quoteBlock",
           "active"
         ],
         "additionalProperties": false
@@ -11097,6 +11178,25 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 10000
+          },
+          "quoteBlock": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cctv",
+                  "alarm",
+                  "electric_fence",
+                  "pedestrian_access",
+                  "vehicle_access",
+                  "traffic_light",
+                  "guard_tour"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "active": {
             "type": "boolean"
@@ -14902,47 +15002,28 @@
         "additionalProperties": false
       },
       "ProjectExportRequest": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "format": {
-                "type": "string",
-                "const": "pdf"
-              },
-              "tier": {
-                "type": "string",
-                "enum": [
-                  "gold",
-                  "premium"
-                ]
-              }
-            },
-            "required": [
-              "format",
-              "tier"
-            ],
-            "additionalProperties": false
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": [
+              "gold",
+              "premium"
+            ]
           },
-          {
-            "type": "object",
-            "properties": {
-              "format": {
-                "type": "string",
-                "const": "xlsx"
-              },
-              "tier": {
-                "type": "string",
-                "const": "internal"
-              }
-            },
-            "required": [
-              "format",
-              "tier"
-            ],
-            "additionalProperties": false
+          "format": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "xlsx"
+            ]
           }
-        ]
+        },
+        "required": [
+          "tier",
+          "format"
+        ],
+        "additionalProperties": false
       },
       "UpdateProjectPhoto": {
         "type": "object",
@@ -29801,11 +29882,11 @@
     },
     "/api/projects/{id}/exports": {
       "post": {
-        "summary": "Exportar proposta em PDF ou Excel interno",
+        "summary": "Exportar proposta em PDF ou cotação em Excel",
         "tags": [
           "Projetos"
         ],
-        "description": "Responde o próprio arquivo, com o número do documento no nome, e registra a exportação com a `revision`. Usa só os dados gravados. O PDF Gold ou Premium não traz fornecedor nem preço de catálogo e leva as fotos marcadas para a proposta, até 24 (mais que isso → 422). O Excel é interno: não envie ao cliente. Pacote sem item → 422.\n\n**Escopos exigidos (todos):** `projects:edit`",
+        "description": "Responde o próprio arquivo e registra a exportação com a `revision`. Usa só os dados gravados. O PDF Gold ou Premium não traz fornecedor nem preço de catálogo e leva as fotos marcadas para a proposta, até 24 (mais que isso → 422). O Excel segue o modelo de cotação da empresa, abre com senha e traz custo e fornecedor: é interno. Pacote sem item, categoria sem bloco ou bloco cheio → 422; modelo não configurado no servidor → 503.\n\n**Escopos exigidos (todos):** `projects:edit`",
         "requestBody": {
           "required": true,
           "content": {

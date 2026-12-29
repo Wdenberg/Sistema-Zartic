@@ -8,7 +8,7 @@ const base = () => {
 };
 
 export const fakeSupplier = (patch: Partial<Supplier> = {}): Supplier => ({ ...base(), code: `${String(seq).padStart(3, '0')}/26`, name: `Fornecedor Fictício ${seq}`, document: null, offersCount: 0, ...patch });
-export const fakeCategory = (patch: Partial<Category> = {}): Category => ({ ...base(), name: `Categoria ${seq}`, slug: `categoria-${seq}`, sortOrder: seq, ...patch });
+export const fakeCategory = (patch: Partial<Category> = {}): Category => ({ ...base(), name: `Categoria ${seq}`, slug: `categoria-${seq}`, sortOrder: seq, quoteBlock: null, ...patch });
 export const fakeMarkup = (patch: Partial<MarkupGroup> = {}): MarkupGroup => {
   const { active: _active, ...record } = base();
   return { ...record, name: `Markup ${seq}`, markupMillis: 1600, productsCount: 0, ...patch };

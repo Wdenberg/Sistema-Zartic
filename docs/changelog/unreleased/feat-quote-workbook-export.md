@@ -1,0 +1,4 @@
+- Exportação de projetos (`docs/spec/catalogo-projetos.md`, RF-161, RN-162, RN-163, RN-167 e RN-168): o Excel passa a ser o modelo de cotação da empresa, preenchido e com senha, um arquivo por pacote (Gold ou Premium), com o nome no padrão do modelo. Substitui o "Excel interno", que continua só no histórico.
+- Contrato: `POST /api/projects/{id}/exports` aceita `format: 'xlsx'` com `tier` `gold` ou `premium`, e deixa de aceitar `internal`. A auditoria de `project.exported` ganha `format`.
+- Categorias: campo novo `quoteBlock`, o bloco da cotação em que os itens entram. Sem ele, o Excel não é gerado.
+- Servidor: variáveis novas `QUOTE_TEMPLATE_PATH` e `QUOTE_PASSWORD`, e o modelo em `deploy/templates/cotacao.xlsx`, fora do repositório (ADR-021). Sem eles, só o Excel fica indisponível.

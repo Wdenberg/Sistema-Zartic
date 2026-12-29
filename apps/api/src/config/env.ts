@@ -120,6 +120,11 @@ const baseEnvSchema = z.object({
   /** Fuso IANA das datas sem fuso que o Auvo devolve (ex.: `taskDate`). Também é o fuso dos filtros por dia. */
   AUVO_TIMEZONE: z.string().default('America/Sao_Paulo').refine(isValidTimeZone, 'fuso IANA inválido (ex.: America/Sao_Paulo)'),
 
+  /** Modelo do Excel de cotação (ADR-021), com a senha dele. Sem os dois, só essa exportação fica indisponível. */
+  QUOTE_TEMPLATE_PATH: z.string().optional(),
+  /** Abre o modelo e fecha os arquivos exportados. O Excel aceita até 255 caracteres. */
+  QUOTE_PASSWORD: z.union([z.literal(''), z.string().min(8, 'use pelo menos 8 caracteres').max(255)]).optional(),
+
   RATE_LIMIT_MAX_PER_MINUTE: z.coerce.number().int().min(10).default(300),
   /** Se definido, /metrics exige "Authorization: Bearer <METRICS_TOKEN>". */
   METRICS_TOKEN: z.string().min(16).optional(),

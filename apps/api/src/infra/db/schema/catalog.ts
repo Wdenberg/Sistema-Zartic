@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgTable, primaryKey, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import type { QuoteBlock } from '../../../shared/quote-blocks.js';
 import { id, revision, timestamps, tstz } from './_columns.js';
 import { organizations, users } from './identity.js';
 
@@ -52,6 +53,8 @@ export const categories = pgTable(
     name: varchar({ length: 80 }).notNull(),
     slug: varchar({ length: 60 }).notNull(),
     sortOrder: integer().notNull(),
+    /** Onde os itens entram no Excel da cotação (RN-168). Nulo = ainda não escolhido. */
+    quoteBlock: varchar({ length: 24 }).$type<QuoteBlock>(),
     active: boolean().notNull().default(true),
     revision: revision(),
     ...timestamps,
@@ -63,6 +66,7 @@ export const categories = pgTable(
     unique('uq_categories__organization_id_slug').on(t.organizationId, t.slug),
     check('ck_categories__slug', sql`${t.slug} ~ '^[a-z0-9-]{1,60}$'`),
     check('ck_categories__sort_order', sql`${t.sortOrder} between 0 and 10000`),
+    check('ck_categories__quote_block', sql`${t.quoteBlock} in ('cctv','alarm','electric_fence','pedestrian_access','vehicle_access','traffic_light','guard_tour')`),
   ],
 );
 

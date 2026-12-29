@@ -123,10 +123,13 @@ services:
       REDIS_URL: redis://redis:6379
       # Raiz do driver local no container: sempre o volume abaixo, qualquer que seja o valor no apps/api/.env.
       STORAGE_LOCAL_ROOT: /data/uploads
+      # Modelo do Excel de cotação (ADR-021): sempre o da pasta abaixo. A senha dele é o QUOTE_PASSWORD do apps/api/.env.
+      QUOTE_TEMPLATE_PATH: /data/templates/cotacao.xlsx
     volumes:
       # Volume nomeado: no primeiro uso herda da imagem o dono `node` e o modo 0700 de /data/uploads (Dockerfile).
       # Entra no backup diário junto com o pg_dump (RNF-09).
       - uploads-data:/data/uploads
+      - ./deploy/templates:/data/templates:ro
     depends_on:
       postgres:
         condition: service_healthy
