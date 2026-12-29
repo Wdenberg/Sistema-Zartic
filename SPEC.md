@@ -6,7 +6,7 @@
 > Identificadores: `RF-xx` requisito funcional · `RNF-xx` não funcional · `RN-xx` regra de negócio. IDs nunca são reutilizados.
 > Status: ✅ implementado · 🔧 em implementação · 📋 especificado (a fazer).
 
-**Versão da spec:** 0.15.0 · **Data:** 2026-12-29 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
+**Versão da spec:** 0.16.0 · **Data:** 2026-12-29 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
 
 ---
 
@@ -37,6 +37,12 @@ A especificação tem dois níveis. Este arquivo traz o que vale para todos os m
 
 ### Não lançado
 - Nos fragmentos em [`docs/changelog/unreleased/`](docs/changelog/unreleased/), um por branch.
+
+### 0.16.0 · 2026-12-29 · Excel de cotação no modelo da empresa, com senha
+- Exportação de projetos (`docs/spec/catalogo-projetos.md`, RF-161, RN-162, RN-163, RN-167 e RN-168): o Excel passa a ser o modelo de cotação da empresa, preenchido e com senha, um arquivo por pacote (Gold ou Premium), com o nome no padrão do modelo. Substitui o "Excel interno", que continua só no histórico.
+- Contrato: `POST /api/projects/{id}/exports` aceita `format: 'xlsx'` com `tier` `gold` ou `premium`, e deixa de aceitar `internal`. A auditoria de `project.exported` ganha `format`.
+- Categorias: campo novo `quoteBlock`, o bloco da cotação em que os itens entram. Sem ele, o Excel não é gerado.
+- Servidor: variáveis novas `QUOTE_TEMPLATE_PATH` e `QUOTE_PASSWORD`, e o modelo em `deploy/templates/cotacao.xlsx`, fora do repositório (ADR-021). Sem eles, só o Excel fica indisponível.
 
 ### 0.15.0 · 2026-12-29 · Exclusão em lote no Catálogo
 - Catálogo (`docs/spec/catalogo-projetos.md`, RF-113, RN-166): marcar vários ou todos em Produtos, Fornecedores e Categorias e excluir de uma vez. Os que estão em uso ficam, e a tela diz quais. Rotas novas `POST /api/catalog/{products,suppliers,categories}/delete`.
