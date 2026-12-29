@@ -6,7 +6,7 @@
 > Identificadores: `RF-xx` requisito funcional · `RNF-xx` não funcional · `RN-xx` regra de negócio. IDs nunca são reutilizados.
 > Status: ✅ implementado · 🔧 em implementação · 📋 especificado (a fazer).
 
-**Versão da spec:** 0.13.0 · **Data:** 2026-12-14 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
+**Versão da spec:** 0.14.0 · **Data:** 2026-12-29 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
 
 ---
 
@@ -37,6 +37,156 @@ A especificação tem dois níveis. Este arquivo traz o que vale para todos os m
 
 ### Não lançado
 - Nos fragmentos em [`docs/changelog/unreleased/`](docs/changelog/unreleased/), um por branch.
+
+### 0.14.0 · 2026-12-29 · Telas em React, buscas, prazo dos chamados, artigos editáveis, Catálogo e Projetos (B12 a B16, F04 a F07, F09 a F12, D1 a D3, D8 a D12)
+- Auvo e atendimentos (`docs/spec/auvo-atendimentos.md`), contrato do `Operation`: campo novo `customerName`, o nome do cliente vinculado ou `null` sem vínculo, em `GET /api/operations` e na resposta de `POST /api/operations/{id}/technical-detail`. A tela de Atendimentos em React mostra o cliente de cada linha sem carregar a carteira inteira. Aditivo: nenhum campo saiu, e o `ReportOperation` dos relatórios não mudou.
+- Relatórios (`docs/spec/relatorios.md`), decisão D2 do mantenedor: o relatório carrega todo o histórico do cliente, sem limite de meses, como a versão Sites. O cálculo do vínculo das OS deixou de ser quadrático, com o mesmo resultado. O relatório sem cache de um cliente com 3.600 atendimentos caiu de 2,1 s para 0,33 s (p50; `docs/perf/2026-12-15-relatorio-historico.md`).
+- Cache do relatório: `report:v2`, com a versão do cliente e a nova versão dos dados da organização (`report-data:v1`), que substitui as versões por competência (`report-period:v1`).
+  - TTL de 10 min com o período em curso ou futuro. Com ele encerrado, 24 h ou até o prazo da próxima ação aberta.
+  - A versão dos dados é trocada no início e no fim de cada sync (sucesso ou falha), na ficha técnica e na importação de clientes.
+  - Corrige o relatório que continuava no cache depois da sync de uma competência anterior ao período, e depois de uma sync que falhava.
+- Atendimentos e integrações (`docs/spec/auvo-atendimentos.md`), decisão D3: novo CLI `auvo:ticket-fields`, somente leitura, para descobrir quais campos dos chamados do AuvoDesk trazem a prioridade, o primeiro atendimento e o encerramento.
+  - Lê uma amostra dos chamados de uma competência com a credencial gravada, incluindo interações, mudanças de situação e campos personalizados, e imprime a estrutura dos campos, com a contagem de `true` e `false`.
+  - Textos e números só aparecem em campos de opção, como prioridade, situação, tipo e SLA, e nos rótulos dos campos personalizados, e só os repetidos em 3 chamados ou mais. Os outros campos mostram só tipos, preenchimento, formato das datas e contagem de `true`/`false`.
+  - A RN-27 não muda: os chamados continuam "A conferir" até o mapeamento ser decidido.
+- Relatórios (`docs/spec/relatorios.md`): o `Report` traz `customer.address` e `customer.city`, do cadastro do cliente (ou `null`), para a identificação do relatório impresso, como na versão Sites. Mudança aditiva de contrato.
+- Cache do relatório: a chave passa a `report:v3`, porque um relatório guardado na `v2`, sem esses campos, não passaria no schema da resposta.
+- Front (F04 de `artigos-visao-geral`, a última): Visão geral em React em `/` e Artigos 360 em `/articles`, com o artigo aberto em `/articles/<id>`.
+  - A Visão geral mostra só os agregados de `GET /api/overview` (RF-71). A lista "Atendimentos em destaque" e as contagens que a versão Sites montava a partir dos registros saíram; cada indicador leva à área dele quando o usuário a vê.
+  - A busca dos artigos é feita na tela, sobre o catálogo fixo da API, e não vai para a URL.
+  - Os endereços antigos `/#/<módulo>` e `/#/home` continuam redirecionando. Sem `home:view`, `/` leva à primeira área liberada.
+- Fim do legado (ADR-013 §2.13): saíram `internal.js`, `core.js`, `icons.js`, o `LegacyHost`, as pontes `window.ZarticApi`, `window.ZarticSession` e `window.ZarticLegacyMount` e os testes `node --test` dos scripts legados. O ESLint recusa `window.Zartic*`, e um teste confere o `index.html` e `public/`.
+- Nenhuma mudança de requisito, regra ou contrato da API.
+- Processos (`docs/spec/processos.md`): `GET /api/processes/summary` (RF-53), com `processes:view`. Devolve só agregados (processos iniciados, etapas abertas, sem responsável elegível, vencidas e concluídas, a pontualidade contra o prazo original e as horas), calculados no banco e sem os processos de DP para quem não tem `peopleProcesses:view` (RN-47). Mudança aditiva de contrato. Substitui as contas que a versão Sites fazia no navegador sobre a base inteira.
+- Front (F04 de `processos`): Processos e prazos em React em `/processes`, com `/#/processes` redirecionado e o `processes.js` legado apagado. A busca livre e o filtro de situação da lista de processos saíram (decisão D11 no painel).
+- Recrutamento (`docs/spec/recrutamento.md`): a triagem passou para a API (RF-62 a RF-64, RN-54), com mudança aditiva de contrato:
+  - `GET /api/recruitment/candidates`, com seleção, etapa, base e critério de distância, na ordem da versão Sites (distância, pontuação, nome) calculada no banco e cursor por posição;
+  - `GET /api/recruitment/candidates/summary` (contadores) e `GET /api/recruitment/candidates/export.csv` (até 2000 linhas, auditado em `recruitment.candidates_exported`);
+  - `GET /api/recruitment/candidates/{id}`, `GET /api/recruitment/assessments` (por vaga) e `GET /api/recruitment/assessments/{id}`.
+  - Substitui as contas que a versão Sites fazia no navegador sobre a base inteira.
+- Front (F04 de `recrutamento`): Recrutamento em React em `/recruitment`, com `/#/recruitment` redirecionado e `recruitment.js` e `recruitment-questionnaires.js` apagados.
+  - A busca livre por nome, bairro, resumo e e-mail saiu (decisão D12 no painel).
+  - O envio do lote de currículos pelo usuário saiu: só o robô importa candidatos (RN-53).
+  - A tela ganhou o cadastro manual de candidato, que a API já tinha.
+- Atendimentos (`docs/spec/auvo-atendimentos.md`, RF-35, D10): `GET /api/operations` aceita `q` (até 120 caracteres), aditivo.
+  - `q` casa o número exato da OS ou do chamado, ou parte do responsável ou do nome do cliente, sem diferenciar maiúsculas nem acentos; o título fica de fora.
+  - Coluna nova `operations.owner` (migration `0007_operations_owner`, aceita pelo mantenedor), preenchida pela sincronização e pela migração do D1; a migration copiou o responsável do `payload` dos atendimentos já gravados.
+  - O responsável do chamado passa a vir de `userResponsableName`, o campo do AuvoDesk (antes, todo chamado ficava "Não informado"). Os chamados já gravados se corrigem na próxima sincronização de cada competência.
+- Logs (`SPEC.md` §10): a requisição entra no log sem a query string, para a busca não registrar nome de pessoa.
+- Front: campo de busca em Atendimentos (`/records`), enviado à API depois de uma pausa e fora da URL.
+- Front, XSS e CSP (F05, RNF-15 novo, ADR-013 §2.7 com a errata E4):
+  - o Caddy manda nas respostas do front a CSP `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`, sem `'unsafe-inline'` nem `'unsafe-eval'`. O texto mora em `apps/web/csp.ts`, e um teste confere que o `deploy/Caddyfile` é igual;
+  - o E2E roda contra o build (`vite preview`) com essa política e reprova qualquer violação. Esse é o modo de teste da política, no lugar de um período de *Report-Only* em produção (decisão do mantenedor, errata E4);
+  - DM Sans e Manrope servidas pelo próprio app (woff2, licença OFL), sem o Google Fonts;
+  - os questionários estáticos carregam scripts e estilos de arquivos. O financeiro (FIN-2) guarda o rascunho só no `sessionStorage` da aba e apaga o que a versão anterior deixava no `localStorage` (`docs/spec/recrutamento.md`);
+  - o ESLint recusa `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, URL `javascript:` e `dangerouslySetInnerHTML`.
+- Front, E2E e acessibilidade (F07, ADR-013 §2.8):
+  - **renovação da sessão entre abas (§8.2, passo 4):** depois do `409 refresh_race`, o front espera o cookie CSRF mudar, até 2 s, antes de repetir a chamada. Antes, repetia na hora e podia levar um `401` se os cookies novos da outra aba ainda não tivessem chegado. Se o cookie some na espera, a sessão acabou;
+  - cores de texto do front trocadas pelos tons do `apps/web/design.md` com contraste de 4,5:1 (AA). Sem mudança de layout;
+  - job `e2e` na CI: Playwright com PostgreSQL, Redis e Auvo simulado, sessão em Chromium, Firefox e WebKit, e axe sem violação *serious* ou *critical*.
+- Front e API, correções da revisão da F07:
+  - a espera de até 2 s depois do `409 refresh_race` (§8.2, passo 4) conta pelo relógio. Numa aba oculta, em que o navegador atrasa os timers, ela pode passar do limite em até um timer, mas não se acumula mais;
+  - a descrição de `POST /api/auth/refresh` no OpenAPI manda esperar o cookie CSRF mudar antes de repetir. Sem mudança de contrato.
+- Clientes (`docs/spec/clientes.md`, RF-20, D8): a busca `q` de `GET /api/customers` também acha o ID de origem exato (o do Auvo ou o do CSV) e parte da cidade, e ignora acentos no nome e na cidade. O contato fica de fora, por ser nome de pessoa. Sem mudança no formato da resposta nem no banco.
+- Front: os campos de busca de cliente em Clientes, Atendimentos e Relatórios dizem o que procuram.
+- Clientes (`docs/spec/clientes.md`, RF-22, D9): a importação só troca `attributes` quando o item traz o campo. Reimportar por CSV com `auvo_id` um cliente que veio do Auvo não apaga mais o `externalId`. O CSV continua ignorando colunas desconhecidas.
+- Consulta de clientes do Auvo (`docs/spec/auvo-atendimentos.md`, RF-23): cada cliente traz sempre `attributes`, vazio quando não há `externalId`, para a importação limpar um valor removido no Auvo.
+- Recrutamento (`docs/spec/recrutamento.md`, RF-65, D12): rota nova `POST /api/recruitment/candidates/search`, só de leitura, com `recruitment:view`. Busca por parte do nome, do local, do resumo ou do e-mail, sem diferenciar maiúsculas nem acentos, com os filtros e a ordem da triagem. O texto vai no corpo, porque é dado pessoal e não pode ir para a URL. Sem mudança no banco.
+- Front: campo "Buscar candidato" na triagem. O CSV e os contadores seguem os filtros, sem a busca, e a tela avisa.
+- Processos (`docs/spec/processos.md`, RF-54, D11): `GET /api/processes` aceita `q` (parte do título, da referência ou do modelo, sem diferenciar maiúsculas nem acentos) e `situation` (`late`, `attention`, `on_track`, `completed`, `unassigned`), aditivos. Processos de DP continuam fora para quem não os vê (RN-47). Sem mudança no banco.
+- Front: busca e filtro de situação em "Em acompanhamento". A situação fica na URL; o texto da busca, não.
+- Sincronização de chamados (`docs/spec/auvo-atendimentos.md`, RF-31, D3): a situação vem de `statusDescription` e as OS vinculadas de `taskIds`, os campos do AuvoDesk. Antes, os dois ficavam vazios. Os chamados já gravados se corrigem ao sincronizar a competência de novo, e o relatório passa a ligar a OS ao chamado também por essa lista (RN-38). O prazo dos chamados continua "A conferir".
+- Prazo dos chamados (`docs/spec/auvo-atendimentos.md`, RF-35, RN-27, decisão D3): etapa, encerramento, prioridade, primeiro atendimento (check-in mais cedo entre as OS ligadas) e prazo pela RN-35 (Alta = 4 h de expediente; demais = 48 h). `Operation` e `ReportOperation` ganham `stage`; `GET /api/operations` ganha `situation` (`open`, `late`, `closed`). Migration 0008, só com colunas novas; os chamados já gravados ganham os valores ao sincronizar a competência de novo.
+- Relatório (`docs/spec/relatorios.md`): chamado encerrado ou cancelado deixa de aparecer nos períodos seguintes. O primeiro atendimento e o prazo automáticos não entram no relatório (RN-31).
+- Atendimentos (`docs/spec/auvo-atendimentos.md`, RF-35): `GET /api/operations` devolve `total`, a quantidade do filtro em todas as páginas (só na primeira página), e a tela o mostra acima da lista.
+- OS sem chamado: o `ticketId` 0 do Auvo vira `null`, inclusive nos atendimentos já gravados. A janela mostrava "Chamado vinculado 0".
+- Migração do D1 (`SPEC.md` §11): não se aplica à entrada em produção, porque a versão Sites nunca foi usada. As regras ficam como descrição do CLI `import:d1`, que continua no repositório sem uso.
+- Relatórios (`docs/spec/relatorios.md`, RN-70 nova, RF-43, RNF-11): texto copiado da ficha Auvo sem conferência não sai mais no CSV nem na impressão/PDF; aparece "A conferir na ficha". Na tela nada muda. Decisão D1 do mantenedor (2026-12-23).
+- Artigos 360 (`docs/spec/artigos-visao-geral.md`, RF-70, RF-72 a RF-74, RN-80 a RN-83, ADR-019): os artigos passam do arquivo para o banco, por organização, com criar, alterar, desativar, reativar e excluir na API.
+  - `articles` vira módulo editável, com o escopo novo `articles:edit` (RN-05). Quem já tem conta continua no nível que tinha; o proprietário edita desde já, e os perfis Administrador e Gestor passam a sugerir edição.
+  - `Article` ganha `active`, `revision`, `createdAt` e `updatedAt` (aditivo). `GET /api/articles` continua devolvendo só os ativos.
+  - Migration 0009: cria a tabela `articles` e copia os 8 artigos para cada organização existente, com os mesmos endereços.
+- Artigos 360 (`docs/spec/artigos-visao-geral.md`, RF-72 a RF-74): tela para criar, editar, desativar, reativar e excluir artigos em `/articles`, para quem tem `articles:edit`. Quem só lê continua com a mesma tela.
+- Imagens e PDFs nos artigos (RF-75, RN-84): até 10 por artigo, de até 10 MB, ao criar ou editar. As imagens aparecem na leitura e os PDFs são baixados.
+  - Rotas novas `POST /api/articles/:id/files` e `GET`/`DELETE /api/articles/:id/files/:fileId`; `Article` ganha `files`.
+  - Migration 0010: tabela `article_files`. O teste de restauração confere também esses arquivos.
+  - O código de envio e download de Processos passou a ser compartilhado (`shared/files.ts` e `infra/http/upload.ts`), sem mudança nas rotas de Processos.
+  - Linha de base do bundle do módulo: de 2,33 para 8,6 KiB, decisão do mantenedor.
+  - `Field` (campo de formulário) saiu de Recrutamento para `components/`, para os dois módulos usarem.
+- Catálogo e Projetos (`docs/spec/catalogo-projetos.md`): especificação da feature nova (CFTV/INFRA), com RF-100 a RF-199 e RN-100 a RN-199, e primeira parte da API, em `/api/catalog`.
+  - Fornecedores, categorias, produtos e ofertas (RF-101 a RF-105): criar, alterar e desativar.
+  - Histórico de preços por oferta (RF-106), gravado na mesma transação da mudança (RN-106). Preços em centavos inteiros na API (RN-105).
+  - Cada organização, nova ou existente, começa com as categorias CFTV e INFRA. O limite é de 100 categorias (RN-108).
+  - CNPJ do fornecedor com os dígitos verificadores conferidos, inclusive no formato alfanumérico.
+  - Id de categoria ou fornecedor inexistente, ou de outra organização, no corpo → 400 com o campo (RN-109).
+- Permissões (`SPEC.md` §2.1): módulos novos `catalog` e `projects`. A migration grava `none` para todos os usuários existentes, então ninguém ganha acesso até o administrador conceder. O proprietário tem os dois. Aparecem na tela de usuários e nos perfis prontos: Administrador com edição nos dois, Gestor com consulta ao catálogo e edição de projetos, os demais sem acesso.
+- Trilha de auditoria: rótulos em português para os eventos do catálogo.
+- ADR-020: bibliotecas para planilhas, imagens e PDF.
+- Projetos (`docs/spec/catalogo-projetos.md`, RF-120 a RF-127, RN-120 a RN-133): API em `/api/projects`.
+  - Número anual por organização (`2026-001`), sem repetir nem reaproveitar.
+  - Dados do cliente e itens numa gravação só, com `revision`, até 500 itens. Totais Gold e Premium calculados pelo banco.
+  - Preço, nome, categoria e fornecedor congelados na inclusão: reajuste no catálogo não altera projeto salvo. Atualizar preços é uma ação à parte e mantém os preços editados.
+  - Busca de produtos para o projeto, com a oferta mais barata indicada, sem exigir acesso ao catálogo.
+  - Finalizar, reabrir com justificativa, arquivar e apagar rascunho.
+- Trilha de auditoria: rótulos em português para os eventos de projetos.
+- Importação de planilha de preços por fornecedor (`docs/spec/catalogo-projetos.md`, RF-107 a RF-109, RN-110 a RN-117), em `/api/catalog`.
+  - Lê `.xlsx` e `.csv` (UTF-8 ou Windows-1252), até 5 MB e 5.000 linhas, com o cabeçalho em qualquer das primeiras linhas.
+  - Pré-visualização sem gravar no catálogo: ofertas novas, produtos novos com sugestões por nome, preços alterados, erros e ofertas ausentes.
+  - Aplicação tudo ou nada, com histórico de preço e associação de colunas salva por fornecedor. Recusa se a pré-visualização expirou (1 h) ou se o catálogo do fornecedor mudou.
+  - Modelo de planilha para baixar.
+  - Proteção contra arquivo malicioso: limites de tamanho, entradas e compressão conferidos de verdade, e leitura isolada com teto de memória e tempo (ADR-020).
+- Dependências novas na API: `read-excel-file`, `write-excel-file` e `csv-parse` (ADR-020).
+- Trilha de auditoria: rótulos em português para os eventos de importação.
+- Fotos do projeto (`docs/spec/catalogo-projetos.md`, RF-140 a RF-142, RN-140, RN-141 e RN-143), em `/api/projects/{id}/photos`.
+  - Envio de JPEG, PNG e WebP, até 200 fotos e 1 GB por projeto, também em projeto finalizado.
+  - A foto é gravada já girada, em sRGB e sem nenhum metadado, inclusive a localização GPS. Miniatura de até 400 px.
+  - Marcar para a proposta, reordenar, remover e baixar a foto ou a miniatura.
+  - Apagar um rascunho apaga também os arquivos das fotos.
+- Consulta do projeto: novo campo `photos`.
+- Teste de restauração do backup: confere também as fotos e as miniaturas.
+- Dependência nova na API: `sharp` 0.35.6, em versão fixa (ADR-020).
+- Trilha de auditoria: rótulos em português para foto enviada e removida.
+- Imagem Docker da API: `MALLOC_ARENA_MAX=2`, para limitar a memória no tratamento de fotos grandes.
+- Exportação de projetos (`docs/spec/catalogo-projetos.md`, RF-160 a RF-162, RN-142 e RN-160 a RN-165), em `/api/projects/{id}/exports`.
+  - PDF da proposta Gold ou Premium, com a logo da Zartic, sem fornecedor nem preço de catálogo, com até 24 fotos marcadas. Acima disso, a exportação é recusada.
+  - Excel interno, com fornecedor, preços e subtotais, e o aviso "Documento interno, não enviar ao cliente".
+  - Histórico com número do documento, `revision` exportada, autor e data.
+- Consulta do projeto: novo campo `exports`, com as 20 últimas.
+- Dependência nova na API: `pdfmake` (ADR-020).
+- Trilha de auditoria: rótulo em português para projeto exportado.
+- Telas do Catálogo em `/catalog` (F09, `docs/spec/catalogo-projetos.md` §7; RF-101 a RF-106): produtos com busca e filtros, página do produto com as ofertas e o histórico de preços, fornecedores e categorias reordenáveis pelo teclado. O menu mostra "Catálogo" com `catalog:view`; cadastrar e alterar pedem `catalog:edit`.
+- Rota nova `GET /api/catalog/products/{id}`: um produto, com as ofertas.
+- Proxy: `/catalog` e as sub-rotas entram nas rotas do app no `deploy/Caddyfile`.
+- Tela de importação de planilha em `/catalog/importar` (F10, `docs/spec/catalogo-projetos.md` §7; RF-107 a RF-109), com `catalog:edit`: fornecedor e arquivo, associação de colunas, conferência em grupos e confirmação.
+  - Itens sem correspondência: criar, vincular ou ignorar, um a um ou todos os que faltam.
+  - Se a conferência expirar ou o catálogo mudar (409), ela é refeita com o mesmo arquivo, sem perder as escolhas.
+  - Lista de erros para baixar em CSV.
+- Correção: no celular, as tabelas com texto só para leitor de tela alargavam a página.
+- Área de Projetos em `/projects` e tela do projeto (F11, `docs/spec/catalogo-projetos.md` §7; RF-120 a RF-127): dados do cliente, grade por categoria com fornecedor, quantidade, valor e pacotes Gold e Premium, subtotais no rodapé, atualização de preços, exportação dos PDFs e do Excel interno, finalizar e reabrir.
+  - Em 409, a versão atual entra sem perder o que foi digitado na grade.
+  - Sair com alterações pendentes pede confirmação, também pelo Voltar do navegador. A importação de planilha passou a usar a mesma proteção.
+- API: `GET /api/projects/product-search` aceita `productIds` (até 100), para ler as ofertas atuais dos itens de um projeto.
+- Proxy: `/projects` e `/projects/*` entraram na lista de rotas do app (`deploy/Caddyfile`).
+- Fotos do projeto em `/projects/{id}/fotos` (F12, `docs/spec/catalogo-projetos.md` §7; RF-140 a RF-142): envio de várias em fila, com progresso, nova tentativa e cancelamento; reordenar, baixar, remover e marcar as que saem na proposta. Vale também em projeto finalizado.
+- Correção: salvar o projeto, ir às fotos e voltar mostrava a versão anterior, e salvar de novo dava 409.
+- Correções da revisão independente de Catálogo e Projetos (B13 a B16 e F09 a F11):
+  - a importação não sugere mais produto que já tem oferta do fornecedor (RN-114), e a tela aponta o vínculo repetido antes de confirmar;
+  - texto cortado no meio de um emoji não recusa mais a planilha inteira;
+  - "Desativar todas" volta a "Manter" quando a lista de ofertas ausentes muda, e sair com escolhas feitas pede confirmação também no passo Colunas;
+  - salvar o projeto avisa quando o preço de um item novo mudou no catálogo;
+  - o CSV é lido fora da thread principal da API.
+- Correções da revisão independente da B11 (endurecimento e release):
+  - RNF-09: `deploy/restore.sh` restaura banco e arquivos em produção, inclusive de um backup anterior a uma migration, e desfaz tudo se o banco falhar; o roteiro antigo deixava o banco incompleto nesse caso;
+  - RNF-09: o backup não falha mais por um arquivo enviado durante a cópia, confere o espaço antes, guarda sempre os 3 mais recentes e nunca apaga o histórico do destino externo;
+  - RNF-09: alerta quando o backup deixa de rodar, quando o Docker não responde e de novo quando o canal recusa o aviso;
+  - ADR-009: com o Redis parado ou travado, a API responde em até cerca de 2 s, e não mais em 27 s ou mais; revogações e invalidações que ele não recebeu são regravadas quando volta;
+  - a implantação recusa refazer uma versão com outro commit, e a API tem teto de memória (`API_MEMORY_LIMIT`, 2 GB).
+- Markup (`docs/spec/catalogo-projetos.md` §4.6): aba no Catálogo para criar, editar e apagar grupos de markup (RF-112, RN-137); o produto tem um grupo ou um valor próprio (RN-138); no projeto, o markup é digitado por item ou por grupo e a venda é custo × markup (RF-128, RN-134 a RN-136). O Excel interno ganha Custo e Markup, e "Preço de catálogo" vira "Preço calculado". Migration `0017`: os itens existentes ficam com markup 1 e os mesmos valores.
+- Importação da tabela de preços geral (`docs/spec/catalogo-projetos.md` §4.6, RF-111, RN-150 a RN-159): lê as abas do `.xlsx`, reconhece colunas sem título pelo conteúdo, separa fornecedores, trechos e conjuntos de markup, e aplica tudo numa transação. A tela fica em `/catalog/importar-tabela`; a planilha de um fornecedor só continua em `/catalog/importar`.
+- Oferta (RF-110): ganha a data da cotação (`priceDate`, RN-119), e o código do produto no fornecedor passa a ser opcional (RN-151). As telas dizem "Custo" e destacam o custo antigo ou sem data. Migration `0018`.
+- Fornecedor: código automático por ano, como `001/26` (RN-139). A migration `0019` numera os já cadastrados.
+- Produto e fornecedor podem ser excluídos quando não estão em nenhum projeto (RN-104), com os custos e o histórico deles.
+- A lista de produtos do Catálogo ganha o botão "Editar", com a opção de excluir (RN-104), como em Fornecedores.
 
 ### 0.13.0 · 2026-12-14 · Processos, recrutamento, artigos e visão geral, migração D1, endurecimento e sessão do front (B07 a B11, H02, F02)
 - Processos e anexos (B07). RF-50 a RF-52 ✅: processos a partir do catálogo, etapas com as regras RN-40 a RN-48 e anexos pela porta `ObjectStorage`.

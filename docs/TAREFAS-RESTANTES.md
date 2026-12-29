@@ -251,6 +251,7 @@ Falta:
 
 | Pendência | Resolvida em |
 |---|---|
+| Release `Developer` → `main` com F04 a F07, B12 a B16, F09 a F12, markup, tabela de preços geral, código do fornecedor e exclusão de produto e fornecedor (PRs #81 a #83); fragmentos consolidados no SPEC 0.14.0 | 2026-12-29 |
 | F06: limite de +15% sobre o legado (decisão: tamanhos aceitos, trava de +10% sobre a linha de base de 2026-12-21 no `bundle:check`); foco depois de cancelar um convite; conferência visual do aviso depois de "Recarregar" e do "Ver só o que … fez"; teste dos rótulos da trilha sem ler o código da API (lista `AUDIT_ACTIONS` com tipo); código de erro com descrição no histórico | F06 `admin` (PR #40) |
 | Cabeçalhos do front (CSP e `frame-ancestors`), fontes fora do Google Fonts e fonte de reserva da marca no celular (`Manrope, system-ui, sans-serif`), herdados do B11, da F01 e da F03 | F05 (PR #38) |
 | D1, privacidade do relatório: texto copiado da ficha Auvo só sai no CSV e na impressão/PDF depois de conferido; antes disso, sai "A conferir na ficha" (RN-70). Na tela nada muda, e o título da OS continua saindo (decisão do mantenedor em 2026-12-23) | D1 (`fix/report-unreviewed-text`) |
