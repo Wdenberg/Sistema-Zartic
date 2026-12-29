@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, exists, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
-import { categories, offerPriceHistory, productCategories, products, supplierOffers, suppliers, users } from '../../infra/db/schema/index.js';
+import { categories, markupGroups, offerPriceHistory, productCategories, products, supplierOffers, suppliers, users } from '../../infra/db/schema/index.js';
 import { containsFolded, escapeLike } from '../../infra/db/search.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
 
@@ -28,6 +28,13 @@ export interface CategoryValues {
 }
 export type CategoryRecord = CategoryValues & RecordFields;
 
+export interface MarkupGroupValues {
+  name: string;
+  /** Milésimos: `1600` = 1,6. */
+  markupMillis: number;
+}
+export type MarkupGroupRecord = MarkupGroupValues & RecordFields & { productsCount: number };
+
 export interface ProductValues {
   name: string;
   description: string | null;
@@ -35,6 +42,8 @@ export interface ProductValues {
   manufacturerCode: string | null;
   ean: string | null;
   primaryCategoryId: string;
+  markupGroupId: string | null;
+  markupMillis: number | null;
   active: boolean;
 }
 export type ProductRecord = ProductValues & RecordFields;
@@ -96,6 +105,14 @@ export interface CatalogRepository {
   lockCategories(organizationId: string): Promise<void>;
   insertCategory(row: New<CategoryValues>): Promise<CategoryRecord>;
   updateCategory(organizationId: string, id: string, expectedRevision: number, patch: Partial<CategoryValues>, at: Date): Promise<CategoryRecord | null>;
+
+  /** Todos, por nome, com a contagem de produtos. */
+  listMarkupGroups(organizationId: string): Promise<MarkupGroupRecord[]>;
+  /** Uma criação por vez na organização, até o fim da transação (RN-137). */
+  lockMarkupGroups(organizationId: string): Promise<void>;
+  insertMarkupGroup(row: New<MarkupGroupValues>): Promise<{ id: string }>;
+  updateMarkupGroup(organizationId: string, id: string, expectedRevision: number, patch: Partial<MarkupGroupValues>, at: Date): Promise<boolean>;
+  deleteMarkupGroup(organizationId: string, id: string): Promise<void>;
 
   listProducts(organizationId: string, filter: ListProductsFilter): Promise<ProductRecord[]>;
   findProduct(organizationId: string, id: string): Promise<ProductRecord | null>;
@@ -205,6 +222,40 @@ export class DrizzleCatalogRepository implements CatalogRepository {
       .where(and(eq(categories.organizationId, organizationId), eq(categories.id, id), eq(categories.revision, expectedRevision)))
       .returning();
     return row ?? null;
+  }
+
+  // ───────────────────────────── markup ─────────────────────────────
+
+  async listMarkupGroups(organizationId: string) {
+    const rows = await this.db
+      .select({ group: markupGroups, productsCount: count(products.id) })
+      .from(markupGroups)
+      .leftJoin(products, and(eq(products.organizationId, markupGroups.organizationId), eq(products.markupGroupId, markupGroups.id)))
+      .where(eq(markupGroups.organizationId, organizationId))
+      .groupBy(markupGroups.id)
+      .orderBy(asc(markupGroups.name), asc(markupGroups.id));
+    return rows.map(({ group, productsCount }) => ({ ...group, productsCount }));
+  }
+
+  async lockMarkupGroups(organizationId: string) {
+    await this.db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`markup_groups:${organizationId}`}, 0))`);
+  }
+
+  async insertMarkupGroup({ at, ...row }: New<MarkupGroupValues>) {
+    return first(await this.db.insert(markupGroups).values({ ...row, createdAt: at, updatedAt: at }).returning({ id: markupGroups.id }));
+  }
+
+  async updateMarkupGroup(organizationId: string, id: string, expectedRevision: number, patch: Partial<MarkupGroupValues>, at: Date) {
+    const rows = await this.db
+      .update(markupGroups)
+      .set({ ...patch, revision: sql`${markupGroups.revision} + 1`, updatedAt: at })
+      .where(and(eq(markupGroups.organizationId, organizationId), eq(markupGroups.id, id), eq(markupGroups.revision, expectedRevision)))
+      .returning({ id: markupGroups.id });
+    return rows.length > 0;
+  }
+
+  async deleteMarkupGroup(organizationId: string, id: string) {
+    await this.db.delete(markupGroups).where(and(eq(markupGroups.organizationId, organizationId), eq(markupGroups.id, id)));
   }
 
   // ───────────────────────────── produtos ─────────────────────────────

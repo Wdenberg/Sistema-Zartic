@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftOf, gridGroups, isDirty, itemErrors, newItem, parseQuantity, rebaseProject, repricedMessage, subtotals, textErrors, toBody, type DraftItem, type ProjectDraft } from './draft.ts';
+import { applyGroupMarkup, draftOf, gridGroups, isDirty, isPriceEdited, itemErrors, markupGroups, newItem, parseQuantity, rebaseProject, reprice, repricedMessage, subtotals, textErrors, toBody, type DraftItem, type ProjectDraft } from './draft.ts';
 import { fakeFound, fakeItem, fakeProject, uuid } from './test-project.ts';
 
 const patchItem = (draft: ProjectDraft, n: number, patch: Partial<DraftItem>): ProjectDraft => ({ ...draft, items: draft.items.map((item) => (item.productId === uuid(n) ? { ...item, ...patch } : item)) });
@@ -26,6 +26,41 @@ describe('cálculos', () => {
   it('dados: nomes obrigatórios e apartamentos inteiros', () => {
     const draft = { ...draftOf(fakeProject()), name: ' ', customerName: '', apartments: '1,5' };
     expect(Object.keys(textErrors(draft)).sort()).toEqual(['customer.apartmentsCount', 'customer.name', 'name']);
+  });
+});
+
+describe('markup (RN-134, RN-135)', () => {
+  const sold = (n: number, patch = {}) => fakeItem(n, { unitCostCents: 1000, markupMillis: 1600, markupGroupName: 'Geral', catalogUnitPriceCents: 1600, unitPriceCents: 1600, ...patch });
+
+  it('digitar o markup recalcula a venda; incompleto, é erro e o valor fica', () => {
+    const [item] = draftOf(fakeProject([sold(1)])).items as [DraftItem];
+    expect(item).toMatchObject({ markup: '1,6', price: '16,00', offer: { priceCents: 1000 } });
+    expect(reprice(item, { markup: '1,75' })).toMatchObject({ price: '17,50' });
+    const half = reprice(item, { markup: '' });
+    expect([half.price, Object.keys(itemErrors(half))]).toEqual(['16,00', ['markup']]);
+    expect(newItem(fakeFound(2, [1000], { markupMillis: 2000, markupGroupName: 'HDs' }))).toMatchObject({ markup: '2', price: '20,00', markupGroup: 'HDs' });
+  });
+
+  it('por grupo: muda os incluídos dele, também tecla a tecla, e mantém o valor editado à mão', () => {
+    const { items } = draftOf(fakeProject([sold(1), sold(2, { unitPriceCents: 1550 }), fakeItem(3)]));
+    expect(markupGroups(items)).toEqual([{ name: 'Geral', count: 2, markup: '1,6' }, { name: null, count: 1, markup: '1' }]);
+    const next = ['', '2', '2,', '2,5'].reduce((list, text) => applyGroupMarkup(list, 'Geral', text), items);
+    expect(next.map((item) => [item.markup, item.price])).toEqual([['2,5', '25,00'], ['2,5', '15,50'], ['1', '10,00']]);
+    expect(markupGroups([next[0]!, items[1]!])[0]).toMatchObject({ markup: null });
+  });
+
+  it('corpo: o markup só vai quando não é o que a API já usaria', () => {
+    const draft = draftOf(fakeProject([sold(1), sold(2)]));
+    const { items } = toBody({ ...draft, items: [draft.items[0]!, reprice(draft.items[1]!, { markup: '2' })] }, 1);
+    expect(items.map((item) => [item.markupMillis, item.unitPriceCents])).toEqual([[undefined, undefined], [2000, undefined]]);
+  });
+
+  it('409: o meu markup com o custo novo da outra sessão refaz a conta', () => {
+    const opened = draftOf(fakeProject([sold(1)]));
+    const mine = { ...opened, items: [reprice(opened.items[0]!, { markup: '2' })] };
+    const { draft } = rebaseProject(opened, mine, draftOf(fakeProject([sold(1, { unitCostCents: 1200, catalogUnitPriceCents: 1920, unitPriceCents: 1920 })])));
+    expect(draft.items[0]).toMatchObject({ markup: '2', price: '24,00' });
+    expect(isPriceEdited(draft.items[0]!)).toBe(false);
   });
 });
 

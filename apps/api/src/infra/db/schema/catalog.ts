@@ -3,7 +3,7 @@ import { boolean, check, foreignKey, index, integer, jsonb, numeric, pgTable, pr
 import { id, revision, timestamps, tstz } from './_columns.js';
 import { organizations, users } from './identity.js';
 
-/** Catálogo de produtos (docs/spec/catalogo-projetos.md, §5). Nada aqui é apagado, só desativado (RN-104). */
+/** Catálogo de produtos (docs/spec/catalogo-projetos.md, §5). Nada aqui é apagado, só desativado (RN-104), menos o grupo de markup. */
 
 export const suppliers = pgTable(
   'suppliers',
@@ -48,6 +48,27 @@ export const categories = pgTable(
   ],
 );
 
+/** Markup padrão de um grupo de produtos (RN-137). É o único registro do catálogo que se apaga, e só sem produtos. */
+export const markupGroups = pgTable(
+  'markup_groups',
+  {
+    id: id(),
+    organizationId: uuid().notNull(),
+    name: varchar({ length: 80 }).notNull(),
+    /** Milésimos: `1600` = 1,6 (`shared/markup.ts`). */
+    markupMillis: integer().notNull(),
+    revision: revision(),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ name: 'pk_markup_groups', columns: [t.id] }),
+    foreignKey({ name: 'fk_markup_groups__organization_id', columns: [t.organizationId], foreignColumns: [organizations.id] }).onDelete('restrict'),
+    unique('uq_markup_groups__organization_id_id').on(t.organizationId, t.id),
+    uniqueIndex('uq_markup_groups__organization_id_name').on(t.organizationId, sql`lower(${t.name})`),
+    check('ck_markup_groups__markup_millis', sql`${t.markupMillis} between 1000 and 99999`),
+  ],
+);
+
 export const products = pgTable(
   'products',
   {
@@ -60,6 +81,9 @@ export const products = pgTable(
     ean: varchar({ length: 14 }),
     /** Também está em `product_categories` (RN-103): garantido no service. */
     primaryCategoryId: uuid().notNull(),
+    /** Grupo ou valor próprio, nunca os dois; nenhum = 1,0 (RN-138). */
+    markupGroupId: uuid(),
+    markupMillis: integer(),
     active: boolean().notNull().default(true),
     revision: revision(),
     ...timestamps,
@@ -72,6 +96,11 @@ export const products = pgTable(
       columns: [t.organizationId, t.primaryCategoryId],
       foreignColumns: [categories.organizationId, categories.id],
     }).onDelete('restrict'),
+    foreignKey({
+      name: 'fk_products__organization_id_markup_group_id',
+      columns: [t.organizationId, t.markupGroupId],
+      foreignColumns: [markupGroups.organizationId, markupGroups.id],
+    }).onDelete('restrict'),
     unique('uq_products__organization_id_id').on(t.organizationId, t.id),
     uniqueIndex('uq_products__organization_id_ean').on(t.organizationId, t.ean).where(sql`${t.ean} is not null`),
     uniqueIndex('uq_products__organization_id_brand_manufacturer_code')
@@ -79,6 +108,8 @@ export const products = pgTable(
       .where(sql`${t.brand} is not null and ${t.manufacturerCode} is not null`),
     index('ix_products__organization_id_name').on(t.organizationId, t.name),
     index('ix_products__organization_id_primary_category_id').on(t.organizationId, t.primaryCategoryId),
+    index('ix_products__organization_id_markup_group_id').on(t.organizationId, t.markupGroupId),
+    check('ck_products__markup', sql`${t.markupMillis} between 1000 and 99999 and ${t.markupGroupId} is null or ${t.markupMillis} is null`),
     check('ck_products__ean', sql`${t.ean} ~ '^([0-9]{8}|[0-9]{12,14})$'`),
   ],
 );

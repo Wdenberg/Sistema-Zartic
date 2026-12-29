@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isValidCnpj, normalizeCnpj } from '../../shared/cnpj.js';
+import { markupSchema } from '../../shared/markup.js';
 import { centsSchema } from '../../shared/money.js';
 import { cursorSchema, limitSchema } from '../../shared/pagination.js';
 
@@ -7,6 +8,8 @@ import { cursorSchema, limitSchema } from '../../shared/pagination.js';
 
 /** RN-108. */
 export const MAX_CATEGORIES = 100;
+/** RN-137. */
+export const MAX_MARKUP_GROUPS = 100;
 export const MAX_CATEGORIES_PER_PRODUCT = 20;
 export const MAX_SORT_ORDER = 10_000;
 export const SLUG_MAX = 60;
@@ -86,6 +89,30 @@ export type CreateCategoryInput = z.output<typeof createCategoryBodySchema>;
 export const updateCategoryBodySchema = patchBody(categoryFields).meta({ id: 'UpdateCatalogCategoryRequest' });
 export type UpdateCategoryInput = z.output<typeof updateCategoryBodySchema>;
 
+// ───────────────────────────── markup ─────────────────────────────
+
+export const markupGroupSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    /** Milésimos: `1600` = 1,6. */
+    markupMillis: z.number().int(),
+    /** Produtos no grupo, ativos ou não. Só um grupo sem produtos pode ser apagado. */
+    productsCount: z.number().int(),
+    revision: z.number().int(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'MarkupGroup' });
+export type MarkupGroupDto = z.infer<typeof markupGroupSchema>;
+export const markupGroupListSchema = z.object({ items: z.array(markupGroupSchema) }).meta({ id: 'MarkupGroupList' });
+
+const markupGroupFields = { name: required(80), markupMillis: markupSchema };
+export const createMarkupGroupBodySchema = z.strictObject(markupGroupFields).meta({ id: 'CreateMarkupGroupRequest' });
+export type CreateMarkupGroupInput = z.output<typeof createMarkupGroupBodySchema>;
+export const updateMarkupGroupBodySchema = patchBody(markupGroupFields).meta({ id: 'UpdateMarkupGroupRequest' });
+export type UpdateMarkupGroupInput = z.output<typeof updateMarkupGroupBodySchema>;
+
 // ───────────────────────────── ofertas ─────────────────────────────
 
 export const offerSchema = z
@@ -136,6 +163,9 @@ export const productSchema = z
     ean: z.string().nullable(),
     primaryCategoryId: z.uuid(),
     categoryIds: z.array(z.uuid()),
+    markupGroupId: z.uuid().nullable(),
+    /** Valor próprio do produto, em milésimos. Nulo: vale o do grupo; sem grupo, 1,0. */
+    markupMillis: z.number().int().nullable(),
     /** Todas, inclusive as desativadas, na ordem do nome do fornecedor. */
     offers: z.array(offerSchema),
     ...recordFields,
@@ -145,15 +175,18 @@ export type ProductDto = z.infer<typeof productSchema>;
 export const productListSchema = z.object({ items: z.array(productSchema), nextCursor: z.string().nullable() }).meta({ id: 'ProductList' });
 
 const productTexts = { description: optional(1000), brand: optional(80), manufacturerCode: optional(80), ean: eanSchema };
+/** Grupo ou valor próprio, nunca os dois (RN-138). */
+const productMarkup = { markupGroupId: z.uuid().nullable(), markupMillis: markupSchema.nullable() };
 const productFields = {
   name: required(250),
   ...productTexts,
+  ...productMarkup,
   primaryCategoryId: z.uuid(),
   categoryIds: z.array(z.uuid()).min(1, 'Escolha ao menos uma categoria.').max(MAX_CATEGORIES_PER_PRODUCT, `Use no máximo ${MAX_CATEGORIES_PER_PRODUCT} categorias.`),
   active: z.boolean(),
 };
 export const createProductBodySchema = z
-  .strictObject({ ...productFields, ...z.strictObject(productTexts).partial().shape, active: z.boolean().default(true) })
+  .strictObject({ ...productFields, ...z.strictObject({ ...productTexts, ...productMarkup }).partial().shape, active: z.boolean().default(true) })
   .meta({ id: 'CreateProductRequest' });
 export type CreateProductInput = z.output<typeof createProductBodySchema>;
 export const updateProductBodySchema = patchBody(productFields).meta({ id: 'UpdateProductRequest' });

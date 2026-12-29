@@ -26,6 +26,8 @@ const BASELINE = {
   'src/modules/catalog/CatalogModule.tsx': 13.0,
   // Carregada à parte (F10). 7,4 até a confirmação ao sair (F11), decisão do mantenedor em 2026-12-25.
   'src/modules/catalog/import/ImportPage.tsx': 8.2,
+  // Tela nova, carregada à parte (RF-112), decisão do mantenedor em 2026-12-29.
+  'src/modules/catalog/pages/MarkupPage.tsx': 2.4,
   // Módulo novo (F11), decisão do mantenedor em 2026-12-25.
   'src/modules/projects/ProjectsModule.tsx': 19.8,
   // Tela nova, carregada à parte (F12), decisão do mantenedor em 2026-12-25; de 5,3 para 5,9 com as correções da revisão, no mesmo dia.

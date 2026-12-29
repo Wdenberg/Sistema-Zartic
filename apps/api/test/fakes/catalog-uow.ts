@@ -6,6 +6,7 @@ import type {
   CategoryRecord,
   ListProductsFilter,
   ListSuppliersFilter,
+  MarkupGroupRecord,
   NewPriceChange,
   OfferRecord,
   ProductRecord,
@@ -63,6 +64,24 @@ class FakeCatalogRepository implements CatalogRepository {
     return this.patch(this.db.categories, organizationId, id, revision, patch, at);
   }
 
+  async listMarkupGroups(organizationId: string) {
+    return this.db.markupGroups
+      .filter((g) => g.organizationId === organizationId)
+      .sort(byName)
+      .map((g) => ({ ...g, productsCount: this.db.products.filter((p) => p.markupGroupId === g.id).length }));
+  }
+  async lockMarkupGroups() {}
+  async insertMarkupGroup(row: Parameters<CatalogRepository['insertMarkupGroup']>[0]) {
+    return this.create(this.db.markupGroups, row as never) as { id: string };
+  }
+  async updateMarkupGroup(organizationId: string, id: string, revision: number, patch: Partial<MarkupGroupRecord>, at: Date) {
+    return this.patch(this.db.markupGroups, organizationId, id, revision, patch, at) !== null;
+  }
+  async deleteMarkupGroup(organizationId: string, id: string) {
+    const at = this.db.markupGroups.findIndex((g) => g.organizationId === organizationId && g.id === id);
+    if (at >= 0) this.db.markupGroups.splice(at, 1);
+  }
+
   async listProducts(organizationId: string, filter: ListProductsFilter) {
     return this.db.products.filter((p) => p.organizationId === organizationId).sort(byName).slice(0, filter.take);
   }
@@ -113,6 +132,7 @@ class FakeCatalogRepository implements CatalogRepository {
 export class FakeCatalogUnitOfWork implements CatalogUnitOfWork {
   readonly suppliers: SupplierRecord[] = [];
   readonly categories: CategoryRecord[] = [];
+  readonly markupGroups: MarkupGroupRecord[] = [];
   readonly products: ProductRecord[] = [];
   readonly productCategories = new Map<string, string[]>();
   readonly offers: StoredOffer[] = [];

@@ -5,9 +5,11 @@ import type { AppError } from '../../shared/errors.js';
 import type { UserPrincipal } from '../access/principal.js';
 import {
   createCategoryBodySchema,
+  createMarkupGroupBodySchema,
   createProductBodySchema,
   createSupplierBodySchema,
   MAX_CATEGORIES,
+  MAX_MARKUP_GROUPS,
   updateOfferBodySchema,
   updateProductBodySchema,
   type CategoryDto,
@@ -46,6 +48,52 @@ describe('CatalogService', () => {
     cftv = await category('CFTV');
     infra = await category('INFRA');
     uow.audit.length = 0;
+  });
+
+  describe('markup (RF-112, RN-137, RN-138)', () => {
+    const group = (name = 'Geral', markupMillis = 1600, actor = editor) => service.createMarkupGroup(actor, { name, markupMillis });
+
+    it('cria, altera e apaga, com auditoria; sem mudança real, nada é gravado', async () => {
+      const created = await group();
+      expect(created).toMatchObject({ name: 'Geral', markupMillis: 1600, productsCount: 0, revision: 1 });
+      expect((await service.updateMarkupGroup(editor, created.id, { revision: 1, name: 'Geral' })).revision).toBe(1);
+      expect(await service.updateMarkupGroup(editor, created.id, { revision: 1, markupMillis: 1750 })).toMatchObject({ markupMillis: 1750, revision: 2 });
+      expect(await errorOf(service.updateMarkupGroup(editor, created.id, { revision: 1, markupMillis: 2000 }))).toBe('REVISION_CONFLICT');
+      await service.deleteMarkupGroup(editor, created.id);
+      expect((await service.listMarkupGroups(editor)).items).toEqual([]);
+      expect(uow.audit.map(({ entry }) => [entry.action, entry.before, entry.after])).toEqual([
+        ['markup_group.created', undefined, { name: 'Geral', markupMillis: 1600 }],
+        ['markup_group.updated', { markupMillis: 1600 }, { markupMillis: 1750 }],
+        ['markup_group.deleted', { name: 'Geral', markupMillis: 1750 }, undefined],
+      ]);
+    });
+
+    it('com produtos não é apagado; sem eles, é', async () => {
+      const { id } = await group();
+      const used = await product({ markupGroupId: id });
+      expect(await errorOf(service.deleteMarkupGroup(editor, id))).toBe('UNPROCESSABLE');
+      await service.updateProduct(editor, used.id, { revision: 1, markupGroupId: null, markupMillis: 1500 });
+      await service.deleteMarkupGroup(editor, id);
+    });
+
+    it('o produto tem grupo ou valor próprio, nunca os dois, e o grupo é da organização', async () => {
+      const { id } = await group();
+      expect(await product()).toMatchObject({ markupGroupId: null, markupMillis: null });
+      const both = invalid('markupMillis', 'Escolha um grupo de markup ou um valor próprio, não os dois.');
+      expect(await fieldOf(product({ markupGroupId: id, markupMillis: 1500 }))).toEqual(both);
+      const own = await product({ markupMillis: 1500 });
+      expect(await fieldOf(service.updateProduct(editor, own.id, { revision: 1, markupGroupId: id }))).toEqual(both);
+      const foreign = await group('Outro', 2000, other);
+      for (const markupGroupId of [GHOST, foreign.id]) expect(await fieldOf(product({ markupGroupId }))).toEqual(invalid('markupGroupId', 'Grupo de markup não encontrado.'));
+      expect(await errorOf(service.deleteMarkupGroup(editor, foreign.id))).toBe('NOT_FOUND');
+    });
+
+    it('limites: de 1 a 99,999, inteiro em milésimos, e 100 grupos', async () => {
+      for (const markupMillis of [999, 100_000, 1.6, -1]) expect(createMarkupGroupBodySchema.safeParse({ name: 'X', markupMillis }).success, String(markupMillis)).toBe(false);
+      for (let n = 0; n < MAX_MARKUP_GROUPS; n++) await group(`Grupo ${n}`);
+      expect(await errorOf(group('Mais um'))).toBe('UNPROCESSABLE');
+      expect(await group('Mais um', 1600, other)).toMatchObject({ name: 'Mais um' });
+    });
   });
 
   describe('categorias (RF-102, RN-108)', () => {

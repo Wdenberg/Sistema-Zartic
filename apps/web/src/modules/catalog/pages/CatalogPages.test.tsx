@@ -6,7 +6,7 @@ import { apiError, callsOf, json, stubModuleApi, validationError, type Route } f
 import { installDialogPolyfill } from '../../../test/dialog.ts';
 import { renderAt, setBrowserPath } from '../../../test/render.tsx';
 import type { Category, Product, Supplier } from '../api.ts';
-import { fakeCategory, fakeOffer, fakeProduct, fakeSupplier } from '../test-catalog.ts';
+import { fakeCategory, fakeMarkup, fakeOffer, fakeProduct, fakeSupplier } from '../test-catalog.ts';
 
 /** Telas do Catálogo (F09): estados, filtros, ações por escopo, dinheiro em centavos, 400 no campo e 409 sem perder o digitado. */
 
@@ -28,6 +28,7 @@ const antiga = fakeCategory({ name: 'Antiga', sortOrder: 3, active: false });
 const alfa = fakeSupplier({ name: 'Alfa Fictícia', document: '00000000000191' });
 const beta = fakeSupplier({ name: 'Beta Fictícia' });
 const parado = fakeSupplier({ name: 'Parado Fictício', active: false });
+const geral = fakeMarkup({ name: 'Geral', markupMillis: 1600, productsCount: 2 });
 const oferta = fakeOffer({ supplierId: alfa.id, supplierName: alfa.name, supplierCode: 'A-1', priceCents: 123456 });
 const camera = fakeProduct({
   name: 'Câmera Fictícia',
@@ -44,6 +45,7 @@ function stub(scopes: string[], data: Data = {}, route: Route = () => undefined)
     const own = await route(request, url);
     if (own || request.method !== 'GET') return own;
     if (url.pathname === '/api/catalog/categories') return json(200, { items: data.categories ?? [cftv, infra, antiga] });
+    if (url.pathname === '/api/catalog/markup-groups') return json(200, { items: [geral] });
     if (url.pathname === '/api/catalog/suppliers') return json(200, { items: data.suppliers ?? [alfa, beta, parado], nextCursor: null });
     if (url.pathname === '/api/catalog/products') return json(200, { items: data.products ?? [camera], nextCursor: null });
     if (url.pathname === `/api/catalog/products/${camera.id}`) return json(200, data.product ?? camera);
@@ -110,6 +112,72 @@ describe('produtos', () => {
     expect(await screen.findByText(/Produto cadastrado/)).toBeTruthy();
     expect(screen.getByTestId('location').textContent).toBe(PRODUCT_PATH);
     expect(await bodies(sent, 'POST')).toMatchObject([{ name: 'Câmera Fictícia', primaryCategoryId: cftv.id, categoryIds: [cftv.id, infra.id], active: true }]);
+  });
+});
+
+describe('markup', () => {
+  it('lista ao lado das categorias; consulta não vê ações', async () => {
+    stub(VIEW);
+    renderAt('/catalog/markup', <AppRoutes />);
+    await screen.findByText('Geral');
+    expect(plain(rowOf('Geral'))).toBe('Geral1,62');
+    expect(within(screen.getByRole('navigation', { name: 'Catálogo' })).getAllByRole('link').map((a) => a.textContent)).toEqual(['Produtos', 'Fornecedores', 'Categorias', 'Markup']);
+    expect(screen.queryByRole('button', { name: /Novo markup|Editar|Apagar/ })).toBeNull();
+  });
+
+  it('cria com o número digitado, edita com a revision e recusa valor inválido na tela', async () => {
+    const sent = stub(EDIT, {}, (request) => (request.method === 'GET' ? undefined : json(request.method === 'POST' ? 201 : 200, geral)));
+    renderAt('/catalog/markup', <AppRoutes />);
+    await screen.findByText('Geral');
+    click('Novo markup');
+    type('Nome do grupo', 'Geral');
+    type('Markup', '0,9');
+    click('Salvar markup');
+    expect(await screen.findByText(/Use um número de 1 a 99,999/)).toBeTruthy();
+    type('Markup', '1,6');
+    click('Salvar markup');
+    await screen.findByText('Markup Geral salvo.');
+    expect(await bodies(sent, 'POST')).toEqual([{ name: 'Geral', markupMillis: 1600 }]);
+    click('Editar Geral');
+    type('Markup', '1.75');
+    click('Salvar markup');
+    await waitFor(async () => expect(await bodies(sent, 'PATCH')).toEqual([{ name: 'Geral', markupMillis: 1750, revision: 1 }]));
+  });
+
+  it('apagar pede confirmação; em uso, mostra o motivo e continua na lista', async () => {
+    let used = true;
+    const sent = stub(EDIT, {}, (request) =>
+      request.method !== 'DELETE' ? undefined : used ? apiError(422, 'UNPROCESSABLE', '2 produtos usam este markup.') : new Response(null, { status: 204 }),
+    );
+    renderAt('/catalog/markup', <AppRoutes />);
+    await screen.findByText('Geral');
+    click('Apagar Geral');
+    expect(sent.some((r) => r.method === 'DELETE')).toBe(false);
+    click('Apagar markup');
+    expect(await screen.findByText('2 produtos usam este markup.')).toBeTruthy();
+    used = false;
+    click('Apagar markup');
+    expect(await screen.findByText('Markup Geral apagado.')).toBeTruthy();
+  });
+
+  it('produto: escolhe um grupo ou um valor próprio', async () => {
+    const sent = stub(EDIT, {}, (request) => (request.method === 'PATCH' ? json(200, camera) : undefined));
+    renderAt(PRODUCT_PATH, <AppRoutes />);
+    await screen.findByRole('heading', { name: 'Câmera Fictícia' });
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Editar produto' }).disabled).toBe(false));
+    click('Editar produto');
+    await screen.findByRole('option', { name: 'Geral (1,6)' });
+    type('Markup', geral.id);
+    click('Salvar produto');
+    await waitFor(() => expect(sent.filter((r) => r.method === 'PATCH')).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    click('Editar produto');
+    type('Markup', 'own');
+    click('Salvar produto');
+    expect(await screen.findByText(/Use um número de 1 a 99,999/)).toBeTruthy();
+    type('Valor do markup', '1,5');
+    click('Salvar produto');
+    await waitFor(async () => expect(await bodies(sent, 'PATCH')).toMatchObject([{ markupGroupId: geral.id, markupMillis: null }, { markupGroupId: null, markupMillis: 1500 }]));
   });
 });
 

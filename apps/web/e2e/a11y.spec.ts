@@ -29,6 +29,7 @@ const SCREENS: { path: string; name: string; ready: (page: Page) => ReturnType<P
   { path: '/recruitment', name: 'Recrutamento', ready: (page) => page.getByText('Alice Perto E2E').first() },
   { path: '/articles', name: 'Artigos 360', ready: (page) => page.locator('.article-card').first() },
   { path: '/catalog', name: 'Catálogo', ready: (page) => page.getByText('Produto acessível').or(page.getByText('O catálogo está vazio.')) },
+  { path: '/catalog/markup', name: 'Markup', ready: (page) => page.getByText('Nenhum markup ainda.').or(page.getByRole('row').nth(1)) },
   { path: '/catalog/categorias', name: 'Categorias', ready: (page) => page.getByRole('row').filter({ hasText: 'CFTV' }) },
   { path: '/projects', name: 'Projetos', ready: (page) => page.getByText('Projeto acessível').or(page.getByText('Ainda não há projetos.')) },
   { path: '/integrations', name: 'Integrações', ready: (page) => page.getByText('Aguardando configuração') },
@@ -93,6 +94,7 @@ test('janelas de formulário e área sem permissão', async ({ browser }, testIn
     ['/catalog', 'Novo produto', 'Novo produto'],
     ['/catalog/fornecedores', 'Novo fornecedor', 'Novo fornecedor'],
     ['/catalog/categorias', 'Nova categoria', 'Nova categoria'],
+    ['/catalog/markup', 'Novo markup', 'Novo markup'],
     ['/processes', 'Iniciar processo de Requisição até recebimento', 'Iniciar processo'],
   ] as const) {
     await page.goto(path);

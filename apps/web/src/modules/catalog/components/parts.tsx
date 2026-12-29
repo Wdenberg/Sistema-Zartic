@@ -5,7 +5,7 @@ import { PageHead } from '../../../components/PageHead.tsx';
 
 const tabClass = ({ isActive }: { isActive: boolean }) => (isActive ? 'tab active' : 'tab');
 
-/** Cabeçalho e abas das três listas do Catálogo. */
+/** Cabeçalho e abas das quatro listas do Catálogo. */
 export function CatalogHead({ subtitle, actions }: { subtitle: string; actions?: ReactNode }) {
   return (
     <>
@@ -19,6 +19,9 @@ export function CatalogHead({ subtitle, actions }: { subtitle: string; actions?:
         </NavLink>
         <NavLink to="/catalog/categorias" className={tabClass}>
           Categorias
+        </NavLink>
+        <NavLink to="/catalog/markup" className={tabClass}>
+          Markup
         </NavLink>
       </nav>
     </>

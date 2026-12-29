@@ -57,6 +57,9 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 | RF-107 | **Importar planilha de um fornecedor** em duas etapas: (1) enviar arquivo e receber a pré-visualização; (2) aplicar com as decisões do usuário |
 | RF-108 | Salvar e reaproveitar a **associação de colunas** por fornecedor |
 | RF-109 | Baixar o **modelo padrão** de planilha |
+| RF-110 | 📋 Guardar o **custo** na oferta, com a data da cotação, e destacar o custo antigo (RN-118, RN-119) |
+| RF-111 | 📋 **Importar a tabela de preços geral** (uma planilha com vários fornecedores), com pré-visualização e aplicação (RN-150 a RN-158) |
+| RF-112 | ✅ Listar, criar, editar e apagar **grupos de markup** (nome e valor) e escolher, no produto, um grupo ou um valor próprio (RN-137, RN-138) |
 
 ### 3.2 Projetos
 | ID | Requisito |
@@ -69,6 +72,7 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 | RF-125 | Finalizar projeto (`draft` → `finalized`) e reabrir com justificativa |
 | RF-126 | Apagar projeto em rascunho (com confirmação no front); arquivar projeto finalizado |
 | RF-127 | Consultar o projeto completo: dados, itens, subtotais Gold e Premium, fotos e exportações feitas |
+| RF-128 | ✅ Digitar o **markup** no projeto, por item ou por grupo, e calcular a venda a partir do custo (RN-134 a RN-136) |
 
 ### 3.3 Fotos
 | ID | Requisito |
@@ -148,6 +152,48 @@ Novos módulos na matriz de acesso (`modules/access/permissions.ts`):
 | RN-163 | Número do documento: `<número do projeto>-G` ou `-P` (ex.: `2026-001-G`). O Excel usa `<número>-INT` |
 | RN-164 | A exportação usa **sempre os dados gravados**. Pacote sem nenhum item → 422 |
 | RN-165 | Cada exportação é registrada (RF-162) e auditada, com a `revision` do projeto exportada |
+
+### 4.6 Custo, markup e tabela de preços geral
+
+> **Markup: ✅ implementado (RF-112, RF-128, RN-134 a RN-138). O resto (RF-110, RF-111, RN-118, RN-119, RN-150 a RN-158) é 📋 proposta.** Decisões do mantenedor em 2026-12-29: o catálogo guarda o custo; os grupos de markup ficam numa aba do Catálogo; no projeto, a pessoa digita o markup; a carga é feita pela tela; entram os itens com custo, menos os marcados "NÃO COTAR"; as categorias saem das seções da planilha. Os pontos em aberto estão em §8.1. O markup completa as RN-125 a RN-127 e RN-162: onde elas dizem "preço de catálogo", vale custo × markup. O resto, quando for implementado, muda as RN-102, RN-105, RN-110 e RN-111.
+
+**Custo na oferta**
+| ID | Regra |
+|---|---|
+| RN-118 | O preço da oferta é o **custo** de compra no fornecedor, nunca a venda. As telas passam a dizer "Custo"; na API, o campo continua `priceCents` |
+| RN-119 | A oferta tem a **data da cotação** (`price_date`), opcional: a da planilha ou a digitada. O catálogo mostra a data e destaca custo sem data ou com mais de 12 meses. O destaque não impede o uso no projeto |
+
+**Markup ✅**
+| ID | Regra |
+|---|---|
+| RN-134 | O item congela o custo da oferta (`unit_cost`) e o **markup**, de 1 a 99,999, com até três casas. `catalog_unit_price = custo × markup`, arredondado ao centavo com a metade para cima. Na API e no banco, o markup é inteiro em milésimos (`1600` = 1,6) |
+| RN-135 | Em rascunho, a pessoa digita outro markup no item, ou um para todos os itens incluídos de um grupo. No item, o valor unitário é sempre recalculado; pelo grupo, o valor unitário editado à mão fica. Atualizar preços (RF-124) relê o custo e mantém o markup do item. A gravação entra na auditoria como item alterado, com os subtotais |
+| RN-136 | **Custo e markup nunca saem no PDF.** O Excel interno traz os dois, por item. Quem tem `projects:view` os vê na tela |
+| RN-137 | **Grupo de markup:** nome único na organização, sem contar maiúsculas, e valor. Até 100 por organização (422). É o único registro do catálogo que se apaga, e só sem produtos (422). Mudar o valor vale para os próximos itens; os projetos existentes não mudam |
+| RN-138 | O produto tem um grupo **ou** um valor próprio, nunca os dois (400). Sem nenhum, o markup é 1: a venda é o preço do fornecedor. É com esse valor que o produto entra no projeto. Produto criado pela importação entra sem markup |
+
+**Importação da tabela geral**
+| ID | Regra |
+|---|---|
+| RN-150 | Arquivo `.xlsx` com várias abas: a pessoa escolhe a aba, e a tela sugere a que tem mais linhas com nome, custo e fornecedor. Valem os limites da RN-110. Colunas: nome, custo e fornecedor, obrigatórias; data da cotação, observação e tipo, opcionais |
+| RN-151 | O **código do fornecedor passa a ser opcional** na oferta, porque a tabela não tem esse código. Quando existe, continua único por fornecedor (RN-102). A importação por fornecedor (RF-107) continua a exigi-lo |
+| RN-152 | **Fornecedores:** nomes que só diferem em maiúsculas, acentos ou espaços são o mesmo. Para cada nome, a pessoa escolhe vincular a um cadastrado, criar ou ignorar as linhas; nomes parecidos são sugeridos, nunca unidos sozinhos. A escolha fica salva para a próxima importação |
+| RN-153 | **Ficam fora**, listadas com o motivo: linha sem custo ou com custo zero, sem fornecedor, ou com "NÃO COTAR" na observação. Linha "saiu de linha" entra com aviso |
+| RN-154 | **Categorias:** cada linha de título abre um trecho, que vai até o próximo. A pessoa liga cada trecho a uma categoria (existente ou nova), junta trechos e pode começar outro em qualquer linha, porque os títulos da planilha não separam todos os assuntos. O tipo da linha (CFTV, INFRA), quando existe, vale mais que o trecho. Produto existente não muda de categoria |
+| RN-155 | **Produto:** reconhecido pelo nome igual, sem contar maiúsculas, acentos e espaços; a pré-visualização sugere nomes parecidos (RN-114). O mesmo nome em fornecedores diferentes é um produto com várias ofertas |
+| RN-156 | Mesmo nome e fornecedor em mais de uma linha: vale a de cotação mais recente; no empate, a última. As outras são listadas |
+| RN-157 | **Descrição em várias linhas** (ex.: computadores): linhas seguidas só com texto, sem custo nem fornecedor e que não são título, juntam-se ao nome da próxima linha com custo, com aviso para conferir. Nome acima de 250 caracteres é erro |
+| RN-158 | A aplicação segue a RN-116, com todos os fornecedores da planilha numa transação só. Custo com cotação mais antiga que a do catálogo não substitui o atual. Ofertas que não vieram na planilha são mantidas |
+
+**Modelo de dados do markup ✅:** tabela `markup_groups` (`name`, `markup_millis`, `revision`; uq (`organization_id`, lower(`name`))); `products` ganha `markup_group_id?` e `markup_millis?`, com ck de só um dos dois; `project_items` ganha `unit_cost numeric(12,2)`, `markup_millis` e `markup_group_name?`, com ck de `catalog_unit_price` = custo × markup.
+
+**Modelo de dados da importação 📋:** `supplier_offers` ganha `price_date date?`, e `supplier_code` aceita nulo; a cópia `supplier_code` do item aceita nulo; `catalog_imports` ganha `kind` (`supplier`/`price_table`), e `supplier_id` fica nulo na tabela geral; tabela nova `supplier_import_aliases` (nome normalizado → fornecedor).
+
+**Dados existentes:** os itens dos projetos atuais recebem markup 1 e `unit_cost = catalog_unit_price`, e os produtos ficam sem markup, então nenhum valor muda até alguém escolher um markup.
+
+**Contratos do markup ✅:** `GET/POST /api/catalog/markup-groups`, `PATCH/DELETE /api/catalog/markup-groups/{id}` (`catalog:view` / `:edit`). `MarkupGroup` = `{ id, name, markupMillis, productsCount, revision, createdAt, updatedAt }`. `Product` ganha `markupGroupId` e `markupMillis`; `ProjectItem`, `unitCostCents`, `markupMillis` e `markupGroupName`; o item do `PUT`, `markupMillis?` (ausente: o do item ou, em item novo, o do catálogo); `product-search`, `markupMillis` e `markupGroupName`. Auditoria: `markup_group.created/updated/deleted`.
+
+**Contratos da importação 📋:** `POST /api/catalog/price-table-imports` (`catalog:edit`, multipart com `file`, `sheet?` e `mapping?`) → pré-visualização; `POST /api/catalog/price-table-imports/{importId}/apply` → contagens.
 
 ---
 
@@ -318,9 +364,10 @@ Lista completa: `supplier.created/updated`, `category.created/updated`, `product
 |---|---|
 | **Catálogo › Produtos** ✅ | Busca e filtros; tabela com produto, marca, categoria principal, menor preço e nº de fornecedores (só oferta ativa de fornecedor ativo); formulário com categorias. Cada produto tem a própria página, com as ofertas e o histórico de preços |
 | **Catálogo › Fornecedores / Categorias** ✅ | Lista + formulário. Categorias com reordenação por botões, também pelo teclado |
+| **Catálogo › Markup** ✅ | Lista com nome, valor e nº de produtos; criar, editar e apagar com confirmação. No formulário do produto, seletor com os grupos, "Sem markup" e "Valor próprio" |
 | **Catálogo › Importar planilha** ✅ | 1. Escolher fornecedor e arquivo. 2. Associar colunas (pré-preenchida pela associação salva). 3. Pré-visualização por grupo (novos, preços alterados, erros, sem correspondência com "vincular/criar", ausentes com "manter/desativar"). Os sem correspondência que faltam podem ser criados ou ignorados de uma vez, e os produtos novos sem categoria na planilha pedem uma categoria padrão. Linhas de preço alterado, oferta nova ou reativação podem ser ignoradas. 4. Resumo e confirmação. Em 409, a tela refaz a conferência com o mesmo arquivo e mantém as escolhas que ainda cabem. Em `/catalog/importar`, só com `catalog:edit` |
 | **Área de Projetos** ✅ | Busca; lista com número, nome, cliente, status, data e subtotais; ações por linha (Abrir, Apagar só em rascunho, Arquivar); botão "Iniciar projeto" (nome do projeto e do cliente; o resto na tela do projeto); filtros de status e "arquivados"; carregamento progressivo. Em `/projects` |
-| **Projeto** ✅ | Dados do cliente, com vínculo opcional a um cliente cadastrado (pede `customers:view` ou `reports:view`). Grade agrupada pela categoria principal, com: Incluir, Descrição, Fornecedor (seletor com preços), Quantidade, Valor unitário (editável, com o preço de catálogo ao lado quando diferente), Valor total, Gold, Premium. Busca de produtos e filtro "só incluídos". **Rodapé fixo com Subtotal Gold e Subtotal Premium.** Botões: Atualizar preços (rascunho), Salvar, Próxima, Exportar (PDF Gold, PDF Premium, Excel interno), Finalizar/Reabrir, Descartar. Lista das exportações feitas. Em `/projects/{id}`; **Próxima** leva a `/projects/{id}/fotos` |
+| **Projeto** ✅ | Dados do cliente, com vínculo opcional a um cliente cadastrado (pede `customers:view` ou `reports:view`). Grade agrupada pela categoria principal, com: Incluir, Descrição, Fornecedor (seletor com preços), Quantidade, Markup (editável), Valor unitário (editável, com o calculado ao lado quando diferente), Valor total, Gold, Premium. Busca de produtos e filtro "só incluídos". **Rodapé fixo com Subtotal Gold e Subtotal Premium.** Botões: Atualizar preços (rascunho), Salvar, Próxima, Exportar (PDF Gold, PDF Premium, Excel interno), Finalizar/Reabrir, Descartar. Lista das exportações feitas. Em `/projects/{id}`; **Próxima** leva a `/projects/{id}/fotos` |
 | **Fotos** ✅ | Envio múltiplo em fila (3 simultâneos, progresso, nova tentativa, cancelamento), pelo seletor ou arrastando para a página; grade de miniaturas com reordenar (arrastando ou pelas setas), baixar, remover e marcar "incluir na proposta"; contador "N de 200", espaço usado e quantas das 24 da proposta (P1). Em `/projects/{id}/fotos` |
 
 Regras de tela:
@@ -353,3 +400,10 @@ Confirmadas pelo mantenedor em 2026-12-25.
 | P2 | HEIC (padrão do iPhone) não é aceito na v1 | Conversão no servidor (biblioteca com suporte a HEIF) |
 | P3 | Exportar é permitido em rascunho e em finalizado; o registro guarda a `revision` exportada | Exigir finalizar antes de exportar |
 | P4 | O Excel é de **uso interno** e inclui o preço de catálogo e se o preço foi editado. O cabeçalho traz o aviso "Documento interno, não enviar ao cliente" (RN-162) | Retirar dados de margem/negociação do Excel |
+
+### 8.1 Pontos em aberto (custo, markup e tabela geral)
+
+| # | Pergunta | Proposta |
+|---|---|---|
+| A1 | Quais valores a planilha usa em J3 a J8 da aba `TABELA`, e que grupo cada um representa? As células estão vazias na cópia recebida | Criar os grupos na aba Markup; a importação liga cada produto pela fórmula da planilha |
+| A2 | Os preços já cadastrados no piloto são custo ou venda? Se forem venda, escolher um markup para esses produtos aplicaria a margem duas vezes | Conferir antes de dar markup a eles |

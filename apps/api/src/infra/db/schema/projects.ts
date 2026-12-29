@@ -94,6 +94,11 @@ export const projectItems = pgTable(
     supplierName: varchar({ length: 180 }).notNull(),
     supplierCode: varchar({ length: 80 }).notNull(),
     quantity: integer().notNull(),
+    /** Custo congelado, em reais, e o markup do item: juntos, dão o `catalog_unit_price` (RN-134). */
+    unitCost: numeric({ precision: 12, scale: 2 }).notNull(),
+    markupMillis: integer().notNull(),
+    /** Nome do grupo de markup quando o item entrou; nulo se o produto não tinha grupo. */
+    markupGroupName: varchar({ length: 80 }),
     catalogUnitPrice: numeric({ precision: 12, scale: 2 }).notNull(),
     unitPrice: numeric({ precision: 12, scale: 2 }).notNull(),
     priceOverridden: boolean().notNull(),
@@ -142,6 +147,8 @@ export const projectItems = pgTable(
     index('ix_project_items__organization_id_category_id').on(t.organizationId, t.categoryId),
     check('ck_project_items__quantity', sql`${t.quantity} between 1 and 100000`),
     check('ck_project_items__package', sql`${t.includedGold} or ${t.includedPremium}`),
+    check('ck_project_items__markup_millis', sql`${t.markupMillis} between 1000 and 99999`),
+    check('ck_project_items__catalog_unit_price', sql`${t.unitCost} >= 0 and ${t.catalogUnitPrice} = round(${t.unitCost} * ${t.markupMillis} / 1000, 2)`),
     check('ck_project_items__prices', sql`${t.catalogUnitPrice} >= 0 and ${t.unitPrice} >= 0`),
     check('ck_project_items__price_overridden', sql`${t.priceOverridden} = (${t.unitPrice} <> ${t.catalogUnitPrice})`),
   ],

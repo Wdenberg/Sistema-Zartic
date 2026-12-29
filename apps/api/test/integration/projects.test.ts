@@ -151,6 +151,26 @@ describe('projetos (integração)', () => {
     expect(await errorOf(put(saved, []))).toEqual([409, 'REVISION_CONFLICT']);
   });
 
+  it('o item entra com o markup do produto, e a pessoa pode digitar outro (RN-134, RN-135, RN-138)', async () => {
+    const group = await catalog(owner, '/markup-groups', { name: 'Câmeras', markupMillis: 1600 });
+    camera = await patchCatalog(`/products/${camera.id}`, { revision: camera.revision, markupGroupId: group.id });
+    const found = await ok<List<{ productId: string; markupMillis: number; markupGroupName: string | null }>>(send(editor, 'GET', `/product-search?productIds=${camera.id},${cable.id}`));
+    expect(found.items.map((i) => [i.productId, i.markupMillis, i.markupGroupName])).toEqual([[camera.id, 1600, 'Câmeras'], [cable.id, 1000, null]]);
+
+    let p = await ok<Project>(put(await create(), [line(camera), line(cable, { quantity: 10, markupMillis: 1500 })]));
+    // 1,99 × 1,5 = 2,985 → 2,99.
+    expect(itemsOf(p)).toMatchObject([
+      { unitCostCents: 9_000, markupMillis: 1600, markupGroupName: 'Câmeras', catalogUnitPriceCents: 14_400, unitPriceCents: 14_400, priceOverridden: false },
+      { unitCostCents: 199, markupMillis: 1500, markupGroupName: null, unitPriceCents: 299, totalGoldCents: 2_990 },
+    ]);
+    // Mudar o grupo não mexe no projeto; digitar outro markup, sim.
+    await patchCatalog(`/markup-groups/${group.id}`, { revision: 1, markupMillis: 3000 });
+    p = await ok<Project>(put(p, [line(camera), line(cable, { quantity: 10, markupMillis: 2000 })]));
+    expect(itemsOf(p).map((i) => i.unitPriceCents)).toEqual([14_400, 398]);
+    expect(await errorOf(put(p, [line(camera, { markupMillis: 999 })]))).toEqual([400, 'VALIDATION_ERROR', 'body.items.0.markupMillis']);
+    camera = await patchCatalog(`/products/${camera.id}`, { revision: camera.revision, markupGroupId: null });
+  });
+
   it('reajuste e desativação no catálogo não alteram o projeto; o refresh é explícito e respeita o preço editado (RN-107, RN-125 a RN-127)', async () => {
     let p = await ok<Project>(put(await create(), [line(camera, { supplierOfferId: cameraA.id, unitPriceCents: 9_500 }), line(cable)]));
     expect(itemsOf(p)).toMatchObject([{ catalogUnitPriceCents: 10_000, unitPriceCents: 9_500, priceOverridden: true }, { unitPriceCents: 199, priceOverridden: false }]);

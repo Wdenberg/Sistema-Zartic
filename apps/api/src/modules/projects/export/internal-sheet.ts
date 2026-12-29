@@ -3,11 +3,11 @@ import { neutralizeFormula } from '../../../shared/csv.js';
 import type { ItemRecord, ProjectRecord } from '../projects.repository.js';
 import { groupByCategory, isOverridden } from '../projects.rules.js';
 
-/** Excel de uso interno (RN-162): fornecedor, preço de catálogo e preço usado. Nunca vai para o cliente. */
+/** Excel de uso interno (RN-162): fornecedor, custo, markup e preço usado. Nunca vai para o cliente. */
 export const INTERNAL_NOTICE = 'Documento interno, não enviar ao cliente';
 
-const HEADERS = ['Categoria', 'Produto', 'Marca', 'Fornecedor', 'Código no fornecedor', 'Quantidade', 'Preço de catálogo', 'Preço usado', 'Preço editado', 'Total Gold', 'Total Premium'];
-export const INTERNAL_WIDTHS = [20, 44, 16, 24, 20, 12, 18, 18, 14, 20, 20];
+const HEADERS = ['Categoria', 'Produto', 'Marca', 'Fornecedor', 'Código no fornecedor', 'Quantidade', 'Custo', 'Markup', 'Preço calculado', 'Preço usado', 'Preço editado', 'Total Gold', 'Total Premium'];
+export const INTERNAL_WIDTHS = [20, 44, 16, 24, 20, 12, 18, 10, 18, 18, 14, 20, 20];
 
 const text = (value: string | null): string => (value === null ? '' : neutralizeFormula(value));
 const bold = (value: string): WriteCell => ({ value, bold: true });
@@ -40,6 +40,8 @@ export function internalSheet(project: ProjectRecord, items: ItemRecord[], docum
         text(i.supplierName),
         text(i.supplierCode),
         i.quantity,
+        money(i.unitCostCents),
+        i.markupMillis / 1000,
         money(i.catalogUnitPriceCents),
         money(i.unitPriceCents),
         isOverridden(i) ? 'Sim' : 'Não',
@@ -47,6 +49,6 @@ export function internalSheet(project: ProjectRecord, items: ItemRecord[], docum
         money(i.totalPremiumCents),
       ]),
     ),
-    [bold('Subtotal'), '', '', '', '', '', '', '', '', money(sum('totalGoldCents'), true), money(sum('totalPremiumCents'), true)],
+    [bold('Subtotal'), '', '', '', '', '', '', '', '', '', '', money(sum('totalGoldCents'), true), money(sum('totalPremiumCents'), true)],
   ];
 }

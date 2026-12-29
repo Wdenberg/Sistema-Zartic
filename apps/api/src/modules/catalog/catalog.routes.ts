@@ -1,16 +1,20 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 import { errorResponseSchema, stdErrors } from '../../shared/errors.js';
 import { can, requireUser } from '../access/guard.plugin.js';
 import {
   categoryListSchema,
   categorySchema,
   createCategoryBodySchema,
+  createMarkupGroupBodySchema,
   createOfferBodySchema,
   createProductBodySchema,
   createSupplierBodySchema,
   idParamsSchema,
   listProductsQuerySchema,
   listSuppliersQuerySchema,
+  markupGroupListSchema,
+  markupGroupSchema,
   offerSchema,
   priceHistoryQuerySchema,
   priceHistorySchema,
@@ -19,6 +23,7 @@ import {
   supplierListSchema,
   supplierSchema,
   updateCategoryBodySchema,
+  updateMarkupGroupBodySchema,
   updateOfferBodySchema,
   updateProductBodySchema,
   updateSupplierBodySchema,
@@ -32,6 +37,7 @@ export interface CatalogRoutesOptions {
 const tags = ['Catálogo'];
 const PATCH_RULE = 'Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Só os campos enviados mudam; `active: false` desativa (nada é apagado).';
 const CENTS = 'Preço em centavos inteiros (`1999` = R$ 19,99).';
+const MARKUP = 'Markup em milésimos (`1600` = 1,6), de 1000 a 99999.';
 const errors404and409 = { 404: errorResponseSchema, 409: errorResponseSchema, ...stdErrors };
 
 /** `/api/catalog` — docs/spec/catalogo-projetos.md, RF-101 a RF-106. */
@@ -116,6 +122,64 @@ export const catalogRoutes: FastifyPluginAsyncZod<CatalogRoutesOptions> = async 
       },
     },
     async (request) => catalog.updateCategory(requireUser(request), request.params.id, request.body),
+  );
+
+  app.get(
+    '/markup-groups',
+    {
+      config: view,
+      schema: { tags, summary: 'Listar grupos de markup', description: `Todos (até 100), por nome. ${MARKUP}`, response: { 200: markupGroupListSchema, ...stdErrors } },
+    },
+    async (request) => catalog.listMarkupGroups(requireUser(request)),
+  );
+
+  app.post(
+    '/markup-groups',
+    {
+      config: edit,
+      schema: {
+        tags,
+        summary: 'Criar grupo de markup',
+        description: `${MARKUP} Nome repetido → 409. Até 100 por organização (acima, 422).`,
+        body: createMarkupGroupBodySchema,
+        response: { 201: markupGroupSchema, 409: errorResponseSchema, 422: errorResponseSchema, ...stdErrors },
+      },
+    },
+    async (request, reply) => reply.code(201).send(await catalog.createMarkupGroup(requireUser(request), request.body)),
+  );
+
+  app.patch(
+    '/markup-groups/:id',
+    {
+      config: edit,
+      schema: {
+        tags,
+        summary: 'Alterar grupo de markup',
+        description: `Exige a \`revision\` atual (409 \`REVISION_CONFLICT\` se divergir). ${MARKUP} O valor novo vale para os próximos itens; os projetos existentes não mudam.`,
+        params: idParamsSchema,
+        body: updateMarkupGroupBodySchema,
+        response: { 200: markupGroupSchema, ...errors404and409 },
+      },
+    },
+    async (request) => catalog.updateMarkupGroup(requireUser(request), request.params.id, request.body),
+  );
+
+  app.delete(
+    '/markup-groups/:id',
+    {
+      config: edit,
+      schema: {
+        tags,
+        summary: 'Apagar grupo de markup',
+        description: 'Só sem produtos (422 caso contrário). Os projetos guardam o markup de cada item e não mudam.',
+        params: idParamsSchema,
+        response: { 204: z.null(), 404: errorResponseSchema, 422: errorResponseSchema, ...stdErrors },
+      },
+    },
+    async (request, reply) => {
+      await catalog.deleteMarkupGroup(requireUser(request), request.params.id);
+      return reply.code(204).send(null);
+    },
   );
 
   app.get(

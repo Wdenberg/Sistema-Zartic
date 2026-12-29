@@ -77,8 +77,12 @@ describe('catálogo (integração)', () => {
     const supplier = await create<Item>(editor, '/suppliers', { name: 'Fornecedor das permissões' });
     const product = await newProduct({ name: 'Produto das permissões' });
     const offer = await create<Offer>(editor, `/products/${product.id}/offers`, { supplierId: supplier.id, supplierCode: 'PERM', priceCents: 1 });
-    const reads = ['/suppliers', '/categories', '/products', `/products/${product.id}`, `/offers/${offer.id}/price-history`];
-    const writes: ['POST' | 'PATCH', string, Record<string, unknown>][] = [
+    const group = await create<Item>(editor, '/markup-groups', { name: 'Markup das permissões', markupMillis: 1600 });
+    const reads = ['/suppliers', '/categories', '/markup-groups', '/products', `/products/${product.id}`, `/offers/${offer.id}/price-history`];
+    const writes: ['POST' | 'PATCH' | 'DELETE', string, Record<string, unknown>?][] = [
+      ['POST', '/markup-groups', { name: 'X', markupMillis: 1600 }],
+      ['PATCH', `/markup-groups/${group.id}`, { revision: 1, name: 'X' }],
+      ['DELETE', `/markup-groups/${group.id}`],
       ['POST', '/suppliers', { name: 'X' }],
       ['PATCH', `/suppliers/${supplier.id}`, { revision: 1, name: 'X' }],
       ['POST', '/categories', { name: 'X' }],
@@ -100,10 +104,30 @@ describe('catálogo (integração)', () => {
       expect(json<ErrorBody>(forbidden).error.code).toBe('FORBIDDEN');
       expect(json<ErrorBody>(await send({ jar: editor.jar, csrf: '' }, method, path, payload)).error.code, path).toBe('CSRF_INVALID');
     }
-    // RN-104: não há rota para apagar.
+    // RN-104: não há rota para apagar, menos a do grupo de markup.
     for (const path of [`/suppliers/${supplier.id}`, `/categories/${cftv.id}`, `/products/${product.id}`, `/offers/${offer.id}`]) {
       expect((await send(owner, 'DELETE', path)).statusCode, path).toBe(404);
     }
+  });
+
+  it('grupos de markup: cadastro, uso no produto, exclusão e isolamento (RF-112, RN-137, RN-138)', async () => {
+    const group = await create<Item & { markupMillis: number }>(editor, '/markup-groups', { name: 'Câmeras', markupMillis: 1650 });
+    expect((await send(editor, 'POST', '/markup-groups', { name: 'CÂMERAS', markupMillis: 2000 })).statusCode).toBe(409);
+    expect((await send(editor, 'POST', '/markup-groups', { name: 'Baixo', markupMillis: 999 })).statusCode).toBe(400);
+    const product = await newProduct({ name: 'Produto com markup', markupGroupId: group.id });
+    const listed = json<List<Item & { productsCount: number }>>(await send(reader, 'GET', '/markup-groups')).items.find((g) => g.id === group.id);
+    expect(listed).toMatchObject({ markupMillis: 1650, productsCount: 1 });
+    expect((await send(editor, 'DELETE', `/markup-groups/${group.id}`)).statusCode).toBe(422);
+
+    // Outra organização não vê, não usa, não altera nem apaga.
+    expect(json<List<Item>>(await send(second, 'GET', '/markup-groups')).items).toEqual([]);
+    expect((await send(second, 'PATCH', `/markup-groups/${group.id}`, { revision: 1, name: 'X' })).statusCode).toBe(404);
+    expect((await send(second, 'DELETE', `/markup-groups/${group.id}`)).statusCode).toBe(404);
+    const [theirs] = await categoriesOf(second);
+    expect((await send(second, 'POST', '/products', { name: 'X', primaryCategoryId: theirs!.id, categoryIds: [theirs!.id], markupGroupId: group.id })).statusCode).toBe(400);
+
+    expect((await send(editor, 'PATCH', `/products/${product.id}`, { revision: product.revision, markupGroupId: null })).statusCode).toBe(200);
+    expect((await send(editor, 'DELETE', `/markup-groups/${group.id}`)).statusCode).toBe(204);
   });
 
   it('400 com payload inválido', async () => {

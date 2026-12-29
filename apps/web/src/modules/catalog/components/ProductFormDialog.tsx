@@ -1,8 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 import { Field } from '../../../components/Field.tsx';
-import { createProduct, getProduct, updateProduct, type Category, type Product } from '../api.ts';
+import { ErrorNotice } from '../../../components/ErrorNotice.tsx';
+import { formatMarkup, MARKUP_ERROR, parseMarkup } from '../../../lib/markup.ts';
+import { createProduct, getProduct, markupGroupsQuery, updateProduct, type Category, type Product } from '../api.ts';
 import { CheckField } from './parts.tsx';
 import { RecordFormDialog, useRecordForm } from './RecordForm.tsx';
+
+/** No seletor de markup, `''` é nenhum e `OWN` é um valor só deste produto; o resto é o id do grupo (RN-138). */
+const OWN = 'own';
 
 /** `otherIds` não inclui a principal: ela entra sempre em `categoryIds` ao salvar (RN-103). */
 const draftOf = (p: Product) => ({
@@ -13,10 +19,12 @@ const draftOf = (p: Product) => ({
   ean: p.ean ?? '',
   primaryCategoryId: p.primaryCategoryId,
   otherIds: p.categoryIds.filter((id) => id !== p.primaryCategoryId),
+  markup: p.markupMillis === null ? (p.markupGroupId ?? '') : OWN,
+  ownMarkup: p.markupMillis === null ? '' : formatMarkup(p.markupMillis),
   active: p.active,
 });
 type ProductDraft = ReturnType<typeof draftOf>;
-const EMPTY: ProductDraft = { name: '', description: '', brand: '', manufacturerCode: '', ean: '', primaryCategoryId: '', otherIds: [], active: true };
+const EMPTY: ProductDraft = { name: '', description: '', brand: '', manufacturerCode: '', ean: '', primaryCategoryId: '', otherIds: [], markup: '', ownMarkup: '', active: true };
 
 const PARTS: readonly (readonly [keyof ProductDraft, string])[] = [
   ['name', 'Nome'],
@@ -26,6 +34,8 @@ const PARTS: readonly (readonly [keyof ProductDraft, string])[] = [
   ['ean', 'EAN'],
   ['primaryCategoryId', 'Categoria principal'],
   ['otherIds', 'Outras categorias'],
+  ['markup', 'Markup'],
+  ['ownMarkup', 'Valor do markup'],
   ['active', 'Situação'],
 ];
 
@@ -42,14 +52,19 @@ export function ProductFormDialog({
   onSaved: (product: Product) => void;
 }) {
   const id = useId();
+  const markups = useQuery(markupGroupsQuery());
   const form = useRecordForm({
     record: product,
     empty: EMPTY,
     draftOf,
     parts: PARTS,
-    check: (draft): Record<string, string> => (draft.primaryCategoryId ? {} : { primaryCategoryId: 'Escolha a categoria principal.' }),
-    save: ({ otherIds, ...draft }, opened) => {
-      const body = { ...draft, categoryIds: [...new Set([draft.primaryCategoryId, ...otherIds])] };
+    check: (draft): Record<string, string> => ({
+      ...(draft.primaryCategoryId ? {} : { primaryCategoryId: 'Escolha a categoria principal.' }),
+      ...(draft.markup === OWN && parseMarkup(draft.ownMarkup) === null ? { markupMillis: MARKUP_ERROR } : {}),
+    }),
+    save: ({ otherIds, markup, ownMarkup, ...draft }, opened) => {
+      const own = markup === OWN;
+      const body = { ...draft, markupGroupId: own ? null : markup || null, markupMillis: own ? parseMarkup(ownMarkup) : null, categoryIds: [...new Set([draft.primaryCategoryId, ...otherIds])] };
       return opened ? updateProduct(opened.id, { ...body, revision: opened.revision }) : createProduct(body);
     },
     reload: getProduct,
@@ -94,10 +109,31 @@ export function ProductFormDialog({
             </select>
           )}
         </Field>
+        <Field id={`${id}-markup`} label="Markup" error={errors.markupGroupId} hint="Com que markup o produto entra num projeto. Lá, ele pode ser trocado.">
+          {(props) => (
+            <select {...props} value={draft.markup} onChange={(event) => set({ markup: event.target.value })}>
+              <option value="">Sem markup (1)</option>
+              {/* Sem a lista (carregando ou com erro), o grupo atual continua escolhido. */}
+              {!markups.data && draft.markup !== '' && draft.markup !== OWN && <option value={draft.markup}>Grupo atual</option>}
+              {markups.data?.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name} ({formatMarkup(group.markupMillis)})
+                </option>
+              ))}
+              <option value={OWN}>Valor próprio…</option>
+            </select>
+          )}
+        </Field>
+        {draft.markup === OWN && (
+          <Field id={`${id}-own-markup`} label="Valor do markup" error={errors.markupMillis} required>
+            {(props) => <input {...props} inputMode="decimal" maxLength={6} autoComplete="off" placeholder="1,6" value={draft.ownMarkup} onChange={(event) => set({ ownMarkup: event.target.value })} />}
+          </Field>
+        )}
         <Field id={`${id}-description`} label="Descrição (opcional)" error={errors.description} full>
           {(props) => <textarea {...props} rows={3} maxLength={1000} value={draft.description} onChange={(event) => set({ description: event.target.value })} />}
         </Field>
       </div>
+      {markups.error && <ErrorNotice error={markups.error} />}
       {choices.length > 1 && (
         <fieldset className="catalog-categories">
           <legend>Outras categorias (opcional)</legend>

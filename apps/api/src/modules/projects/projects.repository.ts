@@ -3,6 +3,7 @@ import type { Database, DbOrTx } from '../../infra/db/client.js';
 import {
   categories,
   customers,
+  markupGroups,
   productCategories,
   products,
   projectItems,
@@ -16,6 +17,7 @@ import {
   type ProjectStatus,
 } from '../../infra/db/schema/index.js';
 import { containsFolded, escapeLike } from '../../infra/db/search.js';
+import { NO_MARKUP } from '../../shared/markup.js';
 import { centsToDecimal, decimalToCents, MAX_TOTAL_CENTS } from '../../shared/money.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
 import { isOverridden, type ItemValues, type OfferSource } from './projects.rules.js';
@@ -272,6 +274,9 @@ export class DrizzleProjectsRepository implements ProjectsRepository {
       supplierName: r.supplierName,
       supplierCode: r.supplierCode,
       quantity: r.quantity,
+      unitCostCents: decimalToCents(r.unitCost),
+      markupMillis: r.markupMillis,
+      markupGroupName: r.markupGroupName,
       catalogUnitPriceCents: decimalToCents(r.catalogUnitPrice),
       unitPriceCents: decimalToCents(r.unitPrice),
       includedGold: r.includedGold,
@@ -301,6 +306,9 @@ export class DrizzleProjectsRepository implements ProjectsRepository {
       supplierName: i.supplierName,
       supplierCode: i.supplierCode,
       quantity: i.quantity,
+      unitCost: centsToDecimal(i.unitCostCents),
+      markupMillis: i.markupMillis,
+      markupGroupName: i.markupGroupName,
       catalogUnitPrice: centsToDecimal(i.catalogUnitPriceCents),
       unitPrice: centsToDecimal(i.unitPriceCents),
       priceOverridden: isOverridden(i),
@@ -327,6 +335,9 @@ export class DrizzleProjectsRepository implements ProjectsRepository {
           supplierName: sql`excluded.supplier_name`,
           supplierCode: sql`excluded.supplier_code`,
           quantity: sql`excluded.quantity`,
+          unitCost: sql`excluded.unit_cost`,
+          markupMillis: sql`excluded.markup_millis`,
+          markupGroupName: sql`excluded.markup_group_name`,
           catalogUnitPrice: sql`excluded.catalog_unit_price`,
           unitPrice: sql`excluded.unit_price`,
           priceOverridden: sql`excluded.price_overridden`,
@@ -410,11 +421,14 @@ export class DrizzleProjectsRepository implements ProjectsRepository {
         supplierName: suppliers.name,
         supplierCode: supplierOffers.supplierCode,
         price: supplierOffers.price,
+        markupMillis: sql<number>`coalesce(${products.markupMillis}, ${markupGroups.markupMillis}, ${NO_MARKUP}::int)`,
+        markupGroupName: markupGroups.name,
       })
       .from(supplierOffers)
       .innerJoin(products, and(eq(products.organizationId, supplierOffers.organizationId), eq(products.id, supplierOffers.productId)))
       .innerJoin(suppliers, and(eq(suppliers.organizationId, supplierOffers.organizationId), eq(suppliers.id, supplierOffers.supplierId)))
       .innerJoin(categories, and(eq(categories.organizationId, products.organizationId), eq(categories.id, products.primaryCategoryId)))
+      .leftJoin(markupGroups, and(eq(markupGroups.organizationId, products.organizationId), eq(markupGroups.id, products.markupGroupId)))
       .where(
         and(
           eq(supplierOffers.organizationId, organizationId),

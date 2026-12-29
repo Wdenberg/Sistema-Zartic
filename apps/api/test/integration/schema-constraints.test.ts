@@ -134,6 +134,7 @@ describe('FK de tabela filha multi-tenant é composta com organization_id (AGENT
       'fk_process_files__organization_id_uploaded_by',
       'fk_product_categories__organization_id_category_id',
       'fk_product_categories__organization_id_product_id',
+      'fk_products__organization_id_markup_group_id',
       'fk_products__organization_id_primary_category_id',
       'fk_project_exports__organization_id_created_by',
       'fk_project_exports__organization_id_project_id',

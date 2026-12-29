@@ -85,12 +85,32 @@ it('fornecedor: a mais barata indicada, a troca leva o preço, e voltar traz o p
   await open();
   const select = screen.getByLabelText<HTMLSelectElement>('Fornecedor de Produto 1');
   await waitFor(() => expect([...select.options].map((o) => o.text.replaceAll('\u00a0', ' '))).toEqual(['Alfa Fictícia: R$ 8,00, hoje R$ 10,00 (mais barata)', 'Beta Fictícia: R$ 15,00']));
-  expect(screen.getByText(/Catálogo: R\$\s8,00/)).toBeTruthy();
+  expect(screen.getByText(/Calculado: R\$\s8,00/)).toBeTruthy();
   fireEvent.change(select, { target: { value: uuid(2001) } });
   expect(screen.getByLabelText<HTMLInputElement>('Valor unitário de Produto 1').value).toBe('15,00');
   fireEvent.change(select, { target: { value: uuid(1001) } });
   expect(screen.getByLabelText<HTMLInputElement>('Valor unitário de Produto 1').value).toBe('7,50');
   expect(button('Salvar').disabled).toBe(true);
+});
+
+it('markup: o número digitado recalcula a venda, no item e no grupo, e vai em milésimos', async () => {
+  const geral = { unitCostCents: 1000, markupMillis: 1600, markupGroupName: 'Geral', catalogUnitPriceCents: 1600, unitPriceCents: 1600 };
+  const sent = stub(() => fakeProject([fakeItem(1, geral), fakeItem(2, geral)]), { 'PUT ': () => json(200, fakeProject([], { revision: 2 })) });
+  await open();
+  const price = (n: number) => screen.getByLabelText<HTMLInputElement>(`Valor unitário de Produto ${n}`).value;
+  type('Markup de Produto 1', '0,5');
+  expect(screen.getByText(/Use um número de 1 a 99,999/)).toBeTruthy();
+  type('Markup de Produto 1', '1,75');
+  expect([price(1), price(2)]).toEqual(['17,50', '16,00']);
+  // Valores diferentes no grupo: o campo dele fica vazio até a pessoa digitar um para todos.
+  const group = screen.getByLabelText<HTMLInputElement>(/^Geral/);
+  expect(group.value).toBe('');
+  fireEvent.change(group, { target: { value: '2' } });
+  expect([price(1), price(2)]).toEqual(['20,00', '20,00']);
+  click('Salvar');
+  await waitFor(() => expect(sent.some((r) => r.method === 'PUT')).toBe(true));
+  const { items } = (await bodyOf(sent, 'PUT')) as { items: Record<string, unknown>[] };
+  expect(items.map((item) => [item.markupMillis, 'unitPriceCents' in item])).toEqual([[2000, false], [2000, false]]);
 });
 
 it('409 ao salvar: recarregar junta a versão atual sem perder a grade', async () => {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { markupSchema } from '../../shared/markup.js';
 import { centsSchema, totalCentsSchema } from '../../shared/money.js';
 import { cursorSchema, limitSchema } from '../../shared/pagination.js';
 
@@ -79,7 +80,9 @@ const itemBodySchema = z
     /** Ausente: mantém a do item, ou, em item novo, usa a ativa mais barata. */
     supplierOfferId: z.uuid().optional(),
     quantity: z.number().int('Use uma quantidade inteira.').min(1, 'A quantidade mínima é 1.').max(MAX_QUANTITY, 'A quantidade máxima é 100.000.'),
-    /** Ausente: o preço de catálogo do item. */
+    /** Milésimos (`1600` = 1,6). Ausente: mantém o do item, ou, em item novo, o do catálogo. */
+    markupMillis: markupSchema.optional(),
+    /** Ausente: custo × markup. */
     unitPriceCents: centsSchema.optional(),
     includedGold: z.boolean(),
     includedPremium: z.boolean(),
@@ -167,6 +170,12 @@ export const projectItemSchema = z
     supplierCode: z.string(),
     quantity: z.number().int(),
     /** Preço da oferta quando o item foi incluído ou os preços foram atualizados (RN-125). */
+    unitCostCents: centsSchema,
+    /** Milésimos: `1600` = 1,6. */
+    markupMillis: z.number().int(),
+    /** Grupo de markup do produto quando o item entrou. */
+    markupGroupName: z.string().nullable(),
+    /** Custo × markup (RN-134). */
     catalogUnitPriceCents: centsSchema,
     unitPriceCents: centsSchema,
     priceOverridden: z.boolean(),
@@ -267,6 +276,9 @@ export const productSearchSchema = z
         categoryId: z.uuid(),
         categoryName: z.string(),
         cheapestOfferId: z.uuid(),
+        /** O markup com que o produto entra no projeto, em milésimos (RN-138). */
+        markupMillis: z.number().int(),
+        markupGroupName: z.string().nullable(),
         /** Só as ativas, da mais barata para a mais cara. */
         offers: z.array(z.object({ offerId: z.uuid(), supplierId: z.uuid(), supplierName: z.string(), supplierCode: z.string(), priceCents: centsSchema })),
       }),

@@ -16,6 +16,9 @@ export const fakeItem = (n: number, patch: Partial<Item> = {}): Item => {
     supplierName: 'Alfa Fictícia',
     supplierCode: `A-${n}`,
     quantity: 1,
+    unitCostCents: patch.catalogUnitPriceCents ?? 1000,
+    markupMillis: 1000,
+    markupGroupName: null,
     catalogUnitPriceCents: 1000,
     unitPriceCents: 1000,
     priceOverridden: false,
@@ -51,7 +54,7 @@ export const fakeProject = (items: Item[] = [], patch: Partial<Project> = {}): P
 export const fakeFound = (n: number, prices: number[] = [1000], patch: Partial<FoundProduct> = {}): FoundProduct => {
   const offers = prices.map((priceCents, i) => ({ offerId: uuid(n + 1000 * (i + 1)), supplierId: uuid(9000 + i), supplierName: ['Alfa Fictícia', 'Beta Fictícia'][i] ?? `Fornecedor ${i}`, supplierCode: `F${i}-${n}`, priceCents }));
   const cheapest = [...offers].sort((a, b) => a.priceCents - b.priceCents)[0]!;
-  return { productId: uuid(n), name: `Produto ${n}`, brand: null, manufacturerCode: null, categoryId: uuid(8001), categoryName: 'CFTV', cheapestOfferId: cheapest.offerId, offers, ...patch };
+  return { productId: uuid(n), name: `Produto ${n}`, brand: null, manufacturerCode: null, categoryId: uuid(8001), categoryName: 'CFTV', cheapestOfferId: cheapest.offerId, markupMillis: 1000, markupGroupName: null, offers, ...patch };
 };
 
 export const fakePhoto = (n: number, patch: Partial<Photo> = {}): Photo => ({
