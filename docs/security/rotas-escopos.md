@@ -39,6 +39,10 @@
 | PATCH | `/api/catalog/categories/{id}` | Alterar, reordenar ou desativar categoria | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | POST | `/api/catalog/imports/{importId}/apply` | Aplicar importação | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP; 10/min por principal |
 | GET | `/api/catalog/imports/template` | Baixar modelo de planilha | usuário | `catalog:view` | não | — | global por IP |
+| GET | `/api/catalog/markup-groups` | Listar grupos de markup | usuário | `catalog:view` | não | — | global por IP |
+| POST | `/api/catalog/markup-groups` | Criar grupo de markup | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| PATCH | `/api/catalog/markup-groups/{id}` | Alterar grupo de markup | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
+| DELETE | `/api/catalog/markup-groups/{id}` | Apagar grupo de markup | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | PATCH | `/api/catalog/offers/{id}` | Alterar preço, código ou situação da oferta | usuário | `catalog:edit` | sim | 2 MiB (padrão) | global por IP |
 | GET | `/api/catalog/offers/{id}/price-history` | Histórico de preços da oferta | usuário | `catalog:view` | não | — | global por IP |
 | GET | `/api/catalog/products` | Listar produtos com as ofertas | usuário | `catalog:view` | não | — | global por IP |

@@ -11,6 +11,8 @@ import type {
   CatalogUnitOfWork,
   CategoryRecord,
   CategoryValues,
+  MarkupGroupRecord,
+  MarkupGroupValues,
   OfferRecord,
   OfferValues,
   PriceChangeRecord,
@@ -21,21 +23,25 @@ import type {
 } from './catalog.repository.js';
 import {
   MAX_CATEGORIES,
+  MAX_MARKUP_GROUPS,
   MAX_SORT_ORDER,
   SLUG_MAX,
   type CategoryDto,
   type CreateCategoryInput,
+  type CreateMarkupGroupInput,
   type CreateOfferInput,
   type CreateProductInput,
   type CreateSupplierInput,
   type ListProductsQuery,
   type ListSuppliersQuery,
+  type MarkupGroupDto,
   type OfferDto,
   type PriceChangeDto,
   type PriceHistoryQuery,
   type ProductDto,
   type SupplierDto,
   type UpdateCategoryInput,
+  type UpdateMarkupGroupInput,
   type UpdateOfferInput,
   type UpdateProductInput,
   type UpdateSupplierInput,
@@ -43,6 +49,7 @@ import {
 
 const SUPPLIER_NOT_FOUND = 'Fornecedor não encontrado.';
 const CATEGORY_NOT_FOUND = 'Categoria não encontrada.';
+const MARKUP_GROUP_NOT_FOUND = 'Grupo de markup não encontrado.';
 const PRODUCT_NOT_FOUND = 'Produto não encontrado.';
 const OFFER_NOT_FOUND = 'Oferta não encontrada.';
 const INVALID_CURSOR = 'Cursor de paginação inválido. Recomece a listagem.';
@@ -65,6 +72,16 @@ const toSupplierDto = (s: SupplierRecord): SupplierDto => ({ id: s.id, name: s.n
 
 const toCategoryDto = (c: CategoryRecord): CategoryDto => ({ id: c.id, name: c.name, slug: c.slug, sortOrder: c.sortOrder, ...recordDto(c) });
 
+const toMarkupGroupDto = (g: MarkupGroupRecord): MarkupGroupDto => ({
+  id: g.id,
+  name: g.name,
+  markupMillis: g.markupMillis,
+  productsCount: g.productsCount,
+  revision: g.revision,
+  createdAt: g.createdAt.toISOString(),
+  updatedAt: g.updatedAt.toISOString(),
+});
+
 const toOfferDto = (o: OfferRecord): OfferDto => ({
   id: o.id,
   productId: o.productId,
@@ -85,6 +102,8 @@ const toProductDto = (p: ProductRecord, categoryIds: string[], offers: OfferReco
   ean: p.ean,
   primaryCategoryId: p.primaryCategoryId,
   categoryIds,
+  markupGroupId: p.markupGroupId,
+  markupMillis: p.markupMillis,
   offers: offers.map(toOfferDto),
   ...recordDto(p),
 });
@@ -101,8 +120,9 @@ const toPriceChangeDto = (h: PriceChangeRecord): PriceChangeDto => ({
 // Só estes campos vão para a auditoria (o registro inteiro traria ids e datas).
 const supplierView = ({ name, document, active }: SupplierValues) => ({ name, document, active });
 const categoryView = ({ name, slug, sortOrder, active }: CategoryValues) => ({ name, slug, sortOrder, active });
-const productView = ({ name, description, brand, manufacturerCode, ean, primaryCategoryId, active }: ProductValues, categoryIds: string[]) => ({
-  name, description, brand, manufacturerCode, ean, primaryCategoryId, categoryIds: [...categoryIds].sort(), active,
+const markupGroupView = ({ name, markupMillis }: MarkupGroupValues) => ({ name, markupMillis });
+const productView = ({ name, description, brand, manufacturerCode, ean, primaryCategoryId, markupGroupId, markupMillis, active }: ProductValues, categoryIds: string[]) => ({
+  name, description, brand, manufacturerCode, ean, primaryCategoryId, categoryIds: [...categoryIds].sort(), markupGroupId, markupMillis, active,
 });
 const offerView = ({ supplierCode, active }: Pick<OfferValues, 'supplierCode' | 'active'>) => ({ supplierCode, active });
 
@@ -203,6 +223,54 @@ export class CatalogService {
     });
   }
 
+  // ───────────────────────────── markup (RF-112) ─────────────────────────────
+
+  async listMarkupGroups(actor: UserPrincipal): Promise<{ items: MarkupGroupDto[] }> {
+    return { items: (await this.uow.repo.listMarkupGroups(actor.organizationId)).map(toMarkupGroupDto) };
+  }
+
+  async createMarkupGroup(actor: UserPrincipal, input: CreateMarkupGroupInput): Promise<MarkupGroupDto> {
+    const at = this.clock();
+    const org = actor.organizationId;
+    return this.uow.run(async ({ repo, audit }) => {
+      await repo.lockMarkupGroups(org);
+      if ((await repo.listMarkupGroups(org)).length >= MAX_MARKUP_GROUPS) throw Errors.unprocessable(`O limite é de ${MAX_MARKUP_GROUPS} grupos de markup. Reaproveite um grupo existente.`);
+      const { id } = await repo.insertMarkupGroup({ organizationId: org, name: input.name, markupMillis: input.markupMillis, at });
+      await audit(actor, { action: 'markup_group.created', entityType: 'markup_group', entityId: id, after: markupGroupView(input) });
+      return toMarkupGroupDto(await this.markupGroup(repo, org, id));
+    });
+  }
+
+  /** O valor novo vale para os próximos itens: o projeto guarda o markup de cada um (RN-134). */
+  async updateMarkupGroup(actor: UserPrincipal, id: string, { revision, ...fields }: UpdateMarkupGroupInput): Promise<MarkupGroupDto> {
+    const at = this.clock();
+    const org = actor.organizationId;
+    return this.uow.run(async ({ repo, audit }) => {
+      const current = await this.markupGroup(repo, org, id);
+      if (current.revision !== revision) throw Errors.revision();
+      const patch = sent(fields);
+      const changes = diff(markupGroupView(current), markupGroupView({ ...current, ...patch }));
+      if (isEmpty(changes.after)) return toMarkupGroupDto(current);
+      if (!(await repo.updateMarkupGroup(org, id, revision, patch, at))) throw Errors.revision();
+      await audit(actor, { action: 'markup_group.updated', entityType: 'markup_group', entityId: id, ...changes });
+      return toMarkupGroupDto(await this.markupGroup(repo, org, id));
+    });
+  }
+
+  /** RN-137: com produtos, é recusado. Sem o grupo, eles passariam a sair pelo custo. */
+  async deleteMarkupGroup(actor: UserPrincipal, id: string): Promise<void> {
+    const org = actor.organizationId;
+    await this.uow.run(async ({ repo, audit }) => {
+      const current = await this.markupGroup(repo, org, id);
+      if (current.productsCount > 0) {
+        const products = current.productsCount === 1 ? '1 produto usa' : `${current.productsCount} produtos usam`;
+        throw Errors.unprocessable(`${products} este markup. Troque o markup deles antes de apagar.`);
+      }
+      await repo.deleteMarkupGroup(org, id);
+      await audit(actor, { action: 'markup_group.deleted', entityType: 'markup_group', entityId: id, before: markupGroupView(current) });
+    });
+  }
+
   // ───────────────────────────── produtos (RF-103, RF-104) ─────────────────────────────
 
   async listProducts(actor: UserPrincipal, query: ListProductsQuery): Promise<Page<ProductDto>> {
@@ -237,6 +305,8 @@ export class CatalogService {
     const org = actor.organizationId;
     return this.uow.run(async ({ repo, audit }) => {
       const categoryIds = await this.checkCategories(repo, org, input.primaryCategoryId, input.categoryIds);
+      const markup = { markupGroupId: input.markupGroupId ?? null, markupMillis: input.markupMillis ?? null };
+      await this.checkMarkup(repo, org, markup);
       const row = await repo.insertProduct({
         organizationId: org,
         name: input.name,
@@ -245,6 +315,7 @@ export class CatalogService {
         manufacturerCode: input.manufacturerCode ?? null,
         ean: input.ean ?? null,
         primaryCategoryId: input.primaryCategoryId,
+        ...markup,
         active: input.active,
         at,
       });
@@ -265,6 +336,7 @@ export class CatalogService {
       const patch = sent(fields);
       const next = { ...current, ...patch };
       const nextIds = await this.checkCategories(repo, org, next.primaryCategoryId, categoryIds ?? currentIds);
+      await this.checkMarkup(repo, org, next);
       const changes = diff(productView(current, currentIds), productView(next, nextIds));
       if (isEmpty(changes.after)) return this.productDto(repo, current);
       const row = await repo.updateProduct(org, id, revision, patch, at);
@@ -347,6 +419,19 @@ export class CatalogService {
     const known = new Set((await repo.listCategories(organizationId)).map((c) => c.id));
     if (!ids.every((id) => known.has(id))) throw invalidField('categoryIds', CATEGORY_NOT_FOUND);
     return ids;
+  }
+
+  /** RN-138 e RN-109. */
+  private async checkMarkup(repo: CatalogRepository, organizationId: string, { markupGroupId, markupMillis }: Pick<ProductValues, 'markupGroupId' | 'markupMillis'>): Promise<void> {
+    if (markupGroupId === null) return;
+    if (markupMillis !== null) throw invalidField('markupMillis', 'Escolha um grupo de markup ou um valor próprio, não os dois.');
+    if (!(await repo.listMarkupGroups(organizationId)).some((g) => g.id === markupGroupId)) throw invalidField('markupGroupId', MARKUP_GROUP_NOT_FOUND);
+  }
+
+  private async markupGroup(repo: CatalogRepository, organizationId: string, id: string): Promise<MarkupGroupRecord> {
+    const group = (await repo.listMarkupGroups(organizationId)).find((g) => g.id === id);
+    if (!group) throw Errors.notFound(MARKUP_GROUP_NOT_FOUND);
+    return group;
   }
 
   private async productDto(repo: CatalogRepository, row: ProductRecord): Promise<ProductDto> {

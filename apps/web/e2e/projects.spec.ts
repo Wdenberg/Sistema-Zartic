@@ -58,8 +58,12 @@ test('criar, montar os dois pacotes, salvar, exportar, finalizar e reabrir', asy
   await page.getByLabel('Gold: Proj cabo').check();
   await page.getByLabel('Premium: Proj cabo').check();
   await page.getByLabel('Quantidade de Proj cabo').fill('100');
+  // O markup digitado recalcula o valor unitário.
+  await page.getByLabel('Markup de Proj cabo').fill('1,5');
+  await expect(page.getByLabel('Valor unitário de Proj cabo')).toHaveValue('3,75');
+  await page.getByLabel('Markup de Proj cabo').fill('1');
   await page.getByLabel('Valor unitário de Proj cabo').fill('3,00');
-  await expect(page.getByText(/Catálogo: R\$\s2,50/)).toBeVisible();
+  await expect(page.getByText(/Calculado: R\$\s2,50/)).toBeVisible();
   await expect(subtotal(page, 'Gold')).toHaveText(/4\.300,00/);
   await expect(subtotal(page, 'Premium')).toHaveText(/R\$\s300,00/);
   for (const name of ['Próxima', 'Exportar', 'Finalizar']) await expect(page.getByRole('button', { name })).toBeDisabled();

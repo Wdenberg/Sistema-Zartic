@@ -2398,6 +2398,382 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/catalog/markup-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar grupos de markup
+         * @description Todos (até 100), por nome. Markup em milésimos (`1600` = 1,6), de 1000 a 99999.
+         *
+         *     **Escopos exigidos (todos):** `catalog:view`
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MarkupGroupList"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Criar grupo de markup
+         * @description Markup em milésimos (`1600` = 1,6), de 1000 a 99999. Nome repetido → 409. Até 100 por organização (acima, 422).
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateMarkupGroupRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MarkupGroup"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/markup-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Apagar grupo de markup
+         * @description Só sem produtos (422 caso contrário). Os projetos guardam o markup de cada item e não mudam.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Alterar grupo de markup
+         * @description Exige a `revision` atual (409 `REVISION_CONFLICT` se divergir). Markup em milésimos (`1600` = 1,6), de 1000 a 99999. O valor novo vale para os próximos itens; os projetos existentes não mudam.
+         *
+         *     **Escopos exigidos (todos):** `catalog:edit`
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateMarkupGroupRequestInput"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MarkupGroup"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/catalog/products": {
         parameters: {
             query?: never;
@@ -10035,6 +10411,30 @@ export interface components {
             sortOrder?: number;
             active?: boolean;
         };
+        MarkupGroupInput: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            markupMillis: number;
+            productsCount: number;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MarkupGroupListInput: {
+            items: components["schemas"]["MarkupGroupInput"][];
+        };
+        CreateMarkupGroupRequestInput: {
+            name: string;
+            markupMillis: number;
+        };
+        UpdateMarkupGroupRequestInput: {
+            revision: number;
+            name?: string;
+            markupMillis?: number;
+        };
         OfferInput: {
             /** Format: uuid */
             id: string;
@@ -10094,6 +10494,8 @@ export interface components {
             /** Format: uuid */
             primaryCategoryId: string;
             categoryIds: string[];
+            markupGroupId: string | null;
+            markupMillis: number | null;
             offers: components["schemas"]["OfferInput"][];
             active: boolean;
             revision: number;
@@ -10112,6 +10514,8 @@ export interface components {
             brand?: string | null;
             manufacturerCode?: string | null;
             ean?: string | null;
+            markupGroupId?: string | null;
+            markupMillis?: number | null;
             /** Format: uuid */
             primaryCategoryId: string;
             categoryIds: string[];
@@ -10125,6 +10529,8 @@ export interface components {
             brand?: string | null;
             manufacturerCode?: string | null;
             ean?: string | null;
+            markupGroupId?: string | null;
+            markupMillis?: number | null;
             /** Format: uuid */
             primaryCategoryId?: string;
             categoryIds?: string[];
@@ -10620,6 +11026,7 @@ export interface components {
             /** Format: uuid */
             supplierOfferId?: string;
             quantity: number;
+            markupMillis?: number;
             unitPriceCents?: number;
             includedGold: boolean;
             includedPremium: boolean;
@@ -10673,6 +11080,9 @@ export interface components {
             supplierName: string;
             supplierCode: string;
             quantity: number;
+            unitCostCents: number;
+            markupMillis: number;
+            markupGroupName: string | null;
             catalogUnitPriceCents: number;
             unitPriceCents: number;
             priceOverridden: boolean;
@@ -10780,6 +11190,8 @@ export interface components {
                 categoryName: string;
                 /** Format: uuid */
                 cheapestOfferId: string;
+                markupMillis: number;
+                markupGroupName: string | null;
                 offers: {
                     /** Format: uuid */
                     offerId: string;
@@ -11778,6 +12190,30 @@ export interface components {
             sortOrder?: number;
             active?: boolean;
         };
+        MarkupGroup: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            markupMillis: number;
+            productsCount: number;
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MarkupGroupList: {
+            items: components["schemas"]["MarkupGroup"][];
+        };
+        CreateMarkupGroupRequest: {
+            name: string;
+            markupMillis: number;
+        };
+        UpdateMarkupGroupRequest: {
+            revision: number;
+            name?: string;
+            markupMillis?: number;
+        };
         Offer: {
             /** Format: uuid */
             id: string;
@@ -11837,6 +12273,8 @@ export interface components {
             /** Format: uuid */
             primaryCategoryId: string;
             categoryIds: string[];
+            markupGroupId: string | null;
+            markupMillis: number | null;
             offers: components["schemas"]["Offer"][];
             active: boolean;
             revision: number;
@@ -11855,6 +12293,8 @@ export interface components {
             brand?: unknown;
             manufacturerCode?: unknown;
             ean?: unknown;
+            markupGroupId?: string | null;
+            markupMillis?: number | null;
             /** Format: uuid */
             primaryCategoryId: string;
             categoryIds: string[];
@@ -11868,6 +12308,8 @@ export interface components {
             brand?: unknown;
             manufacturerCode?: unknown;
             ean?: unknown;
+            markupGroupId?: string | null;
+            markupMillis?: number | null;
             /** Format: uuid */
             primaryCategoryId?: string;
             categoryIds?: string[];
@@ -12363,6 +12805,7 @@ export interface components {
             /** Format: uuid */
             supplierOfferId?: string;
             quantity: number;
+            markupMillis?: number;
             unitPriceCents?: number;
             includedGold: boolean;
             includedPremium: boolean;
@@ -12416,6 +12859,9 @@ export interface components {
             supplierName: string;
             supplierCode: string;
             quantity: number;
+            unitCostCents: number;
+            markupMillis: number;
+            markupGroupName: string | null;
             catalogUnitPriceCents: number;
             unitPriceCents: number;
             priceOverridden: boolean;
@@ -12523,6 +12969,8 @@ export interface components {
                 categoryName: string;
                 /** Format: uuid */
                 cheapestOfferId: string;
+                markupMillis: number;
+                markupGroupName: string | null;
                 offers: {
                     /** Format: uuid */
                     offerId: string;

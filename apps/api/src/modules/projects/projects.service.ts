@@ -58,6 +58,9 @@ const itemDto = (i: ItemRecord): ProjectItemDto => ({
   supplierName: i.supplierName,
   supplierCode: i.supplierCode,
   quantity: i.quantity,
+  unitCostCents: i.unitCostCents,
+  markupMillis: i.markupMillis,
+  markupGroupName: i.markupGroupName,
   catalogUnitPriceCents: i.catalogUnitPriceCents,
   unitPriceCents: i.unitPriceCents,
   priceOverridden: isOverridden(i),
@@ -107,7 +110,7 @@ const contactView = ({ customerAddress, customerContact, customerAttention, cust
 });
 
 const itemView = (i: ItemValues) =>
-  JSON.stringify([i.supplierOfferId, i.supplierId, i.quantity, i.catalogUnitPriceCents, i.unitPriceCents, i.includedGold, i.includedPremium, i.sortOrder]);
+  JSON.stringify([i.supplierOfferId, i.supplierId, i.quantity, i.unitCostCents, i.markupMillis, i.catalogUnitPriceCents, i.unitPriceCents, i.includedGold, i.includedPremium, i.sortOrder]);
 
 /** Casos de uso dos projetos (docs/spec/catalogo-projetos.md, RF-120 a RF-127). */
 export class ProjectsService {
@@ -313,6 +316,8 @@ export class ProjectsService {
         {
           ...product,
           cheapestOfferId: cheapestOffer.offerId,
+          markupMillis: cheapestOffer.markupMillis,
+          markupGroupName: cheapestOffer.markupGroupName,
           offers: own.map(({ offerId, supplierId, supplierName, supplierCode, priceCents }) => ({ offerId, supplierId, supplierName, supplierCode, priceCents })),
         },
       ];

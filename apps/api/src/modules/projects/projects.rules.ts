@@ -1,4 +1,5 @@
-import { MAX_TOTAL_CENTS } from '../../shared/money.js';
+import { applyMarkup } from '../../shared/markup.js';
+import { MAX_CENTS, MAX_TOTAL_CENTS } from '../../shared/money.js';
 
 /** Regras puras dos projetos (docs/spec/catalogo-projetos.md, §4.3). Dinheiro sempre em centavos inteiros. */
 
@@ -18,7 +19,11 @@ export interface OfferSource {
   supplierId: string;
   supplierName: string;
   supplierCode: string;
+  /** O custo: a venda é ele × markup (RN-134). */
   priceCents: number;
+  /** Do produto, ou do grupo dele, ou 1,0 (RN-138). */
+  markupMillis: number;
+  markupGroupName: string | null;
 }
 
 export interface ItemValues {
@@ -34,6 +39,10 @@ export interface ItemValues {
   supplierName: string;
   supplierCode: string;
   quantity: number;
+  unitCostCents: number;
+  markupMillis: number;
+  markupGroupName: string | null;
+  /** Custo × markup. */
   catalogUnitPriceCents: number;
   unitPriceCents: number;
   includedGold: boolean;
@@ -45,6 +54,7 @@ export interface ItemInput {
   productId: string;
   supplierOfferId?: string;
   quantity: number;
+  markupMillis?: number;
   unitPriceCents?: number;
   includedGold: boolean;
   includedPremium: boolean;
@@ -70,17 +80,23 @@ export const keepsSnapshot = (current: ItemValues | undefined, input: ItemInput)
 /**
  * Nova lista de itens, na ordem recebida. Item que continua preserva a cópia (RN-125), mesmo que o catálogo tenha mudado
  * ou a oferta tenha sido desativada. Item novo, ou com outro fornecedor, copia a oferta escolhida, ou a mais barata.
- * `unitPriceCents` ausente = o preço de catálogo do item.
+ * `markupMillis` ausente = o do item, ou, em item novo, o do catálogo. `unitPriceCents` ausente = custo × markup.
  */
 export function planItems(current: readonly ItemValues[], inputs: readonly ItemInput[], offers: readonly OfferSource[]): { items: ItemValues[]; errors: FieldError[] } {
   const byProduct = new Map(current.map((item) => [item.productId, item]));
   const items: ItemValues[] = [];
   const errors: FieldError[] = [];
+  /** RN-134: o preço de catálogo é sempre custo × markup. */
+  const add = (index: number, item: Omit<ItemValues, 'catalogUnitPriceCents' | 'unitPriceCents'>, unitPriceCents: number | undefined) => {
+    const catalogUnitPriceCents = applyMarkup(item.unitCostCents, item.markupMillis);
+    if (catalogUnitPriceCents > MAX_CENTS) errors.push({ field: `body.items.${index}.markupMillis`, message: 'O valor unitário passa do limite de R$ 9.999.999.999,99.' });
+    else items.push({ ...item, catalogUnitPriceCents, unitPriceCents: unitPriceCents ?? catalogUnitPriceCents });
+  };
   inputs.forEach((input, index) => {
     const own = { quantity: input.quantity, includedGold: input.includedGold, includedPremium: input.includedPremium, sortOrder: index };
     const existing = byProduct.get(input.productId);
     if (keepsSnapshot(existing, input)) {
-      items.push({ ...existing, ...own, unitPriceCents: input.unitPriceCents ?? existing.catalogUnitPriceCents });
+      add(index, { ...existing, ...own, markupMillis: input.markupMillis ?? existing.markupMillis }, input.unitPriceCents);
       return;
     }
     const available = offers.filter((o) => o.productId === input.productId);
@@ -94,7 +110,7 @@ export function planItems(current: readonly ItemValues[], inputs: readonly ItemI
       return;
     }
     const { offerId, priceCents, ...snapshot } = offer;
-    items.push({ ...snapshot, ...own, supplierOfferId: offerId, catalogUnitPriceCents: priceCents, unitPriceCents: input.unitPriceCents ?? priceCents });
+    add(index, { ...snapshot, ...own, supplierOfferId: offerId, unitCostCents: priceCents, markupMillis: input.markupMillis ?? snapshot.markupMillis }, input.unitPriceCents);
   });
   return { items, errors };
 }
@@ -105,8 +121,9 @@ export function subtotals(items: readonly Pick<ItemValues, 'quantity' | 'unitPri
   return { subtotalGoldCents: sum('includedGold'), subtotalPremiumCents: sum('includedPremium') };
 }
 
-/** O total de um pacote cabe em `numeric(14,2)`? Acima disso, a gravação é recusada. */
+/** Valor unitário e total de um pacote cabem no banco? Acima disso, a gravação é recusada. */
 export function fitsTotals(items: readonly ItemValues[]): boolean {
+  if (items.some((i) => i.catalogUnitPriceCents > MAX_CENTS)) return false;
   const { subtotalGoldCents, subtotalPremiumCents } = subtotals(items);
   return Math.max(subtotalGoldCents, subtotalPremiumCents) <= MAX_TOTAL_CENTS;
 }
@@ -120,7 +137,7 @@ export interface RefreshedItem {
   unitPriceCents: number;
 }
 
-/** RN-127: só os preços mudam. O editado fica; item sem oferta ativa não muda e volta em `unavailable`. */
+/** RN-127: só os preços mudam: relê o custo e aplica o markup do item. O editado fica; item sem oferta ativa não muda e volta em `unavailable`. */
 export function refreshPrices(current: readonly ItemValues[], offers: readonly OfferSource[]) {
   const byId = new Map(offers.map((o) => [o.offerId, o]));
   const changed: RefreshedItem[] = [];
@@ -131,8 +148,9 @@ export function refreshPrices(current: readonly ItemValues[], offers: readonly O
       unavailable.push({ productId: item.productId, productName: item.productName, supplierName: item.supplierName });
       return item;
     }
-    if (offer.priceCents === item.catalogUnitPriceCents) return item;
-    const next = { ...item, catalogUnitPriceCents: offer.priceCents, unitPriceCents: isOverridden(item) ? item.unitPriceCents : offer.priceCents };
+    if (offer.priceCents === item.unitCostCents) return item;
+    const catalogUnitPriceCents = applyMarkup(offer.priceCents, item.markupMillis);
+    const next = { ...item, unitCostCents: offer.priceCents, catalogUnitPriceCents, unitPriceCents: isOverridden(item) ? item.unitPriceCents : catalogUnitPriceCents };
     changed.push({
       productId: item.productId,
       productName: item.productName,

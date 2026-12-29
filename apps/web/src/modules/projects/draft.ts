@@ -1,13 +1,16 @@
+import { applyMarkup, formatMarkup, MARKUP_ERROR, parseMarkup } from '../../lib/markup.ts';
 import { formatBrl, parsePrice, toPriceInput } from '../../lib/money.ts';
 import { rebaseParts, type Rebased } from '../../lib/rebase.ts';
 import type { CreateProject, FoundProduct, Project, UpdateProject } from './api.ts';
 
 /** Regras puras da tela do projeto (`docs/spec/catalogo-projetos.md` §4.3). Dinheiro sempre em centavos inteiros. */
 
+const byName = new Intl.Collator('pt-BR');
+
 export const MAX_ITEMS = 500;
 export const MAX_QUANTITY = 100_000;
 
-/** A oferta copiada para o item (RN-125): `priceCents` é o preço de catálogo congelado. */
+/** A oferta copiada para o item (RN-125): `priceCents` é o custo congelado. */
 export type ItemOffer = { id: string | null; supplierName: string; supplierCode: string; priceCents: number };
 
 export type DraftItem = {
@@ -21,7 +24,13 @@ export type DraftItem = {
   /** RN-121: só estado da tela. Desmarcado, o item continua na grade, com o que foi digitado, até salvar. */
   included: boolean;
   quantity: string;
+  /** O digitado, e o que a API usaria sem ele: o já salvo no item ou, em item novo, o do catálogo (RN-138). */
+  markup: string;
+  defaultMarkup: number;
+  markupGroup: string | null;
   price: string;
+  /** Enquanto o markup do grupo está incompleto: o valor unitário tinha sido editado à mão. */
+  keepPrice?: boolean;
   gold: boolean;
   premium: boolean;
   /** Item ainda não salvo: as ofertas que a busca mostrou, para trocar de fornecedor depois de a busca mudar. */
@@ -75,9 +84,12 @@ export function draftOf(project: Project): ProjectDraft {
         brand: item.brand,
         categoryId: group.categoryId,
         categoryName: group.categoryName,
-        offer: { id: item.supplierOfferId, supplierName: item.supplierName, supplierCode: item.supplierCode, priceCents: item.catalogUnitPriceCents },
+        offer: { id: item.supplierOfferId, supplierName: item.supplierName, supplierCode: item.supplierCode, priceCents: item.unitCostCents },
         included: true,
         quantity: String(item.quantity),
+        markup: formatMarkup(item.markupMillis),
+        defaultMarkup: item.markupMillis,
+        markupGroup: item.markupGroupName,
         price: toPriceInput(item.unitPriceCents),
         gold: item.includedGold,
         premium: item.includedPremium,
@@ -102,12 +114,47 @@ export function newItem(product: FoundProduct): DraftItem {
     offer,
     included: true,
     quantity: '1',
-    price: toPriceInput(offer.priceCents),
+    markup: formatMarkup(product.markupMillis),
+    defaultMarkup: product.markupMillis,
+    markupGroup: product.markupGroupName,
+    price: toPriceInput(applyMarkup(offer.priceCents, product.markupMillis)),
     gold: false,
     premium: false,
     product,
   };
 }
+
+type Priced = Pick<DraftItem, 'offer' | 'markup' | 'price'>;
+/** RN-134: custo × markup; `null` enquanto o markup digitado não vale. */
+export function salePrice(item: Pick<Priced, 'offer' | 'markup'>): number | null {
+  const markup = parseMarkup(item.markup);
+  return markup === null ? null : applyMarkup(item.offer.priceCents, markup);
+}
+/** RN-126: o valor unitário digitado é diferente de custo × markup. */
+export const isPriceEdited = (item: Priced) => parsePrice(item.price) !== salePrice(item);
+
+/** O item com outro custo ou markup, e a venda recalculada. Com o markup incompleto, o valor fica como estava. */
+export function reprice(item: DraftItem, patch: Partial<Pick<DraftItem, 'offer' | 'markup'>>): DraftItem {
+  const next = { ...item, ...patch, keepPrice: false };
+  const price = salePrice(next);
+  return price === null ? next : { ...next, price: toPriceInput(price) };
+}
+
+/** Os grupos de markup dos itens incluídos (`null` = sem grupo), com o valor comum a todos, ou `null` se diferem. */
+export function markupGroups(items: readonly DraftItem[]): { name: string | null; count: number; markup: string | null }[] {
+  const groups = new Map<string | null, DraftItem[]>();
+  for (const item of items) if (item.included) groups.set(item.markupGroup, [...(groups.get(item.markupGroup) ?? []), item]);
+  return [...groups]
+    .map(([name, own]) => ({ name, count: own.length, markup: own.every((item) => parseMarkup(item.markup) === parseMarkup(own[0]!.markup)) ? own[0]!.markup : null }))
+    .sort((a, b) => (a.name === null ? 1 : b.name === null ? -1 : byName.compare(a.name, b.name)));
+}
+/** RN-135: aplica um markup a todos os incluídos de um grupo. O valor unitário editado à mão fica. */
+export const applyGroupMarkup = (items: readonly DraftItem[], group: string | null, markup: string): DraftItem[] =>
+  items.map((item) => {
+    if (!item.included || item.markupGroup !== group) return item;
+    const keepPrice = parseMarkup(item.markup) === null ? (item.keepPrice ?? false) : isPriceEdited(item);
+    return keepPrice ? { ...item, markup, keepPrice } : reprice(item, { markup });
+  });
 
 function wholeNumber(text: string, min: number, max: number): number | null {
   if (!/^\d{1,6}$/.test(text.trim())) return null;
@@ -116,11 +163,12 @@ function wholeNumber(text: string, min: number, max: number): number | null {
 }
 export const parseQuantity = (text: string) => wholeNumber(text, 1, MAX_QUANTITY);
 
-export type ItemErrors = { quantity?: string; price?: string; packages?: string };
+export type ItemErrors = { quantity?: string; markup?: string; price?: string; packages?: string };
 export function itemErrors(item: DraftItem): ItemErrors {
   if (!item.included) return {};
   return {
     ...(parseQuantity(item.quantity) === null ? { quantity: 'Use um número inteiro de 1 a 100.000.' } : {}),
+    ...(parseMarkup(item.markup) === null ? { markup: MARKUP_ERROR } : {}),
     ...(parsePrice(item.price) === null ? { price: 'Use um valor como 1.234,56.' } : {}),
     ...(item.gold || item.premium ? {} : { packages: 'Escolha Gold, Premium ou os dois.' }),
   };
@@ -151,7 +199,7 @@ export function subtotals(items: readonly DraftItem[]) {
 }
 
 const comparable = (item: DraftItem | undefined) =>
-  item?.included ? JSON.stringify([item.offer.id, parseQuantity(item.quantity) ?? item.quantity, parsePrice(item.price) ?? item.price, item.gold, item.premium]) : null;
+  item?.included ? JSON.stringify([item.offer.id, parseQuantity(item.quantity) ?? item.quantity, parseMarkup(item.markup) ?? item.markup, parsePrice(item.price) ?? item.price, item.gold, item.premium]) : null;
 
 /** Há alteração por salvar? `1000` e `1.000,00` são o mesmo preço; item marcado e desmarcado não conta. */
 export function isDirty(draft: ProjectDraft, saved: ProjectDraft): boolean {
@@ -178,18 +226,19 @@ export function textsBody(draft: ProjectTexts): CreateProject {
   };
 }
 
-/** Chame só sem erros. O preço vai só quando foi editado: assim, um item novo congela o preço do momento de salvar. */
+/** Chame só sem erros. O markup vai só quando não é o que a API já usaria, e o preço, só quando foi editado: assim, um item novo congela o preço do momento de salvar. */
 export function toBody(draft: ProjectDraft, revision: number): UpdateProject {
   return {
     ...textsBody(draft),
     revision,
     items: includedItems(draft).map((item) => {
-      const price = parsePrice(item.price)!;
+      const markup = parseMarkup(item.markup)!;
       return {
         productId: item.productId,
         ...(item.offer.id ? { supplierOfferId: item.offer.id } : {}),
         quantity: parseQuantity(item.quantity)!,
-        ...(price === item.offer.priceCents ? {} : { unitPriceCents: price }),
+        ...(markup === item.defaultMarkup ? {} : { markupMillis: markup }),
+        ...(isPriceEdited(item) ? { unitPriceCents: parsePrice(item.price)! } : {}),
         includedGold: item.gold,
         includedPremium: item.premium,
       };
@@ -202,18 +251,23 @@ export function repricedMessage(sent: ProjectDraft, saved: ProjectDraft): string
   const before = new Map(includedItems(sent).map((item) => [item.productId, item]));
   const changed = saved.items.flatMap((item) => {
     const old = before.get(item.productId);
-    if (!old || parsePrice(old.price) !== old.offer.priceCents || item.offer.priceCents === old.offer.priceCents) return [];
-    return [`${item.name} (${formatBrl(old.offer.priceCents)} → ${formatBrl(item.offer.priceCents)})`];
+    if (!old || isPriceEdited(old)) return [];
+    const [from, to] = [salePrice(old), salePrice(item)];
+    return from === null || to === null || from === to ? [] : [`${item.name} (${formatBrl(from)} → ${formatBrl(to)})`];
   });
   return changed.length ? ` O preço mudou no catálogo e foi salvo o atual: ${labelsOf(changed).join(', ')}. Confira os subtotais.` : '';
 }
 
 /** O item que as duas versões têm, campo a campo: o que a pessoa não mexeu passa a ser o atual. */
 function mergeItem(was: DraftItem | undefined, mine: DraftItem, current: DraftItem): DraftItem {
-  const pick = <K extends 'quantity' | 'gold' | 'premium'>(key: K) => (was && mine[key] === was[key] ? current[key] : mine[key]);
+  const pick = <K extends 'quantity' | 'markup' | 'gold' | 'premium'>(key: K) => (was && mine[key] === was[key] ? current[key] : mine[key]);
   const ownOffer = mine.offer.id !== current.offer.id && mine.offer.id !== was?.offer.id;
-  const ownPrice = ownOffer || (was ? mine.price !== was.price : parsePrice(mine.price) !== mine.offer.priceCents);
-  return { ...current, offer: ownOffer ? mine.offer : current.offer, price: ownPrice ? mine.price : current.price, quantity: pick('quantity'), gold: pick('gold'), premium: pick('premium') };
+  const edited = isPriceEdited(mine);
+  const ownPrice = ownOffer || (was ? mine.price !== was.price : edited);
+  const next = { ...current, offer: ownOffer ? mine.offer : current.offer, markup: ownOffer ? mine.markup : pick('markup') };
+  // Valor meu, mas calculado: refaz a conta com o custo e o markup que ficaram.
+  const price = !ownPrice ? current.price : edited ? mine.price : reprice(next, {}).price;
+  return { ...next, price, quantity: pick('quantity'), gold: pick('gold'), premium: pick('premium') };
 }
 
 const labelsOf = (names: string[]) => (names.length > 3 ? [`${names.length} itens`] : names);
@@ -252,7 +306,6 @@ export function rebaseProject(opened: ProjectDraft, mine: ProjectDraft, current:
 
 // ───────────────────────────── grade ─────────────────────────────
 
-const byName = new Intl.Collator('pt-BR');
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Uma linha da grade: um item do projeto ou um produto do catálogo que ainda não está nele. */

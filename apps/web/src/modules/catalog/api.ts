@@ -7,6 +7,7 @@ import type { components } from '../../api/schema';
 type Schemas = components['schemas'];
 export type Supplier = Schemas['Supplier'];
 export type Category = Schemas['CatalogCategory'];
+export type MarkupGroup = Schemas['MarkupGroup'];
 export type Product = Schemas['Product'];
 export type Offer = Schemas['Offer'];
 export type ImportPreview = Schemas['CatalogImportPreview'];
@@ -27,6 +28,7 @@ export const catalogKeys = {
   all: ['catalog'] as const,
   suppliers: ['catalog', 'suppliers'] as const,
   categories: ['catalog', 'categories'] as const,
+  markups: ['catalog', 'markup-groups'] as const,
   products: (filters: ProductFilters) => ['catalog', 'products', filters] as const,
   product: (id: string) => ['catalog', 'product', id] as const,
   history: (offerId: string) => ['catalog', 'price-history', offerId] as const,
@@ -49,6 +51,10 @@ export const listCategories = async (): Promise<Category[]> => (await unwrap(api
 
 export const suppliersQuery = () => queryOptions({ queryKey: catalogKeys.suppliers, queryFn: listSuppliers });
 export const categoriesQuery = () => queryOptions({ queryKey: catalogKeys.categories, queryFn: listCategories });
+
+/** Todos os grupos de markup (até 100, RN-137), por nome. */
+export const listMarkupGroups = async (): Promise<MarkupGroup[]> => (await unwrap(api.GET('/api/catalog/markup-groups'))).items;
+export const markupGroupsQuery = () => queryOptions({ queryKey: catalogKeys.markups, queryFn: listMarkupGroups });
 
 export function productsQuery(filters: ProductFilters) {
   const { q, categoryId, supplierId, active } = filters;
@@ -89,6 +95,9 @@ export const createSupplier = (body: Texts<Schemas['CreateSupplierRequest'], 'do
 export const updateSupplier = (id: string, body: Texts<Schemas['UpdateSupplierRequest'], 'document'>) => unwrap(api.PATCH('/api/catalog/suppliers/{id}', { params: { path: { id } }, body }));
 export const createCategory = (body: Schemas['CreateCatalogCategoryRequest']) => unwrap(api.POST('/api/catalog/categories', { body }));
 export const updateCategory = (id: string, body: Schemas['UpdateCatalogCategoryRequest']) => unwrap(api.PATCH('/api/catalog/categories/{id}', { params: { path: { id } }, body }));
+export const createMarkupGroup = (body: Schemas['CreateMarkupGroupRequest']) => unwrap(api.POST('/api/catalog/markup-groups', { body }));
+export const updateMarkupGroup = (id: string, body: Schemas['UpdateMarkupGroupRequest']) => unwrap(api.PATCH('/api/catalog/markup-groups/{id}', { params: { path: { id } }, body }));
+export const deleteMarkupGroup = (id: string) => unwrap(api.DELETE('/api/catalog/markup-groups/{id}', { params: { path: { id } } }));
 export const createProduct = (body: Texts<Schemas['CreateProductRequest'], ProductText>) => unwrap(api.POST('/api/catalog/products', { body }));
 export const updateProduct = (id: string, body: Texts<Schemas['UpdateProductRequest'], ProductText>) => unwrap(api.PATCH('/api/catalog/products/{id}', { params: { path: { id } }, body }));
 export const createOffer = (productId: string, body: Schemas['CreateOfferRequest']) => unwrap(api.POST('/api/catalog/products/{id}/offers', { params: { path: { id: productId } }, body }));

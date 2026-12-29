@@ -17,6 +17,7 @@ import { draftOf, gridGroups, includedItems, isDirty, itemErrors, MAX_ITEMS, reb
 import { CustomerLink, ProjectFields } from './CustomerFields.tsx';
 import { ExportMenu, ExportsList, useExport } from './Exports.tsx';
 import { ItemsGrid } from './ItemsGrid.tsx';
+import { MarkupPanel } from './MarkupPanel.tsx';
 import { ConfirmDialog, StatusChip } from './parts.tsx';
 
 const REASON = { label: 'Justificativa', hint: 'De 10 a 500 caracteres. Fica registrada na auditoria.', min: 10, max: 500 };
@@ -268,6 +269,7 @@ export function ProjectEditor({ opened, canEdit, canLinkCustomer }: { opened: Pr
             </div>
           )}
         </div>
+        {!readOnly && <MarkupPanel items={draft.items} onItems={(change) => setDraft((current) => ({ ...current, items: change(current.items) }))} />}
         {searching && !products.isPending && (products.isPlaceholderData || search.trim() !== q) && (
           <p className="search-status" role="status">
             Buscando…

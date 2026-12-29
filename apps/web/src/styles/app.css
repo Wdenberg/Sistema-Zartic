@@ -220,23 +220,30 @@ a.stat:focus-visible,a.article-card:focus-visible{outline:2px solid #b4922a;outl
 .project-group{margin-bottom:14px;overflow:hidden}
 .project-group summary{cursor:pointer;font-size:14px;font-weight:700;padding:14px 18px}
 .project-group .chip{margin-left:6px}
-.project-grid{table-layout:fixed;min-width:940px}
+.project-markups{display:flex;flex-wrap:wrap;gap:12px 22px;padding:12px 18px;margin-bottom:14px}
+.project-markups legend{font-weight:700;font-size:13px}
+.project-markups label{display:block;font-size:12px;margin-bottom:4px}
+.project-markups input{width:92px;border:1px solid #dce3ec;border-radius:7px;padding:8px;background:#fff;color:var(--ink);font-size:12px}
+.project-markups input[aria-invalid]{border-color:var(--red,#b3261e)}
+.project-grid{table-layout:fixed;min-width:1020px}
 .project-grid th,.project-grid td{padding:10px 8px;vertical-align:middle}
 .project-grid th:nth-child(1){width:66px;padding-left:18px}
 .project-grid td:nth-child(1){padding-left:18px}
 .project-grid th:nth-child(3){width:230px}
 .project-grid th:nth-child(4){width:92px}
-.project-grid th:nth-child(5){width:122px}
-.project-grid th:nth-child(6){width:120px}
-.project-grid th:nth-child(7){width:56px}
-.project-grid th:nth-child(8){width:80px}
-.project-grid.fixed{min-width:900px}
+.project-grid th:nth-child(5){width:80px}
+.project-grid th:nth-child(6){width:122px}
+.project-grid th:nth-child(7){width:120px}
+.project-grid th:nth-child(8){width:56px}
+.project-grid th:nth-child(9){width:80px}
+.project-grid.fixed{min-width:980px}
 .project-grid.fixed th:nth-child(1){width:auto}
 .project-grid.fixed th:nth-child(2){width:200px}
 .project-grid.fixed th:nth-child(3){width:120px}
-.project-grid.fixed th:nth-child(4){width:150px}
-.project-grid.fixed th:nth-child(5){width:140px}
-.project-grid.fixed th:nth-child(6),.project-grid.fixed th:nth-child(7){width:82px}
+.project-grid.fixed th:nth-child(4){width:80px}
+.project-grid.fixed th:nth-child(5){width:150px}
+.project-grid.fixed th:nth-child(6){width:140px}
+.project-grid.fixed th:nth-child(7),.project-grid.fixed th:nth-child(8){width:82px}
 .project-in{background:#fafcff}
 .project-grid td{overflow-wrap:anywhere}
 .project-grid select,.project-grid input:not([type=checkbox]){width:100%;border:1px solid #dce3ec;border-radius:7px;padding:8px;background:#fff;color:var(--ink);font-size:12px}

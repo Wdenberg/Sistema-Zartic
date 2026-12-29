@@ -1,7 +1,8 @@
 import { memo, useId } from 'react';
-import { formatBrl, parsePrice, toPriceInput } from '../../../lib/money.ts';
+import { applyMarkup, formatMarkup } from '../../../lib/markup.ts';
+import { formatBrl } from '../../../lib/money.ts';
 import type { FoundProduct } from '../api.ts';
-import { itemErrors, itemTotal, newItem, offerOf, type DraftItem, type GridGroup } from '../draft.ts';
+import { isPriceEdited, itemErrors, itemTotal, newItem, offerOf, reprice, salePrice, type DraftItem, type GridGroup } from '../draft.ts';
 
 type RowProps = {
   /** Solto, e não a linha inteira: a linha é montada de novo a cada tecla, e o `memo` só vale com o mesmo item. */
@@ -36,9 +37,10 @@ function SupplierSelect({ item, saved, product, onItem, label }: { item: DraftIt
       value={item.offer.id ?? ''}
       onChange={(event) => {
         const id = event.target.value;
-        if (saved && (saved.offer.id ?? '') === id) return onItem({ ...item, offer: saved.offer, price: saved.price });
+        if (saved && (saved.offer.id ?? '') === id) return onItem({ ...item, offer: saved.offer, markup: saved.markup, defaultMarkup: saved.defaultMarkup, price: saved.price });
         const chosen = offers.find((offer) => offer.offerId === id);
-        if (chosen) onItem({ ...item, offer: offerOf(chosen), price: toPriceInput(chosen.priceCents) });
+        // Trocar de fornecedor é incluir de novo: sem markup enviado, a API usaria o de hoje no catálogo.
+        if (chosen) onItem(reprice({ ...item, defaultMarkup: product!.markupMillis }, { offer: offerOf(chosen) }));
       }}
     >
       {options.map((option) => (
@@ -58,8 +60,8 @@ const Row = memo(function Row({ name, item, candidate, saved, product, serverErr
   const base = () => item ?? newItem(candidate!);
   const cheapest = candidate?.offers.find((offer) => offer.offerId === candidate.cheapestOfferId);
   const total = item && included ? itemTotal(item) : null;
-  const price = item ? parsePrice(item.price) : null;
-  const input = (key: 'quantity' | 'price', label: string, mode: 'numeric' | 'decimal') =>
+  const sale = item ? salePrice(item) : null;
+  const input = (key: 'quantity' | 'markup' | 'price', label: string, mode: 'numeric' | 'decimal') =>
     item && included ? (
       <>
         <input
@@ -67,12 +69,12 @@ const Row = memo(function Row({ name, item, candidate, saved, product, serverErr
           aria-label={`${label} de ${name}`}
           inputMode={mode}
           autoComplete="off"
-          maxLength={key === 'quantity' ? 6 : 20}
+          maxLength={key === 'price' ? 20 : 6}
           readOnly={readOnly}
           value={item[key]}
           aria-invalid={errors[key] ? true : undefined}
           aria-describedby={errors[key] ? `${id}-${key}` : undefined}
-          onChange={(event) => onItem({ ...item, [key]: event.target.value })}
+          onChange={(event) => onItem(key === 'markup' ? reprice(item, { markup: event.target.value }) : { ...item, [key]: event.target.value })}
         />
         {errors[key] && (
           <p className="form-error" id={`${id}-${key}`}>
@@ -122,9 +124,10 @@ const Row = memo(function Row({ name, item, candidate, saved, product, serverErr
         )}
       </td>
       <td>{input('quantity', 'Quantidade', 'numeric')}</td>
+      <td>{item && included ? input('markup', 'Markup', 'decimal') : item ? item.markup : formatMarkup(candidate!.markupMillis)}</td>
       <td>
-        {item && included ? input('price', 'Valor unitário', 'decimal') : formatBrl(item?.offer.priceCents ?? cheapest?.priceCents ?? 0)}
-        {item && included && price !== null && price !== item.offer.priceCents && <small>Catálogo: {formatBrl(item.offer.priceCents)}</small>}
+        {item && included ? input('price', 'Valor unitário', 'decimal') : formatBrl(item ? (sale ?? 0) : applyMarkup(cheapest?.priceCents ?? 0, candidate!.markupMillis))}
+        {item && included && sale !== null && !errors.price && isPriceEdited(item) && <small>Calculado: {formatBrl(sale)}</small>}
       </td>
       <td className="project-total">{total === null ? '—' : formatBrl(total)}</td>
       {tier('gold', 'Gold')}
@@ -168,6 +171,7 @@ export function ItemsGrid({
                 <th scope="col">Descrição</th>
                 <th scope="col">Fornecedor</th>
                 <th scope="col">Quantidade</th>
+                <th scope="col">Markup</th>
                 <th scope="col">Valor unitário</th>
                 <th scope="col">Valor total</th>
                 <th scope="col">Gold</th>

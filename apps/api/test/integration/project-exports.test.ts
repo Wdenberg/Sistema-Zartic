@@ -137,10 +137,10 @@ describe('exportação de projetos (integração)', () => {
     expect(rows.find((r) => r[0] === 'Contato')?.[1]).toBe("'+55 81 0000-0000");
     const head = rows.findIndex((r) => r[0] === 'Categoria');
     expect(rows.slice(head, head + 4).map(plain)).toEqual([
-      ['Categoria', 'Produto', 'Marca', 'Fornecedor', 'Código no fornecedor', 'Quantidade', 'Preço de catálogo', 'Preço usado', 'Preço editado', 'Total Gold', 'Total Premium'],
-      ['CFTV', 'Câmera Óptica', "'@Marca", 'Distribuidora Sigilosa', 'SIG-77', 3, 1234.56, 987.65, 'Sim', 2962.95, 0],
-      ['INFRA', "'=Cabo UTP", null, 'Distribuidora Sigilosa', "'-SIG-88", 200, 1.99, 1.99, 'Não', 398, 398],
-      ['Subtotal', null, null, null, null, null, null, null, null, 3360.95, 398],
+      ['Categoria', 'Produto', 'Marca', 'Fornecedor', 'Código no fornecedor', 'Quantidade', 'Custo', 'Markup', 'Preço calculado', 'Preço usado', 'Preço editado', 'Total Gold', 'Total Premium'],
+      ['CFTV', 'Câmera Óptica', "'@Marca", 'Distribuidora Sigilosa', 'SIG-77', 3, 1234.56, 1, 1234.56, 987.65, 'Sim', 2962.95, 0],
+      ['INFRA', "'=Cabo UTP", null, 'Distribuidora Sigilosa', "'-SIG-88", 200, 1.99, 1, 1.99, 1.99, 'Não', 398, 398],
+      ['Subtotal', null, null, null, null, null, null, null, null, null, null, 3360.95, 398],
     ]);
   });
 

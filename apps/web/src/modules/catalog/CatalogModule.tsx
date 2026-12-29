@@ -8,12 +8,13 @@ import { ProductPage } from './pages/ProductPage.tsx';
 import { ProductsPage } from './pages/ProductsPage.tsx';
 import { SuppliersPage } from './pages/SuppliersPage.tsx';
 
-// Usada de vez em quando: não pesa na abertura do Catálogo.
+// Usadas de vez em quando: não pesam na abertura do Catálogo.
+const MarkupPage = lazy(() => import('./pages/MarkupPage.tsx').then((module) => ({ default: module.MarkupPage })));
 const ImportPage = lazy(() => import('./import/ImportPage.tsx').then((module) => ({ default: module.ImportPage })));
 
 /**
  * Catálogo (`/catalog`, F09; `docs/spec/catalogo-projetos.md` §7). A rota do módulo já conferiu `catalog:view`; as ações
- * dependem de `catalog:edit`. Nada é apagado: desativa-se (RN-104).
+ * dependem de `catalog:edit`. Nada é apagado, só desativado (RN-104), menos o markup.
  */
 export function CatalogModule() {
   const { me } = useShell();
@@ -24,6 +25,14 @@ export function CatalogModule() {
       <Route path="produtos/:id" element={<ProductPage canEdit={canEdit} />} />
       <Route path="fornecedores" element={<SuppliersPage canEdit={canEdit} />} />
       <Route path="categorias" element={<CategoriesPage canEdit={canEdit} />} />
+      <Route
+        path="markup"
+        element={
+          <Suspense fallback={<LoadingState label="Carregando…" />}>
+            <MarkupPage canEdit={canEdit} />
+          </Suspense>
+        }
+      />
       {canEdit && (
         <Route
           path="importar"
