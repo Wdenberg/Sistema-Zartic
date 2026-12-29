@@ -1,1 +1,0 @@
-- A lista de produtos do Catálogo ganha o botão "Editar", com a opção de excluir (RN-104), como em Fornecedores.
