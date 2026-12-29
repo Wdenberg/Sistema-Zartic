@@ -5,7 +5,7 @@ import { and, asc, eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditLog, processFiles, users } from '../../src/infra/db/schema/index.js';
 import { createLocalFsStorage } from '../../src/infra/storage/local-fs-storage.js';
-import { MAX_FILE_BYTES, MAX_UPLOAD_BODY_BYTES } from '../../src/modules/processes/process-files.js';
+import { MAX_FILE_BYTES, MAX_UPLOAD_BODY_BYTES } from '../../src/shared/files.js';
 import { ASSIGNEES_LIMIT } from '../../src/modules/processes/processes.schemas.js';
 import { SAMPLE_FILES } from '../fixtures/processes/files.js';
 import { createTestContext, json, ORIGIN, seedOwner, storeCookies, type CookieJar, type TestContext } from './helpers.js';
@@ -13,7 +13,7 @@ import { createTestContext, json, ORIGIN, seedOwner, storeCookies, type CookieJa
 type ErrorBody = { error: { code: string; message: string; details: { fields?: { field: string; message: string }[] } | null } };
 type Step = { id: string; title: string; status: string; assignee: string | null; assigneeName: string | null; due: string | null; notes: string; reason: string };
 type FileBody = { id: string; stepId: string; name: string; mime: string; sizeBytes: number; uploadedBy: string | null; uploadedByName: string | null };
-type Run = { id: string; templateId: string; sector: string; title: string; revision: number; steps: Step[]; history: { action: string; reason: string | null }[]; files: FileBody[] };
+type Run = { id: string; templateId: string; templateName: string; sector: string; title: string; revision: number; steps: Step[]; history: { action: string; reason: string | null }[]; files: FileBody[] };
 type RunList = { items: Omit<Run, 'history' | 'files'>[]; nextCursor: string | null };
 
 const PASSWORD = 'frase longa e memorável';
@@ -131,7 +131,7 @@ describe('processos (integração)', () => {
       fileId = json<FileBody>(await upload(owner, run.id, 'P14-1', SAMPLE_FILES.pdf)).id;
     });
 
-    const reads = () => [`/api/processes`, `/api/processes/catalog`, `/api/processes/assignees`, `/api/processes/${run.id}`, `/api/processes/files/${fileId}`];
+    const reads = () => [`/api/processes`, `/api/processes/summary`, `/api/processes/catalog`, `/api/processes/assignees`, `/api/processes/${run.id}`, `/api/processes/files/${fileId}`];
 
     it('401 sem sessão em todas as rotas', async () => {
       for (const url of reads()) expect((await send(null, 'GET', url)).statusCode, url).toBe(401);
@@ -326,6 +326,163 @@ describe('processos (integração)', () => {
       expect((await patchStep(peopleViewer, dp, 'P01-1', { revision: 1, notes: 'x' })).statusCode).toBe(403);
       expect((await upload(peopleViewer, dp.id, 'P01-1', SAMPLE_FILES.pdf)).statusCode).toBe(403);
       expect((await send(peopleViewer, 'DELETE', `/api/processes/files/${fileId}`)).statusCode).toBe(403);
+    });
+  });
+
+  describe('resumo (RF-53)', () => {
+    type Summary = { runs: number; steps: Record<string, number>; hours: number };
+    const day = 24 * 3600 * 1000;
+    const at = (offsetDays: number) => new Date(ctx.clock().getTime() + offsetDays * day).toISOString();
+
+    it('conta sobre todos os processos da organização, no banco, com RN-47, RN-48 e sem misturar organizações', async () => {
+      // Organização própria: as contagens não dependem dos outros testes deste arquivo.
+      const third = await accept((await seedOwner(ctx, 'dona-resumo@empresa.invalid')).token);
+      const active = await member('ativa-resumo@empresa.invalid', { processes: 'edit' }, third);
+      await accept(active.token);
+      const reader = await accept((await member('leitura-resumo@empresa.invalid', { processes: 'view' }, third)).token);
+
+      const run = await create(third, 'P14', 'Compra do resumo');
+      const [s1, s2, s3, s4] = run.steps.map((s) => s.id) as [string, string, string, string];
+      let revision = run.revision;
+      const step = async (stepId: string, body: Record<string, unknown>) => {
+        const res = await patchStep(third, run, stepId, { revision, ...body });
+        expect(res.statusCode, res.body).toBe(200);
+        revision = json<Run>(res).revision;
+      };
+      await step(s1, { assignee: third.userId, due: at(8), hours: 2 }); // proprietária, em dia
+      await step(s2, { assignee: active.id, due: at(-1), hours: 1.25 }); // vencida
+      for (const id of [s3, s4]) expect((await upload(third, run.id, id, SAMPLE_FILES.pdf)).statusCode).toBe(201);
+      await step(s3, { due: at(3) });
+      await step(s3, { status: 'Concluída' }); // antes do prazo original
+      await step(s4, { due: at(-2) });
+      await step(s4, { status: 'Concluída' }); // depois do prazo original
+      await create(third, 'P01', 'Admissão do resumo'); // DP e RH: etapas abertas, sem responsável
+
+      const dpSteps = (await detail(third, (await ok<RunList>(third, 'GET', '/api/processes?sector=DP%20e%20RH')).items[0]!.id)).steps.length;
+      const expected = (dp: number): Summary => ({
+        runs: dp ? 2 : 1,
+        steps: { open: 4 + dp, unassigned: 2 + dp, late: 1, completed: 2, completedWithOriginalDue: 2, completedOnTime: 1 },
+        hours: 3.25,
+      });
+      expect(await ok<Summary>(third, 'GET', '/api/processes/summary')).toEqual(expected(dpSteps));
+      // RN-47: quem não tem peopleProcesses:view não conta os processos de DP.
+      expect(await ok<Summary>(reader, 'GET', '/api/processes/summary')).toEqual(expected(0));
+
+      // RN-48: responsável suspenso deixa a etapa sem responsável elegível.
+      const revisionOf = async () => (await ctx.db.db.select({ revision: users.revision }).from(users).where(eq(users.id, active.id)))[0]?.revision;
+      const suspend = await send(third, 'PATCH', `/api/admin/users/${active.id}`, { revision: await revisionOf(), status: 'suspended' });
+      expect(suspend.statusCode, suspend.body).toBe(200);
+      expect((await ok<Summary>(reader, 'GET', '/api/processes/summary')).steps.unassigned).toBe(3);
+
+      // Isolamento: outra organização, sem processos, não conta nada disso.
+      const empty = await accept((await seedOwner(ctx, 'dona-vazia@empresa.invalid')).token);
+      expect(await ok<Summary>(empty, 'GET', '/api/processes/summary')).toEqual({
+        runs: 0,
+        steps: { open: 0, unassigned: 0, late: 0, completed: 0, completedWithOriginalDue: 0, completedOnTime: 0 },
+        hours: 0,
+      });
+    });
+  });
+
+  describe('busca e situação na lista (RF-54)', () => {
+    const hour = 3600 * 1000;
+    const at = (hours: number) => new Date(ctx.clock().getTime() + hours * hour).toISOString();
+    let boss: Browser;
+    let reader: Browser;
+    let helperId: string;
+
+    const titles = async (b: Browser, query: Record<string, string>) =>
+      (await ok<RunList>(b, 'GET', `/api/processes?${new URLSearchParams(query).toString()}`)).items.map((r) => r.title).sort();
+
+    /** Processo com todas as etapas com responsável e prazo folgado ("em dia"); `first` muda a primeira etapa. */
+    async function seeded(title: string, first: Record<string, unknown> = {}, reference = '') {
+      const run = await ok<Run>(boss, 'POST', '/api/processes', { templateId: 'P14', title, reference }, 201);
+      let revision = run.revision;
+      for (const [i, step] of run.steps.entries()) {
+        const res = await patchStep(boss, run, step.id, { revision, assignee: boss.userId, due: at(24 * 10), ...(i === 0 ? first : {}) });
+        expect(res.statusCode, res.body).toBe(200);
+        revision = json<Run>(res).revision;
+      }
+      return { run, revision };
+    }
+
+    beforeAll(async () => {
+      boss = await accept((await seedOwner(ctx, 'dona-busca@empresa.invalid')).token);
+      const helper = await member('ajuda-busca@empresa.invalid', { processes: 'edit' }, boss);
+      helperId = helper.id;
+      await accept(helper.token);
+      reader = await accept((await member('leitura-busca@empresa.invalid', { processes: 'view' }, boss)).token);
+
+      await seeded('Em dia', {}, 'Condomínio São José');
+      await seeded('Atrasado 50%', { due: at(-1) });
+      await seeded('Prazo próximo', { due: at(23) });
+      await seeded('Bloqueado', { status: 'Bloqueada', reason: 'Aguardando fornecedor' });
+      await seeded('Em validação', { status: 'Em validação' });
+      await seeded('Sem dono', { assignee: null });
+      await seeded('Com ajuda', { assignee: helperId });
+      // Atrasado e sem responsável: conta nos dois filtros.
+      await seeded('Atrasado sem dono', { assignee: null, due: at(-1) });
+      const done = await seeded('Encerrado');
+      let revision = done.revision;
+      for (const step of done.run.steps) {
+        expect((await upload(boss, done.run.id, step.id, SAMPLE_FILES.pdf)).statusCode).toBe(201);
+        const res = await patchStep(boss, done.run, step.id, { revision, status: 'Concluída' });
+        expect(res.statusCode, res.body).toBe(200);
+        revision = json<Run>(res).revision;
+      }
+      await create(boss, 'P01', 'Admissão São José');
+    });
+
+    it('`q`: parte do título, da referência ou do modelo, sem acentos nem maiúsculas, com curingas literais', async () => {
+      expect(await titles(boss, { q: 'SAO JOSE' })).toEqual(['Admissão São José', 'Em dia']);
+      expect(await titles(boss, { q: '50%' })).toEqual(['Atrasado 50%']);
+      expect(await titles(boss, { q: 'encerr' })).toEqual(['Encerrado']);
+      const model = (await ok<RunList>(boss, 'GET', '/api/processes?q=encerr')).items[0]!.templateName;
+      expect(await titles(boss, { q: model })).toHaveLength(9);
+      expect(await titles(boss, { q: '   ' })).toHaveLength(10);
+      expect(await titles(boss, { q: 'inexistente' })).toEqual([]);
+    });
+
+    it('`situation`: as mesmas regras da tela, sobre todos os processos', async () => {
+      expect(await titles(boss, { situation: 'late' })).toEqual(['Atrasado 50%', 'Atrasado sem dono']);
+      expect(await titles(boss, { situation: 'attention' })).toEqual(['Admissão São José', 'Bloqueado', 'Em validação', 'Prazo próximo', 'Sem dono']);
+      expect(await titles(boss, { situation: 'on_track' })).toEqual(['Com ajuda', 'Em dia']);
+      expect(await titles(boss, { situation: 'completed' })).toEqual(['Encerrado']);
+      expect(await titles(boss, { situation: 'unassigned' })).toEqual(['Admissão São José', 'Atrasado sem dono', 'Sem dono']);
+    });
+
+    it('combina busca, situação, setor e cursor', async () => {
+      expect(await titles(boss, { q: 'atrasado', situation: 'unassigned' })).toEqual(['Atrasado sem dono']);
+      expect(await titles(boss, { q: 'sao jose', sector: 'DP e RH' })).toEqual(['Admissão São José']);
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const page: RunList = await ok<RunList>(boss, 'GET', `/api/processes?situation=attention&limit=2${cursor ? `&cursor=${cursor}` : ''}`);
+        seen.push(...page.items.map((r) => r.title));
+        cursor = page.nextCursor;
+      } while (cursor);
+      expect(seen.sort()).toEqual(['Admissão São José', 'Bloqueado', 'Em validação', 'Prazo próximo', 'Sem dono']);
+    });
+
+    it('RN-47: a busca e a situação não revelam processo de DP; outra organização não acha nada', async () => {
+      expect(await titles(reader, { q: 'sao jose' })).toEqual(['Em dia']);
+      expect(await titles(reader, { q: 'admissao' })).toEqual([]);
+      expect(await titles(reader, { situation: 'unassigned' })).toEqual(['Atrasado sem dono', 'Sem dono']);
+      expect(await titles(otherOwner, { q: 'sao jose' })).toEqual([]);
+      expect(await titles(otherOwner, { q: 'Encerrado', situation: 'completed' })).toEqual([]);
+    });
+
+    it('RN-48: responsável suspenso deixa o processo sem responsável e em atenção', async () => {
+      const [row] = await ctx.db.db.select({ revision: users.revision }).from(users).where(eq(users.id, helperId));
+      expect((await send(boss, 'PATCH', `/api/admin/users/${helperId}`, { revision: row?.revision, status: 'suspended' })).statusCode).toBe(200);
+      expect(await titles(boss, { q: 'com ajuda', situation: 'unassigned' })).toEqual(['Com ajuda']);
+      expect(await titles(boss, { q: 'com ajuda', situation: 'attention' })).toEqual(['Com ajuda']);
+      expect(await titles(boss, { situation: 'on_track' })).toEqual(['Em dia']);
+    });
+
+    it('400: busca acima de 120 caracteres ou situação desconhecida', async () => {
+      expect((await send(boss, 'GET', `/api/processes?q=${'x'.repeat(121)}`)).statusCode).toBe(400);
+      expect((await send(boss, 'GET', '/api/processes?situation=qualquer')).statusCode).toBe(400);
     });
   });
 

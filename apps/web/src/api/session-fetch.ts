@@ -18,6 +18,13 @@ export const REQUEST_ID_HEADER = 'X-Request-Id';
 export const CSRF_HEADER = 'X-CSRF-Token';
 export const REFRESH_PATH = '/api/auth/refresh';
 
+/**
+ * Depois de um `409 refresh_race`, quanto esperar pelos cookies novos da outra aba antes de repetir a chamada, e de
+ * quanto em quanto tempo olhar o cookie CSRF.
+ */
+export const RACE_WAIT_MS = 2_000;
+const RACE_POLL_MS = 25;
+
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
@@ -45,8 +52,12 @@ export interface SessionFetchDeps {
   events: EventTarget;
 }
 
+/** Leva a requisição até a API no lugar do `fetch`: o envio com progresso (`xhr-upload.ts`). */
+export type Transport = (outgoing: { method: string; url: string; headers: Headers; body: Blob; signal: AbortSignal }) => Promise<Response>;
+
 export interface SessionFetch {
-  (request: Request): Promise<Response>;
+  /** `transport` troca só o envio desta chamada (e da repetição dela); a renovação da sessão usa sempre o `fetch`. */
+  (request: Request, transport?: Transport): Promise<Response>;
   /** Guarda o `csrfToken` em memória (o login e a renovação já fazem isso sozinhos). `null` limpa. */
   setCsrfToken(token: string | null): void;
 }
@@ -67,19 +78,26 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
   }
 
   /** Envia uma requisição com os cabeçalhos da sessão. Falha de rede vira `ApiError` `NETWORK_ERROR`. */
-  async function send(request: Request): Promise<Response> {
+  async function send(request: Request, transport?: Transport): Promise<Response> {
     const requestId = deps.newRequestId();
-    const headers = new Headers(request.headers);
-    headers.set(REQUEST_ID_HEADER, requestId);
-    if (!SAFE_METHODS.has(request.method)) {
-      const token = csrfToken();
+    const { method, url, signal } = request;
+    const sessionHeaders = () => {
+      const headers = new Headers(request.headers);
+      headers.set(REQUEST_ID_HEADER, requestId);
+      const token = SAFE_METHODS.has(method) ? null : csrfToken();
       if (token) headers.set(CSRF_HEADER, token);
-    }
-    const prepared = new Request(request, { headers, credentials: 'include', cache: 'no-store' });
+      return headers;
+    };
 
     let response: Response;
     try {
-      response = await deps.fetch(prepared);
+      if (transport) {
+        // O corpo vem antes do token: outra aba pode renovar a sessão durante a leitura, e o cookie já seria outro.
+        const body = await request.blob();
+        response = await transport({ method, url, headers: sessionHeaders(), body, signal });
+      } else {
+        response = await deps.fetch(new Request(request, { headers: sessionHeaders(), credentials: 'include', cache: 'no-store' }));
+      }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') throw error;
       throw networkError(requestId);
@@ -100,10 +118,23 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
     if (typeof token === 'string') csrfInMemory = token;
   }
 
+  /**
+   * O 409 pode chegar antes da resposta que traz os cookies novos à outra aba: repetir na hora levaria um 401. O access é
+   * HttpOnly, mas chega na mesma resposta que o cookie CSRF, e este dá para ler. No limite, segue e repete assim mesmo.
+   */
+  async function waitForOtherTabCookies(sentWith: string) {
+    // Prazo pelo relógio, não por voltas: o navegador atrasa os timers de uma aba oculta.
+    const deadline = performance.now() + RACE_WAIT_MS;
+    while (performance.now() < deadline && deps.readCsrfCookie() === sentWith) {
+      await new Promise((resolve) => setTimeout(resolve, RACE_POLL_MS));
+    }
+  }
+
   async function refresh(): Promise<RenewResult> {
     // Sem cookie CSRF não há sessão para renovar: ele dura o mesmo que o cookie de refresh e some no logout (também no
     // de outra aba). Só o cookie conta: a API exige o header igual ao cookie, e o token em memória não renova nada.
-    if (!deps.readCsrfCookie()) {
+    const csrfCookie = deps.readCsrfCookie();
+    if (!csrfCookie) {
       endSession('UNAUTHENTICATED');
       return { ok: false, failure: null };
     }
@@ -114,8 +145,14 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
       return { ok: true };
     }
     const error = await peekErrorEnvelope(response);
-    // Outra aba renovou primeiro (janela de 10 s, ADR-004): os cookies novos já valem, basta repetir.
+    // Outra aba renovou primeiro (janela de 10 s, ADR-004): repete quando os cookies novos chegarem a este navegador.
     if (response.status === 409 && (error?.details as { reason?: unknown } | undefined)?.reason === 'refresh_race') {
+      await waitForOtherTabCookies(csrfCookie);
+      // A outra aba saiu enquanto esta esperava: não há mais sessão.
+      if (!deps.readCsrfCookie()) {
+        endSession('UNAUTHENTICATED');
+        return { ok: false, failure: null };
+      }
       generation += 1;
       return { ok: true };
     }
@@ -140,7 +177,7 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
     return renewing;
   }
 
-  const sessionFetch = async (request: Request): Promise<Response> => {
+  const sessionFetch = async (request: Request, transport?: Transport): Promise<Response> => {
     const url = new URL(request.url);
     // CSRF e cookies só vão para a API (a mesma origem do app). O `openapi-fetch` aceita `baseUrl` por chamada.
     if (deps.baseUrl && url.origin !== new URL(deps.baseUrl).origin) throw new TypeError(`Requisição fora da origem da API: ${url.origin}`);
@@ -155,7 +192,7 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
     // A cópia sai antes do envio: o corpo de uma requisição só pode ser lido uma vez.
     const retry = request.clone();
     const sentAt = generation;
-    const response = await send(request);
+    const response = await send(request, transport);
     if (response.status !== 401) return response;
 
     const error = await peekErrorEnvelope(response);
@@ -173,7 +210,7 @@ export function createSessionFetch(deps: SessionFetchDeps): SessionFetch {
       if (!result.ok) return result.failure ? result.failure.clone() : response;
     }
     // Uma única repetição. Suspenso entre a renovação e a repetição: a sessão acaba aqui, não na próxima chamada.
-    return endIfRevoked(await send(retry));
+    return endIfRevoked(await send(retry, transport));
   };
 
   return Object.assign(sessionFetch, {

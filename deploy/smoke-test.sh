@@ -68,6 +68,7 @@ check "GET /questionarios/index.html sem sessão" "302" "$(req "$base/questionar
 check "  redireciona ao login com next" "/login\?next=%2Fquestionarios%2Findex\.html%3Fvaga%3Dmanutencao" "$(header location)"
 
 # Nunca servir /data/uploads: caminhos "óbvios" e uma chave real, fora de /api → 404 do front, nunca o arquivo.
+# shellcheck disable=SC2016 # as variáveis são do contêiner: quem as expande é o sh de lá
 key="$(compose exec -T postgres sh -c 'psql -X -tA --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" -c "select object_key from process_files limit 1"' 2>/dev/null | tr -d '\r' || true)"
 key="${key:-processes/00000000-0000-4000-8000-000000000000/00000000-0000-4000-8000-000000000000/00000000-0000-4000-8000-000000000000}"
 for path in "/uploads/$key" "/data/uploads/$key" "/$key" "/data/uploads/" "/uploads/"; do

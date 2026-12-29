@@ -5,6 +5,7 @@ Meta do RNF-07: **p95 < 300 ms nas leituras paginadas** e **< 800 ms nas escrita
 | Data | Ambiente | Resultado | Relatório |
 |---|---|---|---|
 | 2026-12-11 | Ensaio local (Docker Desktop, máquina de desenvolvimento), dados fictícios | Leituras e login dentro da meta; **relatório sem cache de cliente com 5 anos de histórico: p95 4,4 s** | [2026-12-11-ensaio-local.md](2026-12-11-ensaio-local.md) |
+| 2026-12-15 | API local (`tsx`) e PostgreSQL descartável, mesma massa fictícia | Relatório sem cache do cliente antigo: p50 de 2,1 s para **0,33 s**, p95 de 2,2 s para 0,48 s, com o mesmo resultado (decisão D2) | [2026-12-15-relatorio-historico.md](2026-12-15-relatorio-historico.md) |
 
 ## Como rodar
 

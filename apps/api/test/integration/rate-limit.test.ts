@@ -1,4 +1,7 @@
+import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { RedisCache } from '../../src/infra/cache/cache.js';
+import { createRedis } from '../../src/infra/cache/redis.js';
 import { createTestContext, json, ORIGIN, seedOwner, seedServiceAccount, storeCookies, type CookieJar, type TestContext } from './helpers.js';
 
 /**
@@ -59,6 +62,55 @@ describe('limite global por IP, antes do guard (RNF-04)', () => {
       expect(res.statusCode).toBe(401);
     }
     expect((await get('/api/customers', '10.30.0.5')).statusCode).toBe(401);
+  });
+});
+
+describe('IP do cliente atrás do proxy (TRUST_PROXY)', () => {
+  let ctx: TestContext;
+  beforeAll(async () => {
+    ctx = await createTestContext({ env: { RATE_LIMIT_MAX_PER_MINUTE: '10', TRUST_PROXY: '10.40.0.1' } });
+  });
+  afterAll(async () => ctx.close());
+  const get = (remoteAddress: string, forwarded: string) => ctx.app.inject({ method: 'GET', url: '/api/customers', remoteAddress, headers: { 'x-forwarded-for': forwarded } });
+
+  it('só o proxy define o IP: X-Forwarded-For de outra origem não renova a cota', async () => {
+    for (let i = 0; i < 10; i++) expect((await get('10.40.0.9', `203.0.113.${i}`)).statusCode).toBe(401);
+    expect((await get('10.40.0.9', '203.0.113.99')).statusCode).toBe(429);
+  });
+
+  it('pelo proxy, cada cliente tem a própria cota, e o IP que ele forja antes do proxy não conta', async () => {
+    for (let i = 0; i < 10; i++) expect((await get('10.40.0.1', `198.51.100.${i}, 10.50.0.1`)).statusCode).toBe(401);
+    expect((await get('10.40.0.1', '198.51.100.99, 10.50.0.1')).statusCode).toBe(429);
+    expect((await get('10.40.0.1', '10.50.0.2')).statusCode).toBe(401);
+  });
+});
+
+describe('Redis fora do ar ou travado (ADR-009)', () => {
+  const log = { warn: () => {} };
+
+  it.each(['fora do ar', 'travado'])('%s: a requisição segue, sem esperar', async (how) => {
+    // Travado: aceita a conexão e nunca responde. Fora do ar: a porta já foi fechada.
+    const sockets = new Set<Socket>();
+    const server = createServer((socket) => void sockets.add(socket.on('error', () => {})));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    if (how === 'fora do ar') await new Promise((resolve) => server.close(resolve));
+    const redis = createRedis(`redis://127.0.0.1:${port}`, log);
+    const ctx = await createTestContext({ redis });
+    try {
+      const cache = new RedisCache(redis, log);
+      const started = performance.now();
+      expect((await ctx.app.inject({ method: 'GET', url: '/api/customers' })).statusCode).toBe(401);
+      expect(await cache.get('qualquer')).toBeUndefined();
+      await cache.set('qualquer', 1, 60);
+      // Antes, cada comando esperava a reconexão: de 27 s a mais de um minuto por requisição.
+      expect(performance.now() - started).toBeLessThan(5_000);
+    } finally {
+      redis.disconnect();
+      for (const socket of sockets) socket.destroy();
+      server.close();
+      await ctx.close();
+    }
   });
 });
 

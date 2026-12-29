@@ -8,7 +8,7 @@ type ErrorBody = { error: { code: string; message: string; details: { fields?: {
 type ReviewBody = { operationId: string; revision: number; review: Record<string, unknown>; updatedAt: string };
 type NotesBody = { customerId: string; startDate: string; endDate: string; revision: number; notes: Record<string, string> };
 type ReportBody = {
-  customer: { id: string; name: string };
+  customer: { id: string; name: string; address: string | null; city: string | null };
   months: string[];
   coverage: { tasks: { available: boolean; status: string }; tickets: { available: boolean; status: string; missingMonths: string[] }; months: unknown[] };
   notes: NotesBody | null;
@@ -105,7 +105,7 @@ describe('relatórios (integração)', () => {
     owner = await accept((await seedOwner(ctx)).token);
     otherOwner = await accept((await seedOwner(ctx, 'dona-b@empresa.invalid')).token);
     await ok(owner, 'PUT', '/api/integrations/auvo/credentials', FAKE_CREDENTIALS);
-    await ok(owner, 'POST', '/api/customers/import', { source: 'auvo', customers: [{ sourceId: '10', name: 'Condomínio Fictício' }] });
+    await ok(owner, 'POST', '/api/customers/import', { source: 'auvo', customers: [{ sourceId: '10', name: 'Condomínio Fictício', address: 'Rua Fictícia, 100', city: 'Recife' }] });
     await ok(otherOwner, 'POST', '/api/customers/import', { source: 'auvo', customers: [{ sourceId: '20', name: 'Cliente da B' }] });
     customerA = await customerId(owner.organizationId, '10');
     customerB = await customerId(otherOwner.organizationId, '20');
@@ -209,7 +209,7 @@ describe('relatórios (integração)', () => {
   describe('GET /api/reports/{customerId} (RF-40, RN-25)', () => {
     it('atendimentos do período, cobertura por competência e revisão salva entram sem esperar o cache', async () => {
       const first = await getReport(owner, customerA);
-      expect(first.customer).toMatchObject({ id: customerA, name: 'Condomínio Fictício' });
+      expect(first.customer).toMatchObject({ id: customerA, name: 'Condomínio Fictício', address: 'Rua Fictícia, 100', city: 'Recife' });
       expect(first.analysis.visits.all).toEqual([op501, op502]);
       expect(first.analysis.totals).toMatchObject({ count: 2, overdue: 1 });
       expect(first.coverage.tasks).toMatchObject({ available: true, status: 'succeeded' });

@@ -69,6 +69,8 @@ describe('instância do navegador', () => {
     await expect(client.request('GET', '/api/customers')).rejects.toMatchObject({ code: 'SESSION_REVOKED' });
     await expect(client.request('GET', '/api/customers')).rejects.toMatchObject({ status: 401 });
 
+    // A navegação sai depois do redesenho das telas.
+    await new Promise((resolve) => setTimeout(resolve));
     expect(replace.mock.calls).toEqual([['/login?next=%2F%23%2Fcustomers']]);
   });
 });

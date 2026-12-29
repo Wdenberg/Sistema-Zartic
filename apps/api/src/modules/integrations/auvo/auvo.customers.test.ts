@@ -22,9 +22,9 @@ describe('normalizeAuvoCustomer', () => {
     expect(importCustomerItemSchema.parse(item)).toEqual(item);
   });
 
-  it('usa `name` quando existe; campos vazios ficam de fora; `active: false` é preservado', () => {
+  it('usa `name` quando existe; campos vazios ficam de fora; `active: false` é preservado; sem `externalId`, `attributes` vai vazio (D9)', () => {
     const item = normalizeAuvoCustomer({ id: '7', name: '  Nome Principal ', description: 'Descrição', active: false, cpfCnpj: '', email: [], city: null, externalId: '' });
-    expect(item).toEqual({ sourceId: '7', name: 'Nome Principal', active: false });
+    expect(item).toEqual({ sourceId: '7', name: 'Nome Principal', active: false, attributes: {} });
   });
 
   it('corta no limite do cadastro para que a importação aceite o item', () => {

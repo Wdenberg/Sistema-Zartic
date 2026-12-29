@@ -11,6 +11,11 @@ export interface AuvoGateway {
   listCustomers(organizationId: string, credentials: AuvoCredentials): Promise<unknown[]>;
   /** RF-31: tarefas finalizadas ou chamados da competência `YYYY-MM`, crus (até 40 páginas). */
   listOperations(organizationId: string, credentials: AuvoCredentials, resource: 'tasks' | 'tickets', period: string): Promise<unknown[]>;
+  /**
+   * D3: as primeiras `maxPages` páginas de chamados da competência, crus, com interações, mudanças de situação e
+   * campos personalizados. Para no limite, sem erro.
+   */
+  sampleTickets(organizationId: string, credentials: AuvoCredentials, period: string, maxPages: number): Promise<unknown[]>;
   /** RF-33: ficha de uma OS (`GET /v2/tasks/{id}`), o objeto `result` cru. */
   getTask(organizationId: string, credentials: AuvoCredentials, taskId: string): Promise<Record<string, unknown>>;
   /** Esquece o JWT da organização (credenciais trocadas). */
@@ -39,6 +44,8 @@ export function createAuvoGateway(options: AuvoGatewayOptions): AuvoGateway {
     listCustomers: (organizationId, credentials) => new AuvoClient(organizationId, credentials, { ...options, tokenCache }).pages('customers'),
     listOperations: (organizationId, credentials, resource, period) =>
       new AuvoClient(organizationId, credentials, { ...options, tokenCache }).pages(resource, { month: period }),
+    sampleTickets: (organizationId, credentials, period, maxPages) =>
+      new AuvoClient(organizationId, credentials, { ...options, tokenCache }).pages('tickets', { month: period, maxPages, sample: true, ticketDetails: true }),
     async getTask(organizationId, credentials, taskId) {
       const client = new AuvoClient(organizationId, credentials, { ...options, tokenCache });
       const response = await client.get(new URL(`${AUVO_BASE_URL}/tasks/${encodeURIComponent(taskId)}`));

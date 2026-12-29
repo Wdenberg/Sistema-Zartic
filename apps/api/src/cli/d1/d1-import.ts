@@ -14,6 +14,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { Database, Tx } from '../../infra/db/client.js';
 import {
+  articles,
+  categories,
   auditLog,
   connectionSecrets,
   customers,
@@ -32,6 +34,8 @@ import {
 } from '../../infra/db/schema/index.js';
 import { unseal } from '../../infra/crypto/vault.js';
 import { fullPermissions } from '../../modules/access/permissions.js';
+import { initialArticles } from '../../modules/articles/articles.content.js';
+import { initialCategories } from '../../modules/catalog/catalog.content.js';
 import { auditService, type AuditActor } from '../../modules/audit/audit.service.js';
 import { invitationUrl, newInvitation } from '../../modules/users/users.invitations.js';
 import { Errors } from '../../shared/errors.js';
@@ -244,6 +248,10 @@ export async function importD1(db: Database, opts: ImportD1Options): Promise<Imp
     const organizationCreated = !existingOrg;
     if (organizationCreated) {
       await tx.insert(organizations).values({ id: organizationId, name: orgName, createdAt: owner.createdAt, updatedAt: owner.createdAt });
+      // RN-83: organização nova começa com os artigos do content/articles.json.
+      await tx.insert(articles).values(initialArticles(organizationId, owner.createdAt).map(({ at, ...row }) => ({ ...row, createdAt: at, updatedAt: at })));
+      // RF-102: e com as categorias iniciais do catálogo.
+      await tx.insert(categories).values(initialCategories(organizationId, owner.createdAt).map(({ at, ...row }) => ({ ...row, createdAt: at, updatedAt: at })));
     }
 
     const mapRows = await tx
@@ -414,6 +422,7 @@ export async function importD1(db: Database, opts: ImportD1Options): Promise<Imp
           sourceId: o.sourceId,
           sourcePeriod: o.sourcePeriod,
           status: o.status,
+          owner: o.owner,
           scheduledAt: o.scheduledAt,
           closedAt: o.closedAt,
           payload: o.payload,
@@ -424,7 +433,7 @@ export async function importD1(db: Database, opts: ImportD1Options): Promise<Imp
       };
     });
     const operationIds = new Map(opRows.map((o) => [o.legacyKey, o.row.id]));
-    const opFields = ['kind', 'source', 'sourceId', 'sourcePeriod', 'customerId', 'status', 'scheduledAt', 'closedAt', 'payload', 'technicalDetail', 'createdAt', 'updatedAt'];
+    const opFields = ['kind', 'source', 'sourceId', 'sourcePeriod', 'customerId', 'status', 'owner', 'scheduledAt', 'closedAt', 'payload', 'technicalDetail', 'createdAt', 'updatedAt'];
     insertedByTable.set(
       'operations',
       await insertReturning(

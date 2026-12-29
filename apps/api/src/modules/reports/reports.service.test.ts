@@ -65,7 +65,7 @@ describe('ReportsService', () => {
     clock = fakeClock(new Date('2026-10-26T17:00:00Z'));
     warnings = [];
     service = new ReportsService(uow, cache, { warn: (_obj, msg) => warnings.push(msg) }, clock, SP);
-    uow.addCustomer(ORG_A, CUSTOMER, 'Condomínio Fictício');
+    uow.addCustomer(ORG_A, CUSTOMER, 'Condomínio Fictício', '101', 'Recife');
     uow.addCustomer(ORG_B, CUSTOMER_B, 'Cliente da B');
     const task = (n: number, scheduledAt: string | null, extra: Record<string, unknown> = {}) =>
       uow.addOperation({
@@ -91,7 +91,7 @@ describe('ReportsService', () => {
     it('atendimentos do período com revisão, cobertura por competência (RN-25) e análise', async () => {
       uow.setReview(ORG_A, OP(1), review().review);
       const report = await service.get(principal(), CUSTOMER, OCTOBER);
-      expect(report.customer).toEqual({ id: CUSTOMER, name: 'Condomínio Fictício', source: 'auvo', sourceId: '101' });
+      expect(report.customer).toEqual({ id: CUSTOMER, name: 'Condomínio Fictício', source: 'auvo', sourceId: '101', address: null, city: 'Recife' });
       expect(report.months).toEqual(['2026-10']);
       expect(report.generatedAt).toBe('2026-10-26T17:00:00.000Z');
       expect(report.coverage.tasks).toMatchObject({ available: true, count: 4 });
@@ -121,7 +121,7 @@ describe('ReportsService', () => {
       expect(warnings).toEqual(['report_review_unreadable']);
     });
 
-    it('cache: segunda leitura não consulta o banco; revisão, notas e sync da competência invalidam', async () => {
+    it('cache: segunda leitura não consulta o banco; revisão, notas e dados da organização invalidam', async () => {
       await service.get(principal(), CUSTOMER, OCTOBER);
       await service.get(principal(), CUSTOMER, OCTOBER);
       expect(uow.reports.calls.listOperations).toBe(1);
@@ -135,14 +135,77 @@ describe('ReportsService', () => {
       expect((await service.get(principal(), CUSTOMER, OCTOBER)).notes?.notes.conclusion).toBe('Conclusão fictícia');
       expect(uow.reports.calls.listOperations).toBe(3);
 
-      // B05: a sync troca a versão da competência.
-      await cache.set(CacheKeys.reportPeriodVersion(ORG_A, '2026-10'), 'nova-versao', 60);
+      // D2: sync (de qualquer competência, inclusive anterior ao período), ficha e importação trocam a versão dos dados.
+      await cache.set(CacheKeys.reportDataVersion(ORG_A), 'nova-versao', 60);
       await service.get(principal(), CUSTOMER, OCTOBER);
       expect(uow.reports.calls.listOperations).toBe(4);
-      // Sync de outra competência não invalida este período.
-      await cache.set(CacheKeys.reportPeriodVersion(ORG_A, '2026-11'), 'outra', 60);
+      // A versão de outra organização não invalida.
+      await cache.set(CacheKeys.reportDataVersion(ORG_B), 'outra', 60);
       await service.get(principal(), CUSTOMER, OCTOBER);
       expect(uow.reports.calls.listOperations).toBe(4);
+    });
+
+    describe('cache: TTL pelo que muda com o tempo (D2)', () => {
+      let timed: ReportsService;
+      beforeEach(() => {
+        timed = new ReportsService(uow, new MemoryCache(() => clock().getTime()), { warn: () => undefined }, clock, SP);
+      });
+      const reads = () => uow.reports.calls.listOperations;
+
+      it('período em curso: 10 min', async () => {
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        clock.advanceSeconds(10 * 60 - 1);
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(1);
+        clock.advanceSeconds(1);
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(2);
+      });
+
+      it('período encerrado: 24 h', async () => {
+        clock.set('2026-11-05T15:00:00Z');
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        clock.advanceSeconds(24 * 3600 - 1);
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(1);
+        clock.advanceSeconds(1);
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(2);
+      });
+
+      it('período encerrado com ação aberta: até o prazo dela, quando passa a vencida', async () => {
+        uow.setReview(
+          ORG_A,
+          OP(2),
+          review({ action: { description: 'Trocar o leitor', owner: 'Equipe fictícia', dueAt: '2026-11-05T15:00:00-03:00', status: 'open' } }).review,
+        );
+        clock.set('2026-11-05T15:00:00Z');
+        const before = await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(before.analysis.actions).toMatchObject([{ operationId: OP(2), overdue: false }]);
+        clock.advanceSeconds(3 * 3600 - 1);
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(1);
+        // No prazo, a ação ainda não venceu (`dueAt < agora`); 1 s depois, sim.
+        clock.advanceSeconds(2);
+        const after = await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(2);
+        expect(after.analysis.actions).toMatchObject([{ operationId: OP(2), overdue: true }]);
+      });
+
+      it('ação já vencida ou concluída não encurta o período encerrado', async () => {
+        const action = (dueAt: string, status: string) => review({ action: { description: 'Ação fictícia', owner: 'Equipe fictícia', dueAt, status } }).review;
+        uow.setReview(ORG_A, OP(1), action('2026-11-01T09:00:00-03:00', 'open'));
+        uow.setReview(ORG_A, OP(2), action('2026-11-05T13:00:00-03:00', 'done'));
+        clock.set('2026-11-05T15:00:00Z');
+        const report = await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(report.analysis.actions).toMatchObject([
+          { operationId: OP(1), overdue: true },
+          { operationId: OP(2), overdue: false, status: 'done' },
+        ]);
+        clock.advanceSeconds(24 * 3600 - 1);
+        await timed.get(principal(), CUSTOMER, OCTOBER);
+        expect(reads()).toBe(1);
+      });
     });
 
     it('cache não vaza entre organizações', async () => {
@@ -238,6 +301,50 @@ describe('ReportsService', () => {
       expect(row).toContain('"2026-10-03 09:00";"2026-10-03 10:00";"2026-10-03 10:00";"2026-10-03 11:30";"Sim"');
       expect(lines.at(-2)).toBe('"CONCLUSAO TECNICA";"Tudo conferido"');
       expect(content).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}/);
+    });
+
+    it('RN-70: texto da ficha sem conferência sai como "A conferir na ficha"; conferido, sai o da revisão', async () => {
+      const answers = [
+        ['Local específico', 'Apto 101 da Moradora Fictícia'],
+        ['Equipamento atendido', 'Interfone da Moradora Fictícia'],
+        ['Diagnóstico', 'Moradora Fictícia relatou ruído'],
+        ['Serviço executado', 'Ajuste pedido pela Moradora Fictícia'],
+        ['Testes realizados', 'Chamada com a Moradora Fictícia'],
+      ].map(([question, answer]) => ({ question, answer }));
+      const detail = (report: string, extra: { question: string; answer: string }[] = []) => ({
+        collectedAt: '2026-10-20T12:00:00.000Z',
+        report,
+        answers: [...answers, ...extra],
+        times: [],
+      });
+      const add = (n: number, day: string, technicalDetail: unknown) =>
+        uow.addOperation({
+          id: OP(n),
+          organizationId: ORG_A,
+          customerId: CUSTOMER,
+          sourceId: String(9000 + n),
+          scheduledAt: new Date(`2026-10-${day}T12:00:00Z`),
+          payload: { title: `Interfone ${n}`, owner: 'Técnico Fictício', finished: true },
+          technicalDetail,
+        });
+      add(20, '12', detail('Aguardando a Moradora Fictícia liberar o acesso.')); // pendência tirada do relato livre
+      add(21, '13', detail('', [{ question: 'Pendência', answer: 'Trocar a peça com a Moradora Fictícia' }])); // e do questionário
+
+      // Na tela, o texto continua: é com ele que a ficha é conferida.
+      expect(JSON.stringify((await service.get(principal(), CUSTOMER, OCTOBER)).analysis)).toContain('Moradora Fictícia');
+
+      const before = (await service.exportCsv(principal(), CUSTOMER, OCTOBER)).content;
+      expect(before).not.toContain('Moradora');
+      const row = before.split('\r\n').find((l) => l.startsWith('"9020";'));
+      expect(row).toContain('"A conferir na ficha";"A conferir na ficha";"Interfone 20";"A conferir na ficha";"A conferir na ficha";"A conferir na ficha"');
+      expect(before.match(/"Plano sugerido\. Evidência: A conferir na ficha · [^"]+"/g)?.length).toBeGreaterThanOrEqual(2);
+      // Campo que a ficha não traz continua como estava.
+      expect(before.split('\r\n').find((l) => l.startsWith('"9001";'))).not.toContain('A conferir na ficha');
+
+      await service.saveReview(principal(), OP(20), review({ occurrences: [{ system: 'Interfonia', location: 'Bloco A', diagnosis: 'Ruído na linha', result: 'normalized' }] }));
+      const after = (await service.exportCsv(principal(), CUSTOMER, OCTOBER)).content;
+      expect(after).not.toContain('Moradora');
+      expect(after.split('\r\n').find((l) => l.startsWith('"9020";'))).toMatch(/"Bloco A".*"Ruído na linha"/);
     });
   });
 });

@@ -21,6 +21,32 @@ export const redactPaths: string[] = [
   ...SENSITIVE_KEYS.map((k) => `*.*.${k}`),
 ];
 
+/** O que o serializador lê da requisição do Fastify (`FastifyRequest`). */
+interface LoggedRequest {
+  method: string;
+  url: string;
+  host?: string;
+  ip?: string;
+  headers?: Record<string, string | string[] | undefined>;
+  socket?: { remotePort?: number } | null;
+}
+
+/**
+ * Requisição no log: os campos do serializador padrão do Fastify, com a URL **sem a query string**. A query pode
+ * trazer busca com dado pessoal (`?q=` de clientes e atendimentos, D10) e nunca vai para o log (AGENTS §2.1).
+ */
+export function serializeRequest(req: LoggedRequest) {
+  const query = req.url.indexOf('?');
+  return {
+    method: req.method,
+    url: query === -1 ? req.url : req.url.slice(0, query),
+    version: req.headers?.['accept-version'],
+    host: req.host,
+    remoteAddress: req.ip,
+    remotePort: req.socket?.remotePort,
+  };
+}
+
 /** `pino-pretty` é dependência de desenvolvimento: na imagem de produção ele não existe. */
 function prettyAvailable(): boolean {
   try {
@@ -40,6 +66,7 @@ export function loggerOptions(env: Pick<Env, 'LOG_LEVEL' | 'NODE_ENV'>, opts: { 
   return {
     level: env.LOG_LEVEL,
     redact: { paths: redactPaths, censor: '[redacted]' },
+    serializers: { req: serializeRequest },
     base: { service: 'zartic360-api' },
     timestamp: () => `,"time":"${new Date().toISOString()}"`,
     formatters: { level: (label) => ({ level: label }) },

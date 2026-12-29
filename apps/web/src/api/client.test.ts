@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { installLegacyApiBridge, type LegacyApi } from '../legacy/api-bridge.ts';
 import { createApiClient, loginRedirectUrl, redirectToLoginOnce, unwrap } from './client.ts';
 import { ApiError, GENERIC_MESSAGE, toApiError, UNAVAILABLE_MESSAGE, UNEXPECTED_MESSAGE, userMessage } from './errors.ts';
 
@@ -123,7 +122,7 @@ describe('cliente tipado (openapi-fetch)', () => {
   });
 });
 
-describe('request (ponte do legado)', () => {
+describe('request (chamada sem tipos)', () => {
   it('GET devolve o JSON; POST com objeto vai como JSON', async () => {
     const { client, sent } = setup(() => json(200, { items: [] }));
 
@@ -136,7 +135,7 @@ describe('request (ponte do legado)', () => {
     expect(await sent[1]!.text()).toBe('{"customers":[]}');
   });
 
-  it('GET nunca leva corpo, e null é "sem corpo" (o legado passa o corpo "falso" junto com GET)', async () => {
+  it('GET nunca leva corpo, e null é "sem corpo"', async () => {
     const { client, sent } = setup(() => json(200, { ok: true }));
 
     for (const body of [null, 0, '', false]) await expect(client.request('GET', '/api/recruitment/import', body)).resolves.toEqual({ ok: true });
@@ -166,7 +165,7 @@ describe('request (ponte do legado)', () => {
     await expect(client.request('GET', '/api/internal/x')).rejects.toMatchObject({ code: 'UNEXPECTED_RESPONSE', message: UNEXPECTED_MESSAGE });
   });
 
-  it('erro lança ApiError com a mensagem da API, que o legado mostra em error.message', async () => {
+  it('erro lança ApiError com a mensagem da API em error.message', async () => {
     const { client } = setup(() => json(404, envelope('NOT_FOUND', 'Registro não encontrado.')));
 
     const error = await client.request('GET', '/api/internal/data').catch((e: unknown) => e);
@@ -182,36 +181,6 @@ describe('request (ponte do legado)', () => {
       await expect(client.request('GET', path)).rejects.toThrow(TypeError);
     }
     expect(sent).toHaveLength(0);
-  });
-
-  it('a ponte window.ZarticApi delega ao cliente', async () => {
-    const { client, sent } = setup(() => json(200, { ok: true }));
-    const target = {} as Window;
-
-    installLegacyApiBridge(target, client);
-
-    await expect(target.ZarticApi?.request('POST', '/api/recruitment/', { a: 1 })).resolves.toEqual({ ok: true });
-    expect(sent[0]!.headers.get('X-CSRF-Token')).toBe('csrf-cookie');
-    expect(Object.isFrozen(target.ZarticApi)).toBe(true);
-  });
-
-  it('a ponte não pode ser trocada nem apagada depois de instalada', () => {
-    const { client } = setup(() => json(200, { ok: true }));
-    const target = {} as Window;
-    installLegacyApiBridge(target, client);
-    const bridge = target.ZarticApi;
-    const fake: LegacyApi = { request: () => Promise.resolve('falso') };
-
-    expect(() => {
-      // @ts-expect-error -- a propriedade é somente leitura; o teste confere que a atribuição falha em tempo de execução.
-      target.ZarticApi = fake;
-    }).toThrow(TypeError);
-    expect(() => {
-      // @ts-expect-error -- idem, para `delete`.
-      delete target.ZarticApi;
-    }).toThrow(TypeError);
-    expect(() => Object.defineProperty(target, 'ZarticApi', { value: fake })).toThrow(TypeError);
-    expect(target.ZarticApi).toBe(bridge);
   });
 });
 
@@ -230,7 +199,7 @@ describe('redirecionamento ao fim da sessão', () => {
     expect(at('/convite', '', '#token=segredo')).toBeNull();
   });
 
-  it('fragmento que não é rota do legado não entra na URL', () => {
+  it('fragmento que não é endereço antigo não entra na URL', () => {
     expect(at('/customers', '', '#token=segredo')).toBe('/login?next=%2Fcustomers');
     expect(at('/', '', '#token=segredo')).toBe('/login');
   });

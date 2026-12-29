@@ -34,6 +34,27 @@ describe('convertOperations', () => {
     expect(log.discards.map((d) => d.field).sort()).toEqual(['slaDue', 'sourcePeriod', 'sourceStatus']);
   });
 
+  it('responsável na coluna da busca (D10): aparado, até 250; vazio e "Não informado" ficam null', () => {
+    const log = new ConversionLog();
+    const out = convertOperations(
+      [
+        op('auvo:20', { owner: '  José Antônio ', sourcePeriod: '2026-11' }),
+        op('auvo:21', { owner: 'Não informado', sourcePeriod: '2026-11' }),
+        op('auvo:22', { sourcePeriod: '2026-11' }),
+        op('auvo:23', { owner: 'x'.repeat(260), sourcePeriod: '2026-11' }),
+      ],
+      { timeZone: TZ, customerIdOf: () => null },
+      log,
+    );
+    expect(out.map((o) => [o.owner, o.payload.owner])).toEqual([
+      ['José Antônio', 'José Antônio'],
+      [null, 'Não informado'],
+      [null, 'Não informado'],
+      ['x'.repeat(250), 'x'.repeat(260)],
+    ]);
+    expect(log.discards.filter((d) => d.field === 'owner')).toHaveLength(1);
+  });
+
   it('rejeita tipo desconhecido, sem data nem competência, e id repetido', () => {
     const log = new ConversionLog();
     const out = convertOperations(

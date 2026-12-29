@@ -8,7 +8,7 @@ import { AppError } from '../../shared/errors.js';
 import type { Scope } from '../access/permissions.js';
 import type { UserPrincipal } from '../access/principal.js';
 import { loadProcessCatalog } from './process-catalog.js';
-import { MAX_FILE_BYTES } from './process-files.js';
+import { MAX_FILE_BYTES } from '../../shared/files.js';
 import { ASSIGNEES_LIMIT, listProcessesQuerySchema, updateStepBodySchema, type ProcessDetailDto } from './processes.schemas.js';
 import { HISTORY_LIMIT, ProcessMessages, ProcessesService } from './processes.service.js';
 import { StepRuleMessages } from './step.rules.js';
@@ -181,6 +181,15 @@ describe('ProcessesService', () => {
       expect((await service.list(principal(), list({ sector: 'DP e RH' }))).items.map((r) => r.id)).toEqual([dp.id]);
     });
 
+    it('RF-54: repassa a busca e a situação com o relógio do service; busca vazia não filtra; RN-47 continua valendo', async () => {
+      await service.list(principal(['processes:view']), list({ q: '  câmeras ', situation: 'late' }));
+      await service.list(principal(['processes:view']), list({ q: '   ' }));
+      const [searched, blank] = uow.processes.listFilters;
+      expect(searched).toMatchObject({ q: 'câmeras', situation: { is: 'late', now: clock() }, excludeSector: 'DP e RH' });
+      expect(blank?.q).toBeUndefined();
+      expect(blank?.situation).toBeUndefined();
+    });
+
     it('cursor adulterado → 400', async () => {
       for (const cursor of ['nao-e-base64', Buffer.from(JSON.stringify(['2026-12-02', MISSING])).toString('base64url'), Buffer.from(JSON.stringify(['2026-12-02T12:00:00.000000Z', 'x'])).toString('base64url')]) {
         expect((await appErrorOf(service.list(principal(), list({ cursor })))).statusCode).toBe(400);
@@ -193,6 +202,48 @@ describe('ProcessesService', () => {
       expect((await appErrorOf(service.get(principal(), run.id))).statusCode).toBe(500);
       expect(logs).toEqual([expect.objectContaining({ level: 'error', msg: 'process_payload_unreadable' })]);
       expect(JSON.stringify(logs)).not.toContain('quebrado');
+    });
+  });
+
+  describe('resumo (RF-53)', () => {
+    it('conta etapas abertas, sem responsável elegível, atrasadas, concluídas e a pontualidade; soma as horas', async () => {
+      const run = await create(); // P14: 6 etapas, todas em aberto
+      const [s1, s2, s3, s4] = run.steps.map((s) => s.id) as [string, string, string, string];
+      let revision = 1;
+      const step = async (stepId: string, body: Record<string, unknown>) => {
+        revision = (await service.updateStep(principal(), run.id, stepId, patch({ revision, ...body }))).revision;
+      };
+      await step(s1, { assignee: OWNER, due: '2026-12-10T12:00:00Z', hours: 2 }); // em dia
+      await step(s2, { assignee: ANA, due: '2026-12-01T12:00:00Z', hours: 1.5 }); // vencida (o relógio está em 02/12)
+      uow.addFile(ORG_A, run.id, s3);
+      uow.addFile(ORG_A, run.id, s4);
+      await step(s3, { due: '2026-12-05T12:00:00Z' });
+      await step(s3, { status: 'Concluída' }); // concluída antes do prazo original
+      await step(s4, { due: '2026-12-01T12:00:00Z' });
+      await step(s4, { status: 'Concluída' }); // concluída depois do prazo original
+      uow.state.users.find((u) => u.id === ANA)!.status = 'suspended'; // RN-48: deixa de ser responsável elegível
+
+      expect(await service.summary(principal())).toEqual({
+        runs: 1,
+        steps: { open: 4, unassigned: 3, late: 1, completed: 2, completedWithOriginalDue: 2, completedOnTime: 1 },
+        hours: 3.5,
+      });
+    });
+
+    it('RN-47: sem peopleProcesses:view, os processos de DP ficam fora; outra organização não entra', async () => {
+      await create();
+      await create('P01');
+      expect((await service.summary(principal(DP_EDIT))).runs).toBe(2);
+      expect((await service.summary(principal(['processes:view']))).runs).toBe(1);
+      expect(await service.summary(principal(DP_EDIT, ORG_B))).toEqual({
+        runs: 0,
+        steps: { open: 0, unassigned: 0, late: 0, completed: 0, completedWithOriginalDue: 0, completedOnTime: 0 },
+        hours: 0,
+      });
+    });
+
+    it('sem processes:view → 403 (o service confere de novo)', async () => {
+      expect((await appErrorOf(service.summary(principal(['home:view'])))).statusCode).toBe(403);
     });
   });
 

@@ -1,5 +1,5 @@
-import { Readable } from 'node:stream';
 import { z } from 'zod';
+import { UPLOAD_MIMES } from '../../shared/files.js';
 import { cursorSchema, limitSchema } from '../../shared/pagination.js';
 import { processIndicatorSchema, processTemplateSchema, STEP_ID_PATTERN } from './process-catalog.js';
 
@@ -8,7 +8,7 @@ export const STEP_STATUSES = ['Não iniciada', 'Em andamento', 'Bloqueada', 'Em 
 export type StepStatus = (typeof STEP_STATUSES)[number];
 
 /** RN-46: tipos aceitos, detectados por magic bytes. Os mesmos do `ck_process_files__mime`. */
-export const PROCESS_FILE_MIMES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'] as const;
+export const PROCESS_FILE_MIMES = UPLOAD_MIMES;
 export type ProcessFileMime = (typeof PROCESS_FILE_MIMES)[number];
 
 /** Limites da versão Sites. Texto acima do limite é recusado (400), nunca cortado em silêncio. */
@@ -172,6 +172,23 @@ export const processCatalogResponseSchema = z
   .meta({ id: 'ProcessCatalogResponse' });
 export type ProcessCatalogDto = z.infer<typeof processCatalogResponseSchema>;
 
+const count = (description: string) => z.int().min(0).describe(description);
+export const processesSummarySchema = z
+  .object({
+    runs: count('Processos iniciados.'),
+    steps: z.object({
+      open: count('Etapas não concluídas.'),
+      unassigned: count('Etapas não concluídas sem responsável elegível (RN-48: usuário ativo ou o proprietário).'),
+      late: count('Etapas não concluídas com o prazo vencido.'),
+      completed: count('Etapas concluídas.'),
+      completedWithOriginalDue: count('Etapas concluídas que tinham prazo original (RN-43): a base da pontualidade.'),
+      completedOnTime: count('Etapas concluídas até o prazo original.'),
+    }),
+    hours: z.number().min(0).describe('Horas realizadas, somadas em todas as etapas (RN-45).'),
+  })
+  .meta({ id: 'ProcessesSummary' });
+export type ProcessesSummaryDto = z.infer<typeof processesSummarySchema>;
+
 export const assigneeSchema = z
   .object({ id: z.uuid(), name: z.string(), role: z.enum(['owner', 'member']) })
   .meta({ id: 'ProcessAssignee' });
@@ -180,24 +197,20 @@ export type AssigneeDto = z.infer<typeof assigneeSchema>;
 export const ASSIGNEES_LIMIT = 500;
 export const assigneesResponseSchema = z.object({ items: z.array(assigneeSchema).max(ASSIGNEES_LIMIT) }).meta({ id: 'ProcessAssignees' });
 
-/**
- * Download: o corpo é o próprio arquivo (stream), com o `Content-Type` gravado em `process_files.mime`.
- * O Fastify não serializa streams; o schema serve à tipagem da rota e ao OpenAPI. O `content` documenta os tipos
- * só nesta resposta (o `produces` da rota valeria também para os erros, que são JSON).
- */
-const binary = { schema: { type: 'string', format: 'binary' } };
-export const fileContentSchema = z.custom<Readable>((value) => value instanceof Readable).meta({
-  description: 'Conteúdo do arquivo (PDF, PNG, JPEG ou WebP).',
-  content: Object.fromEntries(PROCESS_FILE_MIMES.map((mime) => [mime, binary])),
-});
-
 // ───────────────────────────── entradas ─────────────────────────────
 
 export const processIdParamsSchema = z.object({ id: z.uuid() });
 export const stepParamsSchema = z.object({ id: z.uuid(), stepId: z.string().regex(STEP_ID_PATTERN, 'Etapa inválida.') });
 export const fileIdParamsSchema = z.object({ fileId: z.uuid() });
 
+/** RF-54: situação do processo, com as regras da tela (`status.ts` do front). `unassigned` cruza com as outras. */
+export const PROCESS_SITUATIONS = ['late', 'attention', 'on_track', 'completed', 'unassigned'] as const;
+export type ProcessSituation = (typeof PROCESS_SITUATIONS)[number];
+
 export const listProcessesQuerySchema = z.object({
+  /** Parte do título, da referência ou do nome do modelo, sem diferenciar maiúsculas nem acentos. */
+  q: text(120).optional(),
+  situation: z.enum(PROCESS_SITUATIONS).optional(),
   sector: z.string().trim().min(1).max(60).optional(),
   limit: limitSchema,
   cursor: cursorSchema.optional(),

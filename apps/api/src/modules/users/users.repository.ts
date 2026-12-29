@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Database, DbOrTx } from '../../infra/db/client.js';
 import { userInvitations, users, type UserRole, type UserStatus } from '../../infra/db/schema/index.js';
-import type { PermissionMatrix } from '../access/permissions.js';
+import { withStoredPermissions, type PermissionMatrix } from '../access/permissions.js';
 import { auditService, type AuditActor, type AuditEntry } from '../audit/audit.service.js';
 
 /** Usuário como a administração enxerga: sem hash de senha, contadores de falha ou bloqueio. */
@@ -88,12 +88,13 @@ export class DrizzleUsersRepository implements UsersRepository {
     if (filter.status) conditions.push(eq(users.status, filter.status));
     // Comparação de tupla: usa o índice ix_users__organization_id_name e é estável com nomes repetidos.
     if (filter.after) conditions.push(sql`(${users.name}, ${users.id}) > (${filter.after.name}, ${filter.after.id}::uuid)`);
-    return this.db
+    const rows = await this.db
       .select(columns)
       .from(users)
       .where(and(...conditions))
       .orderBy(asc(users.name), asc(users.id))
       .limit(filter.take);
+    return rows.map(withStoredPermissions);
   }
 
   async findById(organizationId: string, id: string) {
@@ -102,7 +103,7 @@ export class DrizzleUsersRepository implements UsersRepository {
       .from(users)
       .where(and(eq(users.organizationId, organizationId), eq(users.id, id)))
       .limit(1);
-    return row ?? null;
+    return row ? withStoredPermissions(row) : null;
   }
 
   async findByEmail(email: string) {
@@ -145,7 +146,7 @@ export class DrizzleUsersRepository implements UsersRepository {
       })
       .where(and(eq(users.organizationId, organizationId), eq(users.id, id), eq(users.revision, expectedRevision)))
       .returning(columns);
-    return row ?? null;
+    return row ? withStoredPermissions(row) : null;
   }
 
   async revokePendingInvitations(userId: string, at: Date) {

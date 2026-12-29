@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from './errors.ts';
-import { createSessionFetch, newRequestId, readCsrfCookie, SESSION_ENDED, type SessionEndedEvent } from './session-fetch.ts';
+import { createSessionFetch, newRequestId, RACE_WAIT_MS, readCsrfCookie, SESSION_ENDED, type SessionEndedEvent } from './session-fetch.ts';
 
 const BASE = 'http://app.zartic.invalid';
 const REFRESH = '/api/auth/refresh';
@@ -55,7 +55,7 @@ function setup(handler: Handler, opts: { cookie?: string | null } = {}) {
   });
   const call = (path: string, init: RequestInit = {}) => sessionFetch(new Request(`${BASE}${path}`, init));
   const count = (path: string) => sent.filter((s) => s.path === path).length;
-  return { sessionFetch, call, sent, ended, count, setCookie: (value: string | null) => (cookie = value) };
+  return { sessionFetch, call, sent, ended, count, setCookie: (value: string | null) => (cookie = value), cookieIs: (value: string) => cookie === value };
 }
 
 describe('fetch de sessão: renovação', () => {
@@ -146,21 +146,70 @@ describe('fetch de sessão: renovação', () => {
     expect(api.count('/api/slow')).toBe(2);
   });
 
-  it('409 refresh_race no refresh: outra aba renovou, repete a original', async () => {
-    let raced = false;
-    const api = setup((_request, sent) => {
-      if (sent.path === REFRESH) {
-        raced = true;
-        return apiError(409, 'CONFLICT', { reason: 'refresh_race' });
-      }
-      return raced ? json(200, { ok: true }) : apiError(401, 'TOKEN_EXPIRED');
+  describe('409 refresh_race no refresh (outra aba renovou)', () => {
+    /** A chamada só passa com o cookie novo da outra aba, como na API. */
+    function race() {
+      const api = setup((_request, sent) => {
+        if (sent.path === REFRESH) return apiError(409, 'CONFLICT', { reason: 'refresh_race' });
+        return api.cookieIs('csrf-da-outra-aba') ? json(200, { ok: true }) : apiError(401, 'TOKEN_EXPIRED');
+      });
+      return api;
+    }
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
-    const response = await api.call('/api/customers');
+    it('repete a original uma vez, só quando o cookie CSRF novo chega', async () => {
+      const api = race();
+      const call = api.call('/api/customers');
+      await vi.advanceTimersByTimeAsync(500);
+      expect(api.count('/api/customers')).toBe(1);
 
-    expect(response.status).toBe(200);
-    expect(api.count('/api/customers')).toBe(2);
-    expect(api.ended).toEqual([]);
+      api.setCookie('csrf-da-outra-aba');
+      await vi.advanceTimersByTimeAsync(50);
+      expect((await call).status).toBe(200);
+      expect(api.count('/api/customers')).toBe(2);
+      expect(api.count(REFRESH)).toBe(1);
+      expect(api.ended).toEqual([]);
+    });
+
+    it('sem cookie novo até o limite, repete assim mesmo uma vez e devolve a resposta, sem encerrar a sessão', async () => {
+      const api = race();
+      const call = api.call('/api/customers');
+      await vi.advanceTimersByTimeAsync(RACE_WAIT_MS + 50);
+      expect((await call).status).toBe(401);
+      expect(api.count('/api/customers')).toBe(2);
+      expect(api.count(REFRESH)).toBe(1);
+      expect(api.ended).toEqual([]);
+    });
+
+    it('o limite é de tempo: com os timers atrasados (aba oculta), não cresce', async () => {
+      const api = race();
+      const timer = globalThis.setTimeout;
+      const slow = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void) => timer(run, 1_000)) as typeof setTimeout);
+      try {
+        const call = api.call('/api/customers');
+        await vi.advanceTimersByTimeAsync(RACE_WAIT_MS + 1_000);
+        expect(api.count('/api/customers')).toBe(2);
+        expect((await call).status).toBe(401);
+      } finally {
+        slow.mockRestore();
+      }
+    });
+
+    it('o cookie some durante a espera (a outra aba saiu): a sessão acaba, sem repetir', async () => {
+      const api = race();
+      const call = api.call('/api/customers');
+      await vi.advanceTimersByTimeAsync(100);
+      api.setCookie(null);
+      await vi.advanceTimersByTimeAsync(50);
+      expect((await call).status).toBe(401);
+      expect(api.count('/api/customers')).toBe(1);
+      expect(api.ended.map((event) => event.detail.reason)).toEqual(['UNAUTHENTICATED']);
+    });
   });
 
   it('401 UNAUTHENTICATED com cookie CSRF (o cookie do access venceu): renova e repete', async () => {
@@ -432,5 +481,40 @@ describe('cookie CSRF e X-Request-Id', () => {
     const ids = new Set(Array.from({ length: 50 }, newRequestId));
     expect(ids.size).toBe(50);
     for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9._:-]{8,64}$/);
+  });
+});
+
+describe('envio com transporte próprio', () => {
+  const photo = () => new Request(`${BASE}/api/x`, { method: 'POST', body: 'foto' });
+
+  it('o CSRF é o do cookie depois de ler o corpo, mesmo se outra aba renovar durante a leitura', async () => {
+    const { sessionFetch, setCookie } = setup(() => json(500, {}));
+    const request = photo();
+    const reading = deferred<Blob>();
+    vi.spyOn(request, 'blob').mockReturnValue(reading.promise);
+    const transport = vi.fn(async (_: { headers: Headers; body: Blob }) => json(201, {}));
+    const response = sessionFetch(request, transport);
+    await turn();
+    expect(transport).not.toHaveBeenCalled();
+    setCookie('csrf-da-outra-aba');
+    reading.resolve(new Blob(['foto']));
+    expect((await response).status).toBe(201);
+    expect(transport.mock.calls[0]![0].headers.get('x-csrf-token')).toBe('csrf-da-outra-aba');
+  });
+
+  it('401: renova pelo fetch e repete pelo transporte, com o corpo inteiro e o CSRF novo', async () => {
+    const { sessionFetch, sent, setCookie } = setup(() => {
+      setCookie('csrf-novo');
+      return session();
+    });
+    const got: string[] = [];
+    const answers = [apiError(401, 'UNAUTHENTICATED'), json(201, {})];
+    const response = await sessionFetch(photo(), async ({ headers, body }) => {
+      got.push(`${headers.get('x-csrf-token')} ${await body.text()}`);
+      return answers.shift()!;
+    });
+    expect(response.status).toBe(201);
+    expect(got).toEqual(['csrf-cookie foto', 'csrf-novo foto']);
+    expect(sent.map((s) => s.path)).toEqual([REFRESH]);
   });
 });

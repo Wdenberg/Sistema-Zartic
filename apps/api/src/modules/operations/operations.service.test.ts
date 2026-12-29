@@ -8,7 +8,7 @@ import { encodeCursor } from '../../shared/pagination.js';
 import type { UserPrincipal } from '../access/principal.js';
 import type { AuvoTaskDetail } from '../integrations/auvo/auvo.service.js';
 import { normalizeOperation } from '../integrations/auvo/auvo.operations.js';
-import type { OperationRecord } from './operations.repository.js';
+import type { StoredOperation } from './operations.repository.js';
 import { listOperationsQuerySchema } from './operations.schemas.js';
 import {
   DETAIL_MISMATCH_MESSAGE,
@@ -56,10 +56,11 @@ describe('OperationsService', () => {
   const query = (q: Record<string, unknown> = {}) => listOperationsQuerySchema.parse(q);
   const seed = async (org: string, raws: { kind: 'task' | 'ticket'; raw: unknown }[], period = '2026-10') => {
     uow.state.customers.set(`${org}:auvo:10`, CUSTOMER_10);
+    uow.state.customerNames.set(CUSTOMER_10, 'Cliente Fictício 10');
     const rows = raws.map(({ kind, raw }) => normalizeOperation(kind, raw, { timeZone: SP, now: clock() }));
     await uow.run(({ operations }) => operations.upsertMany(org, 'auvo', period, rows, clock()));
   };
-  const bySource = (sourceId: string, kind = 'task') => [...uow.state.operations.values()].find((o) => o.sourceId === sourceId && o.kind === kind) as OperationRecord;
+  const bySource = (sourceId: string, kind = 'task') => [...uow.state.operations.values()].find((o) => o.sourceId === sourceId && o.kind === kind) as StoredOperation;
 
   beforeEach(() => {
     clock = fakeClock();
@@ -103,6 +104,22 @@ describe('OperationsService', () => {
       expect(page.nextCursor).toBeNull();
     });
 
+    it('busca (D10): número exato, responsável e cliente sem acento; aparada; vazia é sem filtro; só a organização do principal', async () => {
+      const ids = async (q: string) => (await service.list(principal(), query({ q }))).items.map((o) => `${o.kind}:${o.sourceId}`);
+      expect(await ids(' 501 ')).toEqual(['task:501']);
+      expect(await ids('50')).toEqual([]);
+      expect(await ids('tecnico ficticio')).toEqual(['task:502', 'task:501', 'task:503']);
+      expect(await ids('ATENDENTE')).toEqual(['ticket:77']);
+      expect(await ids('cliente ficticio 10')).toEqual(['ticket:77', 'task:501', 'task:503']);
+      expect(await ids('900')).toEqual([]);
+      expect(await ids('  ')).toEqual(['task:502', 'ticket:77', 'task:501', 'task:503']);
+    });
+
+    it('busca acima de 120 caracteres é recusada pelo schema', () => {
+      expect(listOperationsQuerySchema.safeParse({ q: 'x'.repeat(121) }).success).toBe(false);
+      expect(listOperationsQuerySchema.parse({ q: `  ${'x'.repeat(120)}  ` }).q).toHaveLength(120);
+    });
+
     it('chamado: `scheduledAt` nulo na resposta e `openedAt` com a abertura', async () => {
       const ticket = (await service.list(principal(), query({ kind: 'ticket' }))).items;
       expect(ticket).toHaveLength(1);
@@ -122,6 +139,15 @@ describe('OperationsService', () => {
     it('filtro por cliente', async () => {
       const page = await service.list(principal(), query({ customerId: CUSTOMER_10 }));
       expect(page.items.map((o) => o.sourceId)).toEqual(['77', '501', '503']);
+    });
+
+    it('cada atendimento traz o nome do cliente vinculado; sem vínculo, `null`', async () => {
+      const page = await service.list(principal(), query({ kind: 'task' }));
+      expect(page.items.map((o) => [o.sourceId, o.customerId, o.customerName])).toEqual([
+        ['502', null, null],
+        ['501', CUSTOMER_10, 'Cliente Fictício 10'],
+        ['503', CUSTOMER_10, 'Cliente Fictício 10'],
+      ]);
     });
 
     it('paginação por cursor percorre tudo sem repetir, inclusive os sem data', async () => {
@@ -151,13 +177,20 @@ describe('OperationsService', () => {
       ]);
     });
 
-    it('busca a ficha da OS, grava, atualiza o chamado vinculado e troca a versão da competência', async () => {
+    it('busca a ficha da OS, grava, atualiza o chamado vinculado e troca a versão dos dados dos relatórios', async () => {
       const task = bySource('501');
       const dto = await service.fetchTechnicalDetail(principal(), task.id);
       expect(fetchCalls).toEqual(['501']);
-      expect(dto).toMatchObject({ id: task.id, ticketId: '77', technicalDetail: fetched.detail });
+      expect(dto).toMatchObject({ id: task.id, ticketId: '77', technicalDetail: fetched.detail, customerName: 'Cliente Fictício 10' });
       expect(bySource('501').technicalDetail).toEqual(fetched.detail);
-      expect(await cache.get(CacheKeys.reportPeriodVersion(ORG_A, '2026-10'))).toEqual(expect.any(String));
+      expect(await cache.get(CacheKeys.reportDataVersion(ORG_A))).toEqual(expect.any(String));
+    });
+
+    it('`ticketId` "0" já gravado sai vazio', async () => {
+      const task = bySource('501');
+      task.payload = { ...(task.payload as object), ticketId: '0' };
+      const { items } = await service.list(principal(), query({ kind: 'task' }));
+      expect(items.find((o) => o.sourceId === '501')?.ticketId).toBeNull();
     });
 
     it('sem `ticketId` na ficha, mantém o do atendimento', async () => {
@@ -194,23 +227,34 @@ describe('OperationsService', () => {
     });
   });
 
-  it('toOperationDto lê o payload com defesa contra formato inesperado', () => {
+  it('toOperationDto lê o payload com defesa contra formato inesperado e repassa o nome do cliente', () => {
     const dto = toOperationDto({
       id: '00000000-0000-4000-b000-000000000001',
       organizationId: ORG_A,
       customerId: null,
       kind: 'task',
+      owner: null,
       source: 'auvo',
       sourceId: '1',
       sourcePeriod: '2026-10',
       status: null,
       scheduledAt: null,
-      closedAt: null,
+      closedAt: null, stage: null, firstAt: null, slaDue: null,
       payload: { title: 5, openedAt: '2026-10-01T09:00:00', linkedTaskIds: ['1', 2], finished: 'sim' },
       technicalDetail: { report: 'sem campos obrigatórios' },
       createdAt: clock(),
       updatedAt: clock(),
+      customerName: 'Cliente Fictício',
     });
-    expect(dto).toMatchObject({ title: 'Tarefa 1', openedAt: null, linkedTaskIds: ['1'], finished: null, needsMapping: true, technicalDetail: null, owner: 'Não informado' });
+    expect(dto).toMatchObject({
+      title: 'Tarefa 1',
+      openedAt: null,
+      linkedTaskIds: ['1'],
+      finished: null,
+      needsMapping: true,
+      technicalDetail: null,
+      owner: 'Não informado',
+      customerName: 'Cliente Fictício',
+    });
   });
 });

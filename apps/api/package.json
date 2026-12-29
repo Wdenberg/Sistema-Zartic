@@ -18,7 +18,8 @@
     "user:reinvite": "tsx --env-file-if-exists=.env src/cli/reinvite-user.ts",
     "service-account:create": "tsx --env-file-if-exists=.env src/cli/create-service-account.ts",
     "storage:migrate": "tsx --env-file-if-exists=.env src/cli/storage-migrate.ts",
-    "import:d1": "tsx --env-file-if-exists=.env src/cli/import-d1.ts"
+    "import:d1": "tsx --env-file-if-exists=.env src/cli/import-d1.ts",
+    "auvo:ticket-fields": "tsx --env-file-if-exists=.env src/cli/auvo-ticket-fields.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "~3.1181.0",
@@ -30,15 +31,20 @@
     "@fastify/swagger": "^9.9.5",
     "@fastify/swagger-ui": "^6.1.5",
     "argon2": "^0.45.2",
+    "csv-parse": "^7.0.3",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "fastify-plugin": "^6.0.1",
     "fastify-type-provider-zod": "^7.0.0",
     "ioredis": "^6.1.1",
     "jose": "^6.2.19",
+    "pdfmake": "^0.3.16",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "prom-client": "^15.1.3",
+    "read-excel-file": "^9.3.32",
+    "sharp": "0.35.6",
+    "write-excel-file": "^4.1.23",
     "zod": "^4.6.7"
   },
   "devDependencies": {

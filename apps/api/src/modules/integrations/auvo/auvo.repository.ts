@@ -11,6 +11,8 @@ export interface ConnectionSecretRecord {
 
 export interface ConnectionSecretsRepository {
   find(organizationId: string, provider: string): Promise<ConnectionSecretRecord | null>;
+  /** Organizações com segredo do provedor (comandos de operação; nunca a partir de uma requisição). */
+  organizationsWith(provider: string): Promise<string[]>;
   /** Grava ou substitui o segredo do provedor. Devolve `true` se já existia um. */
   upsert(organizationId: string, provider: string, sealed: string, testedAt: Date): Promise<{ replaced: boolean }>;
 }
@@ -34,6 +36,15 @@ class DrizzleConnectionSecretsRepository implements ConnectionSecretsRepository 
       .from(connectionSecrets)
       .where(and(eq(connectionSecrets.organizationId, organizationId), eq(connectionSecrets.provider, provider)));
     return row ?? null;
+  }
+
+  async organizationsWith(provider: string) {
+    const rows = await this.db
+      .select({ organizationId: connectionSecrets.organizationId })
+      .from(connectionSecrets)
+      .where(eq(connectionSecrets.provider, provider))
+      .orderBy(connectionSecrets.organizationId);
+    return rows.map((r) => r.organizationId);
   }
 
   async upsert(organizationId: string, provider: string, sealed: string, testedAt: Date) {

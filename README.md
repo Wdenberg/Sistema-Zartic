@@ -11,7 +11,7 @@ Este repositório é um monorepo pnpm com uma API própria e o front em migraç�
 
 ## Estado atual
 
-O backend já implementa os fluxos de fundação, identidade, administração, clientes, integração Auvo, sincronização de atendimentos, relatórios, processos, recrutamento, artigos e visão geral. A migração do legado ainda está pendente. A situação de cada tarefa fica em [docs/TAREFAS-RESTANTES.md](docs/TAREFAS-RESTANTES.md).
+O backend já implementa os fluxos de fundação, identidade, administração, clientes, integração Auvo, sincronização de atendimentos, relatórios, processos, recrutamento, artigos e visão geral. Não há dados antigos a migrar. A situação de cada tarefa fica em [docs/TAREFAS-RESTANTES.md](docs/TAREFAS-RESTANTES.md).
 
 | Área | Estado |
 |---|---|
@@ -24,7 +24,7 @@ O backend já implementa os fluxos de fundação, identidade, administração, c
 | Processos, anexos e catálogo | Implementada |
 | Recrutamento e importação por conta de serviço | Implementada |
 | Artigos 360 e visão geral | Implementada |
-| Migração dos dados existentes do D1 | A implementar |
+| Migração dos dados do D1 | Não se aplica: a versão antiga nunca foi usada |
 
 O Auvo/AuvoDesk é usado somente para leitura. O sistema não envia dados ou altera registros no Auvo; a única operação externa não GET é o login `/v2/login`.
 

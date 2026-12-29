@@ -8,6 +8,8 @@ export interface ReportCustomer {
   name: string;
   source: string;
   sourceId: string | null;
+  address: string | null;
+  city: string | null;
 }
 
 /** Atendimento como gravado (mesmas colunas que o módulo de atendimentos lê). */
@@ -20,6 +22,7 @@ export interface ReportOperationRecord {
   sourceId: string;
   sourcePeriod: string;
   status: string | null;
+  stage: 'open' | 'closed' | 'cancelled' | null;
   scheduledAt: Date | null;
   closedAt: Date | null;
   payload: unknown;
@@ -92,6 +95,7 @@ const operationColumns = {
   sourceId: operations.sourceId,
   sourcePeriod: operations.sourcePeriod,
   status: operations.status,
+  stage: operations.stage,
   scheduledAt: operations.scheduledAt,
   closedAt: operations.closedAt,
   payload: operations.payload,
@@ -121,7 +125,14 @@ class DrizzleReportsRepository implements ReportsRepository {
 
   async findCustomer(organizationId: string, customerId: string) {
     const [row] = await this.db
-      .select({ id: customers.id, name: customers.name, source: customers.source, sourceId: customers.sourceId })
+      .select({
+        id: customers.id,
+        name: customers.name,
+        source: customers.source,
+        sourceId: customers.sourceId,
+        address: customers.address,
+        city: customers.city,
+      })
       .from(customers)
       .where(and(eq(customers.organizationId, organizationId), eq(customers.id, customerId)));
     return row ?? null;

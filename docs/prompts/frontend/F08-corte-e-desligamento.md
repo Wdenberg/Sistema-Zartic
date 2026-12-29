@@ -1,31 +1,28 @@
-# F08 — Corte para produção e desligamento da versão Sites
+# F08 — Entrada em produção
 
-**Pré-requisitos:** B10, B11, F01–F07
-**Leitura obrigatória do agente:** `SPEC.md` §11; ADR-011; `DEVELOPER.md` §7.4
+> **Escopo revisto em 2026-12-23:** a versão Sites nunca foi usada. Saíram a migração do D1, a comparação lado a lado e o desligamento da versão antiga.
+
+**Pré-requisitos:** B11, F01–F07 e o robô de recrutamento adaptado ao contrato novo
+**Leitura obrigatória do agente:** ADR-011; `DEVELOPER.md` §7.4, §7.7 e §7.8; `docs/TAREFAS-RESTANTES.md` seção 5
 
 ---
 
 ## Prompt
 
-Prepare e documente (em `docs/runbooks/corte.md`) o corte. Não execute ações em produção sem confirmação explícita do mantenedor.
-1. **Ensaio em homologação:**
-   - restaurar export do D1 → `import-d1 --dry-run` → `import-d1`;
-   - relatório de validação sem divergências;
-   - comparação lado a lado de 3 relatórios mensais (versão Sites × nova).
-2. **Janela de corte:**
-   - colocar a versão Sites em somente leitura;
-   - export final do D1;
-   - importação;
-   - validação;
-   - publicação do Compose de produção;
-   - envio dos convites (`convites.csv`);
-   - smoke test (login, um relatório, um upload).
-3. **Rollback:** critérios objetivos (ex.: falha de login > 5%, divergência de contagem) e passos para voltar à versão Sites, que segue intacta até o aceite.
-4. **Pós-corte (D+7):**
-   - desligar a escrita na versão Sites;
-   - revogar credenciais Auvo antigas, se trocadas;
-   - remover a tabela `legacy_id_map` (migration);
-   - atualizar o `SPEC.md` e os arquivos de `docs/spec/` (todos os status) e o README do repositório.
+Prepare e documente (em `docs/runbooks/entrada-em-producao.md`) a entrada em produção. Não execute ações no servidor sem confirmação explícita do mantenedor.
+1. **Antes:**
+   - pendências do servidor resolvidas (painel, seção 5), com a cópia do backup fora do servidor e o canal de alerta;
+   - relatório mensal de 3 clientes conferido com o painel do Auvo;
+   - decidir se a instalação de teste vira a definitiva ou se o servidor recomeça do zero.
+2. **Entrada em produção:**
+   - release `Developer` → `main` com a tag, e implantação dessa tag;
+   - sincronização das competências necessárias;
+   - convites da equipe pela Administração;
+   - smoke test, mais login, um relatório e um anexo.
+3. **Rollback:** critérios objetivos (ex.: falha de login > 5%, divergência de contagem) e passos para voltar à versão anterior ou restaurar o backup.
+4. **Depois (D+7):**
+   - conferir backups, disco, logs e alertas da semana;
+   - atualizar o `SPEC.md`, os arquivos de `docs/spec/` (todos os status) e o README do repositório.
 
 ## Formato da entrega (obrigatório)
 1. Resumo em até 10 linhas: o que mudou e por quê.

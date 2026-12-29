@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { Readable } from 'node:stream';
 import { z } from 'zod';
 import { InvalidObjectKeyError, type ObjectStorage } from '../../infra/storage/object-storage.js';
 import { AppError, Errors } from '../../shared/errors.js';
+import { detectFileMime, MAX_FILE_BYTES, sanitizeFileName, type FileDownload, type UploadedFile } from '../../shared/files.js';
 import { decodeCursor, toPage, type Page } from '../../shared/pagination.js';
 import type { UserPrincipal } from '../access/principal.js';
 import { diff } from '../audit/audit.service.js';
 import type { ProcessCatalog } from './process-catalog.js';
-import { detectFileMime, MAX_FILE_BYTES, MAX_FILES_PER_STEP, processFileKey, sanitizeFileName } from './process-files.js';
+import { MAX_FILES_PER_STEP, processFileKey } from './process-files.js';
 import type { ProcessesUnitOfWork, ProcessFileRecord, ProcessRunRecord } from './processes.repository.js';
 import {
   ASSIGNEES_LIMIT,
@@ -18,6 +18,7 @@ import {
   type ListProcessesQuery,
   type ProcessCatalogDto,
   type ProcessDetailDto,
+  type ProcessesSummaryDto,
   type ProcessFileDto,
   type ProcessStep,
   type ProcessSummaryDto,
@@ -51,21 +52,6 @@ const uuidSchema = z.uuid();
 
 type Mode = 'view' | 'edit';
 type LoggerLike = { warn: (obj: object, msg: string) => void; error: (obj: object, msg: string) => void };
-
-export interface UploadedFile {
-  /** Nome informado pelo navegador; só vira rótulo (sanitizado). */
-  filename: string | undefined;
-  bytes: Uint8Array;
-}
-
-export interface FileDownload {
-  body: Readable;
-  /** Sempre o de `process_files.mime`: o driver local não guarda o tipo (ADR-015). */
-  mime: string;
-  name: string;
-  /** Tamanho do objeto lido, quando o driver informa. */
-  size: number | undefined;
-}
 
 const fieldError = (field: string, message: string) => Errors.validation(message, { fields: [{ field, message }] });
 
@@ -119,6 +105,31 @@ export class ProcessesService {
 
   // ───────────────────────────── processos ─────────────────────────────
 
+  /**
+   * RF-53: contadores e pontualidade de todos os processos que a pessoa vê, calculados no banco (a tela não baixa a
+   * base para contar). RN-47: sem `peopleProcesses:view`, os processos de DP ficam fora das contas.
+   */
+  async summary(principal: UserPrincipal): Promise<ProcessesSummaryDto> {
+    this.requireScope(principal, 'view');
+    const row = await this.uow.processes.summary(
+      principal.organizationId,
+      { excludeSector: this.canSeePeople(principal) ? undefined : PEOPLE_SECTOR },
+      this.clock(),
+    );
+    return {
+      runs: row.runs,
+      steps: {
+        open: row.openSteps,
+        unassigned: row.unassignedSteps,
+        late: row.lateSteps,
+        completed: row.completedSteps,
+        completedWithOriginalDue: row.completedWithOriginalDue,
+        completedOnTime: row.completedOnTime,
+      },
+      hours: row.hours,
+    };
+  }
+
   async list(principal: UserPrincipal, query: ListProcessesQuery): Promise<Page<ProcessSummaryDto>> {
     this.requireScope(principal, 'view');
     let before: { at: string; id: string } | undefined;
@@ -128,6 +139,8 @@ export class ProcessesService {
       before = { at, id };
     }
     const rows = await this.uow.processes.listRuns(principal.organizationId, {
+      q: query.q || undefined,
+      situation: query.situation && { is: query.situation, now: this.clock() },
       sector: query.sector,
       // RN-47: sem acesso a Processos de DP, esses processos não aparecem.
       excludeSector: this.canSeePeople(principal) ? undefined : PEOPLE_SECTOR,

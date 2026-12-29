@@ -420,7 +420,7 @@ export class AuthService {
 
   private async markSessionRevoked(familyId: string) {
     // Access tokens já emitidos da família morrem imediatamente (até expirarem naturalmente).
-    await this.cache.set(CacheKeys.revokedSession(familyId), true, this.policy.accessTtlSeconds);
+    await this.cache.set(CacheKeys.revokedSession(familyId), true, this.policy.accessTtlSeconds, { retry: true });
   }
 
   private publicUser(user: AuthUserRecord): PublicUser {

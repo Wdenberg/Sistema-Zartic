@@ -15,7 +15,7 @@ const joined = (value: unknown) => (Array.isArray(value) ? value.filter((v) => t
 
 /**
  * Converte um cliente do Auvo no item de importação do B03 (`POST /api/customers/import` com `source: auvo`).
- * Campos sem valor ficam de fora; `externalId` vai para `attributes`. Sem ID ou nome → `AuvoError`.
+ * Campos sem valor ficam de fora; `externalId` vai para `attributes`, sempre presente: vazio, limpa o valor gravado (D9). Sem ID ou nome → `AuvoError`.
  */
 export function normalizeAuvoCustomer(raw: unknown): ImportCustomerItem {
   const r = isRecord(raw) ? raw : {};
@@ -41,6 +41,6 @@ export function normalizeAuvoCustomer(raw: unknown): ImportCustomerItem {
     name,
     active: r.active !== false,
     ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== '')),
-    ...(externalId ? { attributes: { externalId } } : {}),
+    attributes: externalId ? { externalId } : {},
   };
 }

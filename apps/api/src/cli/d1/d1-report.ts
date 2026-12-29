@@ -5,7 +5,7 @@
 import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { maskEmail } from '../../infra/mail/mailer.js';
-import { toCsv } from '../../modules/reports/report.csv.js';
+import { toCsv } from '../../shared/csv.js';
 import { Errors } from '../../shared/errors.js';
 import type { ImportD1Result } from './d1-import.js';
 

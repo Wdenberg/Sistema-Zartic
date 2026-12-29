@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| **Status** | Aceito |
+| **Status** | Aceito · parcialmente substituído pelo [ADR-019](019-artigos-no-banco.md) nos artigos |
 | **Data** | 2026-12-02 |
 | **Decisores** | Proprietário Zartic (produto), arquiteto responsável |
 | **Relacionados** | `SPEC.md` §9 · `AGENTS.md` §4.6 · [ADR-004](004-sessao-jwt-refresh-cookies.md) |

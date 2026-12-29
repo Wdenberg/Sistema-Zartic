@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import type { LightMyRequestResponse } from 'fastify';
+import type { Redis } from 'ioredis';
 import type { DestinationStream } from 'pino';
 import { inject } from 'vitest';
 import { createApp, type App } from '../../src/app.js';
@@ -111,6 +112,8 @@ export async function createTestContext(
     beforeReady?: (app: App) => void | Promise<void>;
     auvoFetch?: typeof fetch;
     storage?: ObjectStorage;
+    /** Contador do rate limit no Redis. Padrão: em memória. */
+    redis?: Redis;
     /** Captura o log da aplicação (varredura de segredos); com ele, use `env.LOG_LEVEL` para o nível. */
     logDestination?: DestinationStream;
   } = {},
@@ -128,6 +131,7 @@ export async function createTestContext(
     clock,
     hasher: testPasswordHasher(),
     auvoFetch: opts.auvoFetch ?? blockedFetch,
+    redis: opts.redis ?? null,
     ...(opts.logDestination ? { logDestination: opts.logDestination } : {}),
   });
   await opts.beforeReady?.(app);

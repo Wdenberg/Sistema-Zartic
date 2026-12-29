@@ -7,7 +7,7 @@
 /test-results/
 /playwright-report/
 # Dados do seed do E2E (senhas e tokens fictícios de um banco descartável)
-/e2e/.seed.json
+/e2e/.seed*.json
 *.tsbuildinfo
 
 # Ambiente local e chaves

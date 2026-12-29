@@ -144,7 +144,7 @@ describe('contas de serviço (integração)', () => {
         { name: '', scopes: ['recruitment:import'] },
         { name: 'X', scopes: [] },
         { name: 'X', scopes: ['tudo:liberado'] },
-        { name: 'X', scopes: ['articles:edit'] },
+        { name: 'X', scopes: ['home:edit'] },
         { name: 'X', scopes: ['recruitment:import', 'recruitment:import'] },
         { name: 'X', scopes: ['recruitment:import'], expiresAt: 'amanhã' },
         { name: 'X', scopes: ['recruitment:import'], expiresAt: past },

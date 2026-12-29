@@ -27,6 +27,7 @@
 | RN-37 | Sem revisão conferida, a ficha Auvo gera uma revisão sugerida: diagnóstico, serviço, testes, local e equipamento pelas perguntas do questionário; resultado só quando a resposta diz "normalizado", "parcialmente normalizado" ou "pendente" (pendência informada → pendente). Frase do relato com "precisa", "aguardando", "pendente"... vira possível pendência. O título nunca prova execução |
 | RN-38 | Casos: OS ligada a exatamente um chamado (`ticketId` ou tarefas do chamado) forma um caso com ele e usa a abertura como demanda sugerida. Sem chamado, um retorno se liga à OS anterior (até 30 dias) que ele cita pelo número ou, como "retorno provável — confirmar", à única OS anterior com pendência no mesmo componente. Caso resolvido = vínculos confirmados e última visita com todas as ocorrências normalizadas, sem pendência; só ele tem horas totais |
 | RN-39 | Pendência na ficha sem ação registrada, em caso não resolvido, gera um plano sugerido (troca/orçamento: orçamento, faturamento, retorno, validação; senão: impedimento, retorno, validação), nunca gravado. Ação aberta de OS anterior ao período com prazo até o fim dele entra como pendência anterior. OS não finalizada com data passada é alerta operacional, não medição de SLA |
+| RN-70 | Texto copiado da ficha Auvo só sai no CSV e na impressão/PDF depois de conferido, porque pode trazer dados de moradores (RNF-11). Sem conferência, local, equipamento, diagnóstico, serviço, testes e o texto da pendência (também no motivo do plano sugerido) saem como "A conferir na ficha"; campo vazio continua vazio ou "Não documentado". Na tela, o texto aparece, para a revisão. O título da OS e do chamado sai sempre |
 
 ## Endpoints
 
@@ -39,7 +40,8 @@
 
 ## Contratos e regras
 
-`Report` = `{ customer: { id, name, source, sourceId }, from, to, months, generatedAt, coverage, notes, operations, analysis }`:
+`Report` = `{ customer: { id, name, source, sourceId, address, city }, from, to, months, generatedAt, coverage, notes, operations, analysis }`:
+- `customer.address` e `customer.city` = os do cadastro (ou `null`), para a identificação do relatório impresso;
 - `coverage` = `{ tasks, tickets, months }`. Cada recurso: `{ available, status: "succeeded"|"failed"|"not_synced", count, error, upstreamStatus, missingMonths, updatedAt }`; disponível só se todas as competências do período tiverem sync `succeeded` (RN-25). `months` = `[{ period, tasks, tickets }]` com o status de cada competência;
 - `notes` = `ReportNotes` do período exato, ou `null`;
 - `operations` = `Operation` + `review` (`ReportReview` ou `null`) dos atendimentos citados na análise: do período e anteriores ligados a ele;
@@ -55,10 +57,13 @@
 - **Revisão de qualquer atendimento da organização** (tarefa ou chamado), com ou sem cliente vinculado. `record_reviews.reviewed_by` guarda o usuário que salvou; `review.reviewedBy` é o nome de quem conferiu, informado pelo analista.
 - **Notas (RF-42):** uma por cliente e período exato; outro intervalo é outra nota.
 - **Auditoria:** `report.review_saved` (`entityType = "operation"`) e `report.notes_saved` (`entityType = "report_notes"`, `entityId = "{customerId}:{startDate}:{endDate}"`) gravam só a `revision` antes/depois e o período, nunca o texto (RNF-11).
-- **Histórico carregado:** atendimentos do cliente com data de referência antes do fim do período, mais os sem data das competências do período. O histórico liga retornos, casos e ações anteriores; o que conta no período segue RN-36–39 e as regras de visita: realizada = data no período e já passada; programada = data futura no período; sem data = competência do período.
-- **Chamados:** enquanto `needsMapping` (RN-27), o SLA de chamados fica "A conferir" e eles aparecem em `tickets.unknown`.
-- **Cache (seção Cache, abaixo):** a chave do relatório inclui um resumo das versões do cliente (`report-customer:v1`) e de cada competência (`report-period:v1`), lidas antes dos dados. Salvar revisão ou notas troca a versão do cliente; sync e ficha técnica trocam a da competência. Leitura repetida em até 10 min com as mesmas versões vem do cache, com o mesmo `generatedAt`.
-- **CSV (RF-43):** porte de `Zartic360UI.csv`, com as mesmas seções e colunas. UTF-8 com BOM, separador `;`, CRLF, todas as células entre aspas, prefixo `'` em célula que começa com `=`, `+`, `-`, `@`, tab ou CR. A OS aparece pelo número do Auvo. Datas na hora local (`AAAA-MM-DD HH:mm`) e horas com vírgula decimal. RNF-11: sem UUIDs, usuário, organização, contato ou documento do cliente, e sem o relato e o questionário completos da ficha. Arquivo `relatorio-{from}-{to}.csv`.
+- **Histórico carregado:** todo o histórico do cliente, sem limite de meses, como na versão Sites (decisão D2 do mantenedor, 2026-12-15): atendimentos com data de referência antes do fim do período, mais os sem data das competências do período. O histórico liga retornos, casos e ações anteriores; o que conta no período segue RN-36–39 e as regras de visita: realizada = data no período e já passada; programada = data futura no período; sem data = competência do período.
+- **Chamados:** o SLA de chamados fica "A conferir": o primeiro atendimento e o prazo automáticos (RN-27) não entram no relatório (RN-31). O encerramento vem do AuvoDesk e tira o chamado dos períodos seguintes. Cancelado só aparece no período em que foi aberto e não conta como em aberto. Com `needsMapping`, o chamado aparece em `tickets.unknown`.
+- **Cache (seção Cache, abaixo):**
+  - a chave do relatório inclui um resumo da versão do cliente (`report-customer:v1`) e da versão dos dados da organização (`report-data:v1`), lidas antes dos dados;
+  - salvar revisão ou notas troca a versão do cliente. Sync (no início e no fim, com sucesso ou falha), ficha técnica e importação de clientes trocam a dos dados. A dos dados vale para a organização inteira porque o relatório lê o histórico antes do período: a sync de uma competência antiga também muda os relatórios seguintes;
+  - leitura repetida com as mesmas versões vem do cache, com o mesmo `generatedAt`: por até 10 min com o período em curso ou futuro, porque "agora" entra no cálculo; por até 24 h com ele encerrado, ou até o prazo mais próximo de ação aberta ainda não vencida, quando ela passa a vencida.
+- **CSV (RF-43):** porte de `Zartic360UI.csv`, com as mesmas seções e colunas. UTF-8 com BOM, separador `;`, CRLF, todas as células entre aspas, prefixo `'` em célula que começa com `=`, `+`, `-`, `@`, tab ou CR. A OS aparece pelo número do Auvo. Datas na hora local (`AAAA-MM-DD HH:mm`) e horas com vírgula decimal. RNF-11: sem UUIDs, usuário, organização, contato ou documento do cliente, sem o relato e o questionário completos da ficha e com o texto sem conferência trocado por "A conferir na ficha" (RN-70). Arquivo `relatorio-{from}-{to}.csv`.
 
 ## Modelo de dados
 
@@ -77,6 +82,6 @@
 
 | Chave | Conteúdo | TTL | Invalidação |
 |---|---|---|---|
-| `report:v1:{orgId}:{customerId}:{from}:{to}:{versões}` | relatório completo (`Report`); `{versões}` = resumo (sha256) da versão do cliente e de cada competência coberta | 10 min | Troca de versão: revisão e notas (cliente); sync do período e ficha técnica (competência) |
-| `report-customer:v1:{orgId}:{customerId}` | versão (aleatória) das revisões e notas do cliente | 24 h | Trocada após salvar revisão de atendimento do cliente ou notas |
-| `report-period:v1:{orgId}:{period}` | versão (aleatória) dos dados da competência | 24 h (maior que a do relatório) | Trocada após sync do período e ficha técnica; relatórios com a versão antiga deixam de ser lidos, sem varrer chaves |
+| `report:v3:{orgId}:{customerId}:{from}:{to}:{versões}` | relatório completo (`Report`); `{versões}` = resumo (sha256) da versão do cliente e da versão dos dados da organização | 10 min com o período em curso ou futuro; com ele encerrado, 24 h ou até o prazo mais próximo de ação aberta ainda não vencida | Troca de versão: revisão e notas (cliente); sync, ficha técnica e importação de clientes (dados) |
+| `report-customer:v1:{orgId}:{customerId}` | versão (aleatória) das revisões e notas do cliente | 48 h (maior que a do relatório) | Trocada após salvar revisão de atendimento do cliente ou notas |
+| `report-data:v1:{orgId}` | versão (aleatória) dos dados que os relatórios da organização leem: atendimentos, estado das sincronizações e nome, endereço e cidade dos clientes | 48 h (maior que a do relatório) | Trocada no início e no fim de cada sync (sucesso ou falha), na ficha técnica e na importação de clientes; relatórios com a versão antiga deixam de ser lidos, sem varrer chaves |

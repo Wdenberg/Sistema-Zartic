@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { operationSchema } from '../operations/operations.schemas.js';
+import { operationFieldsSchema } from '../operations/operations.schemas.js';
 import {
   ACTION_PRIORITIES,
   ACTION_STATUSES,
@@ -247,11 +247,18 @@ export const analysisSchema = z
   })
   .meta({ id: 'ReportAnalysis' });
 
-export const reportOperationSchema = z.object({ ...operationSchema.shape, review: reviewDtoSchema.nullable() }).meta({ id: 'ReportOperation' });
+export const reportOperationSchema = z.object({ ...operationFieldsSchema.shape, review: reviewDtoSchema.nullable() }).meta({ id: 'ReportOperation' });
 
 export const reportSchema = z
   .object({
-    customer: z.object({ id: z.uuid(), name: z.string(), source: z.string(), sourceId: z.string().nullable() }),
+    customer: z.object({
+      id: z.uuid(),
+      name: z.string(),
+      source: z.string(),
+      sourceId: z.string().nullable(),
+      address: z.string().nullable().describe('Endereço do cadastro, para a identificação do relatório impresso.'),
+      city: z.string().nullable(),
+    }),
     from: z.iso.date(),
     to: z.iso.date(),
     months: z.array(z.string()),

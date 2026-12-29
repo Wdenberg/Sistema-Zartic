@@ -39,7 +39,9 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
-    PORT=3333
+    PORT=3333 \
+    MALLOC_ARENA_MAX=2
+# MALLOC_ARENA_MAX: sem ele, o tratamento de fotos grandes (sharp) deixa memória presa na glibc: pico de 1,1 GB em vez de 0,75 GB.
 WORKDIR /app
 # Arquivos pertencem ao root e são só lidos pelo usuário `node` (sem escrita na própria imagem).
 COPY --from=prod-deps /repo/node_modules ./node_modules

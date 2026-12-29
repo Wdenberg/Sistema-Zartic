@@ -1,4 +1,5 @@
-import { parseZonedDateTime, startOfDay, startOfNextDay, wallTimeToUtc, zonedWallTime } from '../../shared/time-zone.js';
+import { firstDeadline } from '../../shared/business-hours.js';
+import { parseZonedDateTime, startOfDay, startOfNextDay } from '../../shared/time-zone.js';
 import { monthsBetween, OTHER_SYSTEM, SYSTEMS, type OccurrenceResult, type Review, type ReviewType } from './review.schema.js';
 
 /**
@@ -37,10 +38,12 @@ export interface ReportRecord {
   firstAt: string | null;
   closedAt: string | null;
   slaDue: string | null;
-  /** Prazo de SLA conferido (RN-30). Chamados sincronizados ainda não têm: `needsMapping`. */
+  /** Prazo de SLA conferido (RN-30). O prazo automático dos chamados (RN-27) não conta aqui. */
   slaVerified?: boolean;
   finished: boolean | null;
   needsMapping: boolean;
+  /** Chamado cancelado: não fica em aberto nem passa para os períodos seguintes. */
+  cancelled?: boolean;
   linkedTaskIds: string[];
   ticketId: string | null;
   auvoDetail: TechnicalDetailInput | null;
@@ -212,6 +215,22 @@ export interface AnalyzeInput {
 const toMs = (value: string | null | undefined, timeZone: string): number | null =>
   value ? (parseZonedDateTime(value, timeZone)?.getTime() ?? null) : null;
 
+type ToMs = (value: string | null | undefined) => number | null;
+
+/** `toMs` com memória, para um cálculo: a mesma data é lida em várias passagens, e a conversão no fuso é cara. */
+function memoToMs(timeZone: string): ToMs {
+  const seen = new Map<string, number | null>();
+  return (value) => {
+    if (!value) return null;
+    let at = seen.get(value);
+    if (at === undefined) {
+      at = toMs(value, timeZone);
+      seen.set(value, at);
+    }
+    return at;
+  };
+}
+
 export interface PeriodBounds {
   start: number;
   end: number;
@@ -223,71 +242,6 @@ export interface PeriodBounds {
 /** Limites do período: dias inclusivos no fuso; `end` exclusivo. As datas devem ter sido validadas. */
 export function periodBounds(from: string, to: string, timeZone: string): PeriodBounds {
   return { start: startOfDay(from, timeZone).getTime(), end: startOfNextDay(to, timeZone).getTime(), startDate: from, endDate: to, months: monthsBetween(from, to) };
-}
-
-const FIXED_HOLIDAYS = new Set(['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']);
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher), como na versão Sites. */
-function easter(year: number): { month: number; day: number } {
-  const a = year % 19;
-  const b = Math.floor(year / 100);
-  const c = year % 100;
-  const d = Math.floor(b / 4);
-  const e = b % 4;
-  const f = Math.floor((b + 8) / 25);
-  const g = Math.floor((b - f + 1) / 3);
-  const h = (19 * a + b - d - g + 15) % 30;
-  const i = Math.floor(c / 4);
-  const k = c % 4;
-  const l = (32 + 2 * e + 2 * i - h - k) % 7;
-  const m = Math.floor((a + 11 * h + 22 * l) / 451);
-  return { month: Math.floor((h + l - 7 * m + 114) / 31), day: ((h + l - 7 * m + 114) % 31) + 1 };
-}
-
-/** Feriado nacional fixo ou Sexta-feira Santa, no dia local. */
-export function isHoliday(year: number, month: number, day: number): boolean {
-  if (FIXED_HOLIDAYS.has(`${pad(month)}-${pad(day)}`)) return true;
-  const e = easter(year);
-  const goodFriday = new Date(Date.UTC(year, e.month - 1, e.day - 2));
-  return goodFriday.getUTCMonth() + 1 === month && goodFriday.getUTCDate() === day;
-}
-
-/** Hora local `hour` do dia (com transbordo de dia/mês) no fuso. */
-function localDate(year: number, month: number, day: number, hour: number, timeZone: string): number {
-  const d = new Date(Date.UTC(year, month - 1, day));
-  return wallTimeToUtc({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour }, timeZone).getTime();
-}
-
-/**
- * Prazo em horas de expediente: seg–sex 8h–18h, sábado 9h–17h, domingo e feriado 10h–16h (versão Sites).
- */
-export function businessDeadline(startMs: number, hours: number, timeZone: string): number {
-  let cursor = startMs;
-  let remaining = hours * HOUR;
-  for (let n = 0; n < 400 && remaining > 0; n++) {
-    const p = zonedWallTime(cursor, timeZone);
-    const special = isHoliday(p.year, p.month, p.day) || p.weekday === 0;
-    const open = special ? 10 : p.weekday === 6 ? 9 : 8;
-    const close = special ? 16 : p.weekday === 6 ? 17 : 18;
-    const start = localDate(p.year, p.month, p.day, open, timeZone);
-    const end = localDate(p.year, p.month, p.day, close, timeZone);
-    if (cursor < start) cursor = start;
-    if (cursor >= end) {
-      cursor = localDate(p.year, p.month, p.day + 1, 0, timeZone);
-      continue;
-    }
-    const available = end - cursor;
-    if (remaining <= available) return cursor + remaining;
-    remaining -= available;
-    cursor = localDate(p.year, p.month, p.day + 1, 0, timeZone);
-  }
-  throw new Error('business_deadline_not_found');
-}
-
-/** Prazo do primeiro atendimento: emergencial = 4 horas de expediente; normal = 48 horas corridas. */
-export function firstDeadline(demandMs: number, emergency: boolean, timeZone: string): number {
-  return emergency ? businessDeadline(demandMs, 4, timeZone) : demandMs + 48 * HOUR;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -420,6 +374,9 @@ function taskType(w: Work): ReviewType {
   return /preventiv/.test(name) ? 'preventive' : /corretiv/.test(name) ? 'corrective' : name && name !== 'a classificar' ? 'other' : 'unknown';
 }
 
+/** Início do motivo do plano sugerido (RN-39). Depois dele vem o texto da ficha, que só sai do sistema conferido (RN-70). */
+export const SUGGESTED_PLAN_PREFIX = 'Plano sugerido. Evidência: ';
+
 function suggestedLocation(w: Work): string {
   const text = norm(w.rec.title);
   const places = PLACES.filter(([key]) => text.includes(key));
@@ -428,9 +385,55 @@ function suggestedLocation(w: Work): string {
 
 const clone = <T>(value: T): T => structuredClone(value);
 
+type LinkFields = Pick<ReportRecord, 'kind' | 'customerId' | 'sourceId' | 'linkedTaskIds' | 'ticketId'>;
+
+/**
+ * Índices do vínculo das OS (RN-38), montados uma vez por relatório. Antes, cada tarefa percorria todos os chamados
+ * e todas as tarefas do histórico, e o tempo crescia com o quadrado do histórico (`docs/perf/2026-12-11-ensaio-local.md`).
+ * Os dois devolvem o mesmo que os filtros que substituem, na mesma ordem:
+ * - `ticketsFor`: chamados do cliente com o número do `ticketId` da tarefa ou que a listam em `linkedTaskIds`, na ordem
+ *   de `all`;
+ * - `previousOf`: tarefas com data até 30 dias antes da tarefa `index` (inclusive) e antes dela. `tasks` precisa vir em
+ *   ordem de data, sem data por último, e `times[i]` é a data de `tasks[i]`: as anteriores são uma faixa contígua.
+ */
+export function linkIndex<T extends { rec: LinkFields }>(all: readonly T[], tasks: readonly T[], times: readonly (number | null)[], customerId: string) {
+  const position = new Map<T, number>(all.map((item, i) => [item, i]));
+  const bySourceId = new Map<string, T[]>();
+  const byTaskId = new Map<string, T[]>();
+  const add = (map: Map<string, T[]>, key: string, item: T) => map.set(key, [...(map.get(key) ?? []), item]);
+  for (const item of all) {
+    if (item.rec.kind !== 'ticket' || item.rec.customerId !== customerId) continue;
+    add(bySourceId, item.rec.sourceId, item);
+    for (const taskId of new Set(item.rec.linkedTaskIds)) add(byTaskId, taskId, item);
+  }
+  /** Primeiro índice com data ≥ `limit` (as sem data, no fim, contam como infinitas). */
+  const firstAtOrAfter = (limit: number) => {
+    let low = 0;
+    let high = tasks.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      const at = times[mid];
+      if (at !== null && at !== undefined && at < limit) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  };
+  return {
+    ticketsFor(task: T): T[] {
+      const found = new Set<T>(task.rec.ticketId !== null ? (bySourceId.get(task.rec.ticketId) ?? []) : []);
+      for (const item of byTaskId.get(task.rec.sourceId) ?? []) found.add(item);
+      return [...found].sort((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0));
+    },
+    previousOf(index: number): T[] {
+      const at = times[index];
+      if (at === null || at === undefined) return [];
+      return tasks.slice(firstAtOrAfter(at - 30 * DAY), firstAtOrAfter(at));
+    },
+  };
+}
+
 /** Retornos e vínculos: tarefas do cliente em ordem de data, com revisão extraída da ficha quando não há conferida. */
-function enrich(records: ReportRecord[], customerId: string, timeZone: string): Work[] {
-  const ms = (v: string | null | undefined) => toMs(v, timeZone);
+function enrich(records: ReportRecord[], customerId: string, ms: ToMs): Work[] {
   const all: Work[] = records.map((rec) => ({
     rec,
     review: rec.review ? (clone(rec.review) as WorkReview) : null,
@@ -444,15 +447,22 @@ function enrich(records: ReportRecord[], customerId: string, timeZone: string): 
     linkSuggested: false,
     inheritedSystems: null,
   }));
-  const tasks = all
-    .filter((x) => x.rec.kind === 'task' && x.rec.customerId === customerId)
-    .sort((a, b) => {
-      const sa = ms(a.rec.scheduledAt) ?? Infinity;
-      const sb = ms(b.rec.scheduledAt) ?? Infinity;
-      return sa === sb ? 0 : sa - sb;
-    });
+  // A data de cada tarefa é lida uma vez: a conversão no fuso é cara, e a ordenação e o vínculo a usam muitas vezes.
+  const scheduled = new Map<Work, number | null>();
+  for (const x of all) if (x.rec.kind === 'task' && x.rec.customerId === customerId) scheduled.set(x, ms(x.rec.scheduledAt));
+  const tasks = [...scheduled.keys()].sort((a, b) => {
+    const sa = scheduled.get(a) ?? Infinity;
+    const sb = scheduled.get(b) ?? Infinity;
+    return sa === sb ? 0 : sa - sb;
+  });
+  const index = linkIndex(
+    all,
+    tasks,
+    tasks.map((t) => scheduled.get(t) ?? null),
+    customerId,
+  );
 
-  for (const t of tasks) {
+  for (const [i, t] of tasks.entries()) {
     const d = t.rec.auvoDetail;
     const manual = !!t.review?.reviewedBy;
     t.analysisOrigin = manual ? 'Ficha conferida' : d ? 'Extração automática da ficha Auvo' : 'Ficha completa ainda não consultada';
@@ -502,12 +512,7 @@ function enrich(records: ReportRecord[], customerId: string, timeZone: string): 
       t.review.firstServiceAt = start || '';
       t.review.sourceTiming = true;
     }
-    const tickets = all.filter(
-      (x) =>
-        x.rec.kind === 'ticket' &&
-        x.rec.customerId === customerId &&
-        ((t.rec.ticketId !== null && x.rec.sourceId === t.rec.ticketId) || x.rec.linkedTaskIds.includes(t.rec.sourceId)),
-    );
+    const tickets = index.ticketsFor(t);
     const linked = tickets.length === 1 ? (tickets[0] ?? null) : null;
     if (linked) {
       t.linkedTicket = linked;
@@ -517,11 +522,7 @@ function enrich(records: ReportRecord[], customerId: string, timeZone: string): 
     t.caseKey = linked ? `ticket:${linked.rec.id}` : t.rec.id;
     t.linkMethod = linked ? 'Vínculo AuvoDesk' : 'OS independente';
 
-    const at = ms(t.rec.scheduledAt);
-    const previous = tasks.filter((x) => {
-      const xa = ms(x.rec.scheduledAt);
-      return x !== t && xa !== null && at !== null && xa < at && at - xa <= 30 * DAY;
-    });
+    const previous = index.previousOf(i);
     const text = sourceText(t);
     const explicit = previous.filter((x) => x.rec.sourceId && new RegExp(`\\b${x.rec.sourceId.replace(/[^0-9]/g, '')}\\b`).test(text));
     const components = norm(text).match(/\b(sensor|fotocelula|motor|placa|central)\b/g) ?? [];
@@ -547,8 +548,7 @@ function enrich(records: ReportRecord[], customerId: string, timeZone: string): 
 const isResolved = (w: Work | undefined) =>
   !!w && !w.linkSuggested && !!w.review?.occurrences?.length && w.review.occurrences.every((o) => o.result === 'normalized') && !w.pendingEvidence;
 
-function caseAnalysis(tasks: Work[], cutoff: number, timeZone: string): ReportAnalysis['cases'] {
-  const ms = (v: string | null | undefined) => toMs(v, timeZone);
+function caseAnalysis(tasks: Work[], cutoff: number, ms: ToMs): ReportAnalysis['cases'] {
   const groups = new Map<string, Work[]>();
   for (const t of tasks) groups.set(t.caseKey, [...(groups.get(t.caseKey) ?? []), t]);
   return [...groups].map(([key, visits]) => {
@@ -604,8 +604,8 @@ const mean = (xs: { hours: number }[]) => (xs.length ? xs.reduce((a, x) => a + x
 export function analyze(input: AnalyzeInput): ReportAnalysis {
   const { customerId, timeZone } = input;
   const now = input.now.getTime();
-  const ms = (v: string | null | undefined) => toMs(v, timeZone);
-  const records = enrich(input.records, customerId, timeZone);
+  const ms = memoToMs(timeZone);
+  const records = enrich(input.records, customerId, ms);
   const p = periodBounds(input.from, input.to, timeZone);
   const { start, end, months } = p;
   const cutoff = Math.min(end, now);
@@ -618,19 +618,19 @@ export function analyze(input: AnalyzeInput): ReportAnalysis {
   const active = (t: Work) => {
     const o = ms(t.rec.openedAt);
     const c = ms(t.rec.closedAt);
-    return o !== null && o < cutoff && (c === null || c >= cutoff);
+    return !t.rec.cancelled && o !== null && o < cutoff && (c === null || c >= cutoff);
   };
   const carry = tickets.filter((t) => {
     const o = ms(t.rec.openedAt);
     const c = ms(t.rec.closedAt);
-    return o !== null && o < start && (c === null || c >= start);
+    return !t.rec.cancelled && o !== null && o < start && (c === null || c >= start);
   });
   const pending = tickets.filter((t) => active(t) && !t.rec.needsMapping);
   const unknown = tickets.filter((t) => ms(t.rec.openedAt) === null || t.rec.needsMapping);
   const relevant = tickets.filter((t) => {
     const o = ms(t.rec.openedAt);
     const c = ms(t.rec.closedAt);
-    return o !== null && o < cutoff && (o >= start || c === null || c >= start);
+    return o !== null && o < cutoff && (o >= start || (!t.rec.cancelled && (c === null || c >= start)));
   });
   let onTime = 0;
   let late = 0;
@@ -828,7 +828,7 @@ export function analyze(input: AnalyzeInput): ReportAnalysis {
         operationId: t.rec.id,
         description,
         owner,
-        reason: `Plano sugerido. Evidência: ${t.pendingEvidence} · ${dependency}`,
+        reason: `${SUGGESTED_PLAN_PREFIX}${t.pendingEvidence} · ${dependency}`,
         status: 'open',
         dueAt: null,
         priority: 'high',
@@ -914,7 +914,7 @@ export function analyze(input: AnalyzeInput): ReportAnalysis {
     occurrences,
     actions,
     issues,
-    cases: caseAnalysis(caseTasks, cutoff, timeZone),
+    cases: caseAnalysis(caseTasks, cutoff, ms),
     timing: {
       firstResponse,
       duration,
@@ -931,6 +931,24 @@ export function analyze(input: AnalyzeInput): ReportAnalysis {
       undated: undatedVisits.length,
     },
   };
+}
+
+/**
+ * Até quando uma análise pronta continua igual só com a passagem do tempo, sem mudança nos dados (cache do relatório):
+ * - período em curso ou futuro: `null`. "Agora" entra em vários pontos (visitas realizadas e programadas, chamados em
+ *   aberto, prazo dos chamados);
+ * - período encerrado: o corte é o fim do período, e só os prazos das ações abertas ainda comparam com "agora". Vale até
+ *   o primeiro prazo ainda não vencido, quando a ação passa a vencida; sem nenhum, `Infinity`.
+ */
+export function unchangedUntil(analysis: Pick<ReportAnalysis, 'partial' | 'actions'>, timeZone: string): number | null {
+  if (analysis.partial) return null;
+  let until = Number.POSITIVE_INFINITY;
+  for (const action of analysis.actions) {
+    if (action.overdue || action.status === 'done') continue;
+    const due = toMs(action.dueAt, timeZone);
+    if (due !== null && due < until) until = due;
+  }
+  return until;
 }
 
 function actionFields(a: Review['action']): Pick<AnalysisAction, 'description' | 'reason' | 'owner' | 'dueAt' | 'status' | 'priority'> {

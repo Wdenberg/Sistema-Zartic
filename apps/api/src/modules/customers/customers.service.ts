@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { CacheKeys, type Cache } from '../../infra/cache/cache.js';
+import { CacheKeys, CacheTtl, type Cache } from '../../infra/cache/cache.js';
 import { Errors } from '../../shared/errors.js';
 import { decodeCursor, toPage, type Page } from '../../shared/pagination.js';
 import type { UserPrincipal } from '../access/principal.js';
@@ -114,7 +115,7 @@ export class CustomersService {
     }
 
     const now = this.clock();
-    const rows = input.customers.map((c) => ({ ...toCustomerValues(c), sourceId: c.sourceId }));
+    const rows = input.customers.map((c) => ({ ...toCustomerValues(c), sourceId: c.sourceId, keepAttributes: c.attributes === undefined }));
     const result = await this.uow.run(async ({ repo, audit }) => {
       const counts = await repo.upsertImported(actor.organizationId, input.source, rows, now);
       const summary = { ...counts, total: rows.length };
@@ -123,6 +124,8 @@ export class CustomersService {
       return summary;
     });
     await this.cache.del(CacheKeys.overview(actor.organizationId));
+    // A importação pode trocar o nome de um cliente, e o relatório pronto mostra o nome.
+    await this.cache.set(CacheKeys.reportDataVersion(actor.organizationId), randomUUID(), CacheTtl.reportDataVersion, { retry: true });
     return result;
   }
 }

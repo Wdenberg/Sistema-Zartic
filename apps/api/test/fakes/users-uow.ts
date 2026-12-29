@@ -14,7 +14,7 @@ export const ORG_B = '00000000-0000-4000-8000-00000000000b';
 
 export const viewerMatrix: PermissionMatrix = {
   recruitment: 'none', home: 'view', processes: 'none', peopleProcesses: 'none', customers: 'view',
-  records: 'view', reports: 'view', articles: 'view', integrations: 'none', admin: 'none',
+  records: 'view', reports: 'view', articles: 'view', catalog: 'none', projects: 'none', integrations: 'none', admin: 'none',
 };
 
 interface InvitationRow {

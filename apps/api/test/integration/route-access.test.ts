@@ -23,12 +23,16 @@ const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  */
 const WRITES_WITHOUT_EDIT_SCOPE: Record<string, string> = {
   'POST /api/auth/password': 'Troca da própria senha (RF-08): qualquer usuário autenticado, exige a senha atual.',
+  'POST /api/recruitment/candidates/search': 'Só lê (RF-65): é POST para o texto da busca, dado pessoal, ir no corpo e não na URL (AGENTS §2.1).',
 };
 
 /**
  * Leituras que exigem mais que `:view`, e por quê. Hoje nenhuma: leitura com escopo de edição seria privilégio a mais.
  */
-const READS_WITH_EDIT_SCOPE: Record<string, string> = {};
+const READS_WITH_EDIT_SCOPE: Record<string, string> = {
+  'GET /api/catalog/suppliers/{id}/import-mapping': 'catalogo-projetos.md §6.1: só serve para importar.',
+  'GET /api/projects/product-search': 'catalogo-projetos.md §2: escolha de itens ao montar o projeto; mostra preços do catálogo a quem não tem acesso a ele.',
+};
 
 /** Escopos de outro módulo aceitos numa rota, como a especificação define (`∨` = qualquer um, `∧` = todos). */
 const CROSS_MODULE_GRANTS: Record<string, string> = {
@@ -142,6 +146,8 @@ describe('rotas × escopos (revisão de segurança)', () => {
       ['/api/recruitment', ['recruitment']],
       ['/api/articles', ['articles']],
       ['/api/overview', ['home']],
+      ['/api/catalog', ['catalog']],
+      ['/api/projects', ['projects']],
     ];
     const offenders: string[] = [];
     for (const r of rows) {
@@ -161,7 +167,16 @@ describe('rotas × escopos (revisão de segurança)', () => {
 
   it('as rotas de lote têm limite por principal, e health/metrics ficam fora do rate limit', () => {
     const byPrincipal = rows.filter((r) => r.access.principalRateLimit).map((r) => `${r.method} ${r.path} ${window(r.access.principalRateLimit!)}`);
-    expect(byPrincipal).toEqual(['POST /api/recruitment/import 60/min', 'POST /api/recruitment/questionnaires/import 10/min']);
+    expect(byPrincipal).toEqual([
+      'POST /api/catalog/imports/{importId}/apply 10/min',
+      'POST /api/catalog/price-table-imports 10/min',
+      'POST /api/catalog/price-table-imports/{importId}/apply 10/min',
+      'POST /api/catalog/suppliers/{id}/imports 10/min',
+      'POST /api/projects/{id}/exports 10/min',
+      'POST /api/projects/{id}/photos 60/min',
+      'POST /api/recruitment/import 60/min',
+      'POST /api/recruitment/questionnaires/import 10/min',
+    ]);
     const exempt = rows.filter((r) => r.access.rateLimit === false).map((r) => r.path);
     expect(exempt.sort()).toEqual(['/health/live', '/health/ready', '/metrics']);
   });

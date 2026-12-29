@@ -66,13 +66,17 @@ export async function runCli(name: string, fn: (ctx: CliContext) => Promise<void
  * Executa um comando: valida o ambiente e traduz erros conhecidos em mensagem legível (sem detalhe técnico).
  * Código de saída 1 em qualquer falha. `connectionHint` orienta o operador quando a dependência não responde.
  * Erros de configuração (`EnvValidationError`) e `AppError` de validação ou indisponibilidade viram mensagem;
- * o resto vai para o log.
+ * o resto vai para o log. `envSource` é o ambiente a validar: `process.env`, salvo nos testes.
  */
-export async function runCommand(name: string, fn: (ctx: CliBaseContext) => Promise<void>, opts: { connectionHint: string }): Promise<void> {
+export async function runCommand(
+  name: string,
+  fn: (ctx: CliBaseContext) => Promise<void>,
+  opts: { connectionHint: string; envSource?: NodeJS.ProcessEnv },
+): Promise<void> {
   configureZodLocale();
   let env: Env;
   try {
-    env = loadEnv();
+    env = loadEnv(opts.envSource);
   } catch (error) {
     if (error instanceof EnvValidationError) writeError(error.message);
     else writeError('Falha ao ler a configuração.');
@@ -83,21 +87,35 @@ export async function runCommand(name: string, fn: (ctx: CliBaseContext) => Prom
   try {
     await fn({ env, log, out: writeLine });
   } catch (error) {
-    const known = error instanceof AppError ? error : mapPgError(error);
-    if (error instanceof EnvValidationError) {
-      writeError(error.message);
-    } else if (known && (known.statusCode < 500 || known.code === 'SERVICE_UNAVAILABLE')) {
-      // Indisponibilidade: a mensagem orienta o operador, e a causa técnica fica no log.
-      if (known.statusCode >= 500) log.warn({ err: error }, 'cli_dependency_unavailable');
-      writeError(`Erro: ${known.message}`);
-      const fields = (known.details as { fields?: { field: string; message: string }[] } | undefined)?.fields;
-      for (const f of fields ?? []) writeError(`  - ${f.field || '(entrada)'}: ${f.message}`);
-    } else if (isConnectionError(error)) {
-      writeError(`Erro: ${opts.connectionHint}`);
-    } else {
-      log.error({ err: error }, 'cli_failed');
-      writeError('Erro inesperado. Veja o log acima.');
-    }
+    reportCliError(error, { log, writeError, connectionHint: opts.connectionHint });
     process.exitCode = 1;
+  }
+}
+
+/**
+ * Traduz a falha de um comando em mensagem ao operador (stderr), sem detalhe técnico:
+ * - configuração inválida, ou `AppError` de entrada (4xx), indisponibilidade (`SERVICE_UNAVAILABLE`) ou recusa de um
+ *   serviço externo como o Auvo (`UPSTREAM_ERROR`): a mensagem do erro; a causa dos 5xx vai para o log;
+ * - dependência que não responde: `connectionHint`;
+ * - o resto: "Erro inesperado", com o erro completo no log.
+ */
+export function reportCliError(
+  error: unknown,
+  deps: { log: Pick<Logger, 'warn' | 'error'>; writeError: (line: string) => void; connectionHint: string },
+): void {
+  const { log, writeError } = deps;
+  const known = error instanceof AppError ? error : mapPgError(error);
+  if (error instanceof EnvValidationError) {
+    writeError(error.message);
+  } else if (known && (known.statusCode < 500 || known.code === 'SERVICE_UNAVAILABLE' || known.code === 'UPSTREAM_ERROR')) {
+    if (known.statusCode >= 500) log.warn({ err: error }, 'cli_dependency_unavailable');
+    writeError(`Erro: ${known.message}`);
+    const fields = (known.details as { fields?: { field: string; message: string }[] } | undefined)?.fields;
+    for (const f of fields ?? []) writeError(`  - ${f.field || '(entrada)'}: ${f.message}`);
+  } else if (isConnectionError(error)) {
+    writeError(`Erro: ${deps.connectionHint}`);
+  } else {
+    log.error({ err: error }, 'cli_failed');
+    writeError('Erro inesperado. Veja o log acima.');
   }
 }

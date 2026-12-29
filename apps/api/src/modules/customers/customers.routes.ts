@@ -30,7 +30,7 @@ export const customersRoutes: FastifyPluginAsyncZod<CustomersRoutesOptions> = as
         tags,
         summary: 'Listar clientes',
         description:
-          'Ordenado por nome. `q` busca parte do nome ou do documento, sem diferenciar maiúsculas; só dígitos também acham o documento formatado. ' +
+          'Ordenado por nome. `q` busca parte do nome ou da cidade, sem diferenciar maiúsculas nem acentos, parte do documento (só dígitos também acham o formatado) ou o `sourceId` exato. ' +
           'Paginação por cursor opaco: repita a chamada com `cursor = nextCursor` até ele vir `null`.',
         querystring: listCustomersQuerySchema,
         response: { 200: customerListSchema, ...stdErrors },
@@ -65,7 +65,8 @@ export const customersRoutes: FastifyPluginAsyncZod<CustomersRoutesOptions> = as
         description:
           'De 1 a 1000 clientes, todos com `name` e `sourceId`. Atualiza (upsert) por `source` + `sourceId` dentro da organização; ' +
           'documento igual não mescla clientes (RN-21). IDs repetidos no lote recusam o lote inteiro (400 com `details.duplicates`). ' +
-          'Tudo ou nada: o lote é gravado numa única transação. `updated` conta só os clientes que mudaram.',
+          'Tudo ou nada: o lote é gravado numa única transação. `updated` conta só os clientes que mudaram. ' +
+          'Item sem `attributes` preserva os já gravados; com `attributes`, mesmo vazio, substitui.',
         body: importCustomersBodySchema,
         response: { 200: importCustomersResponseSchema, ...stdErrors },
       },

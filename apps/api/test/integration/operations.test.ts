@@ -13,9 +13,11 @@ type OperationBody = {
   sourceId: string;
   customerId: string | null;
   customerSourceId: string | null;
+  customerName: string | null;
   scheduledAt: string | null;
   openedAt: string | null;
   title: string;
+  owner: string;
   ticketId: string | null;
   technicalDetail: { report: string; answers: { question: string; answer: string }[]; times: { label: string; value: string }[] } | null;
 };
@@ -193,6 +195,7 @@ describe('sincronização e atendimentos (integração)', () => {
         `${OPS}?kind=visita`,
         `${OPS}?cursor=adulterado`,
         `${OPS}?limit=101`,
+        `${OPS}?q=${'x'.repeat(121)}`,
       ]) {
         const res = await send(owner, 'GET', url);
         expect(res.statusCode, url).toBe(400);
@@ -280,6 +283,74 @@ describe('sincronização e atendimentos (integração)', () => {
       );
     });
 
+    it('D3: primeiro atendimento pelo check-in da OS ligada, em qualquer ordem, e o filtro de situação', async () => {
+      const list = async (query: string) =>
+        json<{ items: { sourceId: string; firstAt: string | null; slaDue: string | null; closedAt: string | null; stage: string | null; needsMapping: boolean }[] }>(
+          await send(owner, 'GET', `/api/operations?from=2026-05-01&to=2026-05-31&${query}`),
+        ).items;
+      const numbers = async (query: string) => (await list(query)).map((o) => o.sourceId).sort();
+      const desk = (id: number, extra: Record<string, unknown>) =>
+        rawAuvoTicket(id, { creationDate: '2026-05-04T09:00:00', statusType: 'Abertura', priority: 'Média', endDate: '2026-05-06T09:00:00', tasks: undefined, taskIds: [], ...extra });
+      auvo.tickets = [
+        desk(9101, { taskIds: [9201, 9202, 9203] }), // atendido
+        desk(9102, {}), // ligado pela OS (`ticketId`)
+        desk(9103, {}), // sem OS: atrasado
+        desk(9104, { statusType: 'Encerramento' }), // encerrado sem visita: fora da conta
+        desk(9105, { statusType: 'Cancelamento' }),
+        desk(9106, { priority: 'Urgente' }), // a conferir
+      ];
+      await sync(owner, 'tickets', '2026-05');
+      expect(await numbers('situation=late')).toEqual(['9101', '9102', '9103']);
+
+      auvo.tasks = [
+        rawAuvoTask(9201, { taskDate: '2026-05-05T08:00:00', checkInDate: '2026-05-05T08:30:00' }),
+        rawAuvoTask(9202, { taskDate: '2026-05-04T14:00:00', checkInDate: '2026-05-04T14:10:00' }),
+        rawAuvoTask(9203, { taskDate: '2026-05-04T08:00:00', checkInDate: '2026-05-04T08:00:00' }), // antes da abertura
+        rawAuvoTask(9204, { taskDate: '2026-05-04T15:00:00', checkInDate: '2026-05-04T15:00:00', ticketId: 9102 }),
+      ];
+      await sync(owner, 'tasks', '2026-05');
+      const found = Object.fromEntries((await list('kind=ticket')).map((o) => [o.sourceId, o]));
+      expect(found['9101']).toMatchObject({ firstAt: '2026-05-04T17:10:00.000Z', slaDue: '2026-05-06T12:00:00.000Z', stage: 'open', needsMapping: false });
+      expect(found['9102']).toMatchObject({ firstAt: '2026-05-04T18:00:00.000Z' });
+      expect(found['9104']).toMatchObject({ stage: 'closed', closedAt: '2026-05-06T12:00:00.000Z', firstAt: null });
+      expect(found['9105']).toMatchObject({ stage: 'cancelled', slaDue: null });
+      expect(found['9106']).toMatchObject({ slaDue: null, needsMapping: true });
+
+      expect(await numbers('situation=late')).toEqual(['9103']);
+      expect(await numbers('situation=open')).toEqual(['9101', '9102', '9103', '9106']);
+      expect(await numbers('situation=closed')).toEqual(['9104']);
+      expect(await numbers('situation=open&kind=task')).toEqual([]);
+      expect((await send(owner, 'GET', '/api/operations?situation=outra')).statusCode).toBe(400);
+
+      // Total do filtro, em todas as páginas, só na primeira.
+      const total = async (query: string) => json<{ total: number | null; nextCursor: string | null }>(await send(owner, 'GET', `/api/operations?from=2026-05-01&to=2026-05-31&${query}`));
+      const first = await total('limit=1');
+      expect(first.total).toBe(10);
+      expect((await total(`limit=1&cursor=${encodeURIComponent(first.nextCursor ?? '')}`)).total).toBeNull();
+      expect((await total('situation=open&limit=1')).total).toBe(4);
+      expect((await total('q=9101')).total).toBe(1);
+      expect((await total('q=Cliente%20Auvo%2010&kind=ticket')).total).toBe(6);
+      expect((await total('q=inexistente')).total).toBe(0);
+
+      // Repetir os chamados mantém o que veio das OS; o check-in corrigido no Auvo muda o chamado, mesmo com a ficha gravada.
+      await sync(owner, 'tickets', '2026-05');
+      expect(await numbers('situation=late')).toEqual(['9103']);
+      auvo.tasks = [rawAuvoTask(9202, { checkInDate: '2026-05-04T13:00:00' })];
+      await sync(owner, 'tasks', '2026-05');
+      expect((await list('kind=ticket')).find((o) => o.sourceId === '9101')?.firstAt).toBe('2026-05-04T16:00:00.000Z');
+
+      // Outra organização, com os mesmos números, não interfere.
+      await ctx.db.db.insert(operations).values({
+        organizationId: otherOwner.organizationId,
+        kind: 'task',
+        sourceId: '9201',
+        sourcePeriod: '2026-05',
+        payload: { ticketId: '9103', checkInAt: '2026-05-04T12:05:00.000Z' },
+      });
+      await sync(owner, 'tickets', '2026-05');
+      expect(await numbers('situation=late')).toEqual(['9103']);
+    });
+
     it('RN-24: falha de chamados não altera o estado nem os atendimentos de tarefas', async () => {
       auvo.tasks = [rawAuvoTask(801), rawAuvoTask(802)];
       await sync(owner, 'tasks', '2026-08');
@@ -303,14 +374,14 @@ describe('sincronização e atendimentos (integração)', () => {
       expect(failed.map((a) => a.after)).toEqual([{ resource: 'tickets', period: '2026-08', upstreamStatus: 429, code: 'UPSTREAM_ERROR' }]);
     });
 
-    it('invalida a visão geral e troca a versão da competência', async () => {
+    it('invalida a visão geral e troca a versão dos dados dos relatórios', async () => {
       await ctx.cache.set(CacheKeys.overview(owner.organizationId), { customers: 1 }, 60);
       await sync(owner, 'tasks', '2026-06');
       expect(await ctx.cache.get(CacheKeys.overview(owner.organizationId))).toBeUndefined();
-      const version = await ctx.cache.get<string>(CacheKeys.reportPeriodVersion(owner.organizationId, '2026-06'));
+      const version = await ctx.cache.get<string>(CacheKeys.reportDataVersion(owner.organizationId));
       expect(version).toEqual(expect.any(String));
       await sync(owner, 'tasks', '2026-06');
-      expect(await ctx.cache.get(CacheKeys.reportPeriodVersion(owner.organizationId, '2026-06'))).not.toBe(version);
+      expect(await ctx.cache.get(CacheKeys.reportDataVersion(owner.organizationId))).not.toBe(version);
     });
 
     it('outra execução em andamento → 409; execução abandonada há mais de 15 min é retomada', async () => {
@@ -388,8 +459,23 @@ describe('sincronização e atendimentos (integração)', () => {
     it('por cliente e período, da data mais recente; chamado com scheduledAt nulo e openedAt', async () => {
       const page = await list(`customerId=${customer40}&from=2025-05-01&to=2025-05-31`);
       expect(page.items.map((o) => `${o.kind}:${o.sourceId}`)).toEqual(['task:1002', 'ticket:1004', 'task:1001']);
-      expect(page.items[0]).toMatchObject({ customerId: customer40, customerSourceId: '40', scheduledAt: '2025-06-01T01:00:00.000Z', technicalDetail: null });
+      expect(page.items[0]).toMatchObject({
+        customerId: customer40,
+        customerSourceId: '40',
+        customerName: 'Cliente Auvo 40',
+        scheduledAt: '2025-06-01T01:00:00.000Z',
+        technicalDetail: null,
+      });
       expect(page.items[1]).toMatchObject({ kind: 'ticket', scheduledAt: null, openedAt: '2025-05-20T11:00:00.000Z', title: 'Chamado fictício 1004' });
+    });
+
+    it('o nome do cliente vem do cadastro vinculado; cliente ainda não importado → `null`', async () => {
+      const page = await list('from=2025-05-01&to=2025-05-31&kind=task');
+      expect(page.items.map((o) => [o.sourceId, o.customerName])).toEqual([
+        ['1002', 'Cliente Auvo 40'],
+        ['1003', null],
+        ['1001', 'Cliente Auvo 40'],
+      ]);
     });
 
     it('o dia é contado no fuso configurado: 22h de 31/05 em São Paulo ainda é 31/05', async () => {
@@ -421,10 +507,100 @@ describe('sincronização e atendimentos (integração)', () => {
     });
   });
 
+  describe('GET /api/operations?q (D10)', () => {
+    beforeAll(async () => {
+      await importCustomers(owner, 'auvo', [
+        { sourceId: '70', name: 'Condomínio Ipê Amarelo' },
+        { sourceId: '71', name: 'Edifício Sol Nascente' },
+      ]);
+      auvo.tasks = [
+        rawAuvoTask(7001, { customerId: 70, userToName: 'José Antônio', taskDate: '2025-07-10T09:00:00', orientation: 'Troca de câmera' }),
+        rawAuvoTask(7002, { customerId: 71, userToName: 'Maria_50%', taskDate: '2025-07-08T09:00:00' }),
+        rawAuvoTask(7003, { customerId: 72, userToName: '', taskDate: '2025-07-06T09:00:00' }),
+      ];
+      auvo.tickets = [
+        // O AuvoDesk manda `userResponsableName`; `responsableUserName` era o nome da versão Sites e continua aceito.
+        rawAuvoTicket(7004, { customerId: 71, responsableUserName: undefined, userResponsableName: 'Lúcia Ferraz', creationDate: '2025-07-09T08:00:00' }),
+        rawAuvoTicket(7005, { customerId: 70, responsableUserName: 'Paulo Antigo', creationDate: '2025-07-07T08:00:00' }),
+      ];
+      await sync(owner, 'tasks', '2025-07');
+      await sync(owner, 'tickets', '2025-07');
+    });
+
+    const search = async (q: string, extra = '') => {
+      const res = await send(owner, 'GET', `${OPS}?from=2025-07-01&to=2025-07-31&q=${encodeURIComponent(q)}${extra}`);
+      expect(res.statusCode, res.body).toBe(200);
+      return json<OperationList>(res);
+    };
+    const ids = async (q: string, extra = '') => (await search(q, extra)).items.map((o) => `${o.kind}:${o.sourceId}`);
+
+    it('número da OS ou do chamado: só o número exato', async () => {
+      expect(await ids('7001')).toEqual(['task:7001']);
+      expect(await ids(' 7004 ')).toEqual(['ticket:7004']);
+      expect(await ids('700')).toEqual([]);
+    });
+
+    it('responsável, sem maiúsculas nem acentos; o do chamado vem de userResponsableName', async () => {
+      expect(await ids('jose antonio')).toEqual(['task:7001']);
+      expect(await ids('JOSÉ')).toEqual(['task:7001']);
+      const lucia = await search('lucia');
+      expect(lucia.items.map((o) => [o.sourceId, o.owner])).toEqual([['7004', 'Lúcia Ferraz']]);
+      expect(await ids('paulo')).toEqual(['ticket:7005']);
+    });
+
+    it('nome do cliente, sem maiúsculas nem acentos, nas tarefas e nos chamados', async () => {
+      expect(await ids('ipe amarelo')).toEqual(['task:7001', 'ticket:7005']);
+      expect(await ids('EDIFICIO')).toEqual(['ticket:7004', 'task:7002']);
+    });
+
+    it('% e _ são literais; o título não entra na busca; sem responsável não casa com "Não informado"', async () => {
+      expect(await ids('50%')).toEqual(['task:7002']);
+      expect(await ids('a_5')).toEqual(['task:7002']);
+      expect(await ids('troca de camera')).toEqual([]);
+      expect(await ids('nao informado')).toEqual([]);
+      expect((await search('7003')).items[0]?.owner).toBe('Não informado');
+    });
+
+    it('combina com tipo e cliente, pagina por cursor e busca vazia é sem filtro', async () => {
+      expect(await ids('edificio', '&kind=task')).toEqual(['task:7002']);
+      const seen: string[] = [];
+      let cursor = '';
+      do {
+        const page = await search('edificio', `&limit=1${cursor ? `&cursor=${cursor}` : ''}`);
+        seen.push(...page.items.map((o) => o.sourceId));
+        cursor = page.nextCursor ?? '';
+      } while (cursor);
+      expect(seen).toEqual(['7004', '7002']);
+      expect(await ids('   ')).toEqual(['task:7001', 'ticket:7004', 'task:7002', 'ticket:7005', 'task:7003']);
+    });
+
+    it('a coluna owner é gravada pela sync e atualizada na seguinte', async () => {
+      const rows = await opsOf(owner.organizationId, '2025-07');
+      expect(rows.map((r) => [r.sourceId, r.owner])).toEqual([
+        ['7001', 'José Antônio'],
+        ['7002', 'Maria_50%'],
+        ['7003', null],
+        ['7004', 'Lúcia Ferraz'],
+        ['7005', 'Paulo Antigo'],
+      ]);
+      auvo.tasks = [rawAuvoTask(7003, { customerId: 72, userToName: 'Nova Técnica', taskDate: '2025-07-06T09:00:00' })];
+      await sync(owner, 'tasks', '2025-07');
+      expect(await ids('nova tecnica')).toEqual(['task:7003']);
+    });
+
+    it('outra organização não acha os atendimentos de A, nem pelo número', async () => {
+      const res = await send(otherOwner, 'GET', `${OPS}?q=7001`);
+      expect(res.statusCode).toBe(200);
+      expect(json<OperationList>(res).items).toEqual([]);
+      expect(json<OperationList>(await send(otherOwner, 'GET', `${OPS}?q=jose`)).items).toEqual([]);
+    });
+  });
+
   describe('POST /api/operations/{id}/technical-detail (RF-33)', () => {
     let ops: Map<string, string>;
 
     beforeAll(async () => {
+      await importCustomers(owner, 'auvo', [{ sourceId: '50', name: 'Cliente Auvo 50' }]);
       auvo.tasks = [rawAuvoTask(701, { customerId: 50 }), rawAuvoTask(703, { customerId: 50 }), rawAuvoTask(704, { customerId: 50 })];
       auvo.tickets = [rawAuvoTicket(702, { customerId: 50 })];
       await sync(owner, 'tasks', '2026-04');
@@ -445,7 +621,7 @@ describe('sincronização e atendimentos (integração)', () => {
       const res = await send(owner, 'POST', detailUrl(opId('task:701')));
       expect(res.statusCode, res.body).toBe(200);
       const body = json<OperationBody>(res);
-      expect(body).toMatchObject({ id: opId('task:701'), ticketId: '702' });
+      expect(body).toMatchObject({ id: opId('task:701'), ticketId: '702', customerName: 'Cliente Auvo 50' });
       expect(body.technicalDetail).toEqual({
         collectedAt: ctx.clock().toISOString(),
         report: 'Relatório fictício',

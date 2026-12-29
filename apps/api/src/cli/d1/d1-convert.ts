@@ -13,11 +13,12 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { unseal, seal } from '../../infra/crypto/vault.js';
 import { modules, permissionMatrixSchema, type PermissionMatrix } from '../../modules/access/permissions.js';
+import type { AuditAction } from '../../modules/audit/audit-actions.js';
 import { emailSchema } from '../../modules/auth/auth.schemas.js';
 import type { TechnicalDetail } from '../../modules/integrations/auvo/auvo.operations.js';
 import { technicalDetailSchema } from '../../modules/operations/operations.schemas.js';
 import { STEP_ID_PATTERN } from '../../modules/processes/process-catalog.js';
-import { sanitizeFileName } from '../../modules/processes/process-files.js';
+import { sanitizeFileName } from '../../shared/files.js';
 import { PROCESS_FILE_MIMES, storedRunPayloadSchema, type RunPayload as ProcessPayload } from '../../modules/processes/processes.schemas.js';
 import { importedCandidateId } from '../../modules/recruitment/recruitment.rules.js';
 import {
@@ -178,7 +179,7 @@ export function convertMembers(rows: D1Row[], ownerEmail: string, timeZone: stri
 
 // ───────────────────────────── trilha de acesso (system_access_audit → audit_log) ─────────────────────────────
 
-const LEGACY_ACCESS_ACTIONS: Record<string, 'user.invited' | 'user.suspended' | 'user.reactivated' | 'user.updated'> = {
+const LEGACY_ACCESS_ACTIONS: Record<string, Extract<AuditAction, 'user.invited' | 'user.suspended' | 'user.reactivated' | 'user.updated'>> = {
   'Usuário cadastrado': 'user.invited',
   'Usuário suspenso': 'user.suspended',
   'Usuário reativado': 'user.reactivated',
@@ -190,7 +191,7 @@ export interface ConvertedAuditEntry {
   id: string;
   actorId: string | null;
   actorName: string;
-  action: string;
+  action: AuditAction;
   entityId: string | null;
   before: Record<string, unknown> | null;
   after: Record<string, unknown>;
@@ -330,6 +331,8 @@ export interface ConvertedOperation {
   sourcePeriod: string;
   customerId: string | null;
   status: string | null;
+  /** Responsável, na coluna da busca (D10): o `owner` do payload, até 250 caracteres; `null` sem responsável. */
+  owner: string | null;
   scheduledAt: Date | null;
   closedAt: Date | null;
   payload: Record<string, unknown>;
@@ -415,6 +418,8 @@ export function convertOperations(
       if (linkedTaskIds.length !== linked.length || (p.linkedTaskIds !== undefined && !Array.isArray(p.linkedTaskIds))) discard('linkedTaskIds', 'itens fora do formato');
       if (p.finished !== undefined && p.finished !== null && typeof p.finished !== 'boolean') discard('finished', 'valor fora do formato');
 
+      const ownerText = typeof p.owner === 'string' && p.owner.trim() && p.owner.trim() !== 'Não informado' ? p.owner.trim() : null;
+      if (ownerText && ownerText.length > 250) discard('owner', 'cortado em 250 caracteres na coluna da busca (o payload guarda o texto inteiro)');
       const payload: Record<string, unknown> = {
         title: typeof p.title === 'string' && p.title.trim() ? p.title.trim() : `${kind === 'task' ? 'Tarefa' : 'Ticket'} Auvo ${sourceId}`,
         openedAt,
@@ -439,6 +444,7 @@ export function convertOperations(
         sourcePeriod,
         customerId,
         status: status || null,
+        owner: ownerText ? ownerText.slice(0, 250) : null,
         scheduledAt: scheduled ? new Date(scheduled) : null,
         closedAt: (() => {
           const closed = isoOf(p.closedAt, 'closedAt');

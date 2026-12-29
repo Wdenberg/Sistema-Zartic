@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_FILES, sampleBytes as bytes } from '../../../test/fixtures/processes/files.js';
 import { isValidObjectKey } from '../../infra/storage/object-storage.js';
-import { attachmentDisposition, detectFileMime, FILE_NAME_MAX, processFileKey, sanitizeFileName } from './process-files.js';
+import { attachmentDisposition, detectFileMime, FILE_NAME_MAX, sanitizeFileName } from '../../shared/files.js';
+import { processFileKey } from './process-files.js';
 
 describe('anexos de processos', () => {
   describe('RN-46: tipo pelos magic bytes', () => {

@@ -10,12 +10,14 @@ import {
   type SessionEndedEvent,
   type SessionFetchDeps,
 } from './session-fetch.ts';
+import { xhrTransport } from './xhr-upload.ts';
 
 /**
  * Camada única de acesso à API (ADR-013 §2.4). Só `src/api/` chama `fetch` (regra de lint no resto de `src/`).
  * - `api`: cliente `openapi-fetch` tipado pelos `paths` do OpenAPI (`schema.d.ts`, gerado por `pnpm --filter web gen:api`).
  *   Os módulos chamam por `unwrap(api.GET(...))`, nas funções do `src/modules/<m>/api.ts`.
- * - `request`: chamada sem tipos, para a ponte do legado (`window.ZarticApi`), que ainda usa caminhos fora do OpenAPI.
+ * - `upload`: o envio de um arquivo com progresso (as fotos dos projetos);
+ * - `request`: chamada sem tipos, para o que o `openapi-fetch` não monta (o envio `multipart` de Processos).
  */
 
 export type ApiClientDeps = Omit<SessionFetchDeps, 'events'>;
@@ -27,8 +29,8 @@ export function createApiClient(deps: ApiClientDeps) {
 
   /**
    * Chamada sem tipos. Corpo JSON vira `application/json`; `FormData` segue sem `Content-Type` (o navegador põe o
-   * boundary). `undefined` e `null` são "sem corpo", e GET/HEAD nunca levam corpo: o legado escolhe o método pelo
-   * corpo (`body ? 'POST' : 'GET'`) e repassa o corpo "falso" junto. Devolve o JSON da resposta, ou `null` sem corpo.
+   * boundary). `undefined` e `null` são "sem corpo", e GET/HEAD nunca levam corpo. Devolve o JSON da resposta, ou
+   * `null` sem corpo.
    * Erro → `ApiError`.
    */
   async function request(method: string, path: string, body?: unknown): Promise<unknown> {
@@ -41,7 +43,18 @@ export function createApiClient(deps: ApiClientDeps) {
       init.body = JSON.stringify(body);
       init.headers = { 'Content-Type': 'application/json' };
     }
-    const response = await sessionFetch(new Request(`${deps.baseUrl}${path}`, init));
+    return readJson(await sessionFetch(new Request(`${deps.baseUrl}${path}`, init)));
+  }
+
+  /** Envia um arquivo no campo `file`, com o progresso e com cancelamento (que rejeita com `AbortError`). */
+  async function upload(path: string, file: File, { signal, onProgress }: { signal: AbortSignal; onProgress: (sent: number) => void }): Promise<unknown> {
+    if (!path.startsWith('/api/')) throw new TypeError(`Caminho fora da API: ${path}`);
+    const body = new FormData();
+    body.set('file', file);
+    return readJson(await sessionFetch(new Request(`${deps.baseUrl}${path}`, { method: 'POST', body, signal }), xhrTransport(onProgress)));
+  }
+
+  async function readJson(response: Response): Promise<unknown> {
     const text = await response.text();
     let data: unknown = null;
     if (text) {
@@ -70,7 +83,7 @@ export function createApiClient(deps: ApiClientDeps) {
    */
   const hasCsrfCookie = () => deps.readCsrfCookie() !== null;
 
-  return { api, request, sessionFetch, onSessionEnded, setCsrfToken: sessionFetch.setCsrfToken, hasCsrfCookie };
+  return { api, request, upload, sessionFetch, onSessionEnded, setCsrfToken: sessionFetch.setCsrfToken, hasCsrfCookie };
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
@@ -87,14 +100,15 @@ export async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; respo
 
 /**
  * Para onde ir quando a sessão acaba: `/login?next=<onde estava>` (ADR-013 §2.5 e §2.6). Em `/login` e em `/convite`
- * não há para onde ir (`null`). O fragmento só entra quando é rota do legado (`/#/customers`, no caminho `/`): em
- * `/convite` ele é o token do convite, e nenhum outro fragmento vai para a URL.
+ * não há para onde ir (`null`). O fragmento só entra quando é um endereço antigo da versão Sites (`/#/customers`, no
+ * caminho `/`, que o app leva ao módulo depois do login): em `/convite` ele é o token do convite, e nenhum outro
+ * fragmento vai para a URL.
  */
 export function loginRedirectUrl(location: Pick<Location, 'pathname' | 'search' | 'hash'>): string | null {
   const { pathname, search, hash } = location;
   if (pathname === '/login' || pathname === '/convite') return null;
-  const legacyRoute = pathname === '/' && /^#\/[A-Za-z]+$/.test(hash) ? hash : '';
-  const next = `${pathname}${search}${legacyRoute}`;
+  const oldAddress = pathname === '/' && /^#\/[A-Za-z]+$/.test(hash) ? hash : '';
+  const next = `${pathname}${search}${oldAddress}`;
   return next === '/' ? '/login' : `/login?next=${encodeURIComponent(next)}`;
 }
 
@@ -107,11 +121,15 @@ const browser = createApiClient({
   newRequestId,
 });
 
-export const { api, request, onSessionEnded, setCsrfToken, hasCsrfCookie } = browser;
+export const { api, request, upload, onSessionEnded, setCsrfToken, hasCsrfCookie } = browser;
 
-// Fim de sessão: navegação completa para o login, que descarta todo o estado em memória, inclusive o do legado
+// Fim de sessão: navegação completa para o login, que descarta todo o estado em memória
 // (ADR-013 §2.5). `replace`: voltar não reabre a tela sem sessão.
-if (typeof window !== 'undefined') onSessionEnded(redirectToLoginOnce(window.location));
+// Depois do redesenho: a tela que reage ao fim da sessão (a fila de fotos para) já desligou o aviso de saída do navegador.
+if (typeof window !== 'undefined') {
+  const redirect = redirectToLoginOnce(window.location);
+  onSessionEnded(() => setTimeout(redirect));
+}
 
 /** Listener de `session:ended`: navega uma única vez para o login (`loginRedirectUrl`), nunca a partir de /login. */
 export function redirectToLoginOnce(location: Pick<Location, 'pathname' | 'search' | 'hash' | 'replace'>): () => void {

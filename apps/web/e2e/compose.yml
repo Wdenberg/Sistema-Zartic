@@ -1,0 +1,51 @@
+# Serviços descartáveis do E2E (F07): sobem e somem com `pnpm --filter web e2e` (scripts/e2e.mjs), aqui e no job `e2e` da
+# CI. Nada daqui vai para produção (docker-compose.yml e deploy/compose.prod.yml). Portas só em 127.0.0.1, dados só em
+# memória, credenciais fictícias. Os arquivos ficam no disco local (ADR-015), então não há S3.
+# O nome do projeto e as portas vêm de scripts/e2e.mjs (uma vaga por execução, slot.mjs).
+name: zartic360-e2e
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: zartic360_e2e
+      POSTGRES_USER: e2e
+      POSTGRES_PASSWORD: e2e
+    # Banco descartável: sem fsync, em tmpfs.
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    tmpfs:
+      - /var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${E2E_POSTGRES_PORT:-15432}:5432"
+    healthcheck:
+      # -h: durante a inicialização o postgres só escuta no socket; por TCP, só quando está pronto de verdade.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U e2e -d zartic360_e2e"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${E2E_REDIS_PORT:-16379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  # Auvo simulado (auvo/server.mjs). A API do E2E chega nele pelo auvo/redirect.mjs.
+  auvo:
+    image: node:22-alpine
+    command: ["node", "/auvo/server.mjs"]
+    init: true
+    volumes:
+      - ./auvo:/auvo:ro
+    ports:
+      - "127.0.0.1:${E2E_AUVO_PORT:-18080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
