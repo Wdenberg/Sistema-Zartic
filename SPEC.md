@@ -6,7 +6,7 @@
 > Identificadores: `RF-xx` requisito funcional · `RNF-xx` não funcional · `RN-xx` regra de negócio. IDs nunca são reutilizados.
 > Status: ✅ implementado · 🔧 em implementação · 📋 especificado (a fazer).
 
-**Versão da spec:** 0.14.0 · **Data:** 2026-12-29 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
+**Versão da spec:** 0.15.0 · **Data:** 2026-12-29 · **Decisões de base:** [ADR-001](docs/ADR/001-stack-e-arquitetura.md)
 
 ---
 
@@ -37,6 +37,10 @@ A especificação tem dois níveis. Este arquivo traz o que vale para todos os m
 
 ### Não lançado
 - Nos fragmentos em [`docs/changelog/unreleased/`](docs/changelog/unreleased/), um por branch.
+
+### 0.15.0 · 2026-12-29 · Exclusão em lote no Catálogo
+- Catálogo (`docs/spec/catalogo-projetos.md`, RF-113, RN-166): marcar vários ou todos em Produtos, Fornecedores e Categorias e excluir de uma vez. Os que estão em uso ficam, e a tela diz quais. Rotas novas `POST /api/catalog/{products,suppliers,categories}/delete`.
+- Categoria pode ser excluída quando não tem produto nem está em projeto (RN-104 ampliada; antes, só desativada). Evento de auditoria novo: `category.deleted`.
 
 ### 0.14.0 · 2026-12-29 · Telas em React, buscas, prazo dos chamados, artigos editáveis, Catálogo e Projetos (B12 a B16, F04 a F07, F09 a F12, D1 a D3, D8 a D12)
 - Auvo e atendimentos (`docs/spec/auvo-atendimentos.md`), contrato do `Operation`: campo novo `customerName`, o nome do cliente vinculado ou `null` sem vínculo, em `GET /api/operations` e na resposta de `POST /api/operations/{id}/technical-detail`. A tela de Atendimentos em React mostra o cliente de cada linha sem carregar a carteira inteira. Aditivo: nenhum campo saiu, e o `ReportOperation` dos relatórios não mudou.
